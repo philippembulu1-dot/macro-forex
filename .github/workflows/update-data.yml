@@ -7,7 +7,7 @@ name: Mise à jour des données
 # - Une fois par jour, un instantané des fichiers principaux est posé sur main (secours si la branche data est illisible).
 on:
   schedule:
-    - cron: "*/15 * * 1-5"   # semaine : GitHub retarde parfois les passages de 5 à 30 min ; le panneau « Fraîcheur » reste l'arbitre
+    - cron: "*/15 * * * 1-5"   # semaine : GitHub retarde parfois les passages de 5 à 30 min ; le panneau « Fraîcheur » reste l'arbitre
     - cron: "7 * * * 0,6"    # week-end (marchés fermés) : une fois par heure
   workflow_dispatch:
   push:
