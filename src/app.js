@@ -359,7 +359,7 @@
       var nx = nextOf(m.c), nd = nx ? Math.round((parseD(nx.d) - today) / 864e5) : null, nextCell = nx ? parseD(nx.d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) + "<br><small>" + (nd === 0 ? "aujourd'hui" : nd === 1 ? "demain" : "dans " + nd + " j") + (nx.t ? " · provisoire" : "") + "</small>" : "–";
       return '<tr data-det="rate:' + m.c + '"><td><b>' + m.b + "</b> <small>" + m.c + '</small> <span class="more">›</span></td><td class="r num">' + rateCell + "</td><td>" + dec + '</td><td class="r num">' + nextCell + '</td><td class="r num">' + cpiCell + '</td><td class="r num col-core">' + coreCell + '</td><td class="r num">' + realCell + "</td></tr>";
     }).join("");
-    renderCbHist(); renderProbasX(); renderFedSpeak();
+    renderCbHist(); renderProbasX(); renderFedSpeak(); renderCbSurp(); renderCbVotes(); renderRstar(); renderMof();
   }
   /* Historique des décisions de taux (28 nov. 2026) : toutes les banques, de la plus récente à la plus ancienne,
      d'après la série quotidienne de la BRI (date d'effet). Robot : bis_rate() → policy[devise].dec */
@@ -409,6 +409,71 @@
     box.innerHTML = h;
     $("probasxMeta").innerHTML = "Central Bank Watch · " + shortD(AUTO.cbprob.fetched.slice(0, 10));
   }
+  /* ---------- Outils des banques centrales (29 nov. 2026) ---------- */
+  var CB_FX = { USD: ["dxy", 1, "Dollar (DXY)"], EUR: ["eur", 1, "EUR/USD"], GBP: ["gbp", 1, "GBP/USD"], JPY: ["jpy", -1, "yen (inverse de USD/JPY)"], CHF: ["chf", -1, "franc (inverse de USD/CHF)"], AUD: ["aud", 1, "AUD/USD"], CAD: ["cad", -1, "dollar canadien (inverse de USD/CAD)"], NZD: ["nzd", 1, "NZD/USD"] };
+  function dayMove(k, d) { /* variation du jour d (clôture d contre la séance précédente) ; taux : en points de base */
+    var s = AUTO && AUTO.daily && AUTO.daily[k] && AUTO.daily[k].c; if (!s) return null;
+    for (var i = 1; i < s.length; i++) if (s[i][0] === d) return k === "us10" ? (s[i][1] - s[i - 1][1]) * 100 : (s[i][1] / s[i - 1][1] - 1) * 100;
+    return null;
+  }
+  /* Surprise des décisions : décision (BRI), attente du marché la veille (historique des probabilités, depuis le 29 nov. 2026)
+     et réaction le jour de la réunion (devise, or, taux à 10 ans US) */
+  function renderCbSurp() {
+    var box = $("cbsurpBody"); if (!box) return;
+    var P = (AUTO && AUTO.policy) || {}, H = (AUTO && AUTO.cbprob && AUTO.cbprob.hist) || {}, rows = [], lim = new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10);
+    MACRO.forEach(function (m) {
+      ((P[m.c] && P[m.c].dec) || []).forEach(function (d) {
+        if (d[0] < lim) return;
+        var meet = MEETINGS.filter(function (x) { return x.c === m.c && x.d <= d[0] && x.d >= new Date(Date.parse(d[0]) - 8 * 864e5).toISOString().slice(0, 10); }).pop();
+        var md = meet ? meet.d : d[0], exp = (H[m.c] || []).filter(function (x) { return x.meet === md && x.d < md; }).pop();
+        var fx = CB_FX[m.c], mv = dayMove(fx[0], md), g = dayMove("gold", md), y = dayMove("us10", md);
+        var surpr = null; if (exp && exp.p !== null) { var hike = /hike/i.test(exp.what || ""), cut = /cut/i.test(exp.what || ""); var ok = (d[2] > 0 && hike) || (d[2] < 0 && cut); surpr = ok ? (exp.p >= 60 ? "conforme" : "plutôt conforme") : "surprise"; }
+        rows.push({ b: m.b, c: m.c, md: md, ch: d[2], v: d[1], fx: mv === null ? null : mv * fx[1], fxn: fx[2], g: g, y: y, exp: exp, s: surpr });
+      });
+    });
+    rows.sort(function (a, b) { return a.md < b.md ? 1 : -1; });
+    var sg = function (v, u, dd) { return v === null ? "–" : '<span class="' + (v > 0 ? "up" : v < 0 ? "down" : "") + '">' + (v >= 0 ? "+" : "−") + fmt(Math.abs(v), dd) + u + "</span>"; };
+    box.innerHTML = rows.length ? '<div class="tbl"><table><thead><tr><th>Réunion</th><th>Banque</th><th class="r">Décision</th><th>Attendu la veille</th><th class="r">Devise le jour même</th><th class="r">Or</th><th class="r">US 10 ans</th></tr></thead><tbody>' +
+      rows.slice(0, 20).map(function (r) { return "<tr><td>" + parseD(r.md).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "2-digit" }) + "</td><td><b>" + r.b + "</b> <small>" + r.c + '</small></td><td class="r num">' + (r.ch > 0 ? "hausse " : "baisse ") + fmt(Math.abs(r.ch), 2) + " pt</td><td>" + (r.exp ? esc(cbWhat(r.exp.what) || "–") + " " + fmt(r.exp.p, 0) + ' % · <b class="' + (r.s === "surprise" ? "down" : "") + '">' + r.s + "</b>" : "<small>non relevé</small>") + '</td><td class="r num" title="' + esc(r.fxn) + '">' + sg(r.fx, " %", 2) + '</td><td class="r num">' + sg(r.g, " %", 2) + '</td><td class="r num">' + sg(r.y, " pb", 0) + "</td></tr>"; }).join("") + "</tbody></table></div>" +
+      '<p class="note">Décisions des 13 derniers mois (BRI) rapprochées du jour de la réunion. Réaction = clôture du jour de la réunion contre la séance précédente (devise de la banque face au dollar, or, taux US à 10 ans en points de base ; clôtures quotidiennes, non officielles). « Attendu la veille » : probabilité relevée chaque jour depuis le 29 nov. 2026 ; les décisions antérieures n\'ont pas d\'attente enregistrée.</p>' : '<p class="note pad">L\'historique des décisions arrive au prochain relevé des taux par le robot.</p>';
+  }
+  /* Votes et ton des communiqués : FOMC (8 derniers communiqués) et BoE (4 dernières réunions) */
+  function renderCbVotes() {
+    var box = $("cbvotesBody"); if (!box) return;
+    var G = (AUTO && AUTO.guide) || {}, FH = G.fomc_hist || [], BV = (AUTO && AUTO.cbtools && AUTO.cbtools.boe_votes) || [], h = "";
+    var tone = function (t) { return t === "hawkish" ? '<span class="up">restrictif</span>' : t === "dovish" ? '<span class="down">accommodant</span>' : "neutre"; };
+    if (FH.length) {
+      var nH = FH.filter(function (x) { return x.ton === "hawkish"; }).length;
+      h += '<h3 class="pad" style="margin:8px 0 4px;font-size:12px">Fed : communiqués du FOMC (' + nH + " sur " + FH.length + ' au ton restrictif)</h3><div class="tbl"><table><thead><tr><th>Réunion</th><th class="r">Vote</th><th>Dissidents</th><th>Ton du communiqué</th><th class="r">Phrases changées</th></tr></thead><tbody>' +
+        FH.slice().reverse().map(function (x) { return "<tr><td>" + shortD(x.d) + " " + x.d.slice(0, 4) + '</td><td class="r num"><b>' + (x.vote || "–") + "</b></td><td><small>" + (x.diss ? esc(x.diss) : "aucun") + "</small></td><td>" + tone(x.ton) + "<br><small>" + x.hawk + " signal(aux) restrictif(s), " + x.dove + " accommodant(s)</small></td><td class=\"r num\">" + (x.chg === undefined ? "–" : x.chg) + "</td></tr>"; }).join("") + "</tbody></table></div>";
+    }
+    if (BV.length) {
+      h += '<h3 class="pad" style="margin:12px 0 4px;font-size:12px">Banque d\'Angleterre : votes du comité (MPC)</h3><div class="tbl"><table><thead><tr><th>Réunion</th><th class="r">Vote</th><th>Décision</th></tr></thead><tbody>' +
+        BV.map(function (x) { return '<tr><td><a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(MOIS[+x.d.slice(5, 7) - 1] + " " + x.d.slice(0, 4)) + '</a></td><td class="r num"><b>' + esc(x.split) + "</b></td><td><small>" + esc(x.txt) + "</small></td></tr>"; }).join("") + "</tbody></table></div>";
+    }
+    box.innerHTML = (h || '<p class="note pad">Les votes arrivent au prochain passage du robot.</p>') + '<p class="note">Vote et dissidences lus dans chaque communiqué officiel (Fed, BoE). Ton du communiqué de la Fed : phrases ajoutées et retirées par rapport au précédent, classées par mots-clés (lecture automatique, non validée). Une dissidence en faveur d\'un mouvement annonce souvent la décision suivante.</p>';
+  }
+  /* Taux neutre r* (HLW, Fed de New York) comparé au taux directeur réel */
+  function renderRstar() {
+    var box = $("rstarBody"); if (!box) return;
+    var R = AUTO && AUTO.cbtools && AUTO.cbtools.rstar; if (!R) { box.innerHTML = '<p class="note pad">r* arrive au prochain passage du robot.</p>'; return; }
+    var map = [["US", "USD", "États-Unis", "#f2b01e"], ["EA", "EUR", "Zone euro", "#5aa9e6"], ["CA", "CAD", "Canada", "#e0607e"]];
+    var rows = map.map(function (z) { var s = R.s[z[0]] || [], l = s[s.length - 1], m = MACRO.filter(function (x) { return x.c === z[1]; })[0], pr = m && AUTO ? policyRate(m) : null, ia = indAuto("core", z[1]);
+      var rv = pr && pr.auto ? (z[1] === "USD" ? pr.v - 0.125 : pr.v) : null, real = rv !== null && ia ? rv - ia.v : null, gap = real !== null && l ? real - l[1] : null;
+      return "<tr><td><b>" + z[2] + '</b></td><td class="r num">' + (l ? fmt(l[1], 2) + " %" : "–") + '</td><td class="r num">' + (real === null ? "–" : fmt(real, 2) + " %") + '</td><td class="r num">' + (gap === null ? "–" : '<span class="' + (gap > 0.25 ? "up" : gap < -0.25 ? "down" : "") + '">' + (gap >= 0 ? "+" : "−") + fmt(Math.abs(gap), 2) + " pt</span><br><small>" + (gap > 0.25 ? "politique restrictive" : gap < -0.25 ? "politique accommodante" : "proche du neutre") + "</small>") + "</td></tr>"; }).join("");
+    box.innerHTML = '<div class="tbl"><table><thead><tr><th>Économie</th><th class="r">r* (taux neutre réel)</th><th class="r">Taux directeur réel</th><th class="r">Écart</th></tr></thead><tbody>' + rows + '</tbody></table></div><div class="uchart" id="rstarChart" style="padding:0 8px"></div>' +
+      '<p class="note">r* : estimation du taux d\'intérêt réel « neutre » (ni stimulant ni freinant), modèle Holston-Laubach-Williams publié par la Fed de New York (dernier point : ' + esc(R.final) + ', trimestriel). Taux directeur réel = taux directeur − inflation sous-jacente. Au-dessus de r*, la banque centrale freine l\'économie. Estimation incertaine (marge de plusieurs points).</p>';
+    multiChart($("rstarChart"), map.map(function (z) { return { label: "r* " + z[2], color: z[3], pts: (R.s[z[0]] || []).slice(-28) }; }), { h: 230, dec: 2, unit: " %" });
+  }
+  /* Interventions de change du Japon (ministère des Finances) */
+  function renderMof() {
+    var box = $("mofBody"); if (!box) return;
+    var M = AUTO && AUTO.cbtools && AUTO.cbtools.mof; if (!M) { box.innerHTML = '<p class="note pad">Arrive au prochain passage du robot.</p>'; return; }
+    var L = M.last, age = ageDays(L.d);
+    box.innerHTML = '<p class="hint" style="max-width:none;padding:8px 12px 0"><b>Dernière intervention : ' + parseD(L.d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) + "</b> (il y a " + age + " jours), " + fmtN(L.bn_yen, 0) + " milliards de yens. " + (/yen \(bought\)/.test(L.pair) ? "Le Japon a <b>acheté des yens</b> (pour soutenir le yen face à une baisse jugée excessive)." : "Le Japon a <b>vendu des yens</b>.") + "</p>" +
+      '<div class="tbl"><table><thead><tr><th>Date</th><th class="r">Montant (Md ¥)</th><th>Opération</th></tr></thead><tbody>' + M.recent.slice().reverse().map(function (x) { return "<tr><td>" + parseD(x.d).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) + '</td><td class="r num">' + fmtN(x.bn_yen, 0) + "</td><td><small>" + esc(x.pair.replace("the US dollar (sold) the Japanese yen (bought)", "dollars vendus, yens achetés").replace("the US dollar (bought) the Japanese yen (sold)", "dollars achetés, yens vendus")) + "</small></td></tr>"; }).join("") + "</tbody></table></div>" +
+      '<p class="note">Source officielle : ministère des Finances du Japon (' + M.n + " opérations depuis 1991). Les montants sont publiés environ un mois après. Repère pour USD/JPY : une intervention fait souvent reculer brutalement le dollar face au yen.</p>";
+  }
   /* Membres du FOMC (29 nov. 2026) : liste officielle + ton de leurs déclarations récentes (robot do_fedspeak → AUTO.fedspeak) */
   function renderFedSpeak() {
     var box = $("fedspeakBody"); if (!box) return;
@@ -418,7 +483,9 @@
     var tone = function (t) { return t > 0 ? '<span class="up">restrictif</span>' : t < 0 ? '<span class="down">accommodant</span>' : "<small>neutre</small>"; };
     var V = F.m.filter(function (m) { return m.voter; }), cnt = { up: 0, down: 0, z: 0 };
     V.forEach(function (m) { var l = lean(m)[1]; cnt[l || "z"]++; });
-    var h = '<p class="hint" style="max-width:none;padding:8px 12px 0"><b>Votants ' + esc(F.year) + " (" + V.length + ")</b> : " + cnt.up + " au ton restrictif, " + cnt.down + " au ton accommodant, " + cnt.z + " sans signal net, d'après leurs déclarations des 21 derniers jours.</p>" +
+    var FC = (AUTO.cbtools && AUTO.cbtools.fedcal) || [];
+    var up = FC.length ? '<h3 class="pad" style="margin:8px 0 4px;font-size:12px">Prochaines prises de parole (Board de la Fed, calendrier officiel)</h3><div class="tbl"><table><tbody>' + FC.slice(0, 8).map(function (x) { return "<tr><td>" + parseD(x.d).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) + "<br><small>" + esc(x.time) + " (heure de Washington)</small></td><td><b>" + esc(x.who) + "</b><br><small>" + (x.type === "Testimony" ? "audition · " : "discours · ") + esc(x.what) + "</small></td></tr>"; }).join("") + '</tbody></table></div><p class="note" style="margin:0 0 6px">Les présidents des Fed régionales publient leur agenda sur le site de leur propre Fed (non repris ici).</p>' : "";
+    var h = up + '<p class="hint" style="max-width:none;padding:8px 12px 0"><b>Votants ' + esc(F.year) + " (" + V.length + ")</b> : " + cnt.up + " au ton restrictif, " + cnt.down + " au ton accommodant, " + cnt.z + " sans signal net, d'après leurs déclarations des 21 derniers jours.</p>" +
       '<div class="tbl"><table><thead><tr><th>Membre</th><th>Ton récent</th><th>Dernière déclaration</th><th class="r">Déclarations</th></tr></thead><tbody>' +
       F.m.map(function (m) { var l = lean(m), it = m.items && m.items[0];
         return "<tr><td><b>" + esc(m.n) + "</b><br><small>" + esc(m.role) + (m.voter ? " · <b>votant</b>" : " · suppléant") + '</small></td><td><span class="' + l[1] + '">' + l[0] + "</span>" + (m.hawk + m.dove ? "<br><small>" + m.hawk + " restrictif(s), " + m.dove + " accommodant(s)</small>" : "") + "</td><td>" + (it ? '<a href="' + esc(it.l) + '" target="_blank" rel="noopener">' + esc(it.t) + "</a><br><small>" + shortD(it.d) + " · " + esc(it.src) + " · " + tone(it.tone) + "</small>" : "<small>aucune déclaration relevée sur 21 jours</small>") + '</td><td class="r num">' + (m.items ? m.items.length : 0) + "</td></tr>"; }).join("") + "</tbody></table></div>" +
@@ -2864,7 +2931,7 @@
     { id: "geo", grp: "MARCHÉ", t: "Géopolitique", ic: "⚑", d: "Moniteur de risque (crises, alertes, prédictions, énergie), trafic maritime et détroits", blocks: ["geoclair"], p: ["geopol", "maritime"], g: { geopol: "Détails techniques (pour aller plus loin)" } },
     { id: "macro", grp: "MACRO", t: "Données macro", ic: "▤", d: "Indicateurs des 8 économies, cycle américain, déficits et dettes, projections Fed et BCE, indicateurs des desks, guide de lecture", p: ["indicateurs", "desk", "bce34", "cycle", "deficits", "lecture"], g: { indicateurs: "Indicateurs", bce34: "Zone euro (étape 3.4)", cycle: "Cycle et finances publiques", lecture: "Guide" } },
     { id: "carte", grp: "MACRO", t: "Carte du monde", ic: "◍", d: "En direct : devise, bourse, taux à 10 ans, taux directeur, inflation, news et prochaine annonce de chaque pays ; G8 : inflation, taux, croissance, chômage, dette, PMI avec classement et comparaison ; carte mondiale détaillée ; réserves", blocks: ["wlive", "g8"], p: ["monde", "reserves"] },
-    { id: "banques", grp: "MACRO", t: "Banques centrales", ic: "⌂", d: "Taux directeurs, probabilités de taux, prochaines réunions, comités, zone euro", blocks: ["banques"], p: ["banques", "cbhist", "probas", "probasx", "fedspeak", "comite", "dotplot", "bceproj", "agenda", "fedliq", "bce"], g: { banques: "Taux et décisions", probas: "Anticipations du marché", fedspeak: "Comités et orientations", dotplot: "Projections officielles", agenda: "Réunions", fedliq: "Liquidité et bilans", bce: "Zone euro : taux et BCE" } },
+    { id: "banques", grp: "MACRO", t: "Banques centrales", ic: "⌂", d: "Taux directeurs, probabilités de taux, prochaines réunions, comités, zone euro", blocks: ["banques"], p: ["banques", "cbhist", "cbsurp", "probas", "probasx", "fedspeak", "cbvotes", "comite", "rstar", "dotplot", "bceproj", "agenda", "fedliq", "mof", "bce"], g: { banques: "Taux et décisions", probas: "Anticipations du marché", fedspeak: "Comités et orientations", rstar: "Repères : taux neutre et projections", agenda: "Réunions", fedliq: "Liquidité, bilans et change", bce: "Zone euro : taux et BCE" } },
     { id: "taux", grp: "MACRO", t: "Taux et courbes", ic: "%", d: "Pricing de la Fed, règle de Taylor, courbes US et zone euro, taux réels, VIX et dollar, écarts entre pays", p: ["pricing", "taylor", "courbe", "taux", "ezone", "ecarts"], g: { pricing: "Fed : où vont les taux", courbe: "Courbes et taux réels", ezone: "Zone euro et écarts" } },
     { id: "courbes", grp: "MACRO", t: "Courbes", ic: "∿", d: "Toutes les courbes : or, dollar, taux, volatilité, inflation, emploi, devises, positionnement COT (3 mois à maximum)", p: ["courbes"] },
     { id: "saison", grp: "MACRO", t: "Saisonnalité", ic: "◔", d: "Rendement moyen par mois et par semaine sur 20 ans, taux de réussite (or et paires)", p: ["saison"] },
@@ -2926,7 +2993,7 @@
     or: ["EN DIRECT", "jeton PAXG (Binance), relu toutes les 30 s ; contrat à terme COMEX différé (robot)"], risque: ["QUOTIDIEN", "calculé à partir des fixings BCE"], rang: ["QUOTIDIEN", "fixings BCE"], force: ["QUOTIDIEN", "fixings BCE ; horizons 1 h et 4 h : cotations différées (robot)"],
     banques: ["QUOTIDIEN", "taux, décisions et inflation relus par le robot (BRI, banques centrales, OCDE, Eurostat, BLS)"], selPanel: ["QUOTIDIEN", "fixings BCE"], agenda: ["OFFICIEL", "Fed : calendrier officiel lu par le robot ; autres banques : calendriers officiels publiés un an à l'avance"],
     semaine: ["HEBDO", "calendrier Forex Factory relu par le robot"], indicateurs: ["MENSUEL", "OCDE, instituts officiels et derniers chiffres publiés (calendrier), relus par le robot ; « auto » sur chaque case"], scorecard: ["CALCUL", "règles fixes sur les données du robot ; non validé statistiquement"],
-    desk: ["QUOTIDIEN", "Trésor US, CBOE, OFR, FRED (robot)"], fedliq: ["HEBDO", "Fed (H.4.1) et FRED, calcul de la liquidité nette (robot)"], cbhist: ["OFFICIEL", "BRI, série quotidienne des taux directeurs (robot)"], probasx: ["QUOTIDIEN", "Central Bank Watch, contrats à terme de taux courts (site tiers)"], fedspeak: ["CALCUL", "liste officielle de la Fed, discours et presse (robot)"], probasx: ["QUOTIDIEN", "Central Bank Watch, contrats à terme de taux courts (site tiers)"], fedspeak: ["CALCUL", "liste officielle de la Fed, discours et presse (robot)"], ecarts: ["QUOTIDIEN", "taux directeurs officiels"], saison: ["MENSUEL", "historique 20 ans, recalculé chaque semaine"], calendrier: ["DIFFÉRÉ", "Forex Factory (semaine en cours) et TradingView (semaine suivante) relus à chaque passage du robot ; chiffres réels officiels quand disponibles"],
+    desk: ["QUOTIDIEN", "Trésor US, CBOE, OFR, FRED (robot)"], fedliq: ["HEBDO", "Fed (H.4.1) et FRED, calcul de la liquidité nette (robot)"], cbhist: ["OFFICIEL", "BRI, série quotidienne des taux directeurs (robot)"], probasx: ["QUOTIDIEN", "Central Bank Watch, contrats à terme de taux courts (site tiers)"], cbsurp: ["CALCUL", "BRI, probabilités relevées chaque jour, clôtures quotidiennes"], cbvotes: ["OFFICIEL", "communiqués de la Fed et de la BoE"], rstar: ["TRIMESTRIEL", "Fed de New York (modèle HLW)"], mof: ["OFFICIEL", "ministère des Finances du Japon"], fedspeak: ["CALCUL", "liste officielle de la Fed, discours et presse (robot)"], probasx: ["QUOTIDIEN", "Central Bank Watch, contrats à terme de taux courts (site tiers)"], cbsurp: ["CALCUL", "BRI, probabilités relevées chaque jour, clôtures quotidiennes"], cbvotes: ["OFFICIEL", "communiqués de la Fed et de la BoE"], rstar: ["TRIMESTRIEL", "Fed de New York (modèle HLW)"], mof: ["OFFICIEL", "ministère des Finances du Japon"], fedspeak: ["CALCUL", "liste officielle de la Fed, discours et presse (robot)"], ecarts: ["QUOTIDIEN", "taux directeurs officiels"], saison: ["MENSUEL", "historique 20 ans, recalculé chaque semaine"], calendrier: ["DIFFÉRÉ", "Forex Factory (semaine en cours) et TradingView (semaine suivante) relus à chaque passage du robot ; chiffres réels officiels quand disponibles"],
     heat: ["QUOTIDIEN", "fixings BCE"], correl: ["QUOTIDIEN", "fixings BCE"], vola: ["QUOTIDIEN", "fixings BCE"], monde: ["QUOTIDIEN", "géopolitique : GDELT relu à chaque passage du robot ; macro : Banque mondiale (annuel)"], geopol: ["QUOTIDIEN", "GDELT (toutes les 15 min, relu par le robot), indice GPR (quotidien, quelques jours de retard), avis officiels US"], maritime: ["HEBDO", "FMI PortWatch ; carte des navires en direct (VesselFinder)"],
     consensus: ["DIFFÉRÉ", "relevé automatique des titres de presse (Google Actualités) à chaque passage du robot"], comite: ["CALCUL", "orientation calculée sur la dernière décision, l'inflation sous-jacente et les anticipations de marché"], probas: ["DIFFÉRÉ", "méthode CME FedWatch recalculée sur les contrats à terme fed funds (CBOT, différés) + marchés publics Kalshi et Polymarket"], sentiment: ["DIFFÉRÉ", "Myfxbook via le robot"],
     outils: ["CALCUL", "calculs dans votre navigateur"], pricing: ["DIFFÉRÉ", "Kalshi (robot) et courbes officielles quotidiennes"], analyses: ["DIFFÉRÉ", "flux RSS relus par le robot"], orvol: ["QUOTIDIEN", "GVZ (CBOE) et or"],
@@ -5487,6 +5554,32 @@
           { label: "Valeur", stroke: "#f2b01e", width: 1.6, points: { show: false }, value: function (u, v) { return v == null ? "–" : fmtN(v, Math.abs(v) >= 100 ? 1 : 2); } }],
         axes: [Object.assign({}, ax), Object.assign({ size: 54 }, ax)], scales: { x: { time: true } } }, [xs, ys], box);
     }).catch(function () { /* hors connexion ou CDN injoignable : la courbe SVG reste affichée */ });
+  }
+  /* Graphique uPlot à plusieurs courbes (29 nov. 2026) : séries datées [{ label, color, pts: [[« AAAA-MM-JJ » ou « AAAA-MM », valeur]], dash, bars }].
+     Aligne toutes les séries sur l'union des dates. Utilisé par r*, la vue d'analyse des indicateurs et les surprises. */
+  function multiChart(box, series, opt) {
+    opt = opt || {};
+    if (!box) return;
+    loadUplot().then(function (uPlot) {
+      if (!document.body.contains(box)) return;
+      var toT = function (d) { d = String(d); var t = Date.parse((d.length === 7 ? d + "-01" : d.slice(0, 10)) + "T00:00:00Z"); return isNaN(t) ? null : t / 1000; };
+      var xs = {};
+      series.forEach(function (s) { s.pts.forEach(function (p) { var t = toT(p[0]); if (t !== null && p[1] !== null && p[1] !== undefined) xs[t] = 1; }); });
+      var X = Object.keys(xs).map(Number).sort(function (a, b) { return a - b; }); if (X.length < 2) return;
+      var cols = series.map(function (s) { var m = {}; s.pts.forEach(function (p) { var t = toT(p[0]); if (t !== null) m[t] = p[1]; }); return X.map(function (t) { return m[t] === undefined ? null : m[t]; }); });
+      box.innerHTML = "";
+      var ax = { stroke: "#9a9486", grid: { stroke: "rgba(255,255,255,.06)" }, ticks: { stroke: "rgba(255,255,255,.12)" }, font: "11px IBM Plex Mono, monospace" };
+      var dec = opt.dec === undefined ? 2 : opt.dec, unit = opt.unit || "";
+      new uPlot({ width: Math.max(260, box.clientWidth || 600), height: opt.h || 260, fmtDate: function (tpl) { return uPlot.fmtDate(tpl, UFR); }, tzDate: function (ts) { return uPlot.tzDate(new Date(ts * 1e3), "UTC"); },
+        cursor: { drag: { x: true, y: false } }, scales: { x: { time: true } },
+        series: [{ label: "Date", value: function (u, v) { return v == null ? "–" : new Date(v * 1e3).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }); } }].concat(series.map(function (s) {
+          var o = { label: s.label, stroke: s.color, width: s.width || 1.8, spanGaps: true, points: { show: !!s.dots, size: 5, fill: s.color }, value: function (u, v) { return v == null ? "–" : fmtN(v, dec) + unit; } };
+          if (s.dash) o.dash = s.dash;
+          if (s.fill) o.fill = s.fill;
+          if (s.bars) { o.paths = uPlot.paths.bars({ size: [0.6, 18] }); o.fill = s.color; o.points = { show: false }; }
+          return o;
+        })), axes: [Object.assign({}, ax), Object.assign({ size: 56, values: function (u, v) { return v.map(function (x) { return x == null ? "" : fmtN(x, dec) + unit; }); } }, ax)] }, cols.length ? [X].concat(cols) : [X], box);
+    }).catch(function () { box.innerHTML = '<p class="note">Graphique indisponible (bibliothèque uPlot injoignable).</p>'; });
   }
   function openDetail(o) {
     var back = $("dback"), dr = $("drawer");
