@@ -243,6 +243,7 @@ table.ind { min-width: 860px; }
 table.ind th, table.ind td { padding: 4px 6px; }
 table.ind th.lab, table.ind td.lab { position: sticky; left: 0; z-index: 1; background: var(--panel); min-width: 150px; max-width: 190px; white-space: normal; border-right: 1px solid var(--line2); padding-left: 12px; font-size: 12px; }
 .ind .dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+#deskBody tr.grp td { background: var(--panel2); font: 600 10px var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--amber); padding: 5px 12px; }
 .ind .grp td { background: var(--panel2); font: 600 10px var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--amber); padding: 5px 12px; position: static; }
 .ind td.c { text-align: right; }
 .ind .cell { display: flex; flex-direction: column; align-items: flex-end; padding: 3px 8px; min-height: 40px; justify-content: center; }
@@ -2294,6 +2295,8 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     { k: "mich5", nt: 1, l: "Anticipations Michigan long terme (5-10 ans)", h: "Désancrage si hausse durable", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
     { g: "Emploi et salaires" },
     { k: "unemp", l: "Taux de chômage", u: " %", d: 1, dir: -1, v: { USD: [4.2, 4.1, "sept."], EUR: [6.4, 6.4, "août"], GBP: [4.7, 4.9, "août"], JPY: [2.5, 2.4, "août"], CHF: [3.0, 3.0, "sept."], AUD: [4.7, 4.7, "sept."], CAD: [6.5, 6.4, "sept."], NZD: [5.6, 5.4, "T2"] } },
+    { k: "claims", fid: "ICSA", nt: 1, l: "Inscriptions hebdomadaires au chômage (milliers)", h: "Publiées chaque jeudi : le premier signal d'un marché du travail qui se dégrade", u: " k", d: 0, dir: -1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
+    { k: "jolts", fid: "JTSJOL", nt: 1, l: "Offres d'emploi JOLTS (milliers)", h: "Demande de main-d'œuvre ; précédent = mois d'avant", u: " k", d: 0, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
     { k: "nfp", l: "Emplois créés (NFP, milliers)", u: " k", d: 0, dir: 1, v: { USD: [29, 133, "sept."], EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
     { k: "wage", l: "Salaires a/a", u: " %", d: 1, dir: 1, v: { USD: [4.17, 4.18, "août"], EUR: [3.0, 3.4, "T2"], GBP: [3.7, 3.9, "août"], JPY: [3.8, 4.3, "août"], CHF: null, AUD: [3.2, 3.2, "T2"], CAD: [3.2, 3.39, "juil."], NZD: [2.1, 2.0, "T2"] } },
     { k: "ahe", nt: 1, l: "Salaire horaire moyen (AHE) a/a", h: "Risque de boucle prix-salaires", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
@@ -2416,11 +2419,11 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
       return { v: p.v, p: prev === null || prev === undefined ? p.v : prev, per: since ? MOIS[parseInt(String(since).slice(5, 7), 10) - 1] : shortD(String(p.d).slice(0, 10)), src: p.src + " du " + p.d + (since ? " ; dernière décision le " + since : "") };
     }
     /* Courbe, spread haut rendement, NFCI : séries quotidiennes / hebdomadaires du robot ; « précédent » = il y a environ 1 mois */
-    if (k === "t10y2y" || k === "hy" || k === "nfci") {
+    if (k === "t10y2y" || k === "hy" || k === "nfci" || k === "claims" || k === "jolts") {
       if (c !== "USD") return null;
-      var fid = { t10y2y: "T10Y2Y", hy: "BAMLH0A0HYM2", nfci: "NFCI" }[k], fs = fred(fid); if (!fs) return null;
-      var back = k === "nfci" ? 4 : 21, hh = fs.hist || [], pv = hh.length > back ? hh[hh.length - 1 - back] : null;
-      return { v: fs.v, p: pv ? pv[1] : fs.v, per: shortD(String(fs.asof).slice(0, 10)), src: (fs.via || "robot") + ", au " + fs.asof + " ; précédent = " + (pv ? pv[0] : fs.asof) + " (il y a environ 1 mois)", lvl: sigLevel(k, fs.v) };
+      var fid = { t10y2y: "T10Y2Y", hy: "BAMLH0A0HYM2", nfci: "NFCI", claims: "ICSA", jolts: "JTSJOL" }[k], fs = fred(fid); if (!fs) return null;
+      var back = k === "nfci" || k === "claims" ? 4 : k === "jolts" ? 1 : 21, hh = fs.hist || [], pv = hh.length > back ? hh[hh.length - 1 - back] : null;
+      return { v: fs.v, p: pv ? pv[1] : fs.v, per: k === "jolts" ? MOIS[parseInt(String(fs.asof).slice(5, 7), 10) - 1] : shortD(String(fs.asof).slice(0, 10)), src: (fs.via || "robot") + ", au " + fs.asof + " ; précédent = " + (pv ? pv[0] : fs.asof) + " (il y a environ 1 mois)", lvl: sigLevel(k, fs.v) };
     }
     /* ISM : chiffres réels du calendrier TradingView (robot) ; repli : dernier chiffre mémorisé du calendrier Forex Factory */
     if (k === "ismm" || k === "isms") {
@@ -2917,8 +2920,8 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
      ≤ MAXAGE : à jour · ≤ STALE : en retard (une publication attendue manque) · au-delà : périmé (source arrêtée ou figée). */
   /* quarterly : la date est la fin du trimestre de référence, publié ~4 mois plus tard (Eurostat : T2 fin oct., T3 fin janv.)
      → jusqu'à ~205 j sans nouveauté. cbrss : communiqués d'une banque centrale, qui peut se taire plusieurs semaines. */
-  var MAXAGE = { daily: 6, weekly: 12, monthly: 80, quarterly: 215, news: 3, cbrss: 45, calendar: 8, annual: 800 };
-  var STALE = { daily: 15, weekly: 30, monthly: 120, quarterly: 300, news: 10, cbrss: 90, calendar: 21, annual: 1100 };
+  var MAXAGE = { daily: 6, weekly: 12, weeklylag: 19, monthly: 80, monthlylag: 105, quarterly: 215, news: 3, cbrss: 45, calendar: 8, annual: 800 };
+  var STALE = { daily: 15, weekly: 30, weeklylag: 35, monthly: 120, monthlylag: 150, quarterly: 300, news: 10, cbrss: 90, calendar: 21, annual: 1100 };
   /* Type réel d'une source, y compris pour les états anciens repris tels quels par le robot (blocs non relancés) :
      communiqués des banques centrales (rss.*) et séries hebdomadaires de l'API FRED (signals.*, NFCI). */
   function srcKind(s) {
@@ -3231,8 +3234,9 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
 
   /* ---------- Fraîcheur d'un chiffre automatique ---------- */
   /* Fréquence d'une série « fred.* » quand aucune source du même nom n'existe (valeur venue d'un remplaçant) */
-  var FRED_WEEKLY = { NFCI: 1, STLFSI4: 1, WALCL: 1 };
-  function fredKind(id, s) { return s && s.kind !== "nofree" && s.kind !== "config" ? srcKind(s) : FRED_WEEKLY[id] ? "weekly" : "daily"; }
+  var FRED_WEEKLY = { NFCI: 1, STLFSI4: 1, WALCL: 1, NETLIQ: 1, WTREGEN: 1, WRESBAL: 1, ICSA: 1, CCSA: 1 };
+  var FRED_M = { M2SL: 1 }, FRED_ML = { JTSJOL: 1, JTSQUR: 1, JTSLDL: 1, TOTALSL: 1 }, FRED_WL = { CCSA: 1 }, FRED_Q = { DRTSCILM: 1, DRSDCILM: 1, DRTSCLCC: 1 };
+  function fredKind(id, s) { return s && s.kind !== "nofree" && s.kind !== "config" ? srcKind(s) : FRED_Q[id] ? "quarterly" : FRED_ML[id] ? "monthlylag" : FRED_WL[id] ? "weeklylag" : FRED_M[id] ? "monthly" : FRED_WEEKLY[id] ? "weekly" : "daily"; }
   function fresh(asof, kind) { var a = ageDays(asof); return a <= (MAXAGE[kind] || 30) ? "ok" : "old"; }
   function srcOf(id) { return AUTO && AUTO.sources ? AUTO.sources.filter(function (s) { return s.id === id; })[0] : null; }
   function chgN(id, n) { var f = fred(id); if (!f || !f.hist || f.hist.length <= n) return null; var h = f.hist; return { d: h[h.length - 1][1] - h[h.length - 1 - n][1], p: (h[h.length - 1][1] / h[h.length - 1 - n][1] - 1) * 100, asof: f.asof }; }
@@ -3524,25 +3528,59 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
   });
 
   /* ---------- Indicateurs des desks (recherche du 30 oct. 2026) ---------- */
+  /* Groupes ajoutés le 28 nov. 2026 (choix de l'utilisateur) : liquidité de la Fed, financement, crédit, SLOOS, emploi avancé, monnaie. */
   var DESK = [
+    { g: "Inflation anticipée et volatilité" },
     ["T10YIE", "Inflation anticipée 10 ans", 2, " %", "Breakeven : l'inflation que le marché obligataire anticipe. En hausse = soutien pour l'or."],
     ["T5YIFR", "Inflation 5 ans dans 5 ans", 2, " %", "Mesure favorite de la Fed pour la crédibilité de sa cible de 2 %."],
     ["GVZCLS", "Volatilité implicite or (GVZ)", 1, "", "Le « VIX de l'or » : au-dessus de 25, mouvements violents à prévoir."],
+    { g: "Liquidité de la Fed" },
+    ["NETLIQ", "Liquidité nette (bilan − TGA − RRP, Md $)", 0, "", "Calcul suivi par les desks : en hausse, plus de dollars disponibles dans le système (soutien aux actifs risqués et à l'or) ; en baisse, l'inverse."],
+    ["WALCL", "Bilan de la Fed (Md $)", 0, "", "Liquidité injectée par la Fed. En baisse = resserrement quantitatif."],
+    ["WTREGEN", "Compte du Trésor à la Fed (TGA, Md $)", 0, "", "Quand le Trésor remplit son compte (émissions de dette), il retire des liquidités du marché ; quand il le vide, il en rend."],
+    ["RRPONTSYD", "Prises en pension inversées (RRP, Md $)", 1, "", "Argent « garé » à la Fed par les fonds monétaires. Proche de zéro : ce coussin de liquidité est épuisé."],
+    ["WRESBAL", "Réserves des banques à la Fed (Md $)", 0, "", "Liquidité du système bancaire. Trop basses (pénurie), elles provoquent des tensions sur les taux courts (2019)."],
+    { g: "Conditions financières et financement à court terme" },
     ["NFCI", "Conditions financières", 2, "", "Fed de Chicago : négatif = conditions plus souples que la moyenne, positif = plus tendues."],
     ["STLFSI4", "Stress financier", 2, "", "OFR (Trésor US) : 0 = normal, au-dessus de 0 = stress."], ["OFRCREDIT", "Stress du crédit", 2, "", "Composante crédit de l'indice OFR : au-dessus de 0 = crédit tendu."],
+    ["SOFR", "Taux SOFR", 2, " %", "Taux de financement au jour le jour garanti par des titres d'État. Nettement au-dessus du taux de la Fed : tension de liquidité."],
+    ["CPFF", "Écart papier commercial − fed funds", 2, " pt", "Coût du financement court terme des entreprises au-dessus du taux de la Fed. Il s'envole dans les crises (2008, mars 2020)."],
+    { g: "Écarts de crédit" },
     ["BAMLC0A0CM", "Spread de crédit qualité", 2, " %", "Prime des entreprises bien notées. En hausse = aversion au risque."],
+    ["BAMLC0A4CBBB", "Spread de crédit BBB", 2, " %", "Dernière catégorie « qualité » : la première à souffrir quand le cycle se retourne."],
     ["BAMLH0A0HYM2", "Spread de crédit HY", 2, " %", "Prime des entreprises risquées : le thermomètre du risque."],
-    ["WALCL", "Bilan de la Fed (Md $)", 0, "", "Liquidité injectée par la Fed. En baisse = resserrement quantitatif."]
+    ["BAMLHE00EHYIOAS", "Spread de crédit HY zone euro", 2, " %", "Même lecture pour les entreprises européennes : utile pour l'euro."],
+    { g: "Crédit bancaire : enquête SLOOS de la Fed (trimestrielle)" },
+    ["DRTSCILM", "Banques qui durcissent le crédit aux entreprises (solde)", 1, " %", "Solde des banques qui durcissent moins celles qui assouplissent. Au-dessus de 0 : crédit plus difficile ; au-dessus de 20-30 : signal de récession historique."],
+    ["DRSDCILM", "Demande de crédit des entreprises (solde)", 1, " %", "Positif : les entreprises demandent plus de crédit (activité qui accélère). Négatif : demande en recul."],
+    ["DRTSCLCC", "Banques qui durcissent les cartes de crédit (solde)", 1, " %", "Accès des ménages au crédit à la consommation. En hausse : la consommation risque de ralentir."],
+    { g: "Emploi avancé (États-Unis)" },
+    ["ICSA", "Inscriptions hebdomadaires au chômage (milliers)", 0, "", "Publiées chaque jeudi : le premier signal d'un marché du travail qui se dégrade. Une hausse durable au-dessus de ~250 000 inquiète."],
+    ["CCSA", "Inscriptions continues au chômage (milliers)", 0, "", "Personnes qui restent au chômage : en hausse, retrouver un emploi devient plus difficile."],
+    ["JTSJOL", "Offres d'emploi JOLTS (milliers)", 0, "", "Demande de main-d'œuvre des entreprises. En baisse : marché du travail qui se détend, moins de pression sur les salaires."],
+    ["JTSQUR", "Taux de démission JOLTS", 1, " %", "Les salariés démissionnent quand ils trouvent facilement mieux : taux en baisse = moins de pression salariale."],
+    ["JTSLDL", "Licenciements JOLTS (milliers)", 0, "", "En hausse nette : début de dégradation de l'emploi."],
+    { g: "Monnaie et crédit" },
+    ["M2SL", "Masse monétaire M2 (Md $)", 0, "", "Quantité de monnaie dans l'économie. Une croissance forte nourrit l'inflation et les actifs réels (or) ; une contraction freine l'économie."],
+    ["TOTALSL", "Crédit à la consommation (Md $)", 0, "", "Encours des crédits aux ménages (hors immobilier). Un ralentissement net annonce une consommation plus faible."]
   ];
+  /* Variation sur environ 1 mois (1 trimestre pour les séries trimestrielles), mesurée par date et non par nombre de points */
+  function chgMonth(id) {
+    var f = fred(id); if (!f || !f.hist || f.hist.length < 2) return null;
+    var h = f.hist, last = h[h.length - 1], back = FRED_Q[id] ? 80 : 26, lim = new Date(Date.parse(last[0]) - back * 864e5).toISOString().slice(0, 10);
+    for (var i = h.length - 2; i >= 0; i--) if (h[i][0] <= lim) return { d: last[1] - h[i][1], from: h[i][0] };
+    return null;
+  }
   function renderDesk() {
     var b = $("deskBody");
     if (!AUTO || !AUTO.fred) { b.innerHTML = '<p class="note pad">En attente des données du robot.</p>'; return; }
-    b.innerHTML = '<div class="tbl"><table><thead><tr><th>Indicateur</th><th class="r">Dernier</th><th class="r">Var. 20 pts</th><th>Date</th><th class="col-core">À quoi ça sert</th></tr></thead><tbody>' + DESK.map(function (x) {
-      var f = fred(x[0]), s = srcOf("fred." + x[0]), kind = fredKind(x[0], s);
-      if (!f) { var nfree = s && s.kind === "nofree"; return '<tr data-det="fred:' + x[0] + '"><td><b>' + x[1] + '</b><span class="more">détail ›</span></td><td class="r">–</td><td class="r">–</td><td>' + (nfree ? '<span class="pill">non disponible gratuitement</span>' : badge("ko")) + '</td><td class="col-core"><small>' + x[4] + "</small></td></tr>"; }
-      var val = x[0] === "WALCL" ? f.v / 1000 : f.v, c = chgN(x[0], 20), dv = c ? (x[0] === "WALCL" ? c.d / 1000 : c.d) : null;
-      return '<tr data-det="fred:' + x[0] + '"><td><b>' + x[1] + '</b><span class="more">détail ›</span></td><td class="r num">' + fmtN(val, x[2]) + x[3] + '</td><td class="r num">' + (dv === null ? "–" : (dv >= 0 ? "+" : "−") + fmtN(Math.abs(dv), x[2] || 0)) + "</td><td>" + shortD(f.asof) + (f.via ? " <small>" + esc(f.via) + "</small>" : "") + " " + badge(fresh(f.asof, kind)) + '</td><td class="col-core" style="white-space:normal"><small>' + x[4] + "</small></td></tr>";
-    }).join("") + '</tbody></table></div><p class="note">Sélection issue de la recherche : facteurs du modèle du World Gold Council (taux réels, dollar, inflation anticipée, volatilité implicite), conditions financières et crédit suivis par les desks. Source : FRED, sans clé. FRED refuse les serveurs de GitHub : les taux viennent alors du Trésor américain, la volatilité du CBOE, les conditions financières de la Fed de Chicago, et l\'inflation anticipée est calculée (taux nominal − taux réel), la source est indiquée sous chaque date. Sans remplaçant gratuit (affichés en échec) : spreads de crédit ICE, stress financier, bilan de la Fed. Non disponibles gratuitement : indice de surprise Citi, risk reversals d\'options, flux d\'ETF quotidiens.</p>';
+    b.innerHTML = '<div class="tbl"><table><thead><tr><th>Indicateur</th><th class="r">Dernier</th><th class="r" title="Trimestrielles : sur 1 trimestre">Var. 1 mois</th><th>Date</th><th class="col-core">À quoi ça sert</th></tr></thead><tbody>' + DESK.map(function (x) {
+      if (x.g) return '<tr class="grp"><td colspan="5">' + esc(x.g) + "</td></tr>";
+      var f = fred(x[0]), s = srcOf("fred." + x[0]) || srcOf("fredx." + x[0]), kind = fredKind(x[0], s);
+      if (!f) { var nfree = s && s.kind === "nofree", cfg = s && s.kind === "config"; return '<tr data-det="fred:' + x[0] + '"><td><b>' + x[1] + '</b><span class="more">détail ›</span></td><td class="r">–</td><td class="r">–</td><td>' + (nfree ? '<span class="pill">non disponible gratuitement</span>' : cfg ? badge("cf") : s && !s.ok ? badge("ko") : '<span class="pill">au prochain passage du robot</span>') + '</td><td class="col-core"><small>' + x[4] + "</small></td></tr>"; }
+      var val = x[0] === "WALCL" ? f.v / 1000 : f.v, c = chgMonth(x[0]), dv = c ? (x[0] === "WALCL" ? c.d / 1000 : c.d) : null;
+      return '<tr data-det="fred:' + x[0] + '"><td><b>' + x[1] + '</b><span class="more">détail ›</span></td><td class="r num">' + fmtN(val, x[2]) + x[3] + '</td><td class="r num"' + (c ? ' title="depuis le ' + c.from + '"' : "") + ">" + (dv === null ? "–" : (dv >= 0 ? "+" : "−") + fmtN(Math.abs(dv), x[2] || 0)) + "</td><td>" + shortD(f.asof) + (f.via ? " <small>" + esc(f.via) + "</small>" : "") + " " + badge(fresh(f.asof, kind)) + '</td><td class="col-core" style="white-space:normal"><small>' + x[4] + "</small></td></tr>";
+    }).join("") + '</tbody></table></div><p class="note">Sélection issue de la recherche : facteurs du modèle du World Gold Council (taux réels, dollar, inflation anticipée, volatilité implicite), liquidité de la Fed, financement, crédit et emploi avancé suivis par les desks. Sources : Trésor américain, CBOE, Fed (H.4.1), OFR et API officielle de FRED (clé gratuite) ; la source est indiquée sous chaque date. La liquidité nette est un calcul (bilan − compte du Trésor − prises en pension inversées). Non disponibles gratuitement : indice de surprise Citi, risk reversals d\'options, flux d\'ETF quotidiens.</p>';
   }
 
   /* ---------- Écarts de taux ---------- */
@@ -7176,7 +7214,25 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     BAMLH0A0HYM2: ["Spread de crédit haut rendement", " %", 2, "Prime payée par les entreprises les plus risquées par rapport à l'État américain.", "Sous 3,5 % : crédit détendu. Au-dessus de 5 % : stress de crédit, plutôt risk-off.", "https://fred.stlouisfed.org/series/BAMLH0A0HYM2"],
     OFRCREDIT: ["Stress du crédit (OFR)", "", 2, "Composante « crédit » de l'indice de stress financier de l'OFR (Trésor américain) : écarts de taux des obligations d'entreprises, mesurés par rapport à leur histoire.", "0 = normal. Au-dessus de 0 : crédit sous tension, souvent risk-off. En dessous : crédit détendu.", "https://www.financialresearch.gov/financial-stress-index/"],
     BAMLC0A0CM: ["Spread de crédit qualité", " %", 2, "Prime payée par les entreprises bien notées.", "Une hausse rapide signale une aversion au risque qui monte.", "https://fred.stlouisfed.org/series/BAMLC0A0CM"],
-    WALCL: ["Bilan de la Fed", " Md $", 0, "Total des actifs détenus par la Fed (obligations achetées, prêts).", "En baisse : la Fed retire des liquidités (resserrement quantitatif), plutôt défavorable aux actifs risqués. En hausse : elle en injecte.", "https://www.federalreserve.gov/releases/h41/current/"],
+    NETLIQ: ["Liquidité nette de la Fed", " Md $", 0, "Calcul : bilan de la Fed − compte du Trésor à la Fed (TGA) − prises en pension inversées (RRP), chaque mercredi. C'est l'argent réellement disponible pour les banques et les marchés.", "En hausse : plus de liquidités, plutôt favorable aux actifs risqués et à l'or. En baisse rapide (Trésor qui remplit son compte, Fed qui réduit son bilan) : resserrement, prudence.", "https://fred.stlouisfed.org/series/WALCL"],
+    WTREGEN: ["Compte du Trésor à la Fed (TGA)", " Md $", 0, "Solde du compte courant du Trésor américain auprès de la Fed.", "Il monte quand le Trésor emprunte plus qu'il ne dépense (liquidités retirées du marché) et baisse quand il dépense sa trésorerie (liquidités rendues).", "https://fred.stlouisfed.org/series/WTREGEN"],
+    RRPONTSYD: ["Prises en pension inversées (RRP)", " Md $", 1, "Argent que les fonds monétaires placent chaque soir à la Fed.", "Un RRP élevé est un réservoir de liquidité ; proche de zéro, ce coussin est vide et toute ponction (TGA, bilan) touche directement les réserves des banques.", "https://fred.stlouisfed.org/series/RRPONTSYD"],
+    WRESBAL: ["Réserves des banques à la Fed", " Md $", 0, "Dépôts des banques auprès de la Fed.", "Quand elles deviennent rares, les taux courts (SOFR) se tendent (septembre 2019) : la Fed arrête alors de réduire son bilan.", "https://fred.stlouisfed.org/series/WRESBAL"],
+    ICSA: ["Inscriptions hebdomadaires au chômage", " k", 0, "Nouvelles demandes d'allocations chômage aux États-Unis, publiées chaque jeudi (milliers).", "Indicateur avancé de l'emploi : une hausse durable annonce des NFP plus faibles et une Fed plus accommodante (souvent favorable à l'or, défavorable au dollar).", "https://fred.stlouisfed.org/series/ICSA"],
+    CCSA: ["Inscriptions continues au chômage", " k", 0, "Nombre de personnes qui touchent encore l'allocation chômage (milliers).", "En hausse : les chômeurs retrouvent plus difficilement un emploi, le marché du travail se détend.", "https://fred.stlouisfed.org/series/CCSA"],
+    JTSJOL: ["Offres d'emploi (JOLTS)", " k", 0, "Postes vacants aux États-Unis (milliers), enquête mensuelle du BLS, publiée avec environ 5 semaines de retard.", "En baisse : moins de tension sur le marché du travail et sur les salaires, la Fed peut assouplir.", "https://www.bls.gov/jlt/"],
+    JTSQUR: ["Taux de démission (JOLTS)", " %", 1, "Part des salariés qui démissionnent chaque mois.", "Les salariés partent quand ils trouvent facilement mieux payé : un taux en baisse annonce une hausse des salaires plus lente.", "https://www.bls.gov/jlt/"],
+    JTSLDL: ["Licenciements (JOLTS)", " k", 0, "Licenciements et renvois du mois (milliers).", "Une hausse nette et durable marque le début d'une dégradation de l'emploi.", "https://www.bls.gov/jlt/"],
+    DRTSCILM: ["SLOOS : durcissement du crédit aux entreprises", " %", 1, "Enquête trimestrielle de la Fed auprès des banques : part de celles qui durcissent leurs conditions de prêt aux grandes et moyennes entreprises, moins celles qui les assouplissent.", "Au-dessus de 0 : crédit plus difficile. Au-dessus de 20 à 30 : niveau historiquement observé avant les récessions.", "https://www.federalreserve.gov/data/sloos.htm"],
+    DRSDCILM: ["SLOOS : demande de crédit des entreprises", " %", 1, "Part des banques qui voient la demande de crédit des entreprises augmenter, moins celles qui la voient baisser.", "Négatif : les entreprises investissent et empruntent moins.", "https://www.federalreserve.gov/data/sloos.htm"],
+    DRTSCLCC: ["SLOOS : durcissement des cartes de crédit", " %", 1, "Part des banques qui durcissent l'octroi de cartes de crédit, moins celles qui l'assouplissent.", "En hausse : les ménages accèdent plus difficilement au crédit, la consommation risque de ralentir.", "https://www.federalreserve.gov/data/sloos.htm"],
+    SOFR: ["Taux SOFR", " %", 2, "Taux des prêts au jour le jour garantis par des titres du Trésor : la référence des taux courts en dollar.", "Il évolue normalement dans la fourchette de la Fed. Au-dessus de la borne haute : tension de liquidité dans le système.", "https://www.newyorkfed.org/markets/reference-rates/sofr"],
+    CPFF: ["Écart papier commercial 3 mois − fed funds", " pt", 2, "Coût du financement à court terme des entreprises au-dessus du taux de la Fed.", "Normalement faible (sous 0,5 pt). Il s'envole dans les crises de financement (2008, mars 2020) : signal de stress.", "https://fred.stlouisfed.org/series/CPFF"],
+    BAMLC0A4CBBB: ["Spread de crédit BBB", " %", 2, "Prime payée par les entreprises notées BBB (dernière catégorie « qualité ») au-dessus de l'État américain.", "Elle s'élargit tôt quand le cycle se retourne ; une hausse rapide signale une aversion au risque.", "https://fred.stlouisfed.org/series/BAMLC0A4CBBB"],
+    BAMLHE00EHYIOAS: ["Spread de crédit haut rendement zone euro", " %", 2, "Prime payée par les entreprises européennes les plus risquées.", "Même lecture que pour les États-Unis ; un stress européen pèse plutôt sur l'euro.", "https://fred.stlouisfed.org/series/BAMLHE00EHYIOAS"],
+    M2SL: ["Masse monétaire M2", " Md $", 0, "Monnaie en circulation, dépôts et placements monétaires aux États-Unis.", "Une croissance rapide nourrit l'inflation et les actifs réels comme l'or ; une contraction (2023) freine l'économie.", "https://fred.stlouisfed.org/series/M2SL"],
+    TOTALSL: ["Crédit à la consommation", " Md $", 0, "Encours des crédits aux ménages hors immobilier (cartes, automobile, études).", "Un ralentissement net annonce une consommation plus faible ; une accélération forte, un risque de surendettement.", "https://fred.stlouisfed.org/series/TOTALSL"],
+    WALCL: ["Bilan de la Fed", " Md $", 0,"Total des actifs détenus par la Fed (obligations achetées, prêts).", "En baisse : la Fed retire des liquidités (resserrement quantitatif), plutôt défavorable aux actifs risqués. En hausse : elle en injecte.", "https://www.federalreserve.gov/releases/h41/current/"],
     PCEPILFE: ["Inflation PCE sous-jacente", " %", 2, "Mesure d'inflation préférée de la Fed (hors énergie et alimentation).", "La Fed vise 2 %. Au-dessus, elle reste ferme.", "https://www.bea.gov/data/personal-consumption-expenditures-price-index-excluding-food-and-energy"]
   };
   function detNow(id, f) {
