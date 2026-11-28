@@ -6474,7 +6474,45 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
      Service de traduction Google gratuit et sans clé (translate.googleapis.com, client « gtx »), CORS ouvert vérifié depuis le site.
      Les titres anglais (news, analyses, communiqués, vidéos, calendrier…) sont traduits dès leur affichage ; l'original reste visible
      au survol (info-bulle). Mémoire locale pour ne pas retraduire. Bouton « FR / EN » pour revenir aux textes d'origine. */
-  var TRX = { on: true, c: {}, out: {}, q: [], qs: {}, busy: false, tm: null, nodes: [] };
+  var TRX = { on: true, c: {}, out: {}, q: [], qs: {}, busy: false, tm: null, nodes: [], srv: {}, ready: false, info: null, via: { srv: 0, gtx: 0, mm: 0 } };
+  /* 28 nov. 2026 : traduction en 3 niveaux, du plus fiable au moins fiable.
+     1) data/tr.json : dictionnaire préparé côté serveur par l'analyste IA (Gemini gratuit, scripts/translate_titles.py) ;
+     2) Google « gtx » depuis le navigateur pour ce qui manque encore ;
+     3) MyMemory (gratuit, ~5 000 caractères/jour par appareil) quand Google refuse (HTTP 429).
+     Sans aucune traduction disponible, le texte reste en anglais (jamais de texte inventé). */
+  function trNorm(s) { return String(s || "").replace(/\s+/g, " ").trim(); }
+  function trSrv(key) {
+    var k = trNorm(key), f = TRX.srv[k];
+    if (!f) { var k2 = k.replace(/^[A-Za-z ]{3,20}:\s+/, ""); if (k2 !== k) f = TRX.srv[k2]; }
+    return f || null;
+  }
+  function trLoadSrv() {
+    var urls = (typeof AUTO_URLS !== "undefined" ? AUTO_URLS : ["data/macro.json"]).map(function (u) { return u.replace("macro.json", "tr.json"); });
+    var p = Promise.reject(new Error("start"));
+    urls.forEach(function (u) { p = p.catch(function () { return fetch(u + (u.indexOf("?") < 0 ? "?t=" : "&t=") + Math.floor(Date.now() / 6e5), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }); }); });
+    return p.then(function (j) {
+      if (j && j.tr) { TRX.srv = j.tr; TRX.info = { generated: j.generated, count: j.count, pending: j.pending, error: j.error, model: j.model }; Object.keys(j.tr).forEach(function (k) { TRX.out[j.tr[k]] = 1; }); }
+    }).catch(function () { TRX.info = { error: "dictionnaire de traduction indisponible" }; }).then(function () {
+      TRX.ready = true;
+      if (TRX.on) { TRX.nodes = TRX.nodes.filter(function (n) { return n.isConnected && !trApply(n); }); TRX.q = TRX.q.filter(function (k) { return !trSrv(k); }); trScan(document.body); trKick(); }
+    });
+  }
+  /* MyMemory : secours quand Google refuse. Budget journalier par appareil pour ne pas dépasser l'offre gratuite. */
+  function trMMBudget(n) {
+    var d = new Date().toISOString().slice(0, 10), b; try { b = JSON.parse(localStorage.getItem("mf-trmm") || "{}"); } catch (e) { b = {}; }
+    if (b.d !== d) b = { d: d, c: 0 };
+    if (n === undefined) return 4500 - b.c;
+    b.c += n; try { localStorage.setItem("mf-trmm", JSON.stringify(b)); } catch (e) { /* facultatif */ }
+  }
+  function trMM(txt) {
+    if (txt.length > 480 || trMMBudget() < txt.length) return Promise.reject(new Error("budget"));
+    trMMBudget(txt.length);
+    return lnGet("https://api.mymemory.translated.net/get?langpair=en%7Cfr&q=" + encodeURIComponent(txt), 9000).then(function (r) {
+      var j = JSON.parse(r), o = j && j.responseData && j.responseData.translatedText;
+      if (!o || j.responseStatus == 429 || /MYMEMORY WARNING|QUERY LENGTH|INVALID/i.test(o)) throw new Error("refus MyMemory");
+      return String(o);
+    });
+  }
   try { TRX.on = localStorage.getItem("mf-tr") !== "0"; TRX.c = JSON.parse(localStorage.getItem("mf-trc") || "{}") || {}; } catch (e) { TRX.c = {}; }
   Object.keys(TRX.c).forEach(function (k) { TRX.out[TRX.c[k]] = 1; });
   var TR_EN = /\b(the|and|of|to|in|for|on|with|is|are|at|by|from|after|over|as|its|says|said|sees|amid|vs|expected|ahead|than|will|could|may|rise[sd]?|fall[s]?|fell|hits?|cuts?|hikes?|week|year|month|rates?|prices?|growth|sales|jobs|stocks?|market[s]?|bank|new|first|up|down|high|low|record|data|report|speech|statement|meeting|minutes|change|index|balance|confidence|sentiment|production|orders|spending|inflation|unemployment|earnings|retail|housing|trade|employment|manufacturing|services|consumer|business|claims|governor|chair|president)\b/i;
@@ -6488,7 +6526,7 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
   }
   function trSkip(el) { for (var e = el; e && e !== document.body; e = e.parentNode) { if (e.nodeType !== 1) continue; var tg = e.tagName; if (tg === "SCRIPT" || tg === "STYLE" || tg === "TEXTAREA" || tg === "INPUT" || tg === "SELECT" || tg === "OPTION" || tg === "svg" || tg === "SVG" || tg === "CODE" || tg === "IFRAME") return true; if (e.hasAttribute("data-notr") || (e.classList && (e.classList.contains("num") || e.classList.contains("tradingview-widget-container")))) return true; } return false; }
   function trApply(node) {
-    var raw = node.nodeValue, key = raw.trim(), fr = TRX.c[key]; if (!fr) return false;
+    var raw = node.nodeValue, key = raw.trim(), fr = trSrv(key) || TRX.c[key]; if (!fr) return false;
     if (node._orig === undefined) node._orig = raw;
     node.nodeValue = raw.replace(key, fr);
     var p = node.parentNode; if (p && p.nodeType === 1 && !p.getAttribute("title")) p.setAttribute("title", "Original : " + key);
@@ -6504,7 +6542,7 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     }
     if (add) trKick();
   }
-  function trKick() { clearTimeout(TRX.tm); TRX.tm = setTimeout(trRun, 350); }
+  function trKick() { clearTimeout(TRX.tm); if (!TRX.ready) return; TRX.tm = setTimeout(trRun, 350); }
   function trSave() { try { var k = Object.keys(TRX.c); if (k.length > 2500) { k.slice(0, k.length - 2000).forEach(function (x) { delete TRX.c[x]; }); } localStorage.setItem("mf-trc", JSON.stringify(TRX.c)); } catch (e) { /* stockage plein ou indisponible */ } }
   function trRun() {
     if (TRX.busy || !TRX.q.length) return;
@@ -6518,7 +6556,14 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
       batch.forEach(function (b, i) { var f = parts[i].trim(); if (f) { TRX.c[b] = f; TRX.out[f] = 1; } });
       trSave();
       TRX.fail = 0;
-    }).catch(function () { batch.forEach(function (b) { TRX.q.push(b); }); TRX.fail = (TRX.fail || 0) + 1; }).then(function () {
+      TRX.via.gtx += batch.length;
+    }).catch(function () {
+      TRX.fail = (TRX.fail || 0) + 1;
+      /* Google refuse : on passe les 4 premiers textes par MyMemory (dans la limite du budget), le reste attend */
+      var mm = batch.splice(0, 4);
+      batch.forEach(function (b) { TRX.q.push(b); });
+      return mm.reduce(function (pr, b) { return pr.then(function () { return trMM(b).then(function (f) { f = f.trim(); if (f && f !== b) { TRX.c[b] = f; TRX.out[f] = 1; TRX.via.mm++; } }).catch(function () { TRX.q.push(b); }); }); }, Promise.resolve()).then(trSave);
+    }).then(function () {
       TRX.busy = false;
       TRX.nodes = TRX.nodes.filter(function (n) { return n.isConnected && !trApply(n); });
       /* service saturé : pause de 4 s, 8 s, 16 s… (2 min au plus), puis on reprend ; sinon un lot toutes les 0,6 s */
@@ -6547,6 +6592,9 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     trBtn();
   });
   setTimeout(function () { trBtn(); trScan(document.body); }, 1500);
+  trLoadSrv();
+  setTimeout(function () { if (!TRX.ready) { TRX.ready = true; trKick(); } }, 6000); /* dictionnaire lent : on n'attend pas plus de 6 s */
+  setInterval(function () { if (!document.hidden) trLoadSrv(); }, 30 * 6e4);
   /* ---------- COT élargi : extrêmes sur 3 ans, résumé factuel, direction par catégorie (6 nov. 2026) ---------- */
   var COTN = { XAU: "Or", XAG: "Argent", WTI: "Pétrole WTI", EUR: "Euro", GBP: "Livre sterling", JPY: "Yen", CHF: "Franc suisse", AUD: "Dollar australien", CAD: "Dollar canadien", NZD: "Dollar néo-zélandais", DXY: "Dollar (DXY)", NAS: "Nasdaq 100", DOW: "Dow Jones", SPX: "S&P 500", US10: "Taux US 10 ans (T-Note)", BTC: "Bitcoin" };
   var cotSel = "XAU", cotThr = 80;
