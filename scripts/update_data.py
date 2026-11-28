@@ -131,6 +131,20 @@ def note(sid, label, kind, ok, asof=None, err=None, url=None):
         print("[%4.0fs] %-5s %-26s %s" % (time.time() - T0, "ok" if ok else "ÉCHEC", sid, asof if ok else fr_err(err)[:110]), flush=True)
 
 
+def period_date(p):
+    """Période SDMX/OCDE en date AAAA-MM-JJ comparable : « 2026-Q3 » → 2026-09-30, « 2026-10 » → 2026-10-01.
+    (Comparer les textes bruts classait « 2026-Q3 » après « 2026-10 ».)"""
+    p = str(p or "")
+    m = re.match(r"^(\d{4})-Q([1-4])$", p)
+    if m:
+        return m.group(1) + "-" + ("03-31", "06-30", "09-30", "12-31")[int(m.group(2)) - 1]
+    if re.match(r"^\d{4}-\d{2}$", p):
+        return p + "-01"
+    if re.match(r"^\d{4}$", p):
+        return p + "-12-31"
+    return p[:10]
+
+
 def num(s):
     try:
         v = float(str(s).replace(",", "").strip())
@@ -514,7 +528,7 @@ def fallbacks(data):
                 D["us_nfp"] = {"v": round(n[-1][1] - n[-2][1]), "prev": round(n[-2][1] - n[-3][1]), "asof": n[-1][0]}
             if not D.get("us_cpi"):
                 raise ValueError("série IPC vide")
-            note("bls.us", "Inflation, chômage et emplois US (BLS)", "monthly", True, D["us_cpi"]["asof"], url="https://www.bls.gov/")
+            note("bls.us", "Inflation, chômage et emplois US (BLS)", "monthly", True, D["us_cpi"].get("last_obs") or D["us_cpi"]["asof"], url="https://www.bls.gov/")
         except Exception as e:
             note("bls.us", "Inflation, chômage et emplois US (BLS)", "monthly", False, err=e, url="https://www.bls.gov/")
     if need("ECBDFR"):
@@ -1977,7 +1991,7 @@ def do_kei(data):
                 out[cur][k]["obs"] = sorted(out[cur][k]["obs"])[-3:]
         DIAG["kei_mesures"] = sorted(set("%s:%s:%s:%s" % (a, (b or "")[:30], c, e) for a, b, c, d, e in labs))[:80]
         data["kei"] = out
-        note("oecd.kei", "Indicateurs clés des 8 économies (OCDE)", "monthly", True, max((o["obs"][-1][0] for c in out.values() for o in c.values()), default=TODAY)[:10], url="https://data-explorer.oecd.org/")
+        note("oecd.kei", "Indicateurs clés des 8 économies (OCDE)", "monthly", True, max((period_date(o["obs"][-1][0]) for c in out.values() for o in c.values()), default=TODAY), url="https://data-explorer.oecd.org/")
     except Exception as e:
         note("oecd.kei", "Indicateurs clés des 8 économies (OCDE)", "monthly", False, err=e, url="https://data-explorer.oecd.org/")
 

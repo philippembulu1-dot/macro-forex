@@ -2903,12 +2903,28 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
   function fnum(v, d) { return typeof v === "number" ? fmt(v, d) : "–"; }
   function fred(id) { return AUTO && AUTO.fred && AUTO.fred[id]; }
   function oecd(k) { return AUTO && AUTO.oecd && AUTO.oecd[k]; }
+  /* Date d'une source en AAAA-MM-JJ : « 2026-Q3 » → fin du trimestre, « 2027-09 » → 1er du mois, sinon les 10 premiers caractères. */
+  function srcDate(a) {
+    a = String(a || "");
+    var q = /^(\d{4})-Q([1-4])$/.exec(a);
+    if (q) return q[1] + "-" + ["03-31", "06-30", "09-30", "12-31"][q[2] - 1];
+    if (/^\d{4}-\d{2}$/.test(a)) return a + "-01";
+    return a.slice(0, 10);
+  }
+  function srcDateTxt(a) {
+    var d = srcDate(a), q = /^(\d{4})-Q([1-4])$/.exec(String(a));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return esc(a);
+    if (d > new Date().toISOString().slice(0, 10)) return "projection → " + parseD(d).toLocaleDateString("fr-FR", { month: "short", year: "numeric" });
+    return q ? "T" + q[2] + " " + q[1] : shortD(d);
+  }
   function srcState(s) {
     if (!s.ok && s.kind === "nofree") return "nf";
     if (!s.ok && s.kind === "config") return "cf";
     if (!s.ok) return "ko";
     if (!s.asof) return "old";
-    var a = ageDays(s.asof), k = srcKind(s);
+    var d = srcDate(s.asof);
+    if (d > new Date().toISOString().slice(0, 10)) return "ok"; /* date future = horizon d'une projection : seul l'appel compte */
+    var a = ageDays(d), k = srcKind(s);
     return a <= (MAXAGE[k] || 30) ? "ok" : a <= (STALE[k] || 90) ? "old" : "st";
   }
   var BL = { ok: "à jour", old: "en retard", st: "périmé", ko: "échec", nf: "non gratuit", cf: "à configurer" };
@@ -3007,7 +3023,7 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
         '<p class="note" style="margin:0 12px 8px">« À jour » = la dernière valeur correspond au rythme de publication de la source. « En retard » = une publication attendue n\'a pas encore été relevée. « Périmé » = source arrêtée ou figée depuis longtemps : le chiffre est affiché avec sa date, à ne pas utiliser comme une donnée récente.</p>';
       if (st === "ko") h += '<p class="warn" style="margin:0 12px 8px">Le robot n\'a pas écrit de données depuis plus de 36 h : les chiffres automatiques ci-dessus peuvent être périmés. Vérifiez l\'onglet Actions du dépôt.</p>';
       h += '<details class="srcs"><summary>Détail des ' + AUTO.sources.length + ' sources</summary><ul class="src-list">' + AUTO.sources.map(function (s) {
-        var q = srcState(s); return "<li><span>" + (/^https?:/.test(s.url || "") ? '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.label) + "</a>" : esc(s.label)) + (s.ok ? "" : ' <small title="' + esc(s.err) + '">· ' + esc((s.err || "").slice(0, 40)) + "</small>") + "</span><span>" + (s.asof ? shortD(s.asof) + " " : "") + badge(q) + "</span></li>";
+        var q = srcState(s); return "<li><span>" + (/^https?:/.test(s.url || "") ? '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.label) + "</a>" : esc(s.label)) + (s.ok ? "" : ' <small title="' + esc(s.err) + '">· ' + esc((s.err || "").slice(0, 40)) + "</small>") + "</span><span>" + (s.asof ? srcDateTxt(s.asof) + " " : "") + badge(q) + "</span></li>";
       }).join("") + "</ul></details>";
     }
     h += '<div class="tbl"><table><thead><tr><th>À mettre à jour à la main</th><th class="r">Dernière saisie</th><th>État</th></tr></thead><tbody>' + MANUAL.map(function (m) {
