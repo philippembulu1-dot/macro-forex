@@ -221,6 +221,22 @@ def mom(o):
     return {"v": round((v1 / v0 - 1) * 100, 2), "asof": d1}
 
 
+def yoy_annot(o):
+    """Glissement annuel du dernier mois qui en a un (calcul par date) + variation mensuelle du dernier mois publié,
+    et une note quand le BLS ne publie pas le glissement du dernier mois (mois de référence non collecté)."""
+    y = yoy(o) or yoy(o[:-1]) or yoy(o[:-2]) if o else None
+    if not y:
+        return None
+    if o[-1][0] != y["asof"]:
+        y["last_obs"] = o[-1][0]
+        y["note"] = ("Glissement annuel de %s non publié par le BLS (mois de référence de l'année précédente non collecté) : "
+                     "dernier glissement officiel = %s." % (o[-1][0][:7], y["asof"][:7]))
+    m1 = mom(o)
+    if m1:
+        y["mom"] = m1
+    return y
+
+
 def yoy(o):
     """Glissement annuel du dernier point et du précédent (séries d'indice mensuelles)."""
     if not o or len(o) < 14:
@@ -299,7 +315,7 @@ def do_fred(data):
     fallbacks(data)
     d = data["derived"]
     for sid, key in (("CPIAUCSL", "us_cpi"), ("CPILFESL", "us_core"), ("PCEPILFE", "us_pce_core")):
-        y = yoy(raw.get(sid))
+        y = yoy_annot(raw.get(sid)) if sid != "PCEPILFE" else yoy(raw.get(sid))
         if y:
             d[key] = y
     if raw.get("UNRATE") and len(raw["UNRATE"]) > 1:
@@ -454,7 +470,9 @@ def fallbacks(data):
         except Exception as e:
             note("chifed.nfci", "Conditions financières NFCI (Fed de Chicago)", "weekly", False, err=e, url="https://www.chicagofed.org/nfci")
     # Inflation, chômage, emplois US : Bureau des statistiques du travail (API v1, sans clé)
-    if not data["derived"].get("us_cpi"):
+    _uc = data["derived"].get("us_cpi")
+    # BLS aussi quand le chiffre FRED a plus de 45 jours sans explication (ex. octobre 2026 : seul le BLS donne le dernier mois)
+    if not _uc or (not _uc.get("last_obs") and (datetime.now(timezone.utc).date() - datetime.strptime(_uc["asof"][:10], "%Y-%m-%d").date()).days > 45):
         try:
             body = json.dumps({"seriesid": ["CUSR0000SA0", "CUSR0000SA0L1E", "LNS14000000", "CES0000000001"]}).encode()
             if MOCK:
