@@ -1330,7 +1330,7 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
           <div class="ph"><h2>Banques centrales</h2><span class="meta">taux, décisions, inflation et inflation sous-jacente : automatiques (BRI, banques centrales, OCDE, Eurostat, BLS)</span></div>
           <div class="tbl">
             <table>
-              <thead><tr><th>Banque</th><th class="r">Taux</th><th>Dernière décision</th><th class="r">Inflation</th><th class="r col-core">Hors énergie</th></tr></thead>
+              <thead><tr><th>Banque</th><th class="r">Taux</th><th>Dernière décision</th><th class="r">Prochaine réunion</th><th class="r">Inflation</th><th class="r col-core">Hors énergie</th><th class="r" title="Taux directeur moins inflation sous-jacente">Taux réel</th></tr></thead>
               <tbody id="macro"></tbody>
             </table>
           </div>
@@ -1393,8 +1393,13 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
       <div id="deskBody"></div>
     </section>
 
+    <section class="panel" id="cbhist">
+      <div class="ph"><h2>Historique des décisions de taux</h2><span class="meta" id="cbhistMeta">robot · BRI</span></div>
+      <div id="cbhistBody"></div>
+    </section>
+
     <section class="panel" id="fedliq">
-      <div class="ph"><h2>Liquidité de la Fed</h2><span class="meta" id="fedliqMeta">robot · Fed (H.4.1), FRED</span></div>
+      <div class="ph"><h2>Liquidité et bilans des banques centrales</h2><span class="meta" id="fedliqMeta">robot · Fed (H.4.1), FRED</span></div>
       <div id="fedliqBody"></div>
     </section>
 
@@ -2242,10 +2247,13 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
   }
 
   function renderMacro() {
-    $("macro").innerHTML = MACRO.map(function (m) {
+    /* 28 nov. 2026 : banques classées par date de leur prochaine réunion (ordre chronologique), taux réel et prochaine réunion ajoutés */
+    var today = new Date(); today.setHours(0, 0, 0, 0);
+    var nextOf = function (c) { return MEETINGS.filter(function (x) { return x.c === c && parseD(x.d) >= today; }).sort(function (a, b) { return a.d < b.d ? -1 : 1; })[0] || null; };
+    $("macro").innerHTML = MACRO.slice().sort(function (a, b) { var x = nextOf(a.c), y = nextOf(b.c); return (x ? x.d : "9") < (y ? y.d : "9") ? -1 : 1; }).map(function (m) {
       var ck = autoChecks(m), pr = AUTO ? policyRate(m) : null, rateCell = m.rate + ck.rate, dec = '<span class="tag' + (m.hike ? " hike" : "") + '">' + m.last + "</span> <small>" + m.when + "</small>";
       if (pr && pr.auto) {
-        rateCell = (m.c === "USD" ? fmt(pr.v - 0.25, 2) + "–" + fmt(pr.v, 2) : fmt(pr.v, 2)) + ' %<br><small title="' + esc(pr.src) + '">auto · ' + esc(pr.src) + " " + shortD(pr.d) + "</small>" + (Math.abs(pr.v - m.r) > 0.01 ? ' <span class="ck bad" title="La saisie manuelle indique ' + esc(m.rate) + '">⚠</span>' : "");
+        rateCell = (m.c === "USD" ? fmt(pr.v - 0.25, 2) + "–" + fmt(pr.v, 2) : fmt(pr.v, 2)) + ' %<br><small title="' + esc(pr.src) + '">auto · ' + esc(pr.src) + " " + shortD(pr.d) + "</small>" + (Math.abs(pr.v - m.r) > 0.01 && ageDays(MANUAL[0].d) <= 14 ? ' <span class="ck bad" title="La saisie manuelle indique ' + esc(m.rate) + '">⚠</span>' : ""); /* une saisie ancienne n'est plus comparée */
         if (pr.since && pr.prev !== null) { var dd = pr.v - pr.prev; dec = '<span class="tag' + (dd > 0 ? " hike" : "") + '">' + (dd > 0 ? "+" : "−") + fmt(Math.abs(dd), 2) + " pt</span> <small>" + (pr.recent ? "après le " + shortD(pr.since) : "effectif le " + shortD(pr.since)) + " · auto</small>"; }
       }
       var ci = m.c === "USD" ? AUTO && AUTO.derived && AUTO.derived.us_cpi : AUTO && AUTO.national && AUTO.national["cpi_" + ({ EUR: "EZ", GBP: "GB", CAD: "CA", CHF: "CH", AUD: "AU", JPY: "JP", NZD: "NZ" })[m.c]], cpiCell = m.cpi + ck.cpi;
@@ -2258,8 +2266,36 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
       var ia = indAuto("core", m.c);
       if (ia) coreCell = fmt(ia.v, 1) + ' %<br><small title="' + esc(ia.src) + '">auto · ' + esc(ia.per) + "</small>";
       else if (cr && ageDays(cr.asof) <= 150) coreCell = fmt(cr.v, 1) + ' %<br><small title="' + esc(cr.via) + '">auto · ' + MOIS[parseInt(String(cr.asof).slice(5, 7), 10) - 1] + "</small>";
-      return '<tr data-det="rate:' + m.c + '"><td><b>' + m.b + "</b> <small>" + m.c + '</small> <span class="more">›</span></td><td class="r num">' + rateCell + "</td><td>" + dec + '</td><td class="r num">' + cpiCell + '</td><td class="r num col-core">' + coreCell + "</td></tr>";
+      /* taux réel = taux directeur (Fed : milieu de fourchette) − inflation sous-jacente */
+      var rv = pr && pr.auto ? (m.c === "USD" ? pr.v - 0.125 : pr.v) : m.r, cv = ia ? ia.v : cr && ageDays(cr.asof) <= 150 ? cr.v : null, real = cv === null || rv === null || rv === undefined ? null : rv - cv;
+      var realCell = real === null ? "–" : '<span class="' + (real > 0.5 ? "up" : real < -0.5 ? "down" : "") + '">' + (real >= 0 ? "+" : "−") + fmt(Math.abs(real), 1) + " pt</span><br><small>" + (real > 0.5 ? "restrictif" : real < -0.5 ? "accommodant" : "neutre") + "</small>";
+      var nx = nextOf(m.c), nd = nx ? Math.round((parseD(nx.d) - today) / 864e5) : null, nextCell = nx ? parseD(nx.d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) + "<br><small>" + (nd === 0 ? "aujourd'hui" : nd === 1 ? "demain" : "dans " + nd + " j") + (nx.t ? " · provisoire" : "") + "</small>" : "–";
+      return '<tr data-det="rate:' + m.c + '"><td><b>' + m.b + "</b> <small>" + m.c + '</small> <span class="more">›</span></td><td class="r num">' + rateCell + "</td><td>" + dec + '</td><td class="r num">' + nextCell + '</td><td class="r num">' + cpiCell + '</td><td class="r num col-core">' + coreCell + '</td><td class="r num">' + realCell + "</td></tr>";
     }).join("");
+    renderCbHist();
+  }
+  /* Historique des décisions de taux (28 nov. 2026) : toutes les banques, de la plus récente à la plus ancienne,
+     d'après la série quotidienne de la BRI (date d'effet). Robot : bis_rate() → policy[devise].dec */
+  function renderCbHist() {
+    var box = $("cbhistBody"); if (!box) return;
+    var P = (AUTO && AUTO.policy) || {}, all = [], cum = [];
+    MACRO.forEach(function (m) {
+      var p = P[m.c]; if (!p || !p.dec) return;
+      p.dec.forEach(function (d) { all.push({ d: d[0], v: d[1], ch: d[2], b: m.b, c: m.c }); });
+      var lim = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10), s = 0, n = 0;
+      p.dec.forEach(function (d) { if (d[0] >= lim) { s += d[2]; n++; } });
+      cum.push({ b: m.b, c: m.c, s: s, n: n, v: p.v });
+    });
+    if (!all.length) { box.innerHTML = '<p class="note pad">L\'historique arrive au prochain passage du robot (série quotidienne de la BRI).</p>'; return; }
+    all.sort(function (a, b) { return a.d < b.d ? 1 : -1; });
+    var rng = function (c, v) { return c === "USD" ? fmt(v - 0.125, 2) + "–" + fmt(v + 0.125, 2) + " %" : fmt(v, 2) + " %"; }; /* Fed : fourchette */
+    var pt = function (v) { return '<span class="' + (v > 0 ? "up" : v < 0 ? "down" : "") + '">' + (v > 0 ? "+" : "−") + fmt(Math.abs(v), 2) + " pt</span>"; };
+    box.innerHTML = '<div class="tbl"><table><thead><tr><th>Date d\'effet</th><th>Banque</th><th class="r">Décision</th><th class="r">Nouveau taux</th></tr></thead><tbody>' +
+      all.slice(0, 24).map(function (x) { return "<tr><td>" + parseD(x.d).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) + "</td><td><b>" + x.b + "</b> <small>" + x.c + '</small></td><td class="r num">' + (x.ch > 0 ? "hausse " : "baisse ") + pt(x.ch) + '</td><td class="r num">' + rng(x.c, x.v) + "</td></tr>"; }).join("") + "</tbody></table></div>" +
+      '<h3 class="pad" style="margin:12px 0 4px;font-size:12px">Sur 12 mois</h3><div class="tbl"><table><thead><tr><th>Banque</th><th class="r">Décisions</th><th class="r">Variation cumulée</th><th class="r">Taux actuel</th></tr></thead><tbody>' +
+      cum.sort(function (a, b) { return b.s - a.s; }).map(function (x) { return "<tr><td><b>" + x.b + "</b> <small>" + x.c + '</small></td><td class="r num">' + x.n + '</td><td class="r num">' + (x.n ? pt(x.s) : "inchangé") + '</td><td class="r num">' + rng(x.c, x.v) + "</td></tr>"; }).join("") + "</tbody></table></div>" +
+      '<p class="note">Date d\'effet du nouveau taux (souvent le lendemain de la réunion), série quotidienne de la Banque des règlements internationaux, publiée avec quelques jours de retard : une décision très récente apparaît d\'abord dans « Dernière décision » (sources nationales). Fed : fourchette cible (la BRI publie son milieu).</p>';
+    var newest = all[0]; $("cbhistMeta").innerHTML = "BRI · dernière décision " + shortD(newest.d);
   }
   var agendaAll = false;
   function renderAgenda() {
@@ -3230,8 +3266,8 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
 
   /* ---------- Fraîcheur d'un chiffre automatique ---------- */
   /* Fréquence d'une série « fred.* » quand aucune source du même nom n'existe (valeur venue d'un remplaçant) */
-  var FRED_WEEKLY = { NFCI: 1, STLFSI4: 1, WALCL: 1, NETLIQ: 1, WTREGEN: 1, WRESBAL: 1, ICSA: 1, CCSA: 1 };
-  var FRED_M = { M2SL: 1 }, FRED_ML = { JTSJOL: 1, JTSQUR: 1, JTSLDL: 1, TOTALSL: 1 }, FRED_WL = { CCSA: 1 }, FRED_Q = { DRTSCILM: 1, DRSDCILM: 1, DRTSCLCC: 1 };
+  var FRED_WEEKLY = { NFCI: 1, STLFSI4: 1, WALCL: 1, NETLIQ: 1, WTREGEN: 1, WRESBAL: 1, ICSA: 1, CCSA: 1, ECBASSETSW: 1 };
+  var FRED_M = { M2SL: 1, JPNASSETS: 1 }, FRED_ML = { JTSJOL: 1, JTSQUR: 1, JTSLDL: 1, TOTALSL: 1 }, FRED_WL = { CCSA: 1 }, FRED_Q = { DRTSCILM: 1, DRSDCILM: 1, DRTSCLCC: 1 };
   function fredKind(id, s) { return s && s.kind !== "nofree" && s.kind !== "config" ? srcKind(s) : FRED_Q[id] ? "quarterly" : FRED_ML[id] ? "monthlylag" : FRED_WL[id] ? "weeklylag" : FRED_M[id] ? "monthly" : FRED_WEEKLY[id] ? "weekly" : "daily"; }
   function fresh(asof, kind) { var a = ageDays(asof); return a <= (MAXAGE[kind] || 30) ? "ok" : "old"; }
   function srcOf(id) { return AUTO && AUTO.sources ? AUTO.sources.filter(function (s) { return s.id === id; })[0] : null; }
@@ -3536,6 +3572,8 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     ["WTREGEN", "Compte du Trésor à la Fed (TGA, Md $)", 0, "", "Quand le Trésor remplit son compte (émissions de dette), il retire des liquidités du marché ; quand il le vide, il en rend."],
     ["RRPONTSYD", "Prises en pension inversées (RRP, Md $)", 1, "", "Argent « garé » à la Fed par les fonds monétaires. Proche de zéro : ce coussin de liquidité est épuisé."],
     ["WRESBAL", "Réserves des banques à la Fed (Md $)", 0, "", "Liquidité du système bancaire. Trop basses (pénurie), elles provoquent des tensions sur les taux courts (2019)."],
+    ["ECBASSETSW", "Bilan de la BCE (Md €)", 0, "", "Actifs de l'Eurosystème. En baisse : la BCE retire des liquidités (fin des rachats, remboursement des prêts aux banques)."],
+    ["JPNASSETS", "Bilan de la Banque du Japon (billions de ¥)", 1, "", "Actifs de la BoJ. En baisse : la BoJ réduit ses achats d'obligations, ce qui peut soutenir les taux japonais et le yen."],
     { g: "Conditions financières et financement à court terme", sec: "desk" },
     ["NFCI", "Conditions financières", 2, "", "Fed de Chicago : négatif = conditions plus souples que la moyenne, positif = plus tendues."],
     ["STLFSI4", "Stress financier", 2, "", "OFR (Trésor US) : 0 = normal, au-dessus de 0 = stress."], ["OFRCREDIT", "Stress du crédit", 2, "", "Composante crédit de l'indice OFR : au-dessus de 0 = crédit tendu."],
@@ -4688,7 +4726,7 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     { id: "geo", grp: "MARCHÉ", t: "Géopolitique", ic: "⚑", d: "Moniteur de risque (crises, alertes, prédictions, énergie), trafic maritime et détroits", blocks: ["geoclair"], p: ["geopol", "maritime"], g: { geopol: "Détails techniques (pour aller plus loin)" } },
     { id: "macro", grp: "MACRO", t: "Données macro", ic: "▤", d: "Indicateurs des 8 économies, cycle américain, déficits et dettes, projections Fed et BCE, indicateurs des desks, guide de lecture", p: ["indicateurs", "desk", "bce34", "cycle", "deficits", "lecture"], g: { indicateurs: "Indicateurs", bce34: "Zone euro (étape 3.4)", cycle: "Cycle et finances publiques", lecture: "Guide" } },
     { id: "carte", grp: "MACRO", t: "Carte du monde", ic: "◍", d: "En direct : devise, bourse, taux à 10 ans, taux directeur, inflation, news et prochaine annonce de chaque pays ; G8 : inflation, taux, croissance, chômage, dette, PMI avec classement et comparaison ; carte mondiale détaillée ; réserves", blocks: ["wlive", "g8"], p: ["monde", "reserves"] },
-    { id: "banques", grp: "MACRO", t: "Banques centrales", ic: "⌂", d: "Taux directeurs, probabilités de taux, prochaines réunions, comités, zone euro", blocks: ["banques"], p: ["bce", "banques", "probas", "fedliq", "dotplot", "bceproj", "agenda", "comite"], g: { bce: "Zone euro", banques: "Taux et probabilités", fedliq: "Liquidité et bilan de la Fed", dotplot: "Projections officielles", agenda: "Réunions et comités" } },
+    { id: "banques", grp: "MACRO", t: "Banques centrales", ic: "⌂", d: "Taux directeurs, probabilités de taux, prochaines réunions, comités, zone euro", blocks: ["banques"], p: ["bce", "banques", "cbhist", "probas", "fedliq", "dotplot", "bceproj", "agenda", "comite"], g: { bce: "Zone euro", banques: "Taux et probabilités", fedliq: "Liquidité et bilans", dotplot: "Projections officielles", agenda: "Réunions et comités" } },
     { id: "taux", grp: "MACRO", t: "Taux et courbes", ic: "%", d: "Pricing de la Fed, règle de Taylor, courbes US et zone euro, taux réels, VIX et dollar, écarts entre pays", p: ["pricing", "taylor", "courbe", "taux", "ezone", "ecarts"], g: { pricing: "Fed : où vont les taux", courbe: "Courbes et taux réels", ezone: "Zone euro et écarts" } },
     { id: "courbes", grp: "MACRO", t: "Courbes", ic: "∿", d: "Toutes les courbes : or, dollar, taux, volatilité, inflation, emploi, devises, positionnement COT (3 mois à maximum)", p: ["courbes"] },
     { id: "saison", grp: "MACRO", t: "Saisonnalité", ic: "◔", d: "Rendement moyen par mois et par semaine sur 20 ans, taux de réussite (or et paires)", p: ["saison"] },
@@ -4750,7 +4788,7 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     or: ["EN DIRECT", "jeton PAXG (Binance), relu toutes les 30 s ; contrat à terme COMEX différé (robot)"], risque: ["QUOTIDIEN", "calculé à partir des fixings BCE"], rang: ["QUOTIDIEN", "fixings BCE"], force: ["QUOTIDIEN", "fixings BCE ; horizons 1 h et 4 h : cotations différées (robot)"],
     banques: ["QUOTIDIEN", "taux, décisions et inflation relus par le robot (BRI, banques centrales, OCDE, Eurostat, BLS)"], selPanel: ["QUOTIDIEN", "fixings BCE"], agenda: ["OFFICIEL", "Fed : calendrier officiel lu par le robot ; autres banques : calendriers officiels publiés un an à l'avance"],
     semaine: ["HEBDO", "calendrier Forex Factory relu par le robot"], indicateurs: ["MENSUEL", "OCDE, instituts officiels et derniers chiffres publiés (calendrier), relus par le robot ; « auto » sur chaque case"], scorecard: ["CALCUL", "règles fixes sur les données du robot ; non validé statistiquement"],
-    desk: ["QUOTIDIEN", "Trésor US, CBOE, OFR, FRED (robot)"], fedliq: ["HEBDO", "Fed (H.4.1) et FRED, calcul de la liquidité nette (robot)"], ecarts: ["QUOTIDIEN", "taux directeurs officiels"], saison: ["MENSUEL", "historique 20 ans, recalculé chaque semaine"], calendrier: ["DIFFÉRÉ", "Forex Factory (semaine en cours) et TradingView (semaine suivante) relus à chaque passage du robot ; chiffres réels officiels quand disponibles"],
+    desk: ["QUOTIDIEN", "Trésor US, CBOE, OFR, FRED (robot)"], fedliq: ["HEBDO", "Fed (H.4.1) et FRED, calcul de la liquidité nette (robot)"], cbhist: ["OFFICIEL", "BRI, série quotidienne des taux directeurs (robot)"], ecarts: ["QUOTIDIEN", "taux directeurs officiels"], saison: ["MENSUEL", "historique 20 ans, recalculé chaque semaine"], calendrier: ["DIFFÉRÉ", "Forex Factory (semaine en cours) et TradingView (semaine suivante) relus à chaque passage du robot ; chiffres réels officiels quand disponibles"],
     heat: ["QUOTIDIEN", "fixings BCE"], correl: ["QUOTIDIEN", "fixings BCE"], vola: ["QUOTIDIEN", "fixings BCE"], monde: ["QUOTIDIEN", "géopolitique : GDELT relu à chaque passage du robot ; macro : Banque mondiale (annuel)"], geopol: ["QUOTIDIEN", "GDELT (toutes les 15 min, relu par le robot), indice GPR (quotidien, quelques jours de retard), avis officiels US"], maritime: ["HEBDO", "FMI PortWatch ; carte des navires en direct (VesselFinder)"],
     consensus: ["DIFFÉRÉ", "relevé automatique des titres de presse (Google Actualités) à chaque passage du robot"], comite: ["CALCUL", "orientation calculée sur la dernière décision, l'inflation sous-jacente et les anticipations de marché"], probas: ["DIFFÉRÉ", "méthode CME FedWatch recalculée sur les contrats à terme fed funds (CBOT, différés) + marchés publics Kalshi et Polymarket"], sentiment: ["DIFFÉRÉ", "Myfxbook via le robot"],
     outils: ["CALCUL", "calculs dans votre navigateur"], pricing: ["DIFFÉRÉ", "Kalshi (robot) et courbes officielles quotidiennes"], analyses: ["DIFFÉRÉ", "flux RSS relus par le robot"], orvol: ["QUOTIDIEN", "GVZ (CBOE) et or"],
@@ -7219,6 +7257,8 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     OFRCREDIT: ["Stress du crédit (OFR)", "", 2, "Composante « crédit » de l'indice de stress financier de l'OFR (Trésor américain) : écarts de taux des obligations d'entreprises, mesurés par rapport à leur histoire.", "0 = normal. Au-dessus de 0 : crédit sous tension, souvent risk-off. En dessous : crédit détendu.", "https://www.financialresearch.gov/financial-stress-index/"],
     BAMLC0A0CM: ["Spread de crédit qualité", " %", 2, "Prime payée par les entreprises bien notées.", "Une hausse rapide signale une aversion au risque qui monte.", "https://fred.stlouisfed.org/series/BAMLC0A0CM"],
     NETLIQ: ["Liquidité nette de la Fed", " Md $", 0, "Calcul : bilan de la Fed − compte du Trésor à la Fed (TGA) − prises en pension inversées (RRP), chaque mercredi. C'est l'argent réellement disponible pour les banques et les marchés.", "En hausse : plus de liquidités, plutôt favorable aux actifs risqués et à l'or. En baisse rapide (Trésor qui remplit son compte, Fed qui réduit son bilan) : resserrement, prudence.", "https://fred.stlouisfed.org/series/WALCL"],
+    ECBASSETSW: ["Bilan de la BCE", " Md €", 0, "Total des actifs de l'Eurosystème (obligations achetées, prêts aux banques), chaque semaine.", "En baisse : resserrement quantitatif de la BCE, plutôt favorable à l'euro et défavorable aux actifs risqués européens.", "https://fred.stlouisfed.org/series/ECBASSETSW"],
+    JPNASSETS: ["Bilan de la Banque du Japon", " billions ¥", 1, "Total des actifs de la Banque du Japon (1 billion = 1 000 milliards de yens), chaque mois.", "La BoJ détient environ la moitié de la dette japonaise ; quand elle réduit ses achats, les taux japonais montent et le yen peut se renforcer.", "https://fred.stlouisfed.org/series/JPNASSETS"],
     WTREGEN: ["Compte du Trésor à la Fed (TGA)", " Md $", 0, "Solde du compte courant du Trésor américain auprès de la Fed.", "Il monte quand le Trésor emprunte plus qu'il ne dépense (liquidités retirées du marché) et baisse quand il dépense sa trésorerie (liquidités rendues).", "https://fred.stlouisfed.org/series/WTREGEN"],
     RRPONTSYD: ["Prises en pension inversées (RRP)", " Md $", 1, "Argent que les fonds monétaires placent chaque soir à la Fed.", "Un RRP élevé est un réservoir de liquidité ; proche de zéro, ce coussin est vide et toute ponction (TGA, bilan) touche directement les réserves des banques.", "https://fred.stlouisfed.org/series/RRPONTSYD"],
     WRESBAL: ["Réserves des banques à la Fed", " Md $", 0, "Dépôts des banques auprès de la Fed.", "Quand elles deviennent rares, les taux courts (SOFR) se tendent (septembre 2019) : la Fed arrête alors de réduire son bilan.", "https://fred.stlouisfed.org/series/WRESBAL"],
