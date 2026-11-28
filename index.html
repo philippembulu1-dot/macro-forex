@@ -243,7 +243,7 @@ table.ind { min-width: 860px; }
 table.ind th, table.ind td { padding: 4px 6px; }
 table.ind th.lab, table.ind td.lab { position: sticky; left: 0; z-index: 1; background: var(--panel); min-width: 150px; max-width: 190px; white-space: normal; border-right: 1px solid var(--line2); padding-left: 12px; font-size: 12px; }
 .ind .dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
-#deskBody tr.grp td { background: var(--panel2); font: 600 10px var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--amber); padding: 5px 12px; }
+#deskBody tr.grp td, #fedliqBody tr.grp td { background: var(--panel2); font: 600 10px var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--amber); padding: 5px 12px; }
 .ind .grp td { background: var(--panel2); font: 600 10px var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--amber); padding: 5px 12px; position: static; }
 .ind td.c { text-align: right; }
 .ind .cell { display: flex; flex-direction: column; align-items: flex-end; padding: 3px 8px; min-height: 40px; justify-content: center; }
@@ -1393,6 +1393,11 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
       <div id="deskBody"></div>
     </section>
 
+    <section class="panel" id="fedliq">
+      <div class="ph"><h2>Liquidité de la Fed</h2><span class="meta" id="fedliqMeta">robot · Fed (H.4.1), FRED</span></div>
+      <div id="fedliqBody"></div>
+    </section>
+
     <section class="panel" id="ezone">
       <div class="ph"><h2>Zone euro : écarts de taux et fragmentation</h2><span class="meta" id="ezMeta">robot</span></div>
       <div id="ezState"></div>
@@ -2278,46 +2283,36 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
   var IND_C = ["USD", "EUR", "GBP", "JPY", "CHF", "AUD", "CAD", "NZD"];
   /* v: [dernier, précédent, période]. dir: +1 si une hausse est plutôt favorable à la devise, -1 si c'est une baisse. */
   var IND = [
-    { g: "Politique monétaire" },
-    { k: "rate", l: "Taux directeur (Fed : borne haute)", u: " %", d: 2, dir: 1, v: { USD: [4.00, 3.75, "sept."], EUR: [2.50, 2.25, "sept."], GBP: [3.75, 3.75, "sept."], JPY: [1.25, 1.00, "sept."], CHF: [0.00, 0.00, "sept."], AUD: [4.60, 4.35, "sept."], CAD: [2.50, 2.25, "oct."], NZD: [2.75, 2.50, "sept."] } },
-    { g: "Inflation", gh: "Cadre du guide (États-Unis) : sous 2 % dovish ; autour de 2,3 % neutre (2 à 2,7 % ici) ; 3 % et plus trop fort. Écart de ±0,1 point avec le consensus = surprise. Le Core PCE est l'indicateur préféré de la Fed." },
+    { g: "Début de mois (du 1er au 7)", gh: "Ordre de publication du calendrier américain ; les autres pays publient à leurs propres dates, indiquées sous chaque chiffre. Enquêtes d'activité (1er et 3e jour ouvré), JOLTS, balance commerciale, puis rapport sur l'emploi le 1er vendredi." },
+    { k: "pmim", l: "PMI manufacturier (US : S&P Global)", u: "", d: 1, dir: 1, v: { USD: [56.0, 55.9, "oct."], EUR: [52.4, 52.9, "oct."], GBP: [52.8, 51.9, "oct."], JPY: [53.3, 54.1, "oct."], CHF: [55.3, 57.1, "sept."], AUD: [49.7, 49.6, "oct."], CAD: [51.5, 53.0, "sept."], NZD: [56.5, 53.3, "sept."] } },
+    { k: "ismm", nt: 1, l: "ISM manufacturier (États-Unis)", h: "Au-dessus de 50 : l'industrie progresse ; sous 50 : elle recule", u: "", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
+    { k: "pmis", l: "PMI services (US : S&P Global)", u: "", d: 1, dir: 1, v: { USD: [57.9, 58.8, "oct."], EUR: [51.7, 53.0, "oct."], GBP: [53.1, 52.1, "oct."], JPY: [52.0, 51.3, "oct."], CHF: [59.8, 58.3, "sept."], AUD: [47.8, 51.9, "oct."], CAD: [48.3, 46.8, "sept."], NZD: [50.9, 51.0, "sept."] } },
+    { k: "isms", nt: 1, l: "ISM services (États-Unis)", h: "Au-dessus de 50 : les services progressent ; sous 50 : ils reculent", u: "", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
+    { k: "jolts", fid: "JTSJOL", nt: 1, l: "Offres d'emploi JOLTS (milliers)", h: "Demande de main-d'œuvre ; précédent = mois d'avant", u: " k", d: 0, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
+    { k: "trade", l: "Balance commerciale (Md, devise locale)", u: "", d: "auto", dir: 1, v: { USD: [-106.0, -92.83, "août"], EUR: [-16.11, 10.7, "août"], GBP: [-0.92, -3.45, "août"], JPY: [-537, -1112, "sept."], CHF: [1.353, 5.369, "sept."], AUD: [0.495, 1.351, "août"], CAD: [4.199, 0.787, "août"], NZD: [-1.971, -1.536, "sept."] } },
+    { k: "unemp", l: "Taux de chômage", u: " %", d: 1, dir: -1, v: { USD: [4.2, 4.1, "sept."], EUR: [6.4, 6.4, "août"], GBP: [4.7, 4.9, "août"], JPY: [2.5, 2.4, "août"], CHF: [3.0, 3.0, "sept."], AUD: [4.7, 4.7, "sept."], CAD: [6.5, 6.4, "sept."], NZD: [5.6, 5.4, "T2"] } },
+    { k: "nfp", l: "Emplois créés (NFP, milliers)", u: " k", d: 0, dir: 1, v: { USD: [29, 133, "sept."], EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
+    { k: "wage", l: "Salaires a/a", u: " %", d: 1, dir: 1, v: { USD: [4.17, 4.18, "août"], EUR: [3.0, 3.4, "T2"], GBP: [3.7, 3.9, "août"], JPY: [3.8, 4.3, "août"], CHF: null, AUD: [3.2, 3.2, "T2"], CAD: [3.2, 3.39, "juil."], NZD: [2.1, 2.0, "T2"] } },
+    { k: "ahe", nt: 1, l: "Salaire horaire moyen (AHE) a/a", h: "Risque de boucle prix-salaires", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
+    { g: "Chaque jeudi" },
+    { k: "claims", fid: "ICSA", nt: 1, l: "Inscriptions hebdomadaires au chômage (milliers)", h: "Publiées chaque jeudi : le premier signal d'un marché du travail qui se dégrade", u: " k", d: 0, dir: -1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
+    { g: "Milieu de mois (du 8 au 20)", gh: "Inflation (IPC vers le 10-15), prix à la production, prix à l'importation, ventes au détail (vers le 15). Cadre du guide (États-Unis) : sous 2 % dovish ; autour de 2,3 % neutre (2 à 2,7 % ici) ; 3 % et plus trop fort. Écart de ±0,1 point avec le consensus = surprise. Le Core PCE est l'indicateur préféré de la Fed." },
     { k: "cpi", l: "Inflation (IPC) a/a", u: " %", d: 1, dir: 1, v: { USD: [3.7, 3.4, "sept."], EUR: [3.8, 3.2, "sept."], GBP: [3.5, 3.1, "sept."], JPY: [2.1, 1.9, "sept."], CHF: [1.0, 0.8, "sept."], AUD: [4.0, 3.5, "août"], CAD: [3.1, 3.0, "sept."], NZD: [3.7, 4.1, "sept."] } },
     { k: "core", l: "Inflation sous-jacente a/a", u: " %", d: 1, dir: 1, v: { USD: [2.6, 2.4, "sept."], EUR: [2.5, 2.4, "sept."], GBP: [2.8, 2.6, "sept."], JPY: [2.1, 1.7, "sept."], CHF: [0.5, 0.4, "sept."], AUD: [3.6, 3.6, "août"], CAD: [2.2, 2.4, "sept."], NZD: [3.2, 3.2, "sept."] } },
-    { k: "pce", nt: 1, l: "PCE a/a (États-Unis)", h: "Cible de la Fed : 2 %", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
-    { k: "pcec", nt: 1, l: "PCE sous-jacent a/a (États-Unis)", h: "Cible de 2 % ; l'indicateur préféré de la Fed", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
     { k: "supercore", nt: 1, l: "Services hors loyers du logement (proche du supercore)", h: "Moteur de la persistance ; mesure officielle la plus proche du supercore des desks", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
     { k: "shelter", nt: 1, l: "Logement (shelter) a/a", h: "Composante lente du CPI", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
     { k: "ppi", nt: 1, l: "PPI (prix à la production) a/a", h: "Pression en amont", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
     { k: "impp", nt: 1, l: "Prix à l'importation a/a", h: "Choc d'énergie et effet du dollar", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
-    { k: "oil", nt: 1, l: "Pétrole WTI ($ le baril)", h: "Choc d'énergie", u: "", d: 2, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
-    { g: "Anticipations d'inflation", gh: "Ce que les marchés et les ménages attendent : si elles montent durablement, la banque centrale doit rester ferme." },
-    { k: "be5y5y", nt: 1, l: "Breakeven 5y5y (inflation attendue dans 5 ans pour 5 ans)", h: "Ancrage des anticipations", u: " %", d: 2, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
+    { k: "retail", l: "Ventes au détail m/m (CH : a/a)", u: " %", d: 1, dir: 1, v: { USD: [0.8, 1.3, "sept."], EUR: [0.1, -0.6, "août"], GBP: [-0.4, 0.7, "sept."], JPY: [-1.2, 2.1, "août"], CHF: [3.2, 2.6, "août"], AUD: null, CAD: [0.7, 1.2, "sept."], NZD: [-0.5, 1.0, "juin"] } },
+    { g: "Fin de mois (du 21 au 31)", gh: "Confiance et anticipations des ménages (Michigan final), PIB (estimation du trimestre), coût de l'emploi (fin de trimestre), inflation PCE (dernier vendredi)." },
+    { k: "conf", l: "Confiance des consommateurs", u: "", d: 1, dir: 1, v: { USD: [48.0, 48.1, "oct."], EUR: [-17.9, -16.8, "oct."], GBP: [-24, -13, "oct."], JPY: [35.4, 35.5, "sept."], CHF: [-36, -33, "sept."], AUD: [80.4, 84.4, "oct."], CAD: [47.3, 48.2, "sept."], NZD: [89.5, 80.4, "sept."] } },
     { k: "mich1", nt: 1, l: "Anticipations Michigan à 1 an", h: "Désancrage si hausse durable", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
     { k: "mich5", nt: 1, l: "Anticipations Michigan long terme (5-10 ans)", h: "Désancrage si hausse durable", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
-    { g: "Emploi et salaires" },
-    { k: "unemp", l: "Taux de chômage", u: " %", d: 1, dir: -1, v: { USD: [4.2, 4.1, "sept."], EUR: [6.4, 6.4, "août"], GBP: [4.7, 4.9, "août"], JPY: [2.5, 2.4, "août"], CHF: [3.0, 3.0, "sept."], AUD: [4.7, 4.7, "sept."], CAD: [6.5, 6.4, "sept."], NZD: [5.6, 5.4, "T2"] } },
-    { k: "claims", fid: "ICSA", nt: 1, l: "Inscriptions hebdomadaires au chômage (milliers)", h: "Publiées chaque jeudi : le premier signal d'un marché du travail qui se dégrade", u: " k", d: 0, dir: -1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
-    { k: "jolts", fid: "JTSJOL", nt: 1, l: "Offres d'emploi JOLTS (milliers)", h: "Demande de main-d'œuvre ; précédent = mois d'avant", u: " k", d: 0, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
-    { k: "nfp", l: "Emplois créés (NFP, milliers)", u: " k", d: 0, dir: 1, v: { USD: [29, 133, "sept."], EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
-    { k: "wage", l: "Salaires a/a", u: " %", d: 1, dir: 1, v: { USD: [4.17, 4.18, "août"], EUR: [3.0, 3.4, "T2"], GBP: [3.7, 3.9, "août"], JPY: [3.8, 4.3, "août"], CHF: null, AUD: [3.2, 3.2, "T2"], CAD: [3.2, 3.39, "juil."], NZD: [2.1, 2.0, "T2"] } },
-    { k: "ahe", nt: 1, l: "Salaire horaire moyen (AHE) a/a", h: "Risque de boucle prix-salaires", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
-    { k: "eci", nt: 1, l: "Coût de l'emploi (ECI) a/a", h: "Risque de boucle prix-salaires (trimestriel)", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
-    { g: "Croissance" },
     { k: "gdpq", l: "PIB trimestriel t/t", u: " %", d: 1, dir: 1, v: { USD: [2.2, 2.5, "T2"], EUR: [0.6, 0.0, "T2"], GBP: [0.5, 0.6, "T2"], JPY: [0.4, 0.5, "T2"], CHF: [1.5, 0.5, "T2"], AUD: [0.4, 0.3, "T2"], CAD: [0.8, 0.1, "T2"], NZD: [0.2, 0.9, "T2"] } },
     { k: "gdpy", l: "PIB a/a", u: " %", d: 1, dir: 1, v: { USD: [2.2, 2.6, "T2"], EUR: [1.2, 0.6, "T2"], GBP: [1.4, 0.8, "T2"], JPY: [0.7, 0.5, "T2"], CHF: [2.3, 0.4, "T2"], AUD: [2.1, 2.5, "T2"], CAD: [1.1, 0.1, "T2"], NZD: [2.6, 1.7, "T2"] } },
-    { g: "Activité" },
-    { k: "pmim", l: "PMI manufacturier (US : S&P Global)", u: "", d: 1, dir: 1, v: { USD: [56.0, 55.9, "oct."], EUR: [52.4, 52.9, "oct."], GBP: [52.8, 51.9, "oct."], JPY: [53.3, 54.1, "oct."], CHF: [55.3, 57.1, "sept."], AUD: [49.7, 49.6, "oct."], CAD: [51.5, 53.0, "sept."], NZD: [56.5, 53.3, "sept."] } },
-    { k: "pmis", l: "PMI services (US : S&P Global)", u: "", d: 1, dir: 1, v: { USD: [57.9, 58.8, "oct."], EUR: [51.7, 53.0, "oct."], GBP: [53.1, 52.1, "oct."], JPY: [52.0, 51.3, "oct."], CHF: [59.8, 58.3, "sept."], AUD: [47.8, 51.9, "oct."], CAD: [48.3, 46.8, "sept."], NZD: [50.9, 51.0, "sept."] } },
-    { k: "ismm", nt: 1, l: "ISM manufacturier (États-Unis)", h: "Au-dessus de 50 : l'industrie progresse ; sous 50 : elle recule", u: "", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
-    { k: "isms", nt: 1, l: "ISM services (États-Unis)", h: "Au-dessus de 50 : les services progressent ; sous 50 : ils reculent", u: "", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
-    { k: "retail", l: "Ventes au détail m/m (CH : a/a)", u: " %", d: 1, dir: 1, v: { USD: [0.8, 1.3, "sept."], EUR: [0.1, -0.6, "août"], GBP: [-0.4, 0.7, "sept."], JPY: [-1.2, 2.1, "août"], CHF: [3.2, 2.6, "août"], AUD: null, CAD: [0.7, 1.2, "sept."], NZD: [-0.5, 1.0, "juin"] } },
-    { g: "Commerce et confiance" },
-    { k: "trade", l: "Balance commerciale (Md, devise locale)", u: "", d: "auto", dir: 1, v: { USD: [-106.0, -92.83, "août"], EUR: [-16.11, 10.7, "août"], GBP: [-0.92, -3.45, "août"], JPY: [-537, -1112, "sept."], CHF: [1.353, 5.369, "sept."], AUD: [0.495, 1.351, "août"], CAD: [4.199, 0.787, "août"], NZD: [-1.971, -1.536, "sept."] } },
-    { k: "conf", l: "Confiance des consommateurs", u: "", d: 1, dir: 1, v: { USD: [48.0, 48.1, "oct."], EUR: [-17.9, -16.8, "oct."], GBP: [-24, -13, "oct."], JPY: [35.4, 35.5, "sept."], CHF: [-36, -33, "sept."], AUD: [80.4, 84.4, "oct."], CAD: [47.3, 48.2, "sept."], NZD: [89.5, 80.4, "sept."] } },
-    { g: "Courbe, crédit et conditions financières (États-Unis)" },
-    { k: "t10y2y", fid: "T10Y2Y", nt: 1, l: "Courbe 2s10s (T10Y2Y)", h: "Sous 0 : inversion ; désinversion : contraction proche", u: " pt", d: 2, dir: 0, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
-    { k: "hy", fid: "BAMLH0A0HYM2", nt: 1, l: "Spread high yield", h: "Voir Bloc 1, 1.4", u: " %", d: 2, dir: -1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
-    { k: "nfci", fid: "NFCI", nt: 1, l: "Conditions financières (NFCI)", h: "Sous 0 : conditions plus souples que la moyenne", u: "", d: 3, dir: -1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } }
+    { k: "eci", nt: 1, l: "Coût de l'emploi (ECI) a/a", h: "Risque de boucle prix-salaires (trimestriel)", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
+    { k: "pce", nt: 1, l: "PCE a/a (États-Unis)", h: "Cible de la Fed : 2 %", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
+    { k: "pcec", nt: 1, l: "PCE sous-jacent a/a (États-Unis)", h: "Cible de 2 % ; l'indicateur préféré de la Fed", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } }
   ];
   var HOW = [
     ["Taux directeur", "Prix de l'argent fixé par la banque centrale. Une hausse, ou un ton plus ferme que prévu, soutient souvent la devise. Une baisse l'affaiblit. Réunions toutes les 6 à 8 semaines."],
@@ -3535,13 +3530,13 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     ["T10YIE", "Inflation anticipée 10 ans", 2, " %", "Breakeven : l'inflation que le marché obligataire anticipe. En hausse = soutien pour l'or."],
     ["T5YIFR", "Inflation 5 ans dans 5 ans", 2, " %", "Mesure favorite de la Fed pour la crédibilité de sa cible de 2 %."],
     ["GVZCLS", "Volatilité implicite or (GVZ)", 1, "", "Le « VIX de l'or » : au-dessus de 25, mouvements violents à prévoir."],
-    { g: "Liquidité de la Fed" },
+    { g: "Liquidité de la Fed", sec: "fedliq" },
     ["NETLIQ", "Liquidité nette (bilan − TGA − RRP, Md $)", 0, "", "Calcul suivi par les desks : en hausse, plus de dollars disponibles dans le système (soutien aux actifs risqués et à l'or) ; en baisse, l'inverse."],
     ["WALCL", "Bilan de la Fed (Md $)", 0, "", "Liquidité injectée par la Fed. En baisse = resserrement quantitatif."],
     ["WTREGEN", "Compte du Trésor à la Fed (TGA, Md $)", 0, "", "Quand le Trésor remplit son compte (émissions de dette), il retire des liquidités du marché ; quand il le vide, il en rend."],
     ["RRPONTSYD", "Prises en pension inversées (RRP, Md $)", 1, "", "Argent « garé » à la Fed par les fonds monétaires. Proche de zéro : ce coussin de liquidité est épuisé."],
     ["WRESBAL", "Réserves des banques à la Fed (Md $)", 0, "", "Liquidité du système bancaire. Trop basses (pénurie), elles provoquent des tensions sur les taux courts (2019)."],
-    { g: "Conditions financières et financement à court terme" },
+    { g: "Conditions financières et financement à court terme", sec: "desk" },
     ["NFCI", "Conditions financières", 2, "", "Fed de Chicago : négatif = conditions plus souples que la moyenne, positif = plus tendues."],
     ["STLFSI4", "Stress financier", 2, "", "OFR (Trésor US) : 0 = normal, au-dessus de 0 = stress."], ["OFRCREDIT", "Stress du crédit", 2, "", "Composante crédit de l'indice OFR : au-dessus de 0 = crédit tendu."],
     ["SOFR", "Taux SOFR", 2, " %", "Taux de financement au jour le jour garanti par des titres d'État. Nettement au-dessus du taux de la Fed : tension de liquidité."],
@@ -3572,16 +3567,23 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     for (var i = h.length - 2; i >= 0; i--) if (h[i][0] <= lim) return { d: last[1] - h[i][1], from: h[i][0] };
     return null;
   }
-  function renderDesk() {
-    var b = $("deskBody");
+  function renderDeskIn(id, list, note) {
+    var b = $(id); if (!b) return;
     if (!AUTO || !AUTO.fred) { b.innerHTML = '<p class="note pad">En attente des données du robot.</p>'; return; }
-    b.innerHTML = '<div class="tbl"><table><thead><tr><th>Indicateur</th><th class="r">Dernier</th><th class="r" title="Trimestrielles : sur 1 trimestre">Var. 1 mois</th><th>Date</th><th class="col-core">À quoi ça sert</th></tr></thead><tbody>' + DESK.map(function (x) {
+    b.innerHTML = '<div class="tbl"><table><thead><tr><th>Indicateur</th><th class="r">Dernier</th><th class="r" title="Trimestrielles : sur 1 trimestre">Var. 1 mois</th><th>Date</th><th class="col-core">À quoi ça sert</th></tr></thead><tbody>' + list.map(function (x) {
       if (x.g) return '<tr class="grp"><td colspan="5">' + esc(x.g) + "</td></tr>";
       var f = fred(x[0]), s = srcOf("fred." + x[0]) || srcOf("fredx." + x[0]), kind = fredKind(x[0], s);
       if (!f) { var nfree = s && s.kind === "nofree", cfg = s && s.kind === "config"; return '<tr data-det="fred:' + x[0] + '"><td><b>' + x[1] + '</b><span class="more">détail ›</span></td><td class="r">–</td><td class="r">–</td><td>' + (nfree ? '<span class="pill">non disponible gratuitement</span>' : cfg ? badge("cf") : s && !s.ok ? badge("ko") : '<span class="pill">au prochain passage du robot</span>') + '</td><td class="col-core"><small>' + x[4] + "</small></td></tr>"; }
       var val = x[0] === "WALCL" ? f.v / 1000 : f.v, c = chgMonth(x[0]), dv = c ? (x[0] === "WALCL" ? c.d / 1000 : c.d) : null;
       return '<tr data-det="fred:' + x[0] + '"><td><b>' + x[1] + '</b><span class="more">détail ›</span></td><td class="r num">' + fmtN(val, x[2]) + x[3] + '</td><td class="r num"' + (c ? ' title="depuis le ' + c.from + '"' : "") + ">" + (dv === null ? "–" : (dv >= 0 ? "+" : "−") + fmtN(Math.abs(dv), x[2] || 0)) + "</td><td>" + shortD(f.asof) + (f.via ? " <small>" + esc(f.via) + "</small>" : "") + " " + badge(fresh(f.asof, kind)) + '</td><td class="col-core" style="white-space:normal"><small>' + x[4] + "</small></td></tr>";
-    }).join("") + '</tbody></table></div><p class="note">Sélection issue de la recherche : facteurs du modèle du World Gold Council (taux réels, dollar, inflation anticipée, volatilité implicite), liquidité de la Fed, financement, crédit et emploi avancé suivis par les desks. Sources : Trésor américain, CBOE, Fed (H.4.1), OFR et API officielle de FRED (clé gratuite) ; la source est indiquée sous chaque date. La liquidité nette est un calcul (bilan − compte du Trésor − prises en pension inversées). Non disponibles gratuitement : indice de surprise Citi, risk reversals d\'options, flux d\'ETF quotidiens.</p>';
+    }).join("") + '</tbody></table></div>' + note;
+  }
+  /* Le groupe « Liquidité de la Fed » s'affiche dans la branche Banques centrales (panneau #fedliq), le reste dans Données macro. */
+  function renderDesk() {
+    var parts = { desk: [], fedliq: [] }, cur = parts.desk;
+    DESK.forEach(function (x) { if (x.g) cur = parts[x.sec || "desk"]; cur.push(x); });
+    renderDeskIn("deskBody", parts.desk, '<p class="note">Sélection issue de la recherche : facteurs du modèle du World Gold Council (taux réels, dollar, inflation anticipée, volatilité implicite), liquidité de la Fed, financement, crédit et emploi avancé suivis par les desks. Sources : Trésor américain, CBOE, Fed (H.4.1), OFR et API officielle de FRED (clé gratuite) ; la source est indiquée sous chaque date. La liquidité nette est un calcul (bilan − compte du Trésor − prises en pension inversées). Non disponibles gratuitement : indice de surprise Citi, risk reversals d\'options, flux d\'ETF quotidiens.</p>');
+    renderDeskIn("fedliqBody", parts.fedliq, '<p class="note">Liquidité nette = bilan de la Fed − compte du Trésor à la Fed (TGA) − prises en pension inversées (RRP), calculée chaque mercredi. Bilan : Fed (H.4.1) ; historique et autres séries : API officielle de FRED.</p>');
   }
 
   /* ---------- Écarts de taux ---------- */
@@ -4684,9 +4686,9 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     { id: "calendrier", grp: "MARCHÉ", t: "Calendrier économique", ic: "▦", d: "Prochaines annonces avec compte à rebours, chiffres réels contre prévus, semaine passée, surprises et réactions du marché", blocks: ["next", "rel"], p: ["calendrier", "semaine", "surprises", "reactions"], g: { calendrier: "Calendrier complet", surprises: "Surprises et réactions" } },
     { id: "actus", grp: "MARCHÉ", t: "Actualités et analyses", ic: "✎", d: "Fil d'actualités avec urgences et mots-clés, notes des banques, consensus, communiqués, vidéos", blocks: ["essentiel", "jour", "fj", "flash", "articles"], p: ["analyses", "consensus", "actus", "videos"], g: { analyses: "Recherche des banques", actus: "Communiqués et vidéos" } },
     { id: "geo", grp: "MARCHÉ", t: "Géopolitique", ic: "⚑", d: "Moniteur de risque (crises, alertes, prédictions, énergie), trafic maritime et détroits", blocks: ["geoclair"], p: ["geopol", "maritime"], g: { geopol: "Détails techniques (pour aller plus loin)" } },
-    { id: "macro", grp: "MACRO", t: "Données macro", ic: "▤", d: "Indicateurs des 8 économies, cycle américain, déficits et dettes, projections Fed et BCE, indicateurs des desks, guide de lecture", p: ["indicateurs", "bce34", "cycle", "deficits", "dotplot", "bceproj", "desk", "lecture"], g: { indicateurs: "Indicateurs", bce34: "Zone euro (étape 3.4)", cycle: "Cycle et finances publiques", dotplot: "Projections officielles", lecture: "Guide" } },
+    { id: "macro", grp: "MACRO", t: "Données macro", ic: "▤", d: "Indicateurs des 8 économies, cycle américain, déficits et dettes, projections Fed et BCE, indicateurs des desks, guide de lecture", p: ["indicateurs", "desk", "bce34", "cycle", "deficits", "lecture"], g: { indicateurs: "Indicateurs", bce34: "Zone euro (étape 3.4)", cycle: "Cycle et finances publiques", lecture: "Guide" } },
     { id: "carte", grp: "MACRO", t: "Carte du monde", ic: "◍", d: "En direct : devise, bourse, taux à 10 ans, taux directeur, inflation, news et prochaine annonce de chaque pays ; G8 : inflation, taux, croissance, chômage, dette, PMI avec classement et comparaison ; carte mondiale détaillée ; réserves", blocks: ["wlive", "g8"], p: ["monde", "reserves"] },
-    { id: "banques", grp: "MACRO", t: "Banques centrales", ic: "⌂", d: "Taux directeurs, probabilités de taux, prochaines réunions, comités, zone euro", blocks: ["banques"], p: ["bce", "banques", "probas", "agenda", "comite"], g: { bce: "Zone euro", banques: "Taux et probabilités", agenda: "Réunions et comités" } },
+    { id: "banques", grp: "MACRO", t: "Banques centrales", ic: "⌂", d: "Taux directeurs, probabilités de taux, prochaines réunions, comités, zone euro", blocks: ["banques"], p: ["bce", "banques", "probas", "fedliq", "dotplot", "bceproj", "agenda", "comite"], g: { bce: "Zone euro", banques: "Taux et probabilités", fedliq: "Liquidité et bilan de la Fed", dotplot: "Projections officielles", agenda: "Réunions et comités" } },
     { id: "taux", grp: "MACRO", t: "Taux et courbes", ic: "%", d: "Pricing de la Fed, règle de Taylor, courbes US et zone euro, taux réels, VIX et dollar, écarts entre pays", p: ["pricing", "taylor", "courbe", "taux", "ezone", "ecarts"], g: { pricing: "Fed : où vont les taux", courbe: "Courbes et taux réels", ezone: "Zone euro et écarts" } },
     { id: "courbes", grp: "MACRO", t: "Courbes", ic: "∿", d: "Toutes les courbes : or, dollar, taux, volatilité, inflation, emploi, devises, positionnement COT (3 mois à maximum)", p: ["courbes"] },
     { id: "saison", grp: "MACRO", t: "Saisonnalité", ic: "◔", d: "Rendement moyen par mois et par semaine sur 20 ans, taux de réussite (or et paires)", p: ["saison"] },
@@ -4748,7 +4750,7 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     or: ["EN DIRECT", "jeton PAXG (Binance), relu toutes les 30 s ; contrat à terme COMEX différé (robot)"], risque: ["QUOTIDIEN", "calculé à partir des fixings BCE"], rang: ["QUOTIDIEN", "fixings BCE"], force: ["QUOTIDIEN", "fixings BCE ; horizons 1 h et 4 h : cotations différées (robot)"],
     banques: ["QUOTIDIEN", "taux, décisions et inflation relus par le robot (BRI, banques centrales, OCDE, Eurostat, BLS)"], selPanel: ["QUOTIDIEN", "fixings BCE"], agenda: ["OFFICIEL", "Fed : calendrier officiel lu par le robot ; autres banques : calendriers officiels publiés un an à l'avance"],
     semaine: ["HEBDO", "calendrier Forex Factory relu par le robot"], indicateurs: ["MENSUEL", "OCDE, instituts officiels et derniers chiffres publiés (calendrier), relus par le robot ; « auto » sur chaque case"], scorecard: ["CALCUL", "règles fixes sur les données du robot ; non validé statistiquement"],
-    desk: ["QUOTIDIEN", "Trésor US, CBOE, BCE (robot)"], ecarts: ["QUOTIDIEN", "taux directeurs officiels"], saison: ["MENSUEL", "historique 20 ans, recalculé chaque semaine"], calendrier: ["DIFFÉRÉ", "Forex Factory (semaine en cours) et TradingView (semaine suivante) relus à chaque passage du robot ; chiffres réels officiels quand disponibles"],
+    desk: ["QUOTIDIEN", "Trésor US, CBOE, OFR, FRED (robot)"], fedliq: ["HEBDO", "Fed (H.4.1) et FRED, calcul de la liquidité nette (robot)"], ecarts: ["QUOTIDIEN", "taux directeurs officiels"], saison: ["MENSUEL", "historique 20 ans, recalculé chaque semaine"], calendrier: ["DIFFÉRÉ", "Forex Factory (semaine en cours) et TradingView (semaine suivante) relus à chaque passage du robot ; chiffres réels officiels quand disponibles"],
     heat: ["QUOTIDIEN", "fixings BCE"], correl: ["QUOTIDIEN", "fixings BCE"], vola: ["QUOTIDIEN", "fixings BCE"], monde: ["QUOTIDIEN", "géopolitique : GDELT relu à chaque passage du robot ; macro : Banque mondiale (annuel)"], geopol: ["QUOTIDIEN", "GDELT (toutes les 15 min, relu par le robot), indice GPR (quotidien, quelques jours de retard), avis officiels US"], maritime: ["HEBDO", "FMI PortWatch ; carte des navires en direct (VesselFinder)"],
     consensus: ["DIFFÉRÉ", "relevé automatique des titres de presse (Google Actualités) à chaque passage du robot"], comite: ["CALCUL", "orientation calculée sur la dernière décision, l'inflation sous-jacente et les anticipations de marché"], probas: ["DIFFÉRÉ", "méthode CME FedWatch recalculée sur les contrats à terme fed funds (CBOT, différés) + marchés publics Kalshi et Polymarket"], sentiment: ["DIFFÉRÉ", "Myfxbook via le robot"],
     outils: ["CALCUL", "calculs dans votre navigateur"], pricing: ["DIFFÉRÉ", "Kalshi (robot) et courbes officielles quotidiennes"], analyses: ["DIFFÉRÉ", "flux RSS relus par le robot"], orvol: ["QUOTIDIEN", "GVZ (CBOE) et or"],
