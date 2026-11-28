@@ -1618,7 +1618,7 @@ def do_bls_infl(data):
     logement (shelter), services hors loyers du logement (supercore), prix à la production (demande finale),
     salaire horaire moyen, coût de l'emploi (ECI), prix à l'importation. Variations sur 1 an calculées ici."""
     old = PREVIOUS.get("infl_us") or {}
-    if old.get("day") == TODAY and old.get("s"):
+    if old.get("day") == TODAY and old.get("s") and "blsinfl" not in TRIGGERED:  # relu aussi juste après une publication
         data["infl_us"] = old
         return
     ids = {"CUSR0000SAH1": "shelter", "CUSR0000SASL2RS": "supercore", "WPSFD4": "ppi", "WPSFD49116": "ppi_core",
@@ -5069,9 +5069,53 @@ PERIOD = {"calendar": 0, "flash": 0, "markets": 0, "fng": 25, "rss": 25, "retail
 SCHED = dict(PREVIOUS.get("sched") or {})
 
 
+# Mise à jour déclenchée par les publications (28 nov. 2026, demande de l'utilisateur : « comme un vrai terminal ») :
+# quand une publication du calendrier qui concerne un bloc vient de sortir, ce bloc est relancé à chaque passage du robot
+# pendant les 90 minutes qui suivent (le temps que la source officielle mette son chiffre en ligne), au lieu d'attendre
+# sa période normale (jusqu'à 12 h). Calendrier : celui du passage précédent (Forex Factory + TradingView).
+NON_US = "EUR|GBP|JPY|CHF|AUD|CAD|NZD"
+CB_RX = r"Interest Rate Decision|Rate Statement|Cash Rate|Bank Rate|Policy Rate|Federal Funds|Deposit Facility|Main Refinancing"
+RELEASE_TRIGGERS = {
+    "fred": ("USD", r"CPI|Inflation Rate|Non[- ]?Farm|Unemployment Rate|Average Hourly"),
+    "blsinfl": ("USD", r"CPI|Inflation Rate|PPI|Import Price|Average Hourly|Employment Cost"),
+    "bea": ("USD", r"PCE|GDP|Personal (Income|Spending)"),
+    "fredx": ("USD", r"Unemployment Claims|Jobless|JOLTS|Job Openings|Consumer Credit|Senior Loan|M2"),
+    "ism": ("USD", r"."),            # séries TradingView américaines (ventes au détail, Michigan, ISM…)
+    "euguide": (NON_US, r"."),        # séries TradingView des 7 autres économies (tableau « Indicateurs macro »)
+    "national": (NON_US, r"CPI|Inflation|Unemployment|GDP"),
+    "policy": ("USD|" + NON_US, CB_RX), "cbnews": (NON_US, CB_RX),
+}
+TRIGGERED = set()
+
+
+def released(name):
+    trig = RELEASE_TRIGGERS.get(name)
+    if not trig:
+        return False
+    last = SCHED.get(name)
+    try:
+        last = datetime.strptime(last, "%Y-%m-%dT%H:%MZ").replace(tzinfo=timezone.utc) if last else None
+    except Exception:
+        last = None
+    for e in ((PREVIOUS.get("calendar") or {}).get("events") or []):
+        if e.get("i") not in ("High", "Medium") or not re.fullmatch(trig[0], e.get("c") or "") or not re.search(trig[1], e.get("t") or "", re.I):
+            continue
+        try:
+            t = datetime.strptime(str(e["d"])[:16], "%Y-%m-%dT%H:%M").replace(tzinfo=timezone.utc)
+        except Exception:
+            continue
+        if NOW - timedelta(minutes=150) <= t <= NOW - timedelta(minutes=2) and (last is None or last < t + timedelta(minutes=90)):
+            DIAG.setdefault("declenche", {})[name] = "%s %s (%s)" % (e.get("c"), e.get("t"), str(e["d"])[:16])
+            return True
+    return False
+
+
 def due(name):
     """Le bloc doit-il tourner à ce passage ? (lancement manuel avec MF_FULL=1 : tout)"""
     if ONLY or os.environ.get("MF_FULL") == "1" or name not in PERIOD:
+        return True
+    if released(name):  # une publication qui le concerne vient de sortir
+        TRIGGERED.add(name)
         return True
     # bloc dont les données attendues manquent encore (nouvelle série ajoutée au robot) : on le relance tout de suite
     if name == "ism" and not any("jobless" in k.lower() for k in ((PREVIOUS.get("ism") or {}).get("series") or {})):
