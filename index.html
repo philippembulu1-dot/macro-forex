@@ -1653,6 +1653,7 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
       <div class="ph"><h2>Flux de l'or</h2><span class="meta" id="fxMeta2">robot</span></div>
       <div class="tbl"><table id="fxList"></table></div>
       <div id="gdBody"></div>
+      <div id="cbgBody"></div>
       <p class="note">« Observé » = chiffre publié par une source officielle (CFTC, Banque mondiale) ; « Calcul » = calcul maison sur ces chiffres ; « Manuel » = pas de source gratuite automatisable, lien vers la source. Flux des ETF : calculés chaque jour par le robot à partir de la taille des fonds GLD et IAU, plus le dernier chiffre mensuel publié. Demande physique : derniers chiffres trimestriels du World Gold Council (saisie datée et sourcée), le robot signale chaque nouvelle édition.</p>
     </section>
 
@@ -6104,6 +6105,7 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
         { l: "Euro : asset managers", f: function () { var c = gCOT("EUR", "am"); if (!c) return null; return { v: gfmt(c.net, 0), ch: "percentile " + c.pct, th: "lecture de fond", sig: 0, d: c.date, src: "CFTC (TFF)" }; } },
         { l: "ETF or (GLD + IAU), 4 semaines", f: function () { var s = AUTO && AUTO.goldetf && AUTO.goldetf.snap; if (!s) return null; var tot = 0, d = null, ok = 0; ["GLD_nq", "IAU_nq"].forEach(function (k) { var L = s[k] || []; if (L.length < 2) return; var a = L[L.length - 1], lim = new Date(Date.parse(a.d) - 28 * 864e5).toISOString().slice(0, 10), b = L.filter(function (x) { return x.d <= lim; }).pop() || L[0]; if (a.aum && b.aum) { tot += (a.aum / b.aum - 1) * 100; ok++; d = a.d; } }); if (!ok) return null; return { v: gSgn(tot / ok, 1) + " % de parts", ch: "variation des encours (parts) sur 4 semaines", th: "entrées = soutien", sig: tot / ok > 1 ? 1 : tot / ok < -1 ? -1 : 0, d: d, src: "Nasdaq (encours ETF)" }; } },
         { l: "Achats des banques centrales (Gold Demand Trends)", f: function () { var w = AUTO && AUTO.wgc; if (!w || !w.fig || !w.fig.cb) return null; return { v: gfmt(w.fig.cb.v, 0) + " t", ch: w.latest, th: "achats forts = soutien de fond", sig: w.fig.cb.v > 200 ? 1 : 0, d: w.latest, src: "World Gold Council" }; } },
+        { l: "Achats mensuels des banques centrales (FMI, 3 mois)", f: function () { var c = cbGold(); if (!c) return null; return { v: (c.m3 >= 0 ? "+" : "−") + gfmt(Math.abs(c.m3), 0) + " t", ch: "12 mois " + (c.m12 >= 0 ? "+" : "−") + gfmt(Math.abs(c.m12), 0) + " t · " + c.n + " pays", th: "achats nets soutenus = soutien de fond ; ventes nettes = vent contraire", sig: c.m3 > 30 ? 1 : c.m3 < -30 ? -1 : 0, d: c.asof, src: "FMI (IRFCL)" }; } },
         { l: "Prime Shanghai vs Londres", man: 1, k: "sge", th: "prime élevée = demande chinoise forte" },
         { l: "Décote / prime en Inde", man: 1, k: "inde", th: "prime = demande ; décote = demande faible" }
       ] },
@@ -8482,6 +8484,18 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
       var r30 = histAt(R.hist, 30), b30 = histAt(B.hist, 30);
       if (r30 && b30) { var dr = R.v - r30[1], db = B.v - b30[1]; dec += '<p class="hint" style="max-width:none">Sur un mois, le mouvement du 10 ans vient surtout ' + (Math.abs(dr) >= Math.abs(db) ? "du <b>taux réel</b> (" + bp(R.v, r30[1]) + ") : c'est lui qui pèse le plus sur l'or (taux réel en baisse = favorable à l'or)." : "de l'<b>inflation attendue</b> (" + bp(B.v, b30[1]) + ") : le marché révise ses craintes d'inflation.") + "</p>"; }
     }
+    /* Taux forward implicites (28 nov. 2026) : ce que la courbe « prévoit » pour plus tard. Calcul sur les rendements au pair
+       du Trésor, composés annuellement (approximation usuelle, sans courbe zéro-coupon). */
+    var yrs = { "1A": 1, "2A": 2, "3A": 3, "5A": 5, "7A": 7, "10A": 10, "20A": 20, "30A": 30 };
+    var fwd = function (s, a, b) { var ya = at(s, a), yb = at(s, b); if (ya === null || yb === null || ya === undefined || yb === undefined) return null; var A = yrs[a], B = yrs[b]; return (Math.pow(Math.pow(1 + yb / 100, B) / Math.pow(1 + ya / 100, A), 1 / (B - A)) - 1) * 100; };
+    var FW = [["Taux à 1 an dans 1 an", "1A", "2A"], ["Taux à 3 ans dans 2 ans", "2A", "5A"], ["Taux à 5 ans dans 5 ans", "5A", "10A"], ["Taux à 10 ans dans 10 ans", "10A", "20A"]];
+    var f11 = fwd(C.now, "1A", "2A"), fr = fred("DFEDTARU");
+    dec += '<table><thead><tr><th>Taux forward implicites</th><th class="r">Niveau</th><th class="r">1 semaine</th><th class="r">1 mois</th></tr></thead><tbody>' + FW.map(function (w) {
+      var n = fwd(C.now, w[1], w[2]);
+      return "<tr><td>" + w[0] + '</td><td class="r num">' + (n === null ? "–" : fmt(n, 2) + " %") + '</td><td class="r num">' + bp(n, fwd(C.w1, w[1], w[2])) + '</td><td class="r num">' + bp(n, fwd(C.m1, w[1], w[2])) + "</td></tr>";
+    }).join("") + "</tbody></table>" +
+      '<p class="hint" style="max-width:none">Taux forward = taux que la courbe actuelle implique pour une période future (ex. « 1 an dans 1 an » : le taux à 1 an attendu dans un an). Calcul maison sur les rendements du Trésor (approximation, prime de terme incluse).' +
+      (f11 !== null && fr ? " Le taux à 1 an dans 1 an (" + fmt(f11, 2) + " %) est " + (f11 < fr.v - 0.25 ? "<b>sous</b> la borne haute de la Fed (" + fmt(fr.v, 2) + " %) : la courbe intègre des <b>baisses de taux</b> (favorable à l'or, défavorable au dollar)." : f11 > fr.v + 0.1 ? "<b>au-dessus</b> de la borne haute de la Fed (" + fmt(fr.v, 2) + " %) : la courbe intègre des <b>hausses de taux</b> (favorable au dollar)." : "proche de la borne haute de la Fed (" + fmt(fr.v, 2) + " %) : la courbe n'intègre pas de grand changement de taux.") : "") + "</p>";
     $("ciDec").innerHTML = dec;
     $("ciTxt").innerHTML = sh ? "Sur un mois : " + sh + "." : "";
     $("ciMeta").innerHTML = "Trésor US " + shortD(C.now.d) + " " + badge(fresh(C.now.d, "daily")) + (R ? " · réel et inflation attendue " + shortD(R.asof) : "");
@@ -8530,6 +8544,16 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
   }
 
   /* Flux de l'or : ce qui est observé, séparé de ce qui n'est pas disponible gratuitement */
+  /* Réserves d'or des banques centrales (FMI, robot do_cb_gold) : variation par pays sur 1, 3 et 12 mois, mesurée par date */
+  function cbGold() {
+    var G = AUTO && AUTO.cbgold; if (!G || !G.c) return null;
+    var back = function (h, m) { var l = h[h.length - 1][0], d = new Date(Date.UTC(+l.slice(0, 4), +l.slice(5, 7) - 1 - m, 1)).toISOString().slice(0, 7); for (var i = h.length - 1; i >= 0; i--) if (h[i][0] === d) return h[h.length - 1][1] - h[i][1]; return null; };
+    var rows = Object.keys(G.c).map(function (k) { var h = G.c[k].h; return { c: k, n: G.c[k].n, t: h[h.length - 1][1], m: h[h.length - 1][0], d1: back(h, 1), d3: back(h, 3), d12: back(h, 12) }; });
+    rows.sort(function (a, b) { return (b.d12 || 0) - (a.d12 || 0); });
+    var fresh_ = rows.filter(function (r) { return ageDays(r.m + "-01") <= 150; });
+    var sum = function (k) { return fresh_.reduce(function (s, r) { return s + (r[k] || 0); }, 0); };
+    return { rows: rows, n: fresh_.length, m3: sum("d3"), m12: sum("d12"), asof: G.asof, top: rows.filter(function (r) { return r.d12 > 0.5; }).slice(0, 3) };
+  }
   function renderFlux() {
     var box = $("fxList"); if (!box) return;
     var x = AUTO && AUTO.cot2 && AUTO.cot2.XAU, c1 = AUTO && AUTO.cot && AUTO.cot.XAU, R = AUTO && AUTO.reserves, h = "";
@@ -8548,9 +8572,16 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
       var o = resOf(R.WLD);
       if (o && o.gold !== null) h += row("Or des banques centrales (monde)", fmtN(o.gold, 0) + " Md $", "Part de l'or dans les réserves mondiales : " + fmt(o.gp, 1) + " % (" + o.y + "). Monte si les banques centrales achètent ou si le prix grimpe.", "Banque mondiale, annuel", "OBSERVÉ");
     }
+    var cg = cbGold();
+    if (cg) h += row("Achats d'or des banques centrales (" + cg.n + " pays déclarants)", (cg.m3 >= 0 ? "+" : "−") + fmtN(Math.abs(cg.m3), 0) + " t sur 3 mois", "Sur 12 mois : " + (cg.m12 >= 0 ? "+" : "−") + fmtN(Math.abs(cg.m12), 0) + " t. Plus gros acheteurs sur 12 mois : " + cg.top.map(function (x) { return x.n + " " + (x.d12 >= 0 ? "+" : "−") + fmtN(Math.abs(x.d12), 0) + " t"; }).join(", ") + ". Achats soutenus = soutien de fond pour l'or. Détail par pays ci-dessous.", "FMI (réserves internationales), mensuel, dernier mois " + esc(cg.asof), "OBSERVÉ");
     var g = AUTO && AUTO.daily && AUTO.daily.gold;
     if (g && g.c && g.c.length > 21) { var a = g.c[g.c.length - 1][1], b = g.c[g.c.length - 21][1]; h += row("Prix de l'or sur 20 séances", (a / b - 1 >= 0 ? "+" : "−") + fmt(Math.abs(a / b - 1) * 100, 2) + " %", "À comparer aux flux : des fonds acheteurs pendant que le prix baisse signalent une divergence.", "contrat à terme, clôtures (Yahoo)", "CALCUL"); }
     box.innerHTML = '<thead><tr><th>Flux</th><th class="r">Dernier</th><th>Lecture</th><th>Nature</th></tr></thead><tbody>' + h + "</tbody>";
+    var cb = $("cbgBody");
+    if (cb) cb.innerHTML = cg ? '<h3 class="pad" style="margin:12px 0 4px;font-size:12px">Réserves d\'or des banques centrales par pays (FMI, tonnes)</h3><div class="tbl"><table><thead><tr><th>Pays</th><th class="r">Détenu</th><th class="r">1 mois</th><th class="r">3 mois</th><th class="r">12 mois</th><th>Mois</th></tr></thead><tbody>' +
+      cg.rows.map(function (x) { var s = function (v) { return v === null ? "–" : '<span class="' + (v > 0.05 ? "up" : v < -0.05 ? "down" : "") + '">' + (v >= 0 ? "+" : "−") + fmt(Math.abs(v), 1) + "</span>"; };
+        return "<tr><td><b>" + esc(x.n) + '</b></td><td class="r num">' + fmtN(x.t, 0) + '</td><td class="r num">' + s(x.d1) + '</td><td class="r num">' + s(x.d3) + '</td><td class="r num">' + s(x.d12) + "</td><td>" + esc(x.m) + (ageDays(x.m + "-01") > 150 ? ' <span class="ck bad" title="Le pays n\'a pas déclaré de chiffre plus récent au FMI">ancien</span>' : "") + "</td></tr>"; }).join("") +
+      '</tbody></table></div><p class="note">Chiffres déclarés par chaque banque centrale au FMI (or en onces fines, converti en tonnes), avec environ 2 mois de retard. Classés par achats sur 12 mois. Les mois manifestement erronés côté source sont écartés' + (AUTO.cbgold.bad && AUTO.cbgold.bad.length ? " (" + esc(AUTO.cbgold.bad.join(", ")) + ")" : "") + ". Certains pays acheteurs (Ouzbékistan, Qatar, Irak…) ne publient pas tous les mois. Total trimestriel mondial : World Gold Council (ligne du guide).</p>" : "";
     $("fxMeta2").innerHTML = x ? "COT détaillé du " + shortD(x.date) + " " + badge(fresh(x.date, "weekly")) : "robot";
   }
 
