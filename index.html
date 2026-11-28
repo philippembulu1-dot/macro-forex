@@ -3191,6 +3191,9 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
   });
 
   /* ---------- Fraîcheur d'un chiffre automatique ---------- */
+  /* Fréquence d'une série « fred.* » quand aucune source du même nom n'existe (valeur venue d'un remplaçant) */
+  var FRED_WEEKLY = { NFCI: 1, STLFSI4: 1, WALCL: 1 };
+  function fredKind(id, s) { return s && s.kind !== "nofree" && s.kind !== "config" ? srcKind(s) : FRED_WEEKLY[id] ? "weekly" : "daily"; }
   function fresh(asof, kind) { var a = ageDays(asof); return a <= (MAXAGE[kind] || 30) ? "ok" : "old"; }
   function srcOf(id) { return AUTO && AUTO.sources ? AUTO.sources.filter(function (s) { return s.id === id; })[0] : null; }
   function chgN(id, n) { var f = fred(id); if (!f || !f.hist || f.hist.length <= n) return null; var h = f.hist; return { d: h[h.length - 1][1] - h[h.length - 1 - n][1], p: (h[h.length - 1][1] / h[h.length - 1 - n][1] - 1) * 100, asof: f.asof }; }
@@ -3496,7 +3499,7 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     var b = $("deskBody");
     if (!AUTO || !AUTO.fred) { b.innerHTML = '<p class="note pad">En attente des données du robot.</p>'; return; }
     b.innerHTML = '<div class="tbl"><table><thead><tr><th>Indicateur</th><th class="r">Dernier</th><th class="r">Var. 20 pts</th><th>Date</th><th class="col-core">À quoi ça sert</th></tr></thead><tbody>' + DESK.map(function (x) {
-      var f = fred(x[0]), s = srcOf("fred." + x[0]), kind = s ? s.kind : "daily";
+      var f = fred(x[0]), s = srcOf("fred." + x[0]), kind = fredKind(x[0], s);
       if (!f) { var nfree = s && s.kind === "nofree"; return '<tr data-det="fred:' + x[0] + '"><td><b>' + x[1] + '</b><span class="more">détail ›</span></td><td class="r">–</td><td class="r">–</td><td>' + (nfree ? '<span class="pill">non disponible gratuitement</span>' : badge("ko")) + '</td><td class="col-core"><small>' + x[4] + "</small></td></tr>"; }
       var val = x[0] === "WALCL" ? f.v / 1000 : f.v, c = chgN(x[0], 20), dv = c ? (x[0] === "WALCL" ? c.d / 1000 : c.d) : null;
       return '<tr data-det="fred:' + x[0] + '"><td><b>' + x[1] + '</b><span class="more">détail ›</span></td><td class="r num">' + fmtN(val, x[2]) + x[3] + '</td><td class="r num">' + (dv === null ? "–" : (dv >= 0 ? "+" : "−") + fmtN(Math.abs(dv), x[2] || 0)) + "</td><td>" + shortD(f.asof) + (f.via ? " <small>" + esc(f.via) + "</small>" : "") + " " + badge(fresh(f.asof, kind)) + '</td><td class="col-core" style="white-space:normal"><small>' + x[4] + "</small></td></tr>";
@@ -7180,7 +7183,7 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
       if (!f) return openDetail({ t: d[0], val: "–", sub: s && s.kind === "nofree" ? "Non disponible gratuitement en automatique" : "Indisponible pour l'instant", what: d[3], how: d[4], src: d[5],
         now: s && s.kind === "nofree" ? "Cette série n'est publiée gratuitement que par la Fed de St. Louis (FRED), dont le site refuse les serveurs de GitHub. Consultez-la directement avec le lien ci-dessous ; aucun chiffre n'est inventé ici." : "La source n'a pas répondu au dernier passage du robot (voir la branche Données)." });
       var val = id === "WALCL" ? f.v / 1000 : f.v, h = (f.hist || []).map(function (p) { return [p[0], id === "WALCL" ? p[1] / 1000 : p[1]]; });
-      return openDetail({ t: d[0], val: fmtN(val, d[2]) + d[1], sub: "au " + shortD(String(f.asof).slice(0, 10)) + " " + badge(fresh(f.asof, s ? s.kind : "daily")) + (f.via ? " · " + esc(f.via) : ""),
+      return openDetail({ t: d[0], val: fmtN(val, d[2]) + d[1], sub: "au " + shortD(String(f.asof).slice(0, 10)) + " " + badge(fresh(f.asof, fredKind(id, s))) + (f.via ? " · " + esc(f.via) : ""),
         chart: h.length > 3 ? h : null, zero: id === "T10Y2Y", now: detNow(id, f), what: d[3], how: d[4], src: d[5] });
     }
     if (type === "cot") {
@@ -9020,13 +9023,27 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
       .then(function (r) { clearTimeout(tm); if (!r.ok) throw new Error("http " + r.status); return r.json(); });
   }
   function validAuto(j) { return j && typeof j === "object" && j.generated && Array.isArray(j.sources); }
+  /* NFCI (28 nov. 2026) : le fichier de la Fed de Chicago est figé au 24 avr. 2026 alors que l'API FRED est à jour.
+     Le robot corrigé choisit déjà la plus récente ; ceci corrige aussi les fichiers produits avant ce correctif. */
+  function fixAuto(j) {
+    var nf = j.sources.filter(function (x) { return x.ok && /^(fredapi|signals)\.NFCI$/.test(x.id); }).map(function (x) { return String(x.asof || ""); }).sort().pop() || "";
+    j.sources = j.sources.filter(function (x) { return !(x.id === "chifed.nfci" && nf > String(x.asof || "")); });
+    var L = j.signals && j.signals.long && j.signals.long.NFCI, F = j.fred && j.fred.NFCI;
+    if (L && L.length > 5 && F && L[L.length - 1][0] > String(F.asof || "")) {
+      var last = L[L.length - 1], m1d = new Date(Date.parse(last[0]) - 30 * 864e5).toISOString().slice(0, 10), m1 = null;
+      for (var i = L.length - 1; i >= 0; i--) if (L[i][0] <= m1d) { m1 = L[i][1]; break; }
+      j.fred.NFCI = { v: last[1], prev: L[L.length - 2][1], asof: last[0], hist: L.slice(-260), via: "FRED (API officielle, hebdomadaire)" };
+      if (j.signals.nfci) { j.signals.nfci.v = last[1]; j.signals.nfci.asof = last[0]; j.signals.nfci.d1m = m1 === null ? null : Math.round((last[1] - m1) * 1000) / 1000; }
+    }
+    return j;
+  }
   function loadAuto() {
-    var p = Promise.reject(new Error("start")), pick = function (u) { return function () { return getJson(u).then(function (j) { if (!validAuto(j)) throw new Error("format"); return j; }); }; };
+    var p = Promise.reject(new Error("start")), pick = function (u) { return function () { return getJson(u).then(function (j) { if (!validAuto(j)) throw new Error("format"); return fixAuto(j); }); }; };
     AUTO_URLS.forEach(function (u) { p = p.catch(pick(u)); });
     return p.then(function (j) { if (AUTO && AUTO.generated === j.generated && !autoErr) { autoSame = true; return; } autoSame = false; AUTO = j; autoErr = ""; var save = function () { try { localStorage.setItem("mf-macro", JSON.stringify(j)); } catch (e) { } }; clearTimeout(loadAuto.sv); loadAuto.sv = setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(save, { timeout: 10000 }); else save(); }, 15000); /* copie de secours : jamais pendant l'ouverture du site */ })
       .catch(function (e) {
         autoErr = String(e && e.message || e); autoSame = false;
-        if (!AUTO) { try { var c = JSON.parse(localStorage.getItem("mf-macro")); if (validAuto(c)) AUTO = c; } catch (x) { } }
+        if (!AUTO) { try { var c = JSON.parse(localStorage.getItem("mf-macro")); if (validAuto(c)) AUTO = fixAuto(c); } catch (x) { } }
       }).then(function () { if (!autoSame) renderAuto(); });
   }
 

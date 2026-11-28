@@ -1395,8 +1395,10 @@ def do_signals(data):
         h = list(long.get(sid) or [])
         rec = (F.get(sid) or {}).get("hist") or []
         if rec:
-            cut = rec[0][0]
-            h = [p for p in h if p[0] < cut] + [list(p) for p in rec]
+            cut, end = rec[0][0], rec[-1][0]
+            # les points longs plus récents que la source du passage sont gardés (ex. NFCI : fichier de Chicago
+            # arrêté au 24 avr. 2026, alors que l'API FRED va plus loin)
+            h = [p for p in h if p[0] < cut] + [list(p) for p in rec] + [p for p in h if p[0] > end]
         return h
 
     out = {"long_day": long_day, "long": long, "asof": NOW.isoformat(timespec="seconds")}
@@ -1424,7 +1426,13 @@ def do_signals(data):
         rank = round(sum(1 for x in vals if x <= h[-1][1]) / len(vals) * 100)
         m1 = next((v for d, v in reversed(h) if d <= (datetime.strptime(h[-1][0], "%Y-%m-%d") - timedelta(days=30)).strftime("%Y-%m-%d")), None)
         out["hy"] = {"v": h[-1][1], "asof": h[-1][0], "d1m": None if m1 is None else round(h[-1][1] - m1, 2), "rank": rank, "since": h[0][0], "min": vals[0], "max": vals[-1]}
-    # 3) NFCI
+    # 3) NFCI : la valeur affichée par le site (fred.NFCI) suit la source la plus récente. Les blocs tournent en parallèle :
+    # le fichier de Chicago (figé) pouvait écraser la valeur plus récente de l'API FRED.
+    ln = long.get("NFCI") or []
+    if ln and ln[-1][0] > ((F.get("NFCI") or {}).get("asof") or ""):
+        F["NFCI"] = {"v": ln[-1][1], "prev": ln[-2][1] if len(ln) > 1 else None, "asof": ln[-1][0],
+                     "hist": [list(p) for p in ln[-260:]], "via": "FRED (API officielle, hebdomadaire)"}
+        data["fred"] = F
     n = merged("NFCI")
     if n:
         m1 = next((v for d, v in reversed(n) if d <= (datetime.strptime(n[-1][0], "%Y-%m-%d") - timedelta(days=30)).strftime("%Y-%m-%d")), None)
@@ -5377,6 +5385,9 @@ def main():
             DIAG.setdefault(k, v)
     # Même nettoyage après la fusion avec l'état précédent (sinon d'anciennes pannes FRED reviennent)
     with LOCK:
+        # NFCI : le fichier de Chicago (arrêté au 24 avr. 2026) n'est plus une source quand l'API FRED fournit le chiffre
+        if ((data.get("fred") or {}).get("NFCI") or {}).get("via", "Fed de Chicago") != "Fed de Chicago":
+            SOURCES[:] = [x for x in SOURCES if x["id"] != "chifed.nfci"]
         d_ = data.get("derived") or {}
         repl = {"fred.CPIAUCSL": "us_cpi", "fred.CPILFESL": "us_core", "fred.UNRATE": "us_unemp", "fred.PAYEMS": "us_nfp", "fred.DTWEXBGS": "dxy"}
         SOURCES[:] = [x for x in SOURCES if not (x["id"].startswith("fred.") and not x["ok"] and x["id"][5:] in (data.get("fred") or {}))
