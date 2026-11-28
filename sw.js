@@ -3,8 +3,8 @@
      puis sont mises à jour en arrière-plan (la page est prévenue quand il y a du neuf).
    - Cours en direct, vidéos, TradingView, Cloudflare : jamais mis en mémoire (toujours en direct).
    - data/acces.json (verrou d'accès) : jamais mis en mémoire. */
-var VERSION = "v1", CACHE = "mf-" + VERSION;
-var SHELL = ["./", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png"];
+var VERSION = "v2", CACHE = "mf-" + VERSION;
+var SHELL = ["./", "styles/app.css", "src/app.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png"]; /* v2 : style et programme sortis de la page (29 nov. 2026) */
 
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL).catch(function () { }); }).then(function () { return self.skipWaiting(); }));
@@ -42,5 +42,5 @@ self.addEventListener("fetch", function (e) {
   if (req.mode === "navigate" && own) { e.respondWith(swr(new Request(self.registration.scope), "page")); return; }
   if (own && /\/data\/[^/]+\.json$/.test(u.pathname)) { e.respondWith(swr(req, "data")); return; }
   if (raw) { e.respondWith(swr(req, "data")); return; }
-  if (own && /(manifest\.webmanifest|\/icons\/|\/ai\/[^/]+\.json)$/.test(u.pathname)) { e.respondWith(swr(req, "asset")); return; }
+  if (own && /(manifest\.webmanifest|\/icons\/|\/ai\/[^/]+\.json|\/styles\/[^/]+\.css|\/src\/[^/]+\.js|\/src\/core\/[^/]+\.js)$/.test(u.pathname)) { e.respondWith(swr(req, /\.(css|js)$/.test(u.pathname) ? "page" : "asset")); return; }
 });
