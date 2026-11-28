@@ -2016,8 +2016,8 @@ def do_ffmem(data):
         if not old or old.get("d", "") <= e["d"][:10]:
             mem[k] = {"p": e["p"], "d": e["d"][:10], "f": e.get("f") or ""}
             n += 1
-        if e.get("a"):
-            mem[k]["a"] = e["a"]
+        if e.get("a") and mem[k].get("d") == e["d"][:10]:
+            mem[k]["a"] = e["a"]  # seulement pour le même événement (avant : le chiffre d'une autre date était recopié)
     data["ffmem"] = mem
     note("ff.mem", "Derniers chiffres publiés, mémorisés depuis le calendrier (%d indicateurs)" % len(mem), "weekly", bool(mem), TODAY if mem else None, url="https://www.forexfactory.com/calendar")
 
