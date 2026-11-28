@@ -1,0 +1,30 @@
+name: Sonde réseau
+# Teste de vraies adresses depuis les serveurs GitHub (la session de développement n'a pas Internet).
+# Lancement manuel ; rapport publié dans la branche « sonde-rapport ».
+on:
+  workflow_dispatch:
+    inputs:
+      urls:
+        description: "Adresses à tester (une par ligne, vide = liste par défaut)"
+        required: false
+        default: ""
+permissions:
+  contents: write
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - run: python scripts/sonde.py | tee rapport.txt && mv rapport.txt sonde-out/
+        env: { SONDE_URLS: "${{ github.event.inputs.urls }}" }
+      - name: Rapport dans la branche sonde-rapport
+        if: always()
+        run: |
+          cd sonde-out
+          git init -q -b sonde-rapport
+          git config user.name "macro-forex-robot"; git config user.email "actions@users.noreply.github.com"
+          git add -A && git commit -qm "Sonde réseau"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" sonde-rapport
