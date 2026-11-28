@@ -2,7 +2,9 @@
 // Rôle : garder la clé Gemini secrète, vérifier le code d'accès, limiter l'usage, puis répondre à partir des données du terminal.
 // Secrets à créer dans Cloudflare (Settings > Variables and Secrets, type « Secret ») : GEMINI_API_KEY et AGENT_CODE.
 const ORIGIN = "https://philippembulu1-dot.github.io";
-const CONTEXT_URL = "https://raw.githubusercontent.com/philippembulu1-dot/macro-forex/main/data/ai-context.json";
+// Étape 3b (29 nov. 2026) : contexte à jour sur la branche « data » ; main n'en garde qu'un instantané par jour (secours).
+const CONTEXT_URLS = ["https://raw.githubusercontent.com/philippembulu1-dot/macro-forex/data/data/ai-context.json",
+  "https://raw.githubusercontent.com/philippembulu1-dot/macro-forex/main/data/ai-context.json"];
 const MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash"];
 const MAX_Q = 600, MAX_HIST = 6, MAX_HIST_CHARS = 900;
 const PER_IP_PER_HOUR = 20, GLOBAL_PER_DAY = 300, BAD_CODES_PER_HOUR = 8;
@@ -32,8 +34,9 @@ const SYSTEM = [
 ].join("\n");
 
 async function loadContext() {
-  const r = await fetch(CONTEXT_URL, { cf: { cacheTtl: 300, cacheEverything: true } });
-  if (!r.ok) throw new Error("contexte " + r.status);
+  let r = null;
+  for (const u of CONTEXT_URLS) { r = await fetch(u, { cf: { cacheTtl: 300, cacheEverything: true } }); if (r.ok) break; }
+  if (!r || !r.ok) throw new Error("contexte " + (r ? r.status : "?"));
   const j = await r.json();
   return { text: String(j.text || ""), built: j.built || j.generated || "" };
 }

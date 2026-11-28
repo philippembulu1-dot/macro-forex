@@ -1158,7 +1158,7 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
   var D = document.documentElement, KEY = "mf-acces", ON = "mf-lockon";
   var get = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, put = function (k, v) { try { localStorage.setItem(k, v); } catch (e) { } };
   D.classList.add("lkwait");
-  var base = (function () { var m = /^([a-z0-9-]+)\.github\.io$/i.exec(location.hostname), r = location.pathname.split("/")[1]; return m && r ? "https://raw.githubusercontent.com/" + m[1] + "/" + r + "/main/data/" : "data/"; })();
+  var base = (function () { var m = /^([a-z0-9-]+)\.github\.io$/i.exec(location.hostname), r = location.pathname.split("/")[1]; return m && r ? "https://raw.githubusercontent.com/" + m[1] + "/" + r + "/data/data/" : "data/"; })(); /* code d'accès : branche data (étape 3b), secours data/ */
   var hex = function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); };
   var unhex = function (h) { var a = new Uint8Array(h.length / 2); for (var i = 0; i < a.length; i++) a[i] = parseInt(h.substr(i * 2, 2), 16); return a; };
   var derive = function (code, A) { return crypto.subtle.importKey("raw", new TextEncoder().encode(code), "PBKDF2", false, ["deriveBits"]).then(function (k) { return crypto.subtle.deriveBits({ name: "PBKDF2", salt: unhex(A.s), iterations: A.it || 200000, hash: "SHA-256" }, k, 256); }).then(hex); };
@@ -2995,7 +2995,8 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
   /* Adresse déduite automatiquement du site (compte.github.io/dépôt/) : fonctionne avec n'importe quel compte ou nom de dépôt. */
   var AUTO_URLS = (function () {
     var u = ["data/macro.json"], m = /^([a-z0-9-]+)\.github\.io$/i.exec(location.hostname), r = location.pathname.split("/")[1];
-    if (m && r) u.unshift("https://raw.githubusercontent.com/" + m[1] + "/" + r + "/main/data/macro.json");
+    /* étape 3b (29 nov. 2026) : données à jour sur la branche « data » ; main = instantané quotidien (secours), puis le fichier du site */
+    if (m && r) u.unshift("https://raw.githubusercontent.com/" + m[1] + "/" + r + "/data/data/macro.json", "https://raw.githubusercontent.com/" + m[1] + "/" + r + "/main/data/macro.json");
     return u;
   })();
   var AUTO = null, autoErr = "", autoSame = false;
