@@ -772,7 +772,9 @@ def do_intraday(data):
             url = "https://query1.finance.yahoo.com/v8/finance/chart/%s?interval=60m&range=1mo" % urllib.parse.quote(sym)
             r = json.loads(http("yi_%s.json" % key, url, tries=2, timeout=20))["chart"]["result"][0]
             q, m = r["indicators"]["quote"][0], r.get("meta") or {}
-            rows, ohl = ohlc_rows(r, "%Y-%m-%dT%H:%MZ", 6)
+            p0 = abs((m.get("regularMarketPrice") or 1))
+            nd = max(2, 6 - len(str(int(p0))))  # allègement : 6 chiffres significatifs (or 2 décimales, EUR/USD 5, USD/JPY 3)
+            rows, ohl = ohlc_rows(r, "%Y-%m-%dT%H:%MZ", nd)
             if len(rows) < 20:
                 raise ValueError("trop peu de bougies")
             p_, t_ = m.get("regularMarketPrice"), m.get("regularMarketTime")
@@ -2231,6 +2233,9 @@ def do_consensus_news(data):
 KEI_AREAS = {"USA": "USD", "EA20": "EUR", "GBR": "GBP", "JPN": "JPY", "CHE": "CHF", "AUS": "AUD", "CAN": "CAD", "NZL": "NZD"}
 
 
+KEI_KEEP = {"B1GQ_Q", "H_EARN", "TOVM", "CCICP", "UNEMP"}  # PIB, salaires, ventes au détail, confiance, chômage (indAuto0 du site)
+
+
 def do_kei(data):
     """Indicateurs économiques clés de l'OCDE (KEI) : PIB, chômage, ventes au détail, confiance… des 8 économies, sans clé."""
     url = ("https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_KEI@DF_KEI,4.0/%s?startPeriod=%d-01&dimensionAtObservation=AllDimensions&format=csvfilewithlabels"
@@ -2253,6 +2258,8 @@ def do_kei(data):
             key = "|".join(r.get(d, "") for d in ("MEASURE", "UNIT_MEASURE", "ADJUSTMENT", "TRANSFORMATION", "FREQ", "ACTIVITY"))
             lab = r.get("Measure") or r.get("MEASURE")
             labs.add((r.get("MEASURE"), lab, r.get("TRANSFORMATION"), r.get("Transformation"), r.get("FREQ")))
+            if r.get("MEASURE") not in KEI_KEEP:
+                continue  # allègement (29 nov. 2026) : seules les mesures lues par le site sont publiées (263 Ko → ~35 Ko)
             e = out.setdefault(cur, {}).setdefault(key, {"m": r.get("MEASURE"), "lab": lab, "unit": r.get("Unit of measure") or r.get("UNIT_MEASURE"),
                                                         "tr": r.get("TRANSFORMATION"), "trl": r.get("Transformation"), "f": r.get("FREQ"), "act": r.get("ACTIVITY"), "adj": r.get("ADJUSTMENT"), "obs": []})
             e["obs"].append([r.get("TIME_PERIOD"), v])
