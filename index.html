@@ -2243,11 +2243,14 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
       }
       var ci = m.c === "USD" ? AUTO && AUTO.derived && AUTO.derived.us_cpi : AUTO && AUTO.national && AUTO.national["cpi_" + ({ EUR: "EZ", GBP: "GB", CAD: "CA", CHF: "CH", AUD: "AU", JPY: "JP", NZD: "NZ" })[m.c]], cpiCell = m.cpi + ck.cpi;
       if (ci && ageDays(ci.last_obs || ci.asof) <= 75) cpiCell = fmt(ci.v, 1) + ' %<br><small' + (ci.note ? ' title="' + esc(ci.note) + '"' : "") + '>auto · ' + MOIS[parseInt(String(ci.asof).slice(5, 7), 10) - 1] + (ci.note ? " ⓘ" : "") + "</small>";
-      else cpiCell += manTag(MANUAL[0].d);
+      else { var ic = indAuto("cpi", m.c); /* même chiffre que le tableau « Indicateurs macro » (calendrier si pas de source officielle récente) */
+        if (ic) cpiCell = fmt(ic.v, 1) + ' %<br><small title="' + esc(ic.src) + '">auto · ' + esc(ic.per) + "</small>"; else cpiCell += manTag(MANUAL[0].d); }
       if (!(pr && pr.auto)) rateCell += manTag(MANUAL[0].d);
       var cr = AUTO && AUTO.core && AUTO.core[({ USD: "US", EUR: "EZ", GBP: "GB", JPY: "JP", CHF: "CH", AUD: "AU", CAD: "CA", NZD: "NZ" })[m.c]], coreCell = m.core + (m.core !== "–" ? " <small>man.</small>" : "");
-      if (cr && ageDays(cr.asof) <= 150) coreCell = fmt(cr.v, 1) + ' %<br><small title="' + esc(cr.via) + '">auto · ' + MOIS[parseInt(String(cr.asof).slice(5, 7), 10) - 1] + "</small>";
-      else { var ia = indAuto("core", m.c); if (ia) coreCell = fmt(ia.v, 1) + ' %<br><small title="' + esc(ia.src) + '">auto · ' + esc(ia.per) + "</small>"; }
+      /* même règle que le tableau « Indicateurs macro » (indAuto), pour afficher partout le même chiffre */
+      var ia = indAuto("core", m.c);
+      if (ia) coreCell = fmt(ia.v, 1) + ' %<br><small title="' + esc(ia.src) + '">auto · ' + esc(ia.per) + "</small>";
+      else if (cr && ageDays(cr.asof) <= 150) coreCell = fmt(cr.v, 1) + ' %<br><small title="' + esc(cr.via) + '">auto · ' + MOIS[parseInt(String(cr.asof).slice(5, 7), 10) - 1] + "</small>";
       return '<tr data-det="rate:' + m.c + '"><td><b>' + m.b + "</b> <small>" + m.c + '</small> <span class="more">›</span></td><td class="r num">' + rateCell + "</td><td>" + dec + '</td><td class="r num">' + cpiCell + '</td><td class="r num col-core">' + coreCell + "</td></tr>";
     }).join("");
   }
@@ -2508,7 +2511,10 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     /* confiance : un niveau d'indice, jamais une variation (« Consumer Confidence MoM », « Westpac … Change » = % de variation) */
     if (k === "conf") { var fc = ff(c === "AUD" ? /^Westpac Consumer Confidence Index$/ : /^(?!.*(MoM|Change)).*(Consumer Confidence|GfK Consumer Climate|Consumer Sentiment)/); if (fc) return fc; var kc = fresh_(kei("CCICP", "_Z", ["M", "Q"]), 150); if (kc) { kc.src += " (indice OCDE harmonisé, 100 = moyenne)"; return kc; } return null; }
     if (k === "unemp" && c !== "USD") { var ku = fresh_(kei("UNEMP", "_Z", ["M"]), 120) || ff(/^Unemployment Rate$/) || fresh_(kei("UNEMP", "_Z", ["Q"]), 220); if (ku) return ku; }
-    if (k === "core" && c !== "USD" && AUTO.core) { var co = AUTO.core[cc === "EA" ? "EZ" : cc]; if (co && ageDays(co.asof) <= 120) x = co; else if (c === "JPY") { var fj = tvInd("core", "JPY") || ff(/^National Core CPI y\/y$/); if (fj) return fj; } }
+    /* Royaume-Uni : l'ONS publie la sous-jacente hors énergie, alimentation, alcool et tabac (2,8 % en oct. 2026), celle que
+       suivent les marchés ; la définition OCDE (hors alimentation et énergie) donnait 3,1 %. */
+    if (k === "core" && c === "GBP") { var gbc = tvInd("core", "GBP"); if (gbc) return gbc; }
+    if (k === "core" && c !== "USD" && AUTO.core) { var co = AUTO.core[cc === "EA" ? "EZ" : cc]; if (co && ageDays(co.asof) <= 150) x = co; /* 150 j comme le panneau Banques centrales (NZ : trimestriel) */ else if (c === "JPY") { var fj = tvInd("core", "JPY") || ff(/^National Core CPI y\/y$/); if (fj) return fj; } }
     if ((k === "cpi" || k === "core") && c === "USD") {
       var xo = k === "cpi" ? D.us_cpi : D.us_core;
       /* Octobre 2026 : le BLS ne publie pas de glissement annuel (octobre 2025 non collecté). L'âge se mesure alors
@@ -2524,10 +2530,10 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     if (k === "cpi") x = c === "USD" ? D.us_cpi : N["cpi_" + cc];
     if (k === "core" && c === "USD") x = D.us_core;
     /* Sans source officielle récente (Japon, Australie, Nouvelle-Zélande…) : chiffre publié du calendrier plutôt que la saisie */
-    if ((k === "cpi" || k === "core") && c !== "USD" && (!x || x.v === null || x.v === undefined || ageDays(x.asof) > 80)) { var tc = tvInd(k, c); if (tc) return tc; }
+    if ((k === "cpi" || k === "core") && c !== "USD" && (!x || x.v === null || x.v === undefined || ageDays(x.asof) > (k === "core" ? 150 : 80))) { var tc = tvInd(k, c); if (tc) return tc; }
     if (k === "unemp" && c === "USD") x = D.us_unemp;
     if (k === "nfp" && c === "USD") x = D.us_nfp;
-    if (!x || x.v === null || x.v === undefined || ageDays(x.asof) > 80) return null;
+    if (!x || x.v === null || x.v === undefined || ageDays(x.asof) > (k === "core" && c !== "USD" ? 150 : 80)) return null;
     return { v: x.v, p: x.prev === null || x.prev === undefined ? x.v : x.prev, per: per(x.asof), src: "source officielle, mois de " + per(x.asof) + " " + String(x.asof).slice(0, 4) };
   }
   function renderInd() {
@@ -6760,6 +6766,10 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
   function g8Save() { try { localStorage.setItem("mf-g8", JSON.stringify({ i: g8Ind, y: g8Yrs, c: g8Cmp })); } catch (e) { /* stockage indisponible */ } }
   function g8Now(cur, ind) {
     var c = G8.filter(function (x) { return x[0] === cur; })[0], G = AUTO && AUTO.g8 && AUTO.g8.s, last = function (k) { var s = G && G[k] && G[k][cur]; return s && s.length ? { v: s[s.length - 1][1], d: String(s[s.length - 1][0]), src: "Banque mondiale (annuel)" } : null; };
+    /* 28 nov. 2026 : même chiffre que le tableau « Indicateurs macro » (avant : Fed 3,875 % = milieu de fourchette BRI
+       contre 4,00 % borne haute ailleurs ; chômage et croissance annuels de la Banque mondiale au lieu du dernier publié) */
+    var same = { cpi: "cpi", rate: "rate", unemp: "unemp", gdp: "gdpy" }[ind];
+    if (same && IND_C.indexOf(cur) >= 0) { var a = indAuto(same, cur); if (a) return { v: a.v, d: a.per, src: (ind === "gdp" ? "PIB sur 1 an ; " : "") + a.src }; }
     if (ind === "rate") { var p = AUTO && AUTO.policy && AUTO.policy[cur]; return p ? { v: p.v, d: shortD(p.asof), src: p.via || "BRI" } : null; }
     if (ind === "cpi") {
       var n = cur === "USD" ? AUTO && AUTO.derived && AUTO.derived.us_cpi : AUTO && AUTO.national && AUTO.national["cpi_" + c[3]];
@@ -6777,7 +6787,7 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     var seg = '<div class="seg" role="group" aria-label="Indicateur">' + G8_IND.map(function (x) { return '<button type="button" data-g8i="' + x[0] + '" aria-pressed="' + (x[0] === g8Ind) + '">' + x[1] + "</button>"; }).join("") + "</div>";
     var V = G8.map(function (c) { return { c: c, n: g8Now(c[0], g8Ind) }; }).filter(function (x) { return x.n; });
     if (!V.length) return seg + '<p class="hint">Données en attente du robot.</p>';
-    var vals = V.map(function (x) { return x.n.v; }), mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
+    var vals = V.map(function (x) { return x.n.v; }), mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals), dg = g8Ind === "rate" ? 2 : 1; /* taux directeurs : 1,25 % et non 1,3 % */
     var col = function (v) { var t = mx > mn ? (v - mn) / (mx - mn) : 0.5; return "hsl(" + (38 - t * 38).toFixed(0) + ",85%," + (30 + t * 22).toFixed(0) + "%)"; };
     /* mini-carte : les pays du G8 colorés (zone euro = ses 21 membres) */
     var map = "";
@@ -6785,12 +6795,12 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
       var by = {}; V.forEach(function (x) { by[x.c[2]] = x; }); var ez = by.EMU;
       map = '<svg class="g8map" viewBox="0 30 ' + WMAP.w + " " + (WMAP.h - 60) + '" role="img" aria-label="Carte du G8 : ' + ind[1] + '">' + WMAP.c.map(function (r) {
         var x = by[r[0]] || (ez && EZ.indexOf(r[0]) >= 0 ? ez : null);
-        return '<path d="' + r[2] + '" fill="' + (x ? col(x.n.v) : "#24221b") + '" stroke="#0b0b0c" stroke-width=".4"' + (x ? ' data-g8c="' + x.c[0] + '"' : "") + "><title>" + esc(r[1]) + (x ? " : " + fmt(x.n.v, 1) + ind[2] : "") + "</title></path>";
+        return '<path d="' + r[2] + '" fill="' + (x ? col(x.n.v) : "#24221b") + '" stroke="#0b0b0c" stroke-width=".4"' + (x ? ' data-g8c="' + x.c[0] + '"' : "") + "><title>" + esc(r[1]) + (x ? " : " + fmt(x.n.v, dg) + ind[2] : "") + "</title></path>";
       }).join("") + "</svg>";
     }
-    var chips = '<div class="g8chips">' + V.map(function (x) { return '<button type="button" class="g8chip" data-g8c="' + x.c[0] + '" aria-pressed="' + (g8Cmp.indexOf(x.c[0]) >= 0) + '"><i style="background:' + col(x.n.v) + '"></i>' + x.c[1] + ' <b class="num">' + fmt(x.n.v, 1) + ind[2] + "</b></button>"; }).join("") + "</div>";
+    var chips = '<div class="g8chips">' + V.map(function (x) { return '<button type="button" class="g8chip" data-g8c="' + x.c[0] + '" aria-pressed="' + (g8Cmp.indexOf(x.c[0]) >= 0) + '"><i style="background:' + col(x.n.v) + '"></i>' + x.c[1] + ' <b class="num">' + fmt(x.n.v, dg) + ind[2] + "</b></button>"; }).join("") + "</div>";
     var rk = V.slice().sort(function (a, b) { return b.n.v - a.n.v; });
-    var rank = '<ol class="g8rank">' + rk.map(function (x) { return "<li><span>" + x.c[1] + ' <small>' + x.c[0] + '</small></span><span class="dt"><i style="width:' + Math.max(3, mx > mn ? (x.n.v - Math.min(0, mn)) / (mx - Math.min(0, mn)) * 100 : 50).toFixed(0) + "%;background:" + col(x.n.v) + '"></i></span><b class="num">' + fmt(x.n.v, 1) + ind[2] + '</b><small class="g8d">' + esc(x.n.d) + "</small></li>"; }).join("") + "</ol>";
+    var rank = '<ol class="g8rank">' + rk.map(function (x) { return "<li><span>" + x.c[1] + ' <small>' + x.c[0] + '</small></span><span class="dt"><i style="width:' + Math.max(3, mx > mn ? (x.n.v - Math.min(0, mn)) / (mx - Math.min(0, mn)) * 100 : 50).toFixed(0) + "%;background:" + col(x.n.v) + '"></i></span><b class="num">' + fmt(x.n.v, dg) + ind[2] + '</b><small class="g8d">' + esc(x.n.d) + "</small></li>"; }).join("") + "</ol>";
     /* comparaison sur 1, 5 ou 10 ans (séries annuelles) */
     var cmp = "", G = AUTO && AUTO.g8 && AUTO.g8.s && AUTO.g8.s[g8Ind];
     if (G) {
