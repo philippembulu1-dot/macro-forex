@@ -834,68 +834,146 @@
       sLast: last.f !== null && last.f !== undefined ? last.a - last.f : null, sAvg: s6.length ? s6.reduce(function (s, v) { return s + v; }, 0) / s6.length : null,
       beat: sur.length ? Math.round(sur.filter(function (v) { return v > 0; }).length / sur.length * 100) : null, nSur: sur.length, next: nx };
   }
-  var anaCur = { k: null, c: "USD" };
+  /* État de la vue : indicateur, pays principal, pays comparés, période, consensus affiché */
+  var anaCur = { k: null, c: "USD", cmp: [], per: "1a", cons: true }, anaRO = [];
+  var ANA_PER = [["6m", "6 mois", 183], ["1a", "1 an", 366], ["2a", "2 ans", 731], ["max", "Tout", 0]];
+  function anaCut(rows) { var p = ANA_PER.filter(function (x) { return x[0] === anaCur.per; })[0]; if (!p || !p[2]) return rows; var lim = new Date(Date.now() - p[2] * 864e5).toISOString().slice(0, 10); return rows.filter(function (e) { return e.d >= lim; }); }
+  function anaNum(v, dec) { return v === null || v === undefined ? "–" : fmtN(v, dec === undefined ? (Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2) : dec); }
+  /* Graphique uPlot net (écrans haute définition), sans légende encombrante : info-bulle au survol et redessin à chaque changement de taille */
+  function anaChart(box, series, opt) {
+    opt = opt || {}; if (!box) return;
+    loadUplot().then(function (uPlot) {
+      if (!document.body.contains(box)) return;
+      var toT = function (d) { var t = Date.parse(String(d).slice(0, 10) + "T00:00:00Z"); return isNaN(t) ? null : t / 1000; };
+      var xs = {}; series.forEach(function (s) { s.pts.forEach(function (p) { var t = toT(p[0]); if (t !== null && p[1] !== null && p[1] !== undefined) xs[t] = 1; }); });
+      var X = Object.keys(xs).map(Number).sort(function (a, b) { return a - b; });
+      if (X.length < (opt.spark ? 2 : 2)) { box.innerHTML = '<p class="anaempty">' + (opt.empty || "Pas assez de publications relevées pour tracer cette courbe.") + "</p>"; return; }
+      var cols = series.map(function (s) { var m = {}; s.pts.forEach(function (p) { var t = toT(p[0]); if (t !== null) m[t] = p[1]; }); return X.map(function (t) { return m[t] === undefined ? null : m[t]; }); });
+      box.innerHTML = "";
+      var dec = opt.dec, unit = opt.unit || "", fv = function (v) { return anaNum(v, dec) + unit; };
+      var tip = document.createElement("div"); tip.className = "anatip";
+      var plug = { hooks: {
+        init: function (u) { u.over.appendChild(tip); },
+        setCursor: function (u) {
+          var i = u.cursor.idx; if (i === null || i === undefined) { tip.style.display = "none"; return; }
+          var h = "";
+          for (var s = 1; s < u.series.length; s++) { var col = u.data[s], j = i; while (j >= 0 && (col[j] === null || col[j] === undefined)) j--; if (j < 0 || (opt.exact && j !== i)) continue;
+            h += '<div><i style="background:' + series[s - 1].color + '"></i>' + esc(series[s - 1].label) + "<b>" + fv(col[j]) + "</b></div>"; }
+          if (!h) { tip.style.display = "none"; return; }
+          tip.innerHTML = "<em>" + new Date(u.data[0][i] * 1e3).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) + "</em>" + h;
+          tip.style.display = "block"; var L = u.cursor.left, W = u.over.clientWidth, tw = tip.offsetWidth;
+          tip.style.left = (L + 14 + tw > W ? Math.max(0, L - tw - 14) : L + 14) + "px"; tip.style.top = Math.max(0, (u.cursor.top || 0) - 10) + "px";
+        } } };
+      var ax = { stroke: "#8f897b", grid: { stroke: "rgba(255,255,255,.055)", width: 1 }, ticks: { show: false }, font: "12px IBM Plex Sans, system-ui, sans-serif" };
+      var u = new uPlot({ width: Math.max(200, box.clientWidth), height: opt.h || 300, plugins: [plug], legend: { show: false },
+        fmtDate: function (tpl) { return uPlot.fmtDate(tpl, UFR); }, tzDate: function (ts) { return uPlot.tzDate(new Date(ts * 1e3), "UTC"); },
+        cursor: { drag: { x: false, y: false }, points: { size: 7 }, y: false }, scales: { x: { time: true } },
+        series: [{}].concat(series.map(function (s) {
+          var o = { label: s.label, stroke: s.color, width: s.width || 1.6, spanGaps: true, points: { show: !!s.dots, size: 4, fill: s.color } };
+          if (s.dash) o.dash = s.dash; if (s.fill) o.fill = s.fill;
+          if (s.bars) { o.paths = uPlot.paths.bars({ size: [0.55, 22] }); o.fill = s.color; o.fillTo = 0; o.points = { show: false }; o.width = 0; }
+          return o; })),
+        axes: opt.spark ? [{ show: false }, { show: false }] : [Object.assign({}, ax), Object.assign({ size: 54, values: function (u, v) { return v.map(function (x) { return x == null ? "" : anaNum(x, dec) + unit; }); } }, ax)] }, [X].concat(cols), box);
+      if (window.ResizeObserver) { var ro = new ResizeObserver(function () { var w = box.clientWidth; if (w && Math.abs(w - u.width) > 2) u.setSize({ width: w, height: opt.h || 300 }); }); ro.observe(box); anaRO.push(ro); }
+    }).catch(function () { box.innerHTML = '<p class="anaempty">Graphique indisponible : la bibliothèque uPlot n\'a pas pu être chargée.</p>'; });
+  }
+  /* Phrase de lecture automatique, en français simple */
+  function anaRead(s, row, f) {
+    if (!s) return "";
+    var dir = row.dir || 1, out = [], dv = s.prev ? s.last.a - s.prev.a : null;
+    out.push("Dernier chiffre : <b>" + f(s.last.a) + "</b>" + (dv === null ? "." : dv > 0 ? ", en hausse par rapport au précédent (" + f(s.prev.a) + ")." : dv < 0 ? ", en baisse par rapport au précédent (" + f(s.prev.a) + ")." : ", stable par rapport au précédent."));
+    if (s.sLast !== null) out.push(Math.abs(s.sLast) < 1e-9 ? "Il est conforme au consensus." : "Il est <b>" + (s.sLast > 0 ? "au-dessus" : "en dessous") + " du consensus</b> de " + anaNum(Math.abs(s.sLast), row.d === "auto" ? 1 : row.d) + (row.u || "") + (s.sLast * dir > 0 ? " : bonne surprise pour l'économie." : " : déception pour l'économie."));
+    out.push(s.rank >= 80 ? "Il se situe dans le haut de l'historique relevé (rang " + s.rank + " %)." : s.rank <= 20 ? "Il se situe dans le bas de l'historique relevé (rang " + s.rank + " %)." : "Il reste dans la zone habituelle de l'historique relevé (rang " + s.rank + " %).");
+    if (s.beat !== null && s.nSur >= 4) out.push("Sur les " + s.nSur + " dernières publications, " + s.beat + " % ont dépassé le consensus.");
+    if (s.next) out.push("Prochaine publication le <b>" + shortD(s.next.d) + "</b>" + (s.next.f !== null && s.next.f !== undefined ? ", consensus " + f(s.next.f) + "." : "."));
+    return out.join(" ");
+  }
   function openAna(k, c) {
     var row = IND.filter(function (r) { return r.k === k; })[0]; if (!row || !ANA[k]) return false;
-    anaCur.k = k; anaCur.c = c || anaCur.c || "USD";
-    var ov = $("anaOv"); if (!ov) { ov = document.createElement("div"); ov.id = "anaOv"; ov.className = "anaov"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); document.body.appendChild(ov); }
-    var dec = row.d === "auto" ? 1 : row.d, u = row.u || "", f = function (v) { return v === null || v === undefined ? "–" : fmtN(v, dec) + u; }, sg = function (v) { return v === null || v === undefined ? "–" : '<span class="' + (v * (row.dir || 1) > 0 ? "up" : v * (row.dir || 1) < 0 ? "down" : "") + '">' + (v >= 0 ? "+" : "−") + fmtN(Math.abs(v), dec) + "</span>"; };
-    var ST = {}, have = IND_C.filter(function (cc) { var r = anaMain(k, cc); ST[cc] = anaStats(r); return ST[cc]; });
+    if (anaCur.k !== k) anaCur.cmp = [];
+    anaCur.k = k; if (c) anaCur.c = c;
+    anaRO.forEach(function (r) { r.disconnect(); }); anaRO = [];
+    var ov = $("anaOv"), keepScroll = ov && ov.classList.contains("on") ? ov.scrollTop : 0;
+    if (!ov) { ov = document.createElement("div"); ov.id = "anaOv"; ov.className = "anaov"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "Analyse de l'indicateur"); document.body.appendChild(ov); }
+    var dec = row.d === "auto" ? 1 : row.d, u = row.u || "", f = function (v) { return v === null || v === undefined ? "–" : fmtN(v, dec) + u; },
+      sg = function (v) { return v === null || v === undefined ? "–" : '<span class="' + (v * (row.dir || 1) > 0 ? "up" : v * (row.dir || 1) < 0 ? "down" : "") + '">' + (v >= 0 ? "+" : "−") + fmtN(Math.abs(v), dec) + "</span>"; };
+    var ST = {}, have = IND_C.filter(function (cc) { ST[cc] = anaStats(anaMain(k, cc)); return ST[cc]; });
     if (have.indexOf(anaCur.c) < 0) anaCur.c = have[0] || "USD";
-    var how = HOW.filter(function (x) { return row.l.toLowerCase().indexOf(x[0].toLowerCase().split(" ")[0]) >= 0; })[0];
-    var code = (k.toUpperCase() + "    ").slice(0, 6).trim(), sel = ST[anaCur.c];
-    var mon = IND_C.map(function (cc) { var s = ST[cc], au = indAuto(k, cc), on = cc === anaCur.c;
-      return '<tr data-anac="' + cc + '" class="' + (on ? "on" : "") + (s ? "" : " dim") + '" tabindex="0"><td><i style="background:' + ANA_COL[cc] + '"></i>' + cc + "</td>" +
-        (s ? '<td class="r">' + f(s.last.a) + '</td><td class="r">' + f(s.prev ? s.prev.a : s.last.p) + '</td><td class="r">' + f(s.last.f) + '</td><td class="r">' + sg(s.sLast) + '</td><td class="r">' + shortD(s.last.d) + '</td><td class="r nx">' + (s.next ? shortD(s.next.d) : "–") + "</td>"
-          : '<td class="r">' + (au ? f(au.v) : "–") + '</td><td class="r">–</td><td class="r">–</td><td class="r">–</td><td class="r">' + (au ? esc(au.per) : "n.p.") + '</td><td class="r nx">–</td>') + "</tr>"; }).join("");
-    var kv = function (a, b) { return "<tr><th>" + a + '</th><td class="r">' + b + "</td></tr>"; };
-    var sheet = sel ? kv("Dernier", "<b>" + f(sel.last.a) + "</b>") + kv("Publié le", shortD(sel.last.d)) + kv("Précédent", f(sel.prev ? sel.prev.a : sel.last.p)) + kv("Variation", sg(sel.prev ? sel.last.a - sel.prev.a : null)) +
-      kv("Consensus", f(sel.last.f)) + kv("Surprise", sg(sel.sLast)) + kv("Surprise moy. (6)", sg(sel.sAvg)) + kv("Au-dessus du consensus", sel.beat === null ? "–" : sel.beat + " % (" + sel.nSur + ")") +
-      kv("Plus haut / plus bas", f(sel.max) + " / " + f(sel.min)) + kv("Rang", sel.rank + " %") + kv("Écart à la moyenne", fmtN(sel.z, 2) + " σ") + kv("Publications", sel.n) +
-      kv("Prochaine publication", sel.next ? '<span class="nx">' + shortD(sel.next.d) + "</span>" : "–") + kv("Prévision", sel.next ? f(sel.next.f) : "–") : kv("Données", "aucune au calendrier");
-    var stRows = have.map(function (cc) { var s = ST[cc]; return '<tr><td><i style="background:' + ANA_COL[cc] + '"></i>' + cc + '</td><td class="r">' + f(s.last.a) + '</td><td class="r">' + sg(s.prev ? s.last.a - s.prev.a : null) + '</td><td class="r">' + f(s.min) + '</td><td class="r">' + f(s.max) + '</td><td class="r">' + s.rank + '</td><td class="r">' + fmtN(s.z, 2) + '</td><td class="r">' + sg(s.sAvg) + '</td><td class="r">' + (s.beat === null ? "–" : s.beat + " %") + '</td><td class="r">' + s.n + "</td></tr>"; }).join("");
-    var comps = (ANA[k].comps || []).filter(function (cp) { return anaSrc(cp[1], "USD").some(function (e) { return e.a !== null && e.a !== undefined; }); });
-    var P = function (id, ttl, meta, body, cls) { return '<section class="anap' + (cls ? " " + cls : "") + '"' + (id ? ' id="' + id + '"' : "") + "><header><span>" + ttl + "</span>" + (meta ? "<em>" + meta + "</em>" : "") + "</header>" + body + "</section>"; };
-    ov.innerHTML = '<div class="anain"><div class="anabar"><div class="anattl"><h1>' + esc(row.l) + "</h1>" + (row.h ? "<p>" + esc(row.h) + "</p>" : "") + '</div>' +
-      (sel ? '<div class="anahero" style="--cc:' + ANA_COL[anaCur.c] + '"><span class="anahc">' + anaCur.c + '</span><b>' + f(sel.last.a) + '</b><span class="anahs">publié le ' + shortD(sel.last.d) + (sel.last.f !== null && sel.last.f !== undefined ? ", consensus " + f(sel.last.f) + ", surprise " + sg(sel.sLast) : "") + (sel.next ? '<br>prochain chiffre le ' + shortD(sel.next.d) + (sel.next.f !== null && sel.next.f !== undefined ? ", attendu à " + f(sel.next.f) : "") : "") + "</span></div>" : "") +
-      '<button type="button" class="anax2" id="anaClose" aria-label="Fermer (Échap)">Fermer</button></div>' +
-      '<div class="anagrid"><div class="anamain">' +
-        P("", "Évolution dans les " + have.length + " économies", anaCur.c + " en couleur, les autres en gris", '<div class="anachart" id="anaAll"></div>') +
-        '<div class="ana2">' + P("", "Publié contre consensus", "trait plein : publié ; tirets : consensus", '<div class="anachart" id="anaRc"></div>') + P("", "Surprises", "vert : au-dessus du consensus ; rouge : en dessous", '<div class="anachart" id="anaSur"></div>') + "</div>" +
-        (comps.length ? P("", "Composantes américaines", "d'où vient le mouvement", '<div class="anachart" id="anaComp"></div><div class="anascroll"><table class="anat"><thead><tr><th>Composante</th><th class="r">Dernier</th><th class="r">Préc.</th><th class="r">Surprise</th><th class="r">Date</th></tr></thead><tbody>' + comps.map(function (cp, i) { var s = anaStats(anaSrc(cp[1], "USD")); return s ? '<tr><td><i style="background:' + ["#f2b01e", "#5aa9e6", "#34d399", "#e0607e", "#c084fc"][i % 5] + '"></i>' + esc(cp[0]) + '</td><td class="r">' + fmtN(s.last.a, 2) + '</td><td class="r">' + (s.prev ? fmtN(s.prev.a, 2) : "–") + '</td><td class="r">' + (s.sLast !== null ? (s.sLast >= 0 ? "+" : "−") + fmtN(Math.abs(s.sLast), 2) : "–") + '</td><td class="r">' + shortD(s.last.d) + "</td></tr>" : ""; }).join("") + "</tbody></table></div>") : "") +
-        P("", "Statistiques", "sur l'historique relevé", '<div class="anascroll"><table class="anat"><thead><tr><th>Éco.</th><th class="r">Dernier</th><th class="r">Var.</th><th class="r">Bas</th><th class="r">Haut</th><th class="r" title="Part des publications inférieures ou égales, en %">Rang</th><th class="r" title="Écart à la moyenne, en écarts-types">Z</th><th class="r">Surpr. moy.</th><th class="r">&gt; cons.</th><th class="r">N</th></tr></thead><tbody>' + (stRows || '<tr><td colspan="10">Pas d\'historique au calendrier.</td></tr>') + "</tbody></table></div>") +
-      '</div><aside class="anaside">' +
-        P("", "Les 8 économies", "cliquez une ligne pour changer de pays", '<div class="anascroll"><table class="anat anamon"><thead><tr><th>Éco.</th><th class="r">Dernier</th><th class="r">Préc.</th><th class="r">Cons.</th><th class="r">Surpr.</th><th class="r">Date</th><th class="r">Proch.</th></tr></thead><tbody>' + mon + "</tbody></table></div>") +
-        P("", "Fiche " + anaCur.c, "", '<table class="anat anakv">' + sheet + "</table>") +
-        (how ? P("", "Comment le lire", "", '<p class="anatxt">' + esc(how[1]) + "</p>") : "") +
-        P("", "Sources", "", '<p class="anatxt">Réel, consensus, précédent : calendrier économique relevé par le robot (TradingView, non officiel, ~14 publications). Composantes : BLS, FRED, ISM. Rang et Z sur cet historique seulement. Lecture éducative, pas un conseil.</p>') +
-      "</aside></div></div>";
-    ov.classList.add("on"); document.documentElement.classList.add("anaopen");
-    [].forEach.call(ov.querySelectorAll(".anachart"), function (b) { b.innerHTML = '<p class="note">Pas assez de publications relevées pour tracer cette courbe (consensus absent pour les séries officielles).</p>'; });
+    anaCur.cmp = anaCur.cmp.filter(function (cc) { return cc !== anaCur.c && have.indexOf(cc) >= 0; });
+    var sel = ST[anaCur.c], how = HOW.filter(function (x) { return row.l.toLowerCase().indexOf(x[0].toLowerCase().split(" ")[0]) >= 0; })[0];
+    var chip = function (cc, attr, on, dis) { return '<button type="button" class="anachip' + (on ? " on" : "") + '" ' + attr + '="' + cc + '" style="--cc:' + ANA_COL[cc] + '"' + (dis ? " disabled" : "") + ' aria-pressed="' + (on ? "true" : "false") + '">' + cc + "</button>"; };
+    var tools = '<div class="anatools">' +
+      '<div class="anagrp"><span>Pays analysé</span><div class="anachips">' + IND_C.map(function (cc) { return chip(cc, "data-anac", cc === anaCur.c, have.indexOf(cc) < 0); }).join("") + "</div></div>" +
+      '<div class="anagrp"><span>Comparer avec</span><div class="anachips">' + IND_C.filter(function (cc) { return cc !== anaCur.c; }).map(function (cc) { return chip(cc, "data-anacmp", anaCur.cmp.indexOf(cc) >= 0, have.indexOf(cc) < 0); }).join("") +
+        (have.length > 2 ? '<button type="button" class="anachip anaall" data-anacmp="*">' + (anaCur.cmp.length >= have.length - 1 ? "Aucun" : "Tous") + "</button>" : "") + "</div></div>" +
+      '<div class="anagrp"><span>Période</span><div class="anachips">' + ANA_PER.map(function (p) { return '<button type="button" class="anachip anaper' + (p[0] === anaCur.per ? " on" : "") + '" data-anaper="' + p[0] + '" aria-pressed="' + (p[0] === anaCur.per) + '">' + p[1] + "</button>"; }).join("") + "</div></div>" +
+      '<label class="anachk"><input type="checkbox" id="anaCons"' + (anaCur.cons ? " checked" : "") + "> Consensus</label></div>";
+    var kpi = function (lab, val, sub) { return '<div class="anakpi"><span>' + lab + "</span><b>" + val + "</b>" + (sub ? "<small>" + sub + "</small>" : "") + "</div>"; };
+    var kpis = sel ? '<div class="anakpis" style="--cc:' + ANA_COL[anaCur.c] + '">' +
+      '<div class="anakpi main"><span>' + anaCur.c + ", dernier chiffre</span><b>" + f(sel.last.a) + "</b><small>publié le " + shortD(sel.last.d) + "</small></div>" +
+      kpi("Consensus", f(sel.last.f), sel.sLast !== null ? "surprise " + sg(sel.sLast) : "pas de consensus") +
+      kpi("Précédent", f(sel.prev ? sel.prev.a : sel.last.p), sel.prev ? "variation " + sg(sel.last.a - sel.prev.a) : "") +
+      kpi("Prochain chiffre", sel.next ? shortD(sel.next.d) : "–", sel.next && sel.next.f !== null && sel.next.f !== undefined ? "attendu à " + f(sel.next.f) : "date non publiée") +
+      '<div class="anakpi"><span>Position dans l\'historique</span><b>' + sel.rank + ' %</b><small><span class="anagauge"><i style="left:' + sel.rank + '%"></i></span>entre ' + f(sel.min) + " et " + f(sel.max) + "</small></div></div>"
+      : '<p class="anaempty">Pas de publication relevée pour ' + anaCur.c + ".</p>";
+    /* Classement des 8 économies : barres horizontales à partir de zéro */
+    var vals = have.map(function (cc) { return [cc, ST[cc].last.a]; }).sort(function (a, b) { return b[1] - a[1]; });
+    var lo = Math.min(0, Math.min.apply(null, vals.map(function (v) { return v[1]; }))), hi = Math.max(0, Math.max.apply(null, vals.map(function (v) { return v[1]; }))), span = hi - lo || 1, z0 = (0 - lo) / span * 100;
+    var rank = vals.map(function (v) { var w = Math.abs(v[1]) / span * 100, l = v[1] >= 0 ? z0 : z0 - w;
+      return '<button type="button" class="anarank' + (v[0] === anaCur.c ? " on" : "") + '" data-anac="' + v[0] + '"><span>' + v[0] + '</span><span class="anabar2"><i style="left:' + l + "%;width:" + Math.max(w, .6) + "%;background:" + ANA_COL[v[0]] + '"></i>' + (lo < 0 ? '<em style="left:' + z0 + '%"></em>' : "") + "</span><b>" + f(v[1]) + "</b><small>" + shortD(ST[v[0]].last.d) + "</small></button>"; }).join("");
+    var comps = (ANA[k].comps || []).map(function (cp) { return { l: cp[0], rows: anaSrc(cp[1], "USD").filter(function (e) { return e.a !== null && e.a !== undefined; }) }; }).filter(function (cp) { return cp.rows.length; });
+    var compH = comps.map(function (cp, i) { var L = cp.rows[cp.rows.length - 1], P = cp.rows.length > 1 ? cp.rows[cp.rows.length - 2] : null, d = P ? L.a - P.a : null;
+      return '<div class="anacmp"><div class="anacmph"><span>' + esc(cp.l) + "</span><b>" + anaNum(L.a) + "</b></div><small>" + shortD(L.d) + (d === null ? "" : ', <span class="' + (d > 0 ? "up" : d < 0 ? "down" : "") + '">' + (d > 0 ? "▲ +" : d < 0 ? "▼ −" : "= ") + anaNum(Math.abs(d)) + "</span> vs préc.") + '</small><div class="anaspark" id="anaSp' + i + '"></div></div>'; }).join("");
+    var stRows = have.map(function (cc) { var s = ST[cc]; return '<tr><td><i style="background:' + ANA_COL[cc] + '"></i>' + cc + '</td><td class="r">' + f(s.last.a) + '</td><td class="r">' + f(s.min) + '</td><td class="r">' + f(s.max) + '</td><td class="r">' + s.rank + ' %</td><td class="r">' + fmtN(s.z, 1) + '</td><td class="r">' + sg(s.sAvg) + '</td><td class="r">' + (s.beat === null ? "–" : s.beat + " %") + '</td><td class="r">' + s.n + "</td></tr>"; }).join("");
+    var shown = [anaCur.c].concat(anaCur.cmp);
+    ov.innerHTML = '<div class="anain">' +
+      '<div class="anabar"><div class="anattl"><h1>' + esc(row.l) + "</h1>" + (row.h ? "<p>" + esc(row.h) + "</p>" : "") + '</div><button type="button" class="anax2" id="anaClose" aria-label="Fermer l\'analyse (Échap)">Fermer</button></div>' +
+      tools + kpis +
+      (sel ? '<p class="anaread">' + anaRead(sel, row, f) + "</p>" : "") +
+      '<section class="anap"><header><h2>' + (shown.length > 1 ? "Comparaison : " + shown.join(", ") : "Évolution " + anaCur.c) + "</h2><em>" + (anaCur.cons ? "tirets : consensus de " + anaCur.c + ". " : "") + "Survolez la courbe pour lire les valeurs.</em></header>" +
+        '<div class="analeg">' + shown.map(function (cc) { var s = ST[cc]; return '<span><i style="background:' + ANA_COL[cc] + '"></i>' + cc + " <b>" + (s ? f(s.last.a) : "–") + "</b></span>"; }).join("") + "</div>" +
+        '<div class="anachart" id="anaMain"></div></section>' +
+      '<div class="ana2">' +
+        '<section class="anap"><header><h2>Surprises de ' + anaCur.c + "</h2><em>Écart entre le chiffre publié et le consensus. Vert : au-dessus ; rouge : en dessous.</em></header><div class=\"anachart\" id=\"anaSur\"></div></section>" +
+        '<section class="anap"><header><h2>Classement des 8 économies</h2><em>Dernier chiffre publié. Cliquez un pays pour l\'analyser.</em></header><div class="anaranks">' + (rank || '<p class="anaempty">Aucune donnée.</p>') + "</div></section>" +
+      "</div>" +
+      (comps.length ? '<section class="anap"><header><h2>Composantes (États-Unis)</h2><em>Chaque morceau a sa propre échelle : on voit d\'où vient le mouvement.</em></header><div class="anacmps">' + compH + "</div></section>" : "") +
+      '<details class="anap anadet"><summary>Statistiques détaillées des ' + have.length + ' économies</summary><div class="anascroll"><table class="anat"><thead><tr><th>Pays</th><th class="r">Dernier</th><th class="r">Plus bas</th><th class="r">Plus haut</th><th class="r" title="Part des publications inférieures ou égales">Rang</th><th class="r" title="Écart à la moyenne, en écarts-types">Écart-type</th><th class="r">Surprise moyenne (6)</th><th class="r">Au-dessus du consensus</th><th class="r">Publications</th></tr></thead><tbody>' + stRows + "</tbody></table></div></details>" +
+      (how ? '<section class="anap"><header><h2>Comment le lire</h2></header><p class="anatxt">' + esc(how[1]) + "</p></section>" : "") +
+      '<p class="anasrc">Chiffres publiés, consensus et précédents : calendrier économique relevé par le robot (TradingView, non officiel, environ 14 publications par indicateur). Composantes : BLS, FRED, ISM. Lecture éducative, pas un conseil.</p></div>';
+    ov.classList.add("on"); document.documentElement.classList.add("anaopen"); ov.scrollTop = keepScroll;
+    var H = window.innerWidth >= 2600 ? 560 : window.innerWidth >= 1900 ? 440 : window.innerWidth >= 1100 ? 360 : 260;
+    var mainS = [];
+    anaCur.cmp.forEach(function (cc) { mainS.push({ label: cc, color: ANA_COL[cc], width: 1.6, pts: anaCut(anaMain(k, cc)).filter(function (e) { return e.a !== null && e.a !== undefined; }).map(function (e) { return [e.d, e.a]; }) }); });
+    var rc = anaCut(anaMain(k, anaCur.c));
+    if (anaCur.cons) mainS.push({ label: "Consensus " + anaCur.c, color: "rgba(220,214,200,.55)", dash: [5, 5], width: 1.3, pts: rc.filter(function (e) { return e.f !== null && e.f !== undefined; }).map(function (e) { return [e.d, e.f]; }) });
     var hexA = function (h, a) { var n = parseInt(h.slice(1), 16); return "rgba(" + (n >> 16) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")"; };
-    var mainS = have.slice().sort(function (a, b) { return (a === anaCur.c) - (b === anaCur.c); }).map(function (cc) { var on = cc === anaCur.c; return { label: cc, color: on ? ANA_COL[cc] : "rgba(160,154,140,.38)", width: on ? 2.2 : 1, fill: on ? hexA(ANA_COL[cc], .06) : null, pts: anaMain(k, cc).filter(function (e) { return e.a !== null && e.a !== undefined; }).map(function (e) { return [e.d, e.a]; }) }; });
-    multiChart($("anaAll"), mainS, { h: anaH(), dec: dec, unit: u });
-    var rc = anaMain(k, anaCur.c);
-    multiChart($("anaRc"), [{ label: "Publié", color: ANA_COL[anaCur.c], width: 2, dots: true, pts: rc.filter(function (e) { return e.a !== null && e.a !== undefined; }).map(function (e) { return [e.d, e.a]; }) }, { label: "Consensus", color: "#9a9486", dash: [6, 4], pts: rc.filter(function (e) { return e.f !== null && e.f !== undefined; }).map(function (e) { return [e.d, e.f]; }) }], { h: anaH() - 40, dec: dec, unit: u });
+    mainS.push({ label: anaCur.c, color: ANA_COL[anaCur.c], width: 2.4, dots: true, fill: shown.length === 1 ? hexA(ANA_COL[anaCur.c], .08) : null, pts: rc.filter(function (e) { return e.a !== null && e.a !== undefined; }).map(function (e) { return [e.d, e.a]; }) });
+    anaChart($("anaMain"), mainS, { h: H, dec: dec, unit: u });
     var surp = rc.filter(function (e) { return e.a !== null && e.a !== undefined && e.f !== null && e.f !== undefined; }).map(function (e) { return [e.d, Math.round((e.a - e.f) * 1000) / 1000]; });
-    multiChart($("anaSur"), [{ label: "Au-dessus", color: "#3fbf86", bars: true, pts: surp.map(function (p) { return [p[0], p[1] >= 0 ? p[1] : null]; }) }, { label: "En dessous", color: "#e5586c", bars: true, pts: surp.map(function (p) { return [p[0], p[1] < 0 ? p[1] : null]; }) }], { h: anaH() - 40, dec: dec, unit: u });
-    if (comps.length) multiChart($("anaComp"), comps.map(function (cp, i) { return { label: cp[0], color: ["#f2b01e", "#5aa9e6", "#34d399", "#e0607e", "#c084fc"][i % 5], width: i ? 1.3 : 2, pts: anaSrc(cp[1], "USD").filter(function (e) { return e.a !== null && e.a !== undefined; }).map(function (e) { return [e.d, e.a]; }) }; }), { h: anaH(), dec: 2 });
-    $("anaClose").focus();
+    anaChart($("anaSur"), [{ label: "Au-dessus du consensus", color: "#3fbf86", bars: true, pts: surp.map(function (p) { return [p[0], p[1] >= 0 ? p[1] : null]; }) }, { label: "En dessous du consensus", color: "#e5586c", bars: true, pts: surp.map(function (p) { return [p[0], p[1] < 0 ? p[1] : null]; }) }], { h: Math.round(H * .75), dec: dec, unit: u, exact: true, empty: "Pas de consensus relevé pour " + anaCur.c + " sur cette période." });
+    comps.forEach(function (cp, i) { anaChart($("anaSp" + i), [{ label: cp.l, color: "#f2b01e", width: 1.6, pts: anaCut(cp.rows).map(function (e) { return [e.d, e.a]; }) }], { h: 70, spark: true, empty: "Trop peu de points sur cette période." }); });
+    if (!keepScroll) $("anaClose").focus({ preventScroll: true });
     return true;
   }
-  function anaH() { var w = window.innerWidth; return w >= 3000 ? 520 : w >= 1900 ? 400 : w >= 1100 ? 320 : 240; } /* graphiques plus hauts sur les grands écrans (4K) */
-  function closeAna() { var ov = $("anaOv"); if (ov) { ov.classList.remove("on"); ov.innerHTML = ""; } document.documentElement.classList.remove("anaopen"); }
+  function closeAna() { anaRO.forEach(function (r) { r.disconnect(); }); anaRO = []; var ov = $("anaOv"); if (ov) { ov.classList.remove("on"); ov.innerHTML = ""; } document.documentElement.classList.remove("anaopen"); }
   document.addEventListener("click", function (e) {
     var t = e.target; if (!t || !t.closest) return;
-    if (t.closest("#anaClose")) { closeAna(); return; }
-    var cb = t.closest("[data-anac]"); if (cb && $("anaOv") && $("anaOv").contains(cb)) { openAna(anaCur.k, cb.getAttribute("data-anac")); return; }
+    var ov = $("anaOv"), inside = ov && ov.contains(t);
+    if (inside) {
+      if (t.closest("#anaClose")) { closeAna(); return; }
+      var b = t.closest("[data-anac]"); if (b && !b.disabled) { openAna(anaCur.k, b.getAttribute("data-anac")); return; }
+      b = t.closest("[data-anacmp]"); if (b && !b.disabled) { var cc = b.getAttribute("data-anacmp");
+        if (cc === "*") anaCur.cmp = anaCur.cmp.length >= IND_C.filter(function (x) { return x !== anaCur.c && anaStats(anaMain(anaCur.k, x)); }).length ? [] : IND_C.filter(function (x) { return x !== anaCur.c; });
+        else { var i = anaCur.cmp.indexOf(cc); if (i >= 0) anaCur.cmp.splice(i, 1); else anaCur.cmp.push(cc); }
+        openAna(anaCur.k); return; }
+      b = t.closest("[data-anaper]"); if (b) { anaCur.per = b.getAttribute("data-anaper"); openAna(anaCur.k); return; }
+      if (t.id === "anaCons") { anaCur.cons = t.checked; openAna(anaCur.k); return; }
+      return;
+    }
     var tr = t.closest("#indTable tr[data-k]"); if (tr && !t.closest("a")) { if (openAna(tr.getAttribute("data-k"))) { e.preventDefault(); e.stopPropagation(); } }
   }, true);
-  document.addEventListener("keydown", function (e) {
-    var ov = $("anaOv"); if (!ov || !ov.classList.contains("on")) return;
-    if (e.key === "Escape") closeAna();
-    else if (e.key === "Enter" && e.target && e.target.getAttribute && e.target.getAttribute("data-anac")) openAna(anaCur.k, e.target.getAttribute("data-anac"));
-  });
+  document.addEventListener("keydown", function (e) { var ov = $("anaOv"); if (ov && ov.classList.contains("on") && e.key === "Escape") closeAna(); });
   function renderInd() {
     var tally = {}, count = {};
     IND_C.forEach(function (c) { tally[c] = 0; count[c] = 0; });
