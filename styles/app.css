@@ -1139,45 +1139,52 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
 .uchart .u-legend th { font-weight: 400; color: var(--muted); }
 .uchart .u-select { background: rgba(242,176,30,.12); }
 
-/* ===== Vue d'analyse d'un indicateur (29 nov. 2026) : plein écran, verre, profondeur, grands écrans 4K ===== */
+/* ===== Vue d'analyse d'un indicateur (29 nov. 2026) : style terminal (Bloomberg / Koyfin) : plat, filets fins, données denses ===== */
 html.anaopen { overflow: hidden; }
-.anaov { position: fixed; inset: 0; z-index: 9000; display: none; overflow: auto; overscroll-behavior: contain;
-  background: radial-gradient(1200px 700px at 15% -10%, rgba(242,176,30,.14), transparent 60%), radial-gradient(1000px 600px at 110% 10%, rgba(90,169,230,.12), transparent 60%), rgba(6,7,10,.96);
-  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); perspective: 1600px; }
-.anaov.on { display: block; animation: anaIn .28s ease-out; }
-@keyframes anaIn { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: none; } }
-.anain { max-width: 1800px; margin: 0 auto; padding: 22px 16px 40px; }
-.anahead { display: flex; gap: 16px; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
-.anakick { font: 600 11px/1.4 "IBM Plex Mono", monospace; letter-spacing: .18em; color: #f2b01e; }
-.anahead h1 { margin: 4px 0 4px; font-size: clamp(22px, 2.4vw, 44px); line-height: 1.1; color: #fff; text-shadow: 0 0 28px rgba(242,176,30,.25); }
-.anahead p { margin: 0; color: #b9b2a3; max-width: 900px; }
-.anax2 { flex: none; width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.15); background: rgba(255,255,255,.06); color: #fff; font-size: 18px; cursor: pointer; }
-.anax2:hover, .anax2:focus-visible { background: rgba(242,176,30,.2); border-color: #f2b01e; }
-.anacards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
-.anacard { position: relative; text-align: left; display: flex; flex-direction: column; gap: 3px; padding: 12px 12px 10px; border-radius: 14px; cursor: pointer; color: #ddd6c6;
-  border: 1px solid rgba(255,255,255,.09); border-top: 3px solid var(--cc); font: inherit;
-  background: linear-gradient(160deg, rgba(255,255,255,.07), rgba(255,255,255,.015)); box-shadow: 0 10px 30px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08);
-  transform-style: preserve-3d; transition: transform .25s, box-shadow .25s, border-color .25s; }
-.anacard:hover { transform: translateY(-3px) rotateX(5deg); box-shadow: 0 18px 40px rgba(0,0,0,.55), 0 0 24px color-mix(in srgb, var(--cc) 35%, transparent); }
-.anacard.on { border-color: var(--cc); box-shadow: 0 0 0 1px var(--cc), 0 16px 40px rgba(0,0,0,.5), 0 0 32px color-mix(in srgb, var(--cc) 45%, transparent); }
-.anacc { font: 700 12px "IBM Plex Mono", monospace; color: var(--cc); letter-spacing: .1em; }
-.anav { font: 700 clamp(20px, 1.8vw, 34px)/1.1 "IBM Plex Mono", monospace; color: #fff; }
-.anacard small { font-size: 11px; color: #9a9486; }
-.anacard small.anax { color: #f2b01e; }
-.anagrid { display: grid; grid-template-columns: 1fr; gap: 14px; }
-@media (min-width: 1100px) { .anagrid { grid-template-columns: 1fr 1fr; } .anabox.wide { grid-column: 1 / -1; } }
-.anabox { min-width: 0; padding: 14px 14px 12px; border-radius: 16px; border: 1px solid rgba(255,255,255,.08);
-  background: linear-gradient(180deg, rgba(20,22,28,.92), rgba(12,13,17,.92)); box-shadow: 0 20px 50px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.06); }
-.anabox h2 { margin: 0 0 10px; font-size: 15px; color: #f5efe2; }
-.anabox h2 small { font-weight: 400; color: #8e887a; margin-left: 6px; font-size: 12px; }
-.anachart { min-height: 120px; width: 100%; }
-.anachart .uplot { width: 100% !important; }
-.anacomps { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-top: 10px; }
-.anacomp { padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.06); display: flex; flex-direction: column; gap: 2px; }
-.anacomp span { font-size: 12px; color: #b9b2a3; } .anacomp b { font: 700 18px "IBM Plex Mono", monospace; color: #fff; } .anacomp small { font-size: 11px; color: #8e887a; }
-.anatxt { margin: 0; color: #cfc8b8; line-height: 1.6; }
-.anaov .note { color: #8e887a; margin-top: 14px; }
+.anaov { position: fixed; inset: 0; z-index: 9000; display: none; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; background: #07080a; color: #d6d0c2;
+  --ln: #23262d; --hd: #0f1115; --mut: #7d786c; --amb: #f2b01e; font-variant-numeric: tabular-nums; }
+.anaov.on { display: block; }
+.anain { max-width: 2200px; margin: 0 auto; padding: 0 0 24px; }
+.anabar { position: sticky; top: 0; z-index: 2; display: flex; align-items: stretch; gap: 0; height: 34px; background: #000; border-bottom: 1px solid var(--amb); font: 500 12px/34px "IBM Plex Mono", monospace; white-space: nowrap; }
+.anabar > span { padding: 0 12px; border-right: 1px solid var(--ln); overflow: hidden; text-overflow: ellipsis; }
+.anatk { background: var(--amb); color: #000; font-weight: 700; letter-spacing: .06em; }
+.anatk small { font-weight: 500; opacity: .7; }
+.anattl { color: #fff; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+.anafn { flex: 1; color: var(--mut); }
+.anaclk { color: var(--amb); }
+.anax2 { border: 0; border-left: 1px solid var(--ln); background: #000; color: #d6d0c2; padding: 0 14px; font: 600 12px "IBM Plex Mono", monospace; cursor: pointer; }
+.anax2 small { color: var(--mut); margin-left: 4px; font-size: 10px; }
+.anax2:hover, .anax2:focus-visible { background: #3a0f0f; color: #fff; outline: none; }
+.anagrid { display: grid; grid-template-columns: 1fr; gap: 1px; background: var(--ln); border-bottom: 1px solid var(--ln); }
+@media (min-width: 1100px) { .anagrid { grid-template-columns: minmax(0, 1fr) 430px; } }
+@media (min-width: 1900px) { .anagrid { grid-template-columns: minmax(0, 1fr) 520px; } }
+.anamain, .anaside { display: flex; flex-direction: column; gap: 1px; min-width: 0; background: var(--ln); }
+.ana2 { display: grid; grid-template-columns: 1fr; gap: 1px; }
+@media (min-width: 800px) { .ana2 { grid-template-columns: 1fr 1fr; } }
+.anap { background: #0a0b0e; min-width: 0; }
+.anap > header { display: flex; justify-content: space-between; gap: 10px; height: 24px; padding: 0 10px; background: var(--hd); border-bottom: 1px solid var(--ln); font: 600 10.5px/24px "IBM Plex Mono", monospace; text-transform: uppercase; letter-spacing: .08em; color: var(--amb); white-space: nowrap; overflow: hidden; }
+.anap > header em { font-style: normal; font-weight: 400; color: var(--mut); text-transform: none; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; }
+.anachart { padding: 6px 4px 2px; min-height: 90px; }
+.anachart .note { padding: 18px 8px; margin: 0; color: var(--mut); font-size: 12px; }
+.anaov .uplot { font-family: "IBM Plex Mono", monospace; }
+.anaov .u-legend { font-size: 11px; color: #bdb6a6; }
+.anaov .u-legend .u-marker { border-radius: 0; }
+.anascroll { overflow-x: auto; }
+.anat { width: 100%; border-collapse: collapse; font: 12px/1.35 "IBM Plex Mono", monospace; }
+.anat th, .anat td { padding: 4px 10px; border-bottom: 1px solid #16181d; text-align: left; white-space: nowrap; }
+.anat thead th { color: var(--mut); font-weight: 500; font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; background: #0d0f13; }
+.anat .r { text-align: right; }
+.anat td i { display: inline-block; width: 8px; height: 8px; margin-right: 7px; vertical-align: 0; }
+.anat tbody tr:hover { background: #12151b; }
+.anamon tbody tr { cursor: pointer; }
+.anamon tbody tr.on { background: #1d1606; box-shadow: inset 2px 0 0 var(--amb); }
+.anamon tbody tr.on td { color: #fff; }
+.anamon tbody tr.dim td { color: #555148; }
+.anamon tbody tr:focus-visible { outline: 1px solid var(--amb); outline-offset: -1px; }
+.anakv th { color: var(--mut); font-weight: 400; }
+.anakv td b { color: #fff; font-size: 14px; }
+.anaov .nx { color: var(--amb); }
+.anaov .up { color: #3fcf8e; } .anaov .down { color: #f0556a; }
+.anatxt { margin: 0; padding: 10px; font-size: 12.5px; line-height: 1.55; color: #b9b2a3; }
 #indTable tr[data-k] .more { color: #f2b01e; white-space: nowrap; }
-@media (min-width: 1900px) { .anain { max-width: 2400px; padding: 32px 32px 50px; } .anacards { grid-template-columns: repeat(8, 1fr); } .anabox { padding: 20px; } .anabox h2 { font-size: 18px; } }
-@media (min-width: 3000px) { .anain { max-width: 3600px; } .anabox h2 { font-size: 24px; } .anacard small { font-size: 14px; } .anabox .tbl { font-size: 18px; } }
-@media (prefers-reduced-motion: reduce) { .anaov.on { animation: none; } .anacard, .anacard:hover { transition: none; transform: none; } }
+@media (min-width: 2600px) { .anain { max-width: 3400px; } .anabar { height: 42px; line-height: 42px; font-size: 15px; } .anat { font-size: 15px; } .anap > header { height: 30px; line-height: 30px; font-size: 13px; } .anagrid { grid-template-columns: minmax(0, 1fr) 680px; } }
