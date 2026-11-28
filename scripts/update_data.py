@@ -1449,6 +1449,142 @@ def net_liquidity(data):
         F["NETLIQ"] = {"v": out[-1][1], "prev": out[-2][1], "asof": out[-1][0], "hist": out[-260:], "via": "calcul : bilan de la Fed − TGA − RRP (FRED)"}
 
 
+# Probabilités de taux des 8 banques centrales (29 nov. 2026, demande de l'utilisateur : « probabilités de la BCE »).
+# Pas de source officielle gratuite hors Fed (Eurex diffuse ses cours via un fournisseur privé). Central Bank Watch publie
+# gratuitement, chaque jour, un calcul à partir des contrats à terme de taux courts (robots.txt : pages autorisées,
+# délai de 1 s entre deux pages). Calcul d'un site tiers : affiché comme tel sur le site, jamais comme officiel.
+CBW = [("USD", "federal-reserve"), ("EUR", "european-central-bank"), ("GBP", "bank-of-england"), ("JPY", "bank-of-japan"),
+       ("CHF", "swiss-national-bank"), ("AUD", "reserve-bank-of-australia"), ("CAD", "bank-of-canada"), ("NZD", "reserve-bank-of-new-zealand")]
+
+
+def do_cbwatch(data):
+    out, errs = {}, []
+    for cur, slug in CBW:
+        url = "https://centralbank.watch/%s/" % slug
+        try:
+            h = http("cbw_%s.html" % cur, url, tries=2, timeout=30)
+            txt = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.sub(r"<script.*?</script>|<style.*?</style>", "", h, flags=re.S)))
+            mm = re.search(r"next policy meeting is scheduled for (\d{1,2} \w+ \d{4})", txt)
+            if not mm:
+                raise ValueError("date de réunion introuvable")
+            meet = datetime.strptime(mm.group(1), "%d %B %Y").strftime("%Y-%m-%d")
+            m = re.search(r"The current market-implied probability of (.{2,40}?) is (\d+(?:\.\d+)?)\s*%", txt)  # absente pour certaines banques
+            asof = None
+            a = re.search(r"Data as of (\w+ \d{1,2}, \d{4})", txt)
+            if a:
+                asof = datetime.strptime(a.group(1), "%B %d, %Y").strftime("%Y-%m-%d")
+            dm = re.search(r'"dateModified":"(\d{4}-\d{2}-\d{2})', h)
+            row = {"meet": meet, "what": m.group(1).strip() if m else None, "p": float(m.group(2)) if m else None, "asof": asof or (dm.group(1) if dm else TODAY), "url": url}
+            rows = []
+            for r in re.findall(r"<div class=cbw-row>(.*?)(?=<div class=cbw-row>|<div class=cbw-hm|$)", h, re.S)[:10]:
+                d = re.search(r"cbw-row-date>([^<]+)<", r)
+                pct = re.search(r"cbw-move-pct>([\d.]+)%", r)
+                step = re.search(r"cbw-move-step[^>]*>([+\-−]?[\d.]+) bp", r)
+                exp = re.search(r"cbw-exp-big>([\d.]+)%", r)
+                hi_, fl_, lo_ = (re.search(r"%s ([\d.]+)%%" % k, r) for k in ("higher", "same", "lower"))
+                if d and exp:
+                    try:
+                        dd = datetime.strptime(d.group(1).strip(), "%B %d, %Y").strftime("%Y-%m-%d")
+                    except ValueError:
+                        continue
+                    rows.append({"d": dd, "rate": float(exp.group(1)), "step": float(step.group(1).replace("−", "-")) if step else None,
+                                 "pmove": float(pct.group(1)) if pct else None, "up": float(hi_.group(1)) if hi_ else None,
+                                 "same": float(fl_.group(1)) if fl_ else None, "down": float(lo_.group(1)) if lo_ else None})
+            if rows:
+                row["path"] = rows
+            out[cur] = row
+        except Exception as e:
+            errs.append("%s : %s" % (cur, fr_err(e)[:60]))
+        time.sleep(1)  # délai demandé par le site (robots.txt : Crawl-delay 1)
+    if out:
+        data["cbprob"] = {"b": out, "src": "Central Bank Watch (calcul à partir des contrats à terme de taux courts)", "fetched": NOW.strftime("%Y-%m-%dT%H:%MZ")}
+    note("cbw.prob", "Probabilités de taux des banques centrales (Central Bank Watch, site tiers) %d/8" % len(out), "daily", bool(out),
+         max((v["asof"] for v in out.values()), default=None), err="; ".join(errs)[:160] if not out else None, url="https://centralbank.watch/")
+    if errs:
+        DIAG["cbw"] = errs
+
+
+# Membres du FOMC et ton de leurs déclarations (29 nov. 2026). Liste officielle lue sur le site de la Fed ; déclarations =
+# titres de presse des 21 derniers jours (Google Actualités) + discours officiels du Board (flux de la Fed). Le ton est
+# classé par mots-clés : c'est une lecture automatique des titres, pas la projection du membre (les points du dot plot
+# sont anonymes : aucune source ne publie la projection de taux de chaque membre).
+RX_HAWK = re.compile(r"\b(hike|hikes|hiking|raise rates|rate increases?|increase (interest )?rates|raising (interest )?rates|higher rates|tighten\w*|restrictive|aggressive|"
+                     r"inflation (is |still |remains )?(too high|sticky|persistent|stubborn|elevated)|too high|"
+                     r"upside risks? to inflation|not ready to cut|no rush to cut|against (a |further )?cuts?|oppose\w* (a |further )?cuts?|more work to do|vigilant|hawkish)\b", re.I)
+RX_DOVE = re.compile(r"\b(cut|cuts|cutting|lower rates|rate reduction|ease|easing|accommodat\w*|dovish|labor market (is )?(weak|softening|cooling)|"
+                     r"downside risks?|room to cut|supports? (a |further )?cuts?|pause (in|on) hikes|no more hikes|end of hikes)\b", re.I)
+
+
+def fed_tone(title):
+    hk, dv = bool(RX_HAWK.search(title)), bool(RX_DOVE.search(title))
+    if re.search(r"\b(against|oppose\w*|no rush to|not ready to|skeptical of)\b.{0,25}\bcuts?\b", title, re.I):
+        hk, dv = True, False
+    return 1 if hk and not dv else -1 if dv and not hk else 0
+
+
+def do_fedspeak(data):
+    old = PREVIOUS.get("fedspeak") or {}
+    try:
+        h = http("fomc_members.html", "https://www.federalreserve.gov/monetarypolicy/fomc.htm", tries=2, timeout=30)
+        # liste HTML : <h4>2026 Committee Members</h4><ul><li><a …>Nom</a>, Rôle</li>…  puis « Alternate Members »
+        m = re.search(r"(\d{4}) Committee Members</h4>\s*<ul>(.*?)</ul>.*?Alternate Members</h4>\s*<ul>(.*?)</ul>", h, re.S)
+        if not m:
+            raise ValueError("liste des membres introuvable")
+        members = []
+        for part, voter in ((m.group(2), True), (m.group(3), False)):
+            for nm, role in re.findall(r"<li>\s*<a[^>]*>([^<]+)</a>\s*,\s*([^<]+)</li>", part):
+                nm = _html.unescape(nm).strip()
+                members.append({"n": nm, "role": _html.unescape(role).strip(), "voter": voter, "last": nm.split()[-1], "first": nm.split()[0]})
+        if len(members) < 8:
+            raise ValueError("liste incomplète (%d noms)" % len(members))
+        year = m.group(1)
+    except Exception as e:
+        if old.get("m"):
+            data["fedspeak"] = old
+        note("fed.members", "Membres du FOMC et ton de leurs déclarations", "daily", False, err=e, url="https://www.federalreserve.gov/monetarypolicy/fomc.htm")
+        return
+    since = (NOW - timedelta(days=21)).strftime("%Y-%m-%d")
+    board = []
+    try:  # discours officiels du Board (titre « Nom, Sujet »)
+        board = parse_feed(http("fed_speeches.xml", "https://www.federalreserve.gov/feeds/speeches.xml", tries=2, timeout=30))
+    except Exception as e:
+        DIAG["fed_speeches"] = fr_err(e)[:80]
+
+    def one(mb):
+        items = []
+        for g in board:
+            if g.get("d") and g["d"] >= since and g["t"].startswith(mb["last"] + ","):
+                items.append({"t": g["t"], "l": g["l"], "d": g["d"], "src": "discours officiel (Fed)", "tone": fed_tone(g["t"])})
+        q = '"%s" Fed (rates OR inflation OR "rate cut" OR "rate hike" OR policy) when:21d' % mb["last"]
+        url = "https://news.google.com/rss/search?" + urllib.parse.urlencode({"q": q, "hl": "en-US", "gl": "US", "ceid": "US:en"})
+        try:
+            for g in parse_feed(http("gn_fed_%s.xml" % re.sub(r"\W", "", mb["last"]), url, tries=1, timeout=20))[:30]:
+                t = re.sub(r"\s[-–]\s[^-–]{2,40}$", "", g["t"]).strip()  # retire « - Nom du média »
+                if mb["last"] not in t or (g.get("d") or "") < since or not re.search(r"\bFed\b|Federal Reserve|FOMC|" + re.escape(mb["first"]), t):  # homonymes écartés
+                    continue
+                items.append({"t": t, "l": g["l"], "d": g["d"], "src": "presse (Google Actualités)", "tone": fed_tone(t)})
+        except Exception as e:
+            mb["err"] = fr_err(e)[:60]
+        seen, uniq = set(), []
+        for it in sorted(items, key=lambda x: x["d"] or "", reverse=True):
+            k = re.sub(r"\W", "", it["t"].lower())[:60]
+            if k not in seen:
+                seen.add(k)
+                uniq.append(it)
+        mb["items"] = uniq[:6]
+        sc = [it["tone"] for it in uniq if it["tone"]]
+        mb["hawk"], mb["dove"] = sum(1 for s in sc if s > 0), sum(1 for s in sc if s < 0)
+        mb["score"] = round(sum(sc) / len(sc), 2) if sc else None
+        mb["lastd"] = uniq[0]["d"] if uniq else None
+        return mb
+    with ThreadPoolExecutor(6) as ex:
+        members = list(ex.map(one, members))
+    data["fedspeak"] = {"year": year, "m": members, "since": since, "fetched": NOW.strftime("%Y-%m-%dT%H:%MZ"),
+                        "src": "liste officielle (federalreserve.gov), discours du Board, titres de presse (Google Actualités)"}
+    note("fed.members", "Membres du FOMC (%d) et ton de leurs déclarations sur 21 jours" % len(members), "daily", True, TODAY,
+         url="https://www.federalreserve.gov/monetarypolicy/fomc.htm")
+
+
 GOLD_CB = {"CHN": "Chine", "POL": "Pologne", "TUR": "Turquie", "IND": "Inde", "CZE": "Tchéquie", "KAZ": "Kazakhstan", "UZB": "Ouzbékistan",
            "QAT": "Qatar", "HUN": "Hongrie", "SGP": "Singapour", "THA": "Thaïlande", "PHL": "Philippines", "SAU": "Arabie saoudite",
            "EGY": "Égypte", "BRA": "Brésil", "JPN": "Japon", "USA": "États-Unis", "DEU": "Allemagne", "ITA": "Italie", "FRA": "France",
@@ -5070,7 +5206,7 @@ def do_move(data):
 # Minutes minimales entre deux mises à jour d'un bloc (0 = à chaque passage). Le week-end, tout ce qui n'est pas 0 est espacé ×3.
 PERIOD = {"calendar": 0, "flash": 0, "markets": 0, "fng": 25, "rss": 25, "retail": 25, "intraday": 25, "geo": 25,
           "crosses": 55, "daily": 55, "zq": 55, "curves": 55, "fred": 55, "move": 55, "euro": 55, "analyses": 55, "cbnews": 55,
-          "videos": 115, "national": 175, "cot": 175, "cot2": 175, "fredapi": 175, "fredx": 175, "consensus": 175, "cbgold": 1435,
+          "videos": 115, "national": 175, "cot": 175, "cot2": 175, "fredapi": 175, "fredx": 175, "consensus": 175, "cbgold": 1435, "cbwatch": 175, "fedspeak": 115,
           "policy": 355, "shipping": 355, "goldetf": 355, "ism": 355, "euguide": 355, "ofr": 355,
           "oecd": 715, "kei": 715, "world": 715, "blsinfl": 715, "bankcot": 715, "bea": 715, "oecdsdmx": 715,
           "reserves": 1435, "deficits": 1435, "g8": 1435, "fomc": 1435, "wgcproj": 1435, "ecbproj": 1435}
@@ -5091,7 +5227,8 @@ RELEASE_TRIGGERS = {
     "ism": ("USD", r"."),            # séries TradingView américaines (ventes au détail, Michigan, ISM…)
     "euguide": (NON_US, r"."),        # séries TradingView des 7 autres économies (tableau « Indicateurs macro »)
     "national": (NON_US, r"CPI|Inflation|Unemployment|GDP"),
-    "policy": ("USD|" + NON_US, CB_RX), "cbnews": (NON_US, CB_RX),
+    "policy": ("USD|" + NON_US, CB_RX), "cbnews": (NON_US, CB_RX), "cbwatch": ("USD|" + NON_US, r"CPI|Inflation|Non[- ]?Farm|Payrolls|Unemployment Rate|GDP|" + CB_RX),  # publications qui font bouger les probabilités
+    "fedspeak": ("USD", r"FOMC|Fed |Powell|Warsh|Speech|Speaks|Testimony"),
 }
 TRIGGERED = set()
 
@@ -5508,7 +5645,7 @@ def main():
         DIAG["acces"] = fr_err(e)[:120]
     data = {"fred": {}, "derived": {}, "oecd": {}, "national": {}, "cot": {}, "news": []}
     steps = [("fred", do_fred), ("oecd", do_oecd), ("national", do_national), ("cot", do_cot), ("fng", do_fng),
-             ("rss", do_rss), ("calendar", do_calendar), ("markets", do_markets), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
+             ("rss", do_rss), ("calendar", do_calendar), ("markets", do_markets), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
              ("wgcproj", lambda d: (do_wgc(d), do_wgc_figures(d))), ("ecbproj", lambda d: (do_projections(d), do_ecb_proj_table(d))), ("geo", do_geo), ("euro", do_euro), ("deficits", do_deficits), ("move", do_move), ("ism", do_ism), ("blsinfl", do_bls_infl), ("bankcot", do_bank_cot), ("euguide", do_euro_guide), ("guideauto", do_guide_auto)]
     # Widget Dukascopy : testé le 30 oct. 2026, le site refuse les serveurs de GitHub (403) ; non affiché faute de vérification.
     def run(step):
