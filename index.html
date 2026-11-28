@@ -3449,7 +3449,11 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
   function gtRows() {
     var G = (AUTO && AUTO.eu_guide) || {}, E = G.ecb || {}, EZ = AUTO && AUTO.ezspread, R = [];
     var tvSrc = "https://www.tradingview.com/economic-calendar/";
-    var add = function (sec, id, l, r, o) { R.push({ sec: sec, id: id, l: l, r: r, o: o }); };
+    /* 28 nov. 2026 : la partie macro (3.4) est rangée par ordre de publication du mois, comme le tableau américain */
+    var E1 = "3.4 · Début de mois (du 1er au 7)", E2 = "3.4 · Milieu de mois (du 8 au 20)", E3 = "3.4 · Fin de mois (du 21 au 31)", E4 = "3.4 · Énergie (prix de marché)";
+    var EU_ORD = [["hicp", E1], ["hicpc", E1], ["pmic", E1], ["pmiDE", E1], ["pmiFR", E1], ["pmiIT", E1], ["pmiES", E1], ["unemp", E1], ["retail", E1], ["sentix", E1],
+      ["zew", E2], ["zeweu", E2], ["conf", E3], ["ifo", E3], ["hicpDE", E3], ["hicpFR", E3], ["hicpIT", E3], ["hicpES", E3], ["gdp", E3], ["gdpq", E3], ["wage", E3], ["negw", E3], ["ttf", E4]];
+    var add = function (sec, id, l, r, o) { if (/^3\.4/.test(sec)) { var q = EU_ORD.filter(function (z) { return z[0] === id; })[0]; sec = q ? q[1] : E3; } R.push({ sec: sec, id: id, l: l, r: r, o: o, i: R.length }); };
     var tvo = function (x, dec, unit, read, src) { if (!x) return null; return { v: x.v, prev: x.prev, f: x.f, d: x.d, dec: dec, unit: unit, hist: x.hist, read: read ? read(x.v) : "", src: src || "calendrier économique (TradingView), « " + x.t + " »", url: tvSrc, next: x.next, fromPrev: x.fromPrev }; };
     var cible = function (v) { return v < 1.8 ? ["sous la cible (2 %)", "f"] : v <= 2.2 ? ["proche de la cible", "z"] : v < 3 ? ["au-dessus de la cible", "z"] : ["nettement au-dessus (3 % et plus)", "u"]; };
     var S1 = "3.4 · Situation économique, côté BCE", S2 = "3.5 · Taux obligataires européens et taux directeurs", S3 = "3.7 · Discours, mesures et projections de la BCE";
@@ -3485,6 +3489,7 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     add(S1, "gdp", "PIB flash (sur 1 an)", "Croissance : repère de 0,8 à 1,5 %", tvo(gq, 1, " %", function (v) { return v < 0.8 ? "sous le repère (faible)" : v <= 1.5 ? "dans le repère" : "au-dessus du repère (solide)"; }));
     add(S1, "gdpq", "PIB flash (sur 1 trimestre)", "Croissance trimestrielle", tvo(tvEU("EU", /^GDP Growth Rate QoQ (Flash|2nd Est|3rd Est)$/), 1, " %"));
     add(S1, "retail", "Ventes au détail (sur 1 an)", "Consommation des ménages", tvo(tvEU("EU", /^Retail Sales YoY$/), 1, " %"));
+    add(S1, "conf", "Confiance des consommateurs (zone euro)", "Moral des ménages : estimation flash vers le 20, définitive en fin de mois", tvo(tvEU("EU", /^Consumer Confidence (Flash|Final)$/), 1, "", function () { return "comparer au précédent et au consensus"; }));
     add(S1, "ifo", "Ifo (climat des affaires, Allemagne)", "Confiance, indicateur avancé allemand", tvo(tvEU("DE", /^Ifo Business Climate$/), 1, "", function () { return "comparer au précédent et au consensus"; }));
     add(S1, "zew", "ZEW (anticipations, Allemagne)", "Confiance des investisseurs", tvo(tvEU("DE", /^ZEW Economic Sentiment Index$/), 1, "", function (v) { return v > 0 ? "optimisme" : "pessimisme"; }));
     add(S1, "zeweu", "ZEW (anticipations, zone euro)", "Confiance des investisseurs", tvo(tvEU("EU", /^ZEW Economic Sentiment Index$/), 1, "", function (v) { return v > 0 ? "optimisme" : "pessimisme"; }));
@@ -3519,13 +3524,16 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     add(S3, "tpi", "Instrument de protection TPI", "Réponse à la fragmentation", { text: "Créé le 21 juillet 2022. État de la fragmentation mesuré ici : " + (F && F.rule && F.rule.score !== undefined ? "<b>" + (F.rule.score >= 5 ? "fragmentation" : F.rule.score >= 3 ? "tension" : "calme") + "</b> (" + F.rule.score + " points sur " + F.rule.max + ")" : "voir « Zone euro : écarts et fragmentation »") + ".", d: null, read: "", src: "BCE", url: "https://www.ecb.europa.eu/press/pr/date/2022/html/ecb.pr220721~973e6e7273.en.html" });
     add(S3, "proj", "Projections des services de la BCE", "Publiées chaque trimestre : inflation, croissance", { text: "Voir « Projections de la BCE » (branche Macro & calendrier), lues automatiquement à chaque publication.", d: null, read: "", src: "BCE", url: "https://www.ecb.europa.eu/press/projections/html/index.en.html" });
     add(S3, "acc", "Comptes rendus des réunions", "Publiés environ 4 semaines après", txt(acc, "") || { text: '<a href="https://www.ecb.europa.eu/press/accounts/html/index.en.html" target="_blank" rel="noopener">comptes rendus de la BCE</a>', d: null, read: "lien officiel", src: "BCE", url: "https://www.ecb.europa.eu/press/accounts/html/index.en.html" });
+    /* ordre : début, milieu, fin de mois, énergie, puis taux (3.5) et BCE (3.7) ; dans chaque partie, l'ordre de EU_ORD */
+    var SORD = [E1, E2, E3, E4, S2, S3], rk = function (r) { var q = EU_ORD.map(function (z) { return z[0]; }).indexOf(r.id); return r.sec.indexOf("3.4") === 0 && q >= 0 ? q : 1000 + r.i; };
+    R.sort(function (a, b) { return SORD.indexOf(a.sec) - SORD.indexOf(b.sec) || rk(a) - rk(b); });
     return R;
   }
   function perDate(p) { /* période « 2026-Q2 » ou « 2026-11 » → date affichable (1er jour du dernier mois de la période) */
     p = String(p); var q = p.match(/^(\d{4})-Q([1-4])$/); if (q) return q[1] + "-" + ("0" + (q[2] * 3)).slice(-2) + "-01";
     return /^\d{4}-\d{2}$/.test(p) ? p + "-01" : p; }
   function gtVal(o) { return o ? (o.text !== undefined ? o.text : fmtN(o.v, o.dec) + o.unit) : "–"; }
-  function renderBce() { renderGt("bceBody", null); renderGt("bce34Body", /^3\.4/); }
+  function renderBce() { renderGt("bceBody", /^3\.[57]/); /* macro (3.4) dans Données macro, taux et BCE dans Banques centrales */ renderGt("bce34Body", /^3\.4/); }
   function renderGt(bodyId, only) {
     var B = $(bodyId); if (!B || !AUTO) return;
     var R = gtRows(), secs = [], h = "";
