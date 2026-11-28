@@ -2845,6 +2845,14 @@ RX_BANKFX = re.compile(r"\b(FX|rates?|dollar|euro|Fed|ECB|yields?|inflation|euro
 RX_RATE = re.compile(r"\b(rate|rates|hike|cut|yield|yields|inflation|CPI|PCE|policy|hawk|dove|hawkish|dovish|pricing|basis points|bps)\b", re.I)
 
 
+def feed_frozen(got, k, urls, days=5):
+    """Flux qui répond mais ne publie plus (ex. RSS officiel de FXEmpire : dernier article le 16 nov. 2026, le précédent
+    en août) : s'il reste une adresse de secours, on passe à la suivante au lieu de garder un flux figé."""
+    newest = max((g["d"] for g in got if g.get("d")), default="")
+    if k < len(urls) - 1 and newest and newest < (NOW - timedelta(days=days)).strftime("%Y-%m-%d"):
+        raise ValueError("flux figé : dernier article du %s" % newest)
+
+
 def do_analyses(data):
     items = []
 
@@ -2853,9 +2861,10 @@ def do_analyses(data):
         err = None
         for k, url in enumerate(urls):
             try:
-                got = parse_feed(http("an_%s_%d.xml" % (re.sub(r"\W", "", name), k), url, tries=1, timeout=25))
+                got = parse_feed(http("an_%s_%d.xml" % (re.sub(r"\W", "", name), k), url, tries=2, timeout=25))
                 if not got:
                     raise ValueError("flux vide")
+                feed_frozen(got, k, urls)
                 keep = 0
                 if name.startswith(("Banques", "BRI")):  # recherche de banques et banquiers centraux : tout est gardé, banque déduite du site
                     for g in got:
@@ -2975,6 +2984,7 @@ def do_flash(data):
                 got = parse_feed(http("fl_%s_%d.xml" % (re.sub(r"\W", "", name), k), url, tries=1, timeout=20))[:40]
                 if not got:
                     raise ValueError("flux vide")
+                feed_frozen(got, k, urls)
                 if name.startswith("Reuters"):
                     got = [g for g in got if re.search(r"\s[-\u2013]\s*Reuters\s*$", g["t"])]
                     end_ = time.time() + 45
