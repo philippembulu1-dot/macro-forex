@@ -661,7 +661,7 @@ def boc_cpi():
 
 def bis_rate(cc):
     """Taux directeur publié par la BRI (Banque des règlements internationaux), série quotidienne WS_CBPOL."""
-    start = (NOW - timedelta(days=200)).strftime("%Y-%m-%d")
+    start = (NOW - timedelta(days=1100)).strftime("%Y-%m-%d")  # 3 ans : historique des décisions (28 nov. 2026)
     last = None
     for url in ("https://stats.bis.org/api/v2/data/dataflow/BIS/WS_CBPOL/1.0/D.%s?startPeriod=%s&format=csv" % (cc, start),
                 "https://stats.bis.org/api/v1/data/WS_CBPOL/D.%s?startPeriod=%s&format=csv" % (cc, start)):
@@ -681,6 +681,13 @@ def bis_rate(cc):
                     break
                 chg = d
             res["since"] = chg if res["prev"] is not None else None  # premier jour au niveau actuel (dans la fenêtre lue)
+            # Historique des décisions : chaque changement de niveau = [date d'effet, nouveau taux, variation]
+            dec, pv = [], None
+            for d, v in obs:
+                if pv is not None and abs(v - pv) > 1e-9:
+                    dec.append([d, v, round(v - pv, 4)])
+                pv = v
+            res["dec"] = dec[-12:]
             res["via"] = "BRI (WS_CBPOL)"
             return res
         except Exception as e:
@@ -1383,6 +1390,7 @@ FRED_EXTRA = [
     ("SOFR", "Taux SOFR (financement au jour le jour garanti, %)", "daily", 1),
     ("CPFF", "Écart papier commercial 3 mois − taux des fed funds (pt)", "daily", 1),
     ("BAMLC0A4CBBB", "Écart de crédit BBB (États-Unis, pt)", "daily", 1), ("BAMLHE00EHYIOAS", "Écart de crédit haut rendement zone euro (pt)", "daily", 1),
+    ("ECBASSETSW", "Bilan de la BCE (Md €)", "weekly", 1000), ("JPNASSETS", "Bilan de la Banque du Japon (billions de ¥)", "monthly", 10000),
     ("M2SL", "Masse monétaire M2 (Md$)", "monthly", 1), ("TOTALSL", "Crédit à la consommation (Md$)", "monthlylag", 1000),
 ]
 
