@@ -5469,7 +5469,7 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
       var dx = g("description").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim().slice(0, 600);
       if (dx === t || /^FinancialJuice/i.test(dx)) dx = "";
       return t && !isNaN(ts) ? { t: t, x: dx, l: g("link"), ts: new Date(ts).toISOString().slice(0, 16) + "Z", d: new Date(ts).toISOString().slice(0, 10), src: src, k: k, u: LN_URG.test(t), a: lnTag(t), live: 1 } : null;
-    }).filter(Boolean);
+    }).filter(function (x) { return x && newsRelevant(x); });
   }
   function lnGet(u, ms) { var c = typeof AbortController === "function" ? new AbortController() : null, tm = setTimeout(function () { if (c) c.abort(); }, ms || 9000); return fetch(u, c ? { signal: c.signal, cache: "no-store" } : { cache: "no-store" }).then(function (r) { clearTimeout(tm); if (!r.ok) throw new Error("http " + r.status); return r.text(); }); }
   function pollNews() {
@@ -9025,7 +9025,12 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
   function validAuto(j) { return j && typeof j === "object" && j.generated && Array.isArray(j.sources); }
   /* NFCI (28 nov. 2026) : le fichier de la Fed de Chicago est figé au 24 avr. 2026 alors que l'API FRED est à jour.
      Le robot corrigé choisit déjà la plus récente ; ceci corrige aussi les fichiers produits avant ce correctif. */
+  /* Pertinence marchés des titres des médias généralistes (même règle que flash_relevant() du robot) */
+  var NEWS_GEN = /^(BBC|Al Jazeera|The Guardian|France 24|DW|NPR|AP Monde|CNBC Monde)/;
+  var NEWS_REL = /\b(econom\w*|market\w*|stock\w*|shares?|equit\w*|bonds?|yields?|inflation|deflation|interest rates?|rates?|central bank\w*|banks?|banking|financ\w*|invest\w*|currenc\w*|exchange rate|trade|trading|tariffs?|exports?|imports?|GDP|growth|recession|jobs|unemployment|wages?|prices?|cost of living|budget|deficit|debt|tax\w*|fiscal|spending|treasury|chancellor|IMF|World Bank|OPEC\+?|oil|crude|gas|LNG|energy|electricity|commodit\w*|metals?|gold|copper|silver|mining|shipping|supply chains?|semiconductors?|chips?|AI|tech|compan(y|ies)|profits?|earnings|revenue|merger|takeover|bankrupt\w*|layoffs?|strikes?|Dow|Nasdaq|S&P|Wall Street|IPO|refiner\w*|utilit(y|ies)|data ?cent(er|re)s?|labou?r|airlines?|aviation|cyber\w*|hack\w*|voters?|votes?|prime minister|PM|war|military|army|troops|missiles?|drones?|attacks?|ceasefire|truce|peace talks|sanction\w*|nuclear|election\w*|government|minister|president|parliament|congress|senate|coup|protests?|China|Chinese|Russia\w*|Ukrain\w*|Iran\w*|Israel\w*|Gaza|Taiwan|North Korea|Venezuela\w*|Saudi|Gulf|Hormuz|NATO|EU|Trump|Xi|Putin|Netanyahu|Fed|FOMC|ECB|BoE|BoJ|dollar|euro|yen|sterling)\b/i;
+  function newsRelevant(x) { return !NEWS_GEN.test(x.src || "") || NEWS_REL.test(x.t || ""); }
   function fixAuto(j) {
+    if (Array.isArray(j.flash)) j.flash = j.flash.filter(newsRelevant);
     var nf = j.sources.filter(function (x) { return x.ok && /^(fredapi|signals)\.NFCI$/.test(x.id); }).map(function (x) { return String(x.asof || ""); }).sort().pop() || "";
     j.sources = j.sources.filter(function (x) { return !(x.id === "chifed.nfci" && nf > String(x.asof || "")); });
     var L = j.signals && j.signals.long && j.signals.long.NFCI, F = j.fred && j.fred.NFCI;

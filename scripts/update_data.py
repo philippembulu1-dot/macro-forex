@@ -2972,6 +2972,26 @@ RX_ASSET = [("XAU", re.compile(r"\b(gold|XAU|bullion|precious)\b", re.I)), ("USD
             ("NAS", re.compile(r"\b(Nasdaq|S&P|stocks?|equities|Wall Street|tech shares)\b", re.I))]
 
 
+# Pertinence pour les marchés (28 nov. 2026) : les médias généralistes (BBC, Guardian, Al Jazeera…) publient aussi des
+# faits divers (« Elderly 'Scrooge' severs neighbour's Christmas lights… »). On ne garde que les titres qui parlent
+# d'économie, de marchés, de politique économique, d'énergie ou de géopolitique.
+RX_MKT = re.compile(r"\b(econom\w*|market\w*|stock\w*|shares?|equit\w*|bonds?|yields?|inflation|deflation|interest rates?|rates?|"
+                    r"central bank\w*|banks?|banking|finance\w*|financial|invest\w*|currenc\w*|exchange rate|trade|trading|tariffs?|"
+                    r"exports?|imports?|GDP|growth|recession|jobs|unemployment|wages?|prices?|cost of living|budget|deficit|debt|"
+                    r"tax\w*|fiscal|spending|treasury|chancellor|IMF|World Bank|OPEC\+?|oil|crude|gas|LNG|energy|electricity|"
+                    r"commodit\w*|metals?|copper|silver|mining|shipping|supply chains?|semiconductors?|chips?|AI|tech|"
+                    r"compan(y|ies)|profits?|earnings|revenue|merger|takeover|bankrupt\w*|layoffs?|strike|Dow|IPO|refiner\w*|"
+                    r"utilit(y|ies)|data ?cent(er|re)s?|labou?r|airlines?|aviation|cyber\w*|hack\w*|voters?|votes?|prime minister|PM|"
+                    r"war|military|army|troops|missiles?|drones?|attacks?|ceasefire|truce|peace talks|sanctions?|nuclear|"
+                    r"election\w*|government|minister|president|parliament|congress|senate|coup|protests?|"
+                    r"China|Chinese|Russia\w*|Ukrain\w*|Iran\w*|Israel\w*|Gaza|Taiwan|North Korea|Venezuela\w*|Saudi|Gulf|NATO|EU|"
+                    r"Trump|Xi|Putin|Netanyahu|Fed|ECB|BoE|BoJ)\b", re.I)
+
+
+def flash_relevant(title):
+    return bool(RX_MKT.search(title) or RX_URGENT.search(title) or any(rx.search(title) for code, rx in RX_ASSET))
+
+
 def do_flash(data):
     items = []
     GN_CACHE.update({k: v for k, v in ((PREVIOUS.get("gn_urls") or {}).items()) if v and k not in GN_CACHE})
@@ -2985,6 +3005,9 @@ def do_flash(data):
                 if not got:
                     raise ValueError("flux vide")
                 feed_frozen(got, k, urls)
+                newest = max((g["d"] for g in got if g["d"]), default=TODAY)  # date du flux, avant filtrage
+                if name.startswith(FLASH_GEN):  # médias généralistes : faits divers, sport, culture écartés
+                    got = [g for g in got if flash_relevant(g["t"])]
                 if name.startswith("Reuters"):
                     got = [g for g in got if re.search(r"\s[-\u2013]\s*Reuters\s*$", g["t"])]
                     end_ = time.time() + 45
@@ -3011,8 +3034,7 @@ def do_flash(data):
                               "a": [code for code, rx in RX_ASSET if rx.search(g["t"])]})
                 with LOCK:
                     items.extend(got)
-                note("fl." + re.sub(r"\W", "", name).lower(), "Fil flash : " + name, "news", True,
-                     max((g["d"] for g in got if g["d"]), default=TODAY), url=url)
+                note("fl." + re.sub(r"\W", "", name).lower(), "Fil flash : " + name, "news", True, newest, url=url)
                 return
             except Exception as e:
                 err = "%s (%s)" % (fr_err(e), url)
