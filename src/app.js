@@ -767,6 +767,117 @@
     if (!x || x.v === null || x.v === undefined || ageDays(x.asof) > (k === "core" && c !== "USD" ? 150 : 80)) return null;
     return { v: x.v, p: x.prev === null || x.prev === undefined ? x.v : x.prev, per: per(x.asof), src: "source officielle, mois de " + per(x.asof) + " " + String(x.asof).slice(0, 4) };
   }
+  /* =====================================================================
+     VUE D'ANALYSE D'UN INDICATEUR (29 nov. 2026) : chaque indicateur du tableau macro, analysé seul, plein écran :
+     8 économies, réel contre consensus, surprises, composantes (États-Unis), statistiques. Sources : calendrier économique
+     relevé par le robot (TradingView : réel, prévu, précédent), BLS (composantes), FRED (inscriptions, JOLTS), ISM.
+     ===================================================================== */
+  var ANA_CC = { USD: "US", EUR: "EU", GBP: "GB", JPY: "JP", CHF: "CH", AUD: "AU", CAD: "CA", NZD: "NZ" };
+  var ANA_COL = { USD: "#f2b01e", EUR: "#5aa9e6", GBP: "#e0607e", JPY: "#c084fc", CHF: "#ef4444", AUD: "#34d399", CAD: "#fb923c", NZD: "#94a3b8" };
+  /* main : titre du calendrier (expression) pour les 8 économies, ou par devise ; comps : composantes des États-Unis */
+  var ANA = {
+    cpi: { main: /^Inflation Rate YoY( Final| Flash| Prel)?$/, comps: [["Sous-jacente a/a", "tv:^Core Inflation Rate YoY$"], ["IPC sur 1 mois", "tv:^Inflation Rate MoM$"], ["Logement a/a", "iu:shelter"], ["Services hors logement (supercore) a/a", "iu:supercore"]] },
+    core: { main: /^Core Inflation Rate YoY( Final| Flash| Prel)?$/, comps: [["Sous-jacente sur 1 mois", "tv:^Core Inflation Rate MoM$"], ["Supercore a/a", "iu:supercore"], ["Logement a/a", "iu:shelter"], ["IPC global a/a", "tv:^Inflation Rate YoY$"]] },
+    pce: { main: { USD: /^PCE Price Index YoY$/ }, comps: [["PCE sous-jacent a/a", "tv:^Core PCE Price Index YoY$"], ["PCE sur 1 mois", "tv:^PCE Price Index MoM$"], ["PCE moyenne tronquée (Fed de Dallas)", "tv:^Dallas Fed Trimmed Mean PCE$"], ["Services hors énergie et logement, 1 mois", "tv:^PCE Services Prices ex Energy & Housing MoM$"]] },
+    pcec: { main: { USD: /^Core PCE Price Index YoY$/ }, comps: [["PCE sous-jacent sur 1 mois", "tv:^Core PCE Price Index MoM$"], ["PCE global a/a", "tv:^PCE Price Index YoY$"], ["Moyenne tronquée (Dallas)", "tv:^Dallas Fed Trimmed Mean PCE$"], ["Hors alimentation, énergie, logement, 1 mois", "tv:^PCE Prices ex Food, Energy & Housing MoM$"]] },
+    supercore: { main: { USD: "iu:supercore" }, comps: [["Logement a/a", "iu:shelter"], ["Sous-jacente a/a", "tv:^Core Inflation Rate YoY$"], ["IPC global a/a", "tv:^Inflation Rate YoY$"]] },
+    shelter: { main: { USD: "iu:shelter" }, comps: [["Supercore a/a", "iu:supercore"], ["Sous-jacente a/a", "tv:^Core Inflation Rate YoY$"]] },
+    ppi: { main: { USD: /^PPI YoY$/ }, comps: [["PPI sous-jacent a/a", "tv:^Core PPI YoY$"], ["PPI sur 1 mois", "tv:^PPI MoM$"], ["Hors alimentation, énergie, commerce a/a", "tv:^PPI Ex Food Energy and Trade Services YoY$"]] },
+    impp: { main: { USD: /^Import Prices YoY$/ }, comps: [["Prix à l'export a/a", "tv:^Export Prices YoY$"], ["Prix à l'import sur 1 mois", "tv:^Import Prices MoM$"]] },
+    mich1: { main: { USD: /^Michigan Inflation Expectations (Final|Prel)$/ }, comps: [["Anticipations 5-10 ans", "tv:^Michigan 5 Year Inflation Expectations (Final|Prel)$"], ["Sentiment des consommateurs", "tv:^Michigan Consumer Sentiment (Final|Prel)$"], ["Conditions actuelles", "tv:^Michigan Current Conditions (Final|Prel)$"]] },
+    mich5: { main: { USD: /^Michigan 5 Year Inflation Expectations (Final|Prel)$/ }, comps: [["Anticipations à 1 an", "tv:^Michigan Inflation Expectations (Final|Prel)$"], ["Sentiment des consommateurs", "tv:^Michigan Consumer Sentiment (Final|Prel)$"]] },
+    unemp: { main: /^Unemployment Rate$/, comps: [["Chômage large (U6)", "tv:^U6 Unemployment Rate$"], ["Inscriptions hebdomadaires (milliers)", "fred:ICSA"], ["Inscriptions continues (milliers)", "fred:CCSA"], ["Offres d'emploi JOLTS (milliers)", "fred:JTSJOL"]] },
+    nfp: { main: { USD: /^Non Farm Payrolls$/ }, comps: [["Emplois privés", "tv:^Nonfarm Payrolls Private$"], ["Taux de chômage", "tv:^Unemployment Rate$"], ["Salaire horaire sur 1 mois", "tv:^Average Hourly Earnings MoM$"]] },
+    wage: { main: { USD: /^Average Hourly Earnings YoY$/, CAD: /^Average Hourly Wages YoY$/, AUD: /^Wage Growth YoY$/, EUR: /^Wage Growth YoY$/ }, comps: [["Salaire horaire sur 1 mois", "tv:^Average Hourly Earnings MoM$"], ["Coût de l'emploi sur 1 trimestre", "tv:^Employment Cost Index QoQ$"]] },
+    ahe: { main: { USD: /^Average Hourly Earnings YoY$/ }, comps: [["Sur 1 mois", "tv:^Average Hourly Earnings MoM$"], ["Coût de l'emploi : salaires, 1 trimestre", "tv:^Employment Cost - Wages QoQ$"]] },
+    eci: { main: { USD: /^Employment Cost Index QoQ$/ }, comps: [["Salaires", "tv:^Employment Cost - Wages QoQ$"], ["Avantages sociaux", "tv:^Employment Cost - Benefits QoQ$"]] },
+    jolts: { main: { USD: /^JOLTs Job Openings$/ }, comps: [["Démissions", "tv:^JOLTs Job Quits$"], ["Taux de chômage", "tv:^Unemployment Rate$"]] },
+    claims: { main: { USD: /^Initial Jobless Claims$/ }, comps: [["Moyenne sur 4 semaines", "tv:^Jobless Claims 4-week Average$"], ["Inscriptions continues", "tv:^Continuing Jobless Claims$"]] },
+    gdpq: { main: /^GDP Growth Rate QoQ( Adv| 2nd Est| 3rd Est| Final| Flash| Prel)?$/, comps: [["Prix PCE sur 1 trimestre", "tv:^PCE Prices QoQ (Adv|2nd Est|Final)$"]] },
+    gdpy: { main: /^GDP Growth Rate YoY( Adv| 2nd Est| 3rd Est| Final| Flash| Prel)?$|^GDP YoY$/, comps: [] },
+    pmim: { main: /(^|\s)Manufacturing PMI( Final| Flash)?$|^Business NZ PMI$/, comps: [["ISM manufacturier", "ism:manuf.pmi"], ["Prix payés", "ism:manuf.prix"], ["Nouvelles commandes", "ism:manuf.commandes"], ["Emploi", "ism:manuf.emploi"]] },
+    pmis: { main: /Services PMI( Final| Flash)?$/, comps: [["ISM services", "ism:serv.pmi"], ["Prix payés", "ism:serv.prix"], ["Nouvelles commandes", "ism:serv.commandes"], ["Emploi", "ism:serv.emploi"]] },
+    ismm: { main: { USD: "ism:manuf.pmi" }, comps: [["Prix payés", "ism:manuf.prix"], ["Nouvelles commandes", "ism:manuf.commandes"], ["Emploi", "ism:manuf.emploi"]] },
+    isms: { main: { USD: "ism:serv.pmi" }, comps: [["Prix payés", "ism:serv.prix"], ["Nouvelles commandes", "ism:serv.commandes"], ["Emploi", "ism:serv.emploi"], ["Activité", "ism:serv.activite"]] },
+    retail: { main: { USD: /^Retail Sales MoM$/, EUR: /^Retail Sales MoM$/, GBP: /^Retail Sales MoM$/, JPY: /^Retail Sales YoY$/, CHF: /^Retail Sales YoY$/, CAD: /^Retail Sales MoM$/, NZD: /^Retail Sales QoQ$/ }, comps: [["Groupe de contrôle (entre dans le PIB)", "tv:^Retail Sales Control Group$"], ["Hors automobiles", "tv:^Retail Sales Ex Autos MoM$"], ["Hors essence et automobiles", "tv:^Retail Sales Ex Gas/Autos MoM$"], ["Sur 1 an", "tv:^Retail Sales YoY$"]] },
+    trade: { main: /^Balance of Trade$/, comps: [] },
+    conf: { main: { USD: /^Michigan Consumer Sentiment (Final|Prel)$/, EUR: /^Consumer Confidence( Flash| Final)?$/, GBP: /^Consumer Confidence Index$/, JPY: /^Consumer Confidence$/, CHF: /^Consumer Confidence$/, CAD: /^Consumer Confidence Index$/, NZD: /^Westpac Consumer Confidence$/ }, comps: [["Confiance du Conference Board", "tv:^CB Consumer Confidence$"], ["Conditions actuelles (Michigan)", "tv:^Michigan Current Conditions (Final|Prel)$"], ["Anticipations (Michigan)", "tv:^Michigan Consumer Expectations (Final|Prel)$"]] }
+  };
+  /* Relevés du calendrier : [{ d, a (réel), f (prévu), p (précédent), t }] triés par date de publication */
+  function anaRows(c, rx) {
+    var out = [], push = function (t, arr) { arr.forEach(function (e) { out.push({ d: String(e.d).slice(0, 10), a: e.a, f: e.f, p: e.p, t: t }); }); };
+    if (c === "USD") { var S = (AUTO && AUTO.ism && AUTO.ism.series) || {}; Object.keys(S).forEach(function (k) { if (/^tv\./.test(k) && rx.test(k.slice(3))) push(k.slice(3), S[k]); }); }
+    else { var T = (AUTO && AUTO.eu_guide && AUTO.eu_guide.tv) || {}, cc = ANA_CC[c]; Object.keys(T).forEach(function (k) { var p = k.split("|"); if (p[0] === cc && rx.test(p.slice(1).join("|"))) push(p.slice(1).join("|"), T[k]); }); }
+    out.sort(function (a, b) { return a.d < b.d ? -1 : 1; });
+    var m = {}; out.forEach(function (e) { var key = e.d; if (!m[key] || (e.a !== null && e.a !== undefined)) m[key] = e; }); /* une ligne par jour (flash / final) */
+    return Object.keys(m).sort().map(function (k) { return m[k]; });
+  }
+  /* Une source « tv:…, ism:…, iu:…, fred:… » ou une expression → relevés */
+  function anaSrc(src, c) {
+    if (src instanceof RegExp) return anaRows(c, src);
+    var p = String(src).split(":"), kind = p[0], key = p.slice(1).join(":");
+    if (kind === "tv") return anaRows("USD", new RegExp(key));
+    if (kind === "ism") return (((AUTO && AUTO.ism && AUTO.ism.series) || {})[key] || []).map(function (e) { return { d: String(e.d).slice(0, 10), a: e.a, f: e.f, p: e.p, t: key }; });
+    if (kind === "iu") { var o = AUTO && AUTO.infl_us && AUTO.infl_us.s && AUTO.infl_us.s[key]; return o && o.hist ? o.hist.map(function (x) { return { d: x[0], a: x[1], f: null, p: null, t: key, ref: 1 }; }) : []; }
+    if (kind === "fred") { var f = fred(key); return f && f.hist ? f.hist.slice(-80).map(function (x) { return { d: x[0], a: x[1], f: null, p: null, t: key, ref: 1 }; }) : []; }
+    return [];
+  }
+  function anaMain(k, c) { var s = ANA[k] && ANA[k].main; if (!s) return []; var r = s instanceof RegExp ? s : s[c]; return r ? anaSrc(r, c) : []; }
+  function anaStats(rows) {
+    var done = rows.filter(function (e) { return e.a !== null && e.a !== undefined; }); if (!done.length) return null;
+    var vals = done.map(function (e) { return e.a; }), last = done[done.length - 1], prev = done.length > 1 ? done[done.length - 2] : null;
+    var sorted = vals.slice().sort(function (a, b) { return a - b; }), rank = Math.round(sorted.filter(function (v) { return v <= last.a; }).length / sorted.length * 100);
+    var mean = vals.reduce(function (s, v) { return s + v; }, 0) / vals.length, sd = Math.sqrt(vals.reduce(function (s, v) { return s + Math.pow(v - mean, 2); }, 0) / Math.max(1, vals.length - 1));
+    var sur = done.filter(function (e) { return e.f !== null && e.f !== undefined; }).map(function (e) { return e.a - e.f; }), s6 = sur.slice(-6);
+    var nx = rows.filter(function (e) { return (e.a === null || e.a === undefined) && e.d >= new Date().toISOString().slice(0, 10); })[0];
+    return { last: last, prev: prev, n: vals.length, min: sorted[0], max: sorted[sorted.length - 1], rank: rank, z: sd ? (last.a - mean) / sd : 0,
+      sLast: last.f !== null && last.f !== undefined ? last.a - last.f : null, sAvg: s6.length ? s6.reduce(function (s, v) { return s + v; }, 0) / s6.length : null,
+      beat: sur.length ? Math.round(sur.filter(function (v) { return v > 0; }).length / sur.length * 100) : null, nSur: sur.length, next: nx };
+  }
+  var anaCur = { k: null, c: "USD" };
+  function openAna(k, c) {
+    var row = IND.filter(function (r) { return r.k === k; })[0]; if (!row || !ANA[k]) return false;
+    anaCur.k = k; anaCur.c = c || anaCur.c || "USD";
+    var ov = $("anaOv"); if (!ov) { ov = document.createElement("div"); ov.id = "anaOv"; ov.className = "anaov"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); document.body.appendChild(ov); }
+    var dec = row.d === "auto" ? 1 : row.d, u = row.u || "", f = function (v) { return v === null || v === undefined ? "–" : fmtN(v, dec) + u; }, sg = function (v) { return v === null || v === undefined ? "–" : '<span class="' + (v * (row.dir || 1) > 0 ? "up" : v * (row.dir || 1) < 0 ? "down" : "") + '">' + (v >= 0 ? "+" : "−") + fmtN(Math.abs(v), dec) + "</span>"; };
+    var ST = {}, have = IND_C.filter(function (cc) { var r = anaMain(k, cc); ST[cc] = anaStats(r); return ST[cc]; });
+    if (have.indexOf(anaCur.c) < 0) anaCur.c = have[0] || "USD";
+    var how = HOW.filter(function (x) { return row.l.toLowerCase().indexOf(x[0].toLowerCase().split(" ")[0]) >= 0; })[0];
+    var cards = IND_C.map(function (cc) { var s = ST[cc], au = indAuto(k, cc);
+      return '<button type="button" class="anacard' + (cc === anaCur.c ? " on" : "") + '" data-anac="' + cc + '" style="--cc:' + ANA_COL[cc] + '"><span class="anacc">' + cc + "</span>" +
+        (s ? '<b class="anav">' + f(s.last.a) + "</b><small>" + shortD(s.last.d) + " · préc. " + f(s.prev ? s.prev.a : s.last.p) + "</small>" + (s.sLast !== null ? "<small>vs consensus " + sg(s.sLast) + "</small>" : "") + (s.next ? '<small class="anax">prochain ' + shortD(s.next.d) + (s.next.f !== null && s.next.f !== undefined ? " · prévu " + f(s.next.f) : "") + "</small>" : "")
+          : au ? '<b class="anav">' + f(au.v) + "</b><small>" + esc(au.per) + "</small><small>pas d'historique au calendrier</small>" : '<b class="anav">–</b><small>non publié</small>') + "</button>"; }).join("");
+    var stRows = have.map(function (cc) { var s = ST[cc]; return "<tr><td><b style=\"color:" + ANA_COL[cc] + '">' + cc + '</b></td><td class="r num">' + f(s.last.a) + '</td><td class="r num">' + sg(s.prev ? s.last.a - s.prev.a : null) + '</td><td class="r num">' + f(s.min) + " / " + f(s.max) + '</td><td class="r num">' + s.rank + ' %</td><td class="r num">' + fmtN(s.z, 1) + '</td><td class="r num">' + sg(s.sAvg) + '</td><td class="r num">' + (s.beat === null ? "–" : s.beat + " %") + '</td><td class="r num">' + s.n + "</td></tr>"; }).join("");
+    var comps = (ANA[k].comps || []).filter(function (cp) { return anaSrc(cp[1], "USD").some(function (e) { return e.a !== null && e.a !== undefined; }); });
+    ov.innerHTML = '<div class="anain"><div class="anahead"><div><div class="anakick">ANALYSE DE L\'INDICATEUR · DONNÉES MACRO</div><h1>' + esc(row.l) + "</h1>" + (row.h ? "<p>" + esc(row.h) + "</p>" : "") + '</div><button type="button" class="anax2" id="anaClose" aria-label="Fermer">✕</button></div>' +
+      '<div class="anacards">' + cards + "</div>" +
+      '<div class="anagrid"><section class="anabox wide"><h2>Évolution : les ' + have.length + ' économies publiées <small>chiffres réels, date de publication</small></h2><div class="anachart" id="anaAll"></div></section>' +
+      '<section class="anabox"><h2>' + anaCur.c + ' : réel contre consensus <small>points = chiffre publié, tirets = prévision</small></h2><div class="anachart" id="anaRc"></div></section>' +
+      '<section class="anabox"><h2>' + anaCur.c + ' : surprises <small>réel − consensus ; positif = au-dessus des attentes</small></h2><div class="anachart" id="anaSur"></div></section>' +
+      (comps.length ? '<section class="anabox wide"><h2>Composantes (États-Unis) <small>pour voir d\'où vient le mouvement</small></h2><div class="anachart" id="anaComp"></div><div class="anacomps">' + comps.map(function (cp, i) { var s = anaStats(anaSrc(cp[1], "USD")); return s ? '<div class="anacomp"><span>' + esc(cp[0]) + "</span><b>" + fmtN(s.last.a, 2) + "</b><small>" + shortD(s.last.d) + (s.prev ? " · préc. " + fmtN(s.prev.a, 2) : "") + (s.sLast !== null ? " · vs consensus " + (s.sLast >= 0 ? "+" : "−") + fmtN(Math.abs(s.sLast), 2) : "") + "</small></div>" : ""; }).join("") + "</div></section>" : "") +
+      '<section class="anabox wide"><h2>Statistiques sur l\'historique disponible</h2><div class="tbl"><table><thead><tr><th>Économie</th><th class="r">Dernier</th><th class="r">Variation</th><th class="r">Min / max</th><th class="r" title="Part des publications inférieures ou égales">Rang</th><th class="r" title="Écart à la moyenne, en écarts-types">Z</th><th class="r">Surprise moy. (6)</th><th class="r">Au-dessus du consensus</th><th class="r">Publications</th></tr></thead><tbody>' + (stRows || '<tr><td colspan="9">Pas d\'historique au calendrier pour cet indicateur.</td></tr>') + "</tbody></table></div></section>" +
+      (how ? '<section class="anabox wide"><h2>Comment le lire</h2><p class="anatxt">' + esc(how[1]) + "</p></section>" : "") + "</div>" +
+      '<p class="note">Chiffres réels, consensus et précédents : calendrier économique relevé par le robot (TradingView, non officiel, environ 14 publications par indicateur) ; composantes : BLS, FRED, ISM. Rang et Z sur cet historique seulement. Lecture éducative, pas un conseil.</p></div>';
+    ov.classList.add("on"); document.documentElement.classList.add("anaopen");
+    [].forEach.call(ov.querySelectorAll(".anachart"), function (b) { b.innerHTML = '<p class="note">Pas assez de publications relevées pour tracer cette courbe (consensus absent pour les séries officielles).</p>'; });
+    var mainS = have.map(function (cc) { return { label: cc, color: ANA_COL[cc], width: cc === anaCur.c ? 2.6 : 1.4, dots: true, pts: anaMain(k, cc).filter(function (e) { return e.a !== null && e.a !== undefined; }).map(function (e) { return [e.d, e.a]; }) }; });
+    multiChart($("anaAll"), mainS, { h: anaH(), dec: dec, unit: u });
+    var rc = anaMain(k, anaCur.c);
+    multiChart($("anaRc"), [{ label: "Réel", color: ANA_COL[anaCur.c], width: 2.4, dots: true, pts: rc.filter(function (e) { return e.a !== null && e.a !== undefined; }).map(function (e) { return [e.d, e.a]; }) }, { label: "Consensus", color: "#9a9486", dash: [6, 4], pts: rc.filter(function (e) { return e.f !== null && e.f !== undefined; }).map(function (e) { return [e.d, e.f]; }) }], { h: anaH() - 40, dec: dec, unit: u });
+    multiChart($("anaSur"), [{ label: "Surprise", color: "rgba(242,176,30,.85)", bars: true, pts: rc.filter(function (e) { return e.a !== null && e.a !== undefined && e.f !== null && e.f !== undefined; }).map(function (e) { return [e.d, Math.round((e.a - e.f) * 1000) / 1000]; }) }], { h: anaH() - 40, dec: dec, unit: u });
+    if (comps.length) multiChart($("anaComp"), comps.map(function (cp, i) { return { label: cp[0], color: ["#f2b01e", "#5aa9e6", "#34d399", "#e0607e", "#c084fc"][i % 5], dots: true, pts: anaSrc(cp[1], "USD").filter(function (e) { return e.a !== null && e.a !== undefined; }).map(function (e) { return [e.d, e.a]; }) }; }), { h: anaH(), dec: 2 });
+    $("anaClose").focus();
+    return true;
+  }
+  function anaH() { var w = window.innerWidth; return w >= 3000 ? 520 : w >= 1900 ? 400 : w >= 1100 ? 320 : 240; } /* graphiques plus hauts sur les grands écrans (4K) */
+  function closeAna() { var ov = $("anaOv"); if (ov) { ov.classList.remove("on"); ov.innerHTML = ""; } document.documentElement.classList.remove("anaopen"); }
+  document.addEventListener("click", function (e) {
+    var t = e.target; if (!t || !t.closest) return;
+    if (t.closest("#anaClose")) { closeAna(); return; }
+    var cb = t.closest("[data-anac]"); if (cb && $("anaOv") && $("anaOv").contains(cb)) { openAna(anaCur.k, cb.getAttribute("data-anac")); return; }
+    var tr = t.closest("#indTable tr[data-k]"); if (tr && !t.closest("a")) { if (openAna(tr.getAttribute("data-k"))) { e.preventDefault(); e.stopPropagation(); } }
+  }, true);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && $("anaOv") && $("anaOv").classList.contains("on")) closeAna(); });
   function renderInd() {
     var tally = {}, count = {};
     IND_C.forEach(function (c) { tally[c] = 0; count[c] = 0; });
@@ -775,7 +886,7 @@
     }).join("") + "</tr></thead><tbody>";
     IND.forEach(function (row) {
       if (row.g) { h += '<tr class="grp"><td colspan="9">' + row.g + (row.gh ? '<small class="ih">' + row.gh + "</small>" : "") + "</td></tr>"; return; }
-      h += '<tr data-det="' + (row.fid ? "fred:" + row.fid : "ind:" + IND.indexOf(row)) + '"><td class="lab">' + row.l + ' <span class="more">›</span>' + (row.h ? '<small class="ih">' + row.h + "</small>" : "") + "</td>";
+      h += '<tr data-k="' + row.k + '" data-det="' + (row.fid ? "fred:" + row.fid : "ind:" + IND.indexOf(row)) + '"><td class="lab">' + row.l + ' <span class="more">analyser ›</span>' + (row.h ? '<small class="ih">' + row.h + "</small>" : "") + "</td>";
       IND_C.forEach(function (c) {
         var x = row.v[c], au = row.k ? indAuto(row.k, c) : null;
         if (au && row.k === "rate" && x) {
