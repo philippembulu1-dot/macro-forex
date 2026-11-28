@@ -2876,8 +2876,18 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
   /* Fraîcheur calculée selon la fréquence de la source (âge = jours depuis la date de la donnée ; pour une série mensuelle,
      la date est le début du mois de référence, publiée en général 2 à 7 semaines plus tard).
      ≤ MAXAGE : à jour · ≤ STALE : en retard (une publication attendue manque) · au-delà : périmé (source arrêtée ou figée). */
-  var MAXAGE = { daily: 6, weekly: 12, monthly: 80, quarterly: 140, news: 3, calendar: 8, annual: 800 };
-  var STALE = { daily: 15, weekly: 30, monthly: 120, quarterly: 230, news: 10, calendar: 21, annual: 1100 };
+  /* quarterly : la date est la fin du trimestre de référence, publié ~4 mois plus tard (Eurostat : T2 fin oct., T3 fin janv.)
+     → jusqu'à ~205 j sans nouveauté. cbrss : communiqués d'une banque centrale, qui peut se taire plusieurs semaines. */
+  var MAXAGE = { daily: 6, weekly: 12, monthly: 80, quarterly: 215, news: 3, cbrss: 45, calendar: 8, annual: 800 };
+  var STALE = { daily: 15, weekly: 30, monthly: 120, quarterly: 300, news: 10, cbrss: 90, calendar: 21, annual: 1100 };
+  /* Type réel d'une source, y compris pour les états anciens repris tels quels par le robot (blocs non relancés) :
+     communiqués des banques centrales (rss.*) et séries hebdomadaires de l'API FRED (signals.*, NFCI). */
+  function srcKind(s) {
+    var id = String(s.id || "");
+    if (/^rss\./.test(id) && s.kind === "news") return "cbrss";
+    if ((/^signals\./.test(id) || id === "fredapi.NFCI") && s.kind === "daily") return "weekly";
+    return s.kind;
+  }
   var MANUAL = [
     { n: "Banques centrales (taux, inflation)", d: "2026-10-24" }, { n: "Tableau des indicateurs macro", d: "2026-10-25" },
 { n: "Calendrier des réunions", d: "2026-10-30" },
@@ -2898,8 +2908,8 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     if (!s.ok && s.kind === "config") return "cf";
     if (!s.ok) return "ko";
     if (!s.asof) return "old";
-    var a = ageDays(s.asof);
-    return a <= (MAXAGE[s.kind] || 30) ? "ok" : a <= (STALE[s.kind] || 90) ? "old" : "st";
+    var a = ageDays(s.asof), k = srcKind(s);
+    return a <= (MAXAGE[k] || 30) ? "ok" : a <= (STALE[k] || 90) ? "old" : "st";
   }
   var BL = { ok: "à jour", old: "en retard", st: "périmé", ko: "échec", nf: "non gratuit", cf: "à configurer" };
   /* Bilan des sources du robot : compte par état (utilisé par la barre d'état, la tuile « Données » et le panneau Fraîcheur) */

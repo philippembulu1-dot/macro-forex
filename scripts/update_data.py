@@ -1349,7 +1349,7 @@ def do_fred_api(data):
             note("fredapi." + sid, lab, "weekly" if sid == "NFCI" else "daily", True, obs[-1][0], url="https://fred.stlouisfed.org/series/" + sid)
         except Exception as e:
             msg = fr_err(e).replace(key, "***")
-            note("fredapi." + sid, lab, "daily", False, err=msg, url="https://fred.stlouisfed.org/series/" + sid)
+            note("fredapi." + sid, lab, "weekly" if sid == "NFCI" else "daily", False, err=msg, url="https://fred.stlouisfed.org/series/" + sid)
 
 
 def do_signals(data):
@@ -1368,9 +1368,9 @@ def do_signals(data):
                 if len(obs) < 50:
                     raise ValueError("série trop courte")
                 long[sid] = obs
-                note("signals." + sid, "Historique long " + sid + " (API FRED, hebdomadaire)", "daily", True, obs[-1][0], url="https://fred.stlouisfed.org/series/" + sid)
+                note("signals." + sid, "Historique long " + sid + " (API FRED, hebdomadaire)", "weekly", True, obs[-1][0], url="https://fred.stlouisfed.org/series/" + sid)
             except Exception as e:
-                note("signals." + sid, "Historique long " + sid + " (API FRED, hebdomadaire)", "daily", False, err=fr_err(e).replace(key, "***"), url="https://fred.stlouisfed.org/series/" + sid)
+                note("signals." + sid, "Historique long " + sid + " (API FRED, hebdomadaire)", "weekly", False, err=fr_err(e).replace(key, "***"), url="https://fred.stlouisfed.org/series/" + sid)
         long_day = today
     else:
         long_day = old.get("long_day")
@@ -2197,13 +2197,13 @@ def do_rss(data):
                     g.update({"src": name, "c": cur_})
                 with LOCK:
                     items.extend(got)
-                note("rss." + name, "Communiqués " + name, "news", True, max((g["d"] for g in got if g["d"]), default=None), url=url)
+                note("rss." + name, "Communiqués " + name, "cbrss", True, max((g["d"] for g in got if g["d"]), default=None), url=url)
                 ok = True
                 break
             except Exception as e:
                 err = "%s (%s)" % (e, url)
         if not ok:
-            note("rss." + name, "Communiqués " + name, "news", False, err=err, url=urls[0])
+            note("rss." + name, "Communiqués " + name, "cbrss", False, err=err, url=urls[0])
     with ThreadPoolExecutor(8) as ex:
         list(ex.map(one, FEEDS))
     items.sort(key=lambda i: i["d"] or "", reverse=True)
