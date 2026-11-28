@@ -131,6 +131,20 @@ def note(sid, label, kind, ok, asof=None, err=None, url=None):
         print("[%4.0fs] %-5s %-26s %s" % (time.time() - T0, "ok" if ok else "ÉCHEC", sid, asof if ok else fr_err(err)[:110]), flush=True)
 
 
+def period_date(p):
+    """Période SDMX/OCDE en date AAAA-MM-JJ comparable : « 2026-Q3 » → 2026-09-30, « 2026-10 » → 2026-10-01.
+    (Comparer les textes bruts classait « 2026-Q3 » après « 2026-10 ».)"""
+    p = str(p or "")
+    m = re.match(r"^(\d{4})-Q([1-4])$", p)
+    if m:
+        return m.group(1) + "-" + ("03-31", "06-30", "09-30", "12-31")[int(m.group(2)) - 1]
+    if re.match(r"^\d{4}-\d{2}$", p):
+        return p + "-01"
+    if re.match(r"^\d{4}$", p):
+        return p + "-12-31"
+    return p[:10]
+
+
 def num(s):
     try:
         v = float(str(s).replace(",", "").strip())
@@ -514,7 +528,7 @@ def fallbacks(data):
                 D["us_nfp"] = {"v": round(n[-1][1] - n[-2][1]), "prev": round(n[-2][1] - n[-3][1]), "asof": n[-1][0]}
             if not D.get("us_cpi"):
                 raise ValueError("série IPC vide")
-            note("bls.us", "Inflation, chômage et emplois US (BLS)", "monthly", True, D["us_cpi"]["asof"], url="https://www.bls.gov/")
+            note("bls.us", "Inflation, chômage et emplois US (BLS)", "monthly", True, D["us_cpi"].get("last_obs") or D["us_cpi"]["asof"], url="https://www.bls.gov/")
         except Exception as e:
             note("bls.us", "Inflation, chômage et emplois US (BLS)", "monthly", False, err=e, url="https://www.bls.gov/")
     if need("ECBDFR"):
@@ -1349,7 +1363,125 @@ def do_fred_api(data):
             note("fredapi." + sid, lab, "weekly" if sid == "NFCI" else "daily", True, obs[-1][0], url="https://fred.stlouisfed.org/series/" + sid)
         except Exception as e:
             msg = fr_err(e).replace(key, "***")
-            note("fredapi." + sid, lab, "daily", False, err=msg, url="https://fred.stlouisfed.org/series/" + sid)
+            note("fredapi." + sid, lab, "weekly" if sid == "NFCI" else "daily", False, err=msg, url="https://fred.stlouisfed.org/series/" + sid)
+
+
+# Séries ajoutées le 28 nov. 2026 (choix de l'utilisateur) : liquidité de la Fed, chômage hebdomadaire, JOLTS, enquête SLOOS,
+# financement court terme, écarts de crédit, masse monétaire et crédit. API FRED officielle, clé gratuite (secret FRED_API_KEY).
+# (identifiant, libellé, fréquence, division pour l'unité affichée) — toutes vérifiées en réel le 28 nov. 2026.
+WALCL_H = []  # historique hebdomadaire du bilan de la Fed (FRED, millions $), pour la liquidité nette
+FRED_EXTRA = [
+    ("WALCL", "Bilan de la Fed, historique (millions $)", "weekly", 1),
+    ("WTREGEN", "Compte du Trésor à la Fed (TGA), Md$", "weekly", 1000), ("RRPONTSYD", "Prises en pension inversées de la Fed (RRP), Md$", "daily", 1),
+    ("WRESBAL", "Réserves des banques à la Fed, Md$", "weekly", 1000),
+    ("ICSA", "Inscriptions hebdomadaires au chômage (milliers)", "weekly", 1000), ("CCSA", "Inscriptions continues au chômage (milliers)", "weeklylag", 1000),
+    ("JTSJOL", "Offres d'emploi JOLTS (milliers)", "monthlylag", 1), ("JTSQUR", "Taux de démission JOLTS (%)", "monthlylag", 1),
+    ("JTSLDL", "Licenciements JOLTS (milliers)", "monthlylag", 1),
+    ("DRTSCILM", "SLOOS : banques qui durcissent le crédit aux entreprises (solde, %)", "quarterly", 1),
+    ("DRSDCILM", "SLOOS : demande de crédit des entreprises (solde, %)", "quarterly", 1),
+    ("DRTSCLCC", "SLOOS : banques qui durcissent les cartes de crédit (solde, %)", "quarterly", 1),
+    ("SOFR", "Taux SOFR (financement au jour le jour garanti, %)", "daily", 1),
+    ("CPFF", "Écart papier commercial 3 mois − taux des fed funds (pt)", "daily", 1),
+    ("BAMLC0A4CBBB", "Écart de crédit BBB (États-Unis, pt)", "daily", 1), ("BAMLHE00EHYIOAS", "Écart de crédit haut rendement zone euro (pt)", "daily", 1),
+    ("M2SL", "Masse monétaire M2 (Md$)", "monthly", 1), ("TOTALSL", "Crédit à la consommation (Md$)", "monthlylag", 1000),
+]
+
+
+def do_fred_extra(data):
+    key = os.environ.get("FRED_API_KEY", "").strip()
+    if not key:
+        for sid, lab, kind, div in FRED_EXTRA:
+            note("fredx." + sid, lab, "config", False, err="secret FRED_API_KEY vide", url="https://fred.stlouisfed.org/series/" + sid)
+        return
+    start = (NOW - timedelta(days=1100)).strftime("%Y-%m-%d")
+
+    def one(item):
+        sid, lab, kind, div = item
+        url = "https://api.stlouisfed.org/fred/series/observations?" + urllib.parse.urlencode({"series_id": sid, "api_key": key, "file_type": "json", "observation_start": start})
+        try:
+            j = json.loads(http("fredx_%s.json" % sid, url, tries=2, timeout=30))
+            obs = [[o["date"], round(num(o["value"]) / div, 4)] for o in j.get("observations", []) if num(o.get("value")) is not None]
+            if len(obs) < 3:
+                raise ValueError("série vide")
+            if sid == "WALCL":  # le chiffre du jour vient de la Fed (H.4.1) : on ne garde ici que l'historique
+                WALCL_H[:] = obs[-260:]
+                note("fredx." + sid, lab, kind, True, obs[-1][0], url="https://fred.stlouisfed.org/series/" + sid)
+                return
+            with LOCK:
+                data["fred"][sid] = {"v": obs[-1][1], "prev": obs[-2][1], "asof": obs[-1][0], "hist": obs[-260:], "via": "FRED (API officielle)"}
+            note("fredx." + sid, lab, kind, True, obs[-1][0], url="https://fred.stlouisfed.org/series/" + sid)
+        except Exception as e:
+            note("fredx." + sid, lab, kind, False, err=fr_err(e).replace(key, "***"), url="https://fred.stlouisfed.org/series/" + sid)
+    with ThreadPoolExecutor(4) as ex:
+        list(ex.map(one, FRED_EXTRA))
+
+
+def net_liquidity(data):
+    """Liquidité nette de la Fed (calcul) = bilan (WALCL) − compte du Trésor (TGA) − prises en pension inversées (RRP), en Md$,
+    chaque mercredi (date des séries hebdomadaires). Mesure suivie par les desks pour les actifs risqués et l'or.
+    Appelée dans main() après la fusion des blocs (les blocs tournent en parallèle)."""
+    F = data.get("fred") or {}
+    wh = WALCL_H or ((PREVIOUS.get("fred") or {}).get("WALCL") or {}).get("hist") or []
+    t, r = (F.get(k) or {} for k in ("WTREGEN", "RRPONTSYD"))
+    if not (wh and t.get("hist") and r.get("hist")):
+        return
+    if F.get("WALCL") and not F["WALCL"].get("hist"):
+        F["WALCL"]["hist"] = [list(p) for p in wh]  # historique pour la fiche et la courbe du bilan
+
+    def at(hist, d):  # dernière valeur connue au plus tard le jour d (7 jours maximum)
+        lim = (datetime.strptime(d, "%Y-%m-%d") - timedelta(days=7)).strftime("%Y-%m-%d")
+        return next((x for dd, x in reversed(hist) if lim <= dd <= d), None)
+    tg, rr = sorted(t["hist"]), sorted(r["hist"])
+    out = []
+    for d, v in wh:
+        tv, rv = at(tg, d), at(rr, d)
+        if tv is not None and rv is not None:
+            out.append([d, round(v / 1000 - tv - rv, 1)])  # WALCL en millions → Md$
+    if len(out) >= 3:
+        F["NETLIQ"] = {"v": out[-1][1], "prev": out[-2][1], "asof": out[-1][0], "hist": out[-260:], "via": "calcul : bilan de la Fed − TGA − RRP (FRED)"}
+
+
+GOLD_CB = {"CHN": "Chine", "POL": "Pologne", "TUR": "Turquie", "IND": "Inde", "CZE": "Tchéquie", "KAZ": "Kazakhstan", "UZB": "Ouzbékistan",
+           "QAT": "Qatar", "HUN": "Hongrie", "SGP": "Singapour", "THA": "Thaïlande", "PHL": "Philippines", "SAU": "Arabie saoudite",
+           "EGY": "Égypte", "BRA": "Brésil", "JPN": "Japon", "USA": "États-Unis", "DEU": "Allemagne", "ITA": "Italie", "FRA": "France",
+           "CHE": "Suisse", "NLD": "Pays-Bas", "GBR": "Royaume-Uni", "RUS": "Russie", "IRQ": "Irak"}
+OZ_PER_T = 32150.7466
+
+
+def do_cb_gold(data):
+    """Réserves d'or des banques centrales, chaque mois et par pays : FMI, nouvelle API SDMX 3.0 (jeu IRFCL, or en onces fines,
+    série IRFCLDT1_IRFCL56V_FTO). Vérifiée en réel le 28 nov. 2026 (Chine sept. : 2 409,6 t, +23 t sur un mois).
+    Retard : ~2 mois (les pays déclarent au FMI). Valeurs impossibles écartées (ex. Brésil 172 446 t en oct. 2026 : erreur d'unité)."""
+    url = ("https://api.imf.org/external/sdmx/3.0/data/dataflow/IMF.STA/IRFCL/+/" + "+".join(GOLD_CB) +
+           ".IRFCLDT1_IRFCL56V_FTO.S1XS1311.M?c%5BTIME_PERIOD%5D=ge:" + (NOW - timedelta(days=800)).strftime("%Y-%m"))
+    try:
+        j = json.loads(http("imf_gold.json", url, tries=2, timeout=60, headers={"Accept": "application/json"}))
+        st = j["data"]["structures"][0]
+        dims, T = st["dimensions"]["series"], st["dimensions"]["observation"][0]["values"]
+        out, bad = {}, []
+        for k, s in (j["data"]["dataSets"][0].get("series") or {}).items():
+            c = dims[0]["values"][int(k.split(":")[0])]["id"]
+            h = []
+            for a, b in s.get("observations", {}).items():
+                v = num(b[0]) if b else None
+                if v is None:
+                    continue
+                t_ = v / OZ_PER_T
+                per = T[int(a)]["value"].replace("-M", "-")
+                if t_ > 9000 or (h and abs(t_ - h[-1][1]) > 300):  # aucun pays ne détient plus de ~8 200 t
+                    bad.append("%s %s" % (c, per))
+                    continue
+                h.append([per, round(t_, 1)])
+            h.sort()
+            if len(h) >= 2:
+                out[c] = {"n": GOLD_CB.get(c, c), "h": h[-25:]}
+        if not out:
+            raise ValueError("aucune série reçue")
+        last = max(x["h"][-1][0] for x in out.values())
+        data["cbgold"] = {"c": out, "asof": last, "bad": bad[:10], "src": "FMI, réserves internationales (IRFCL), or en onces fines converties en tonnes"}
+        note("imf.cbgold", "Réserves d'or des banques centrales, par pays et par mois (FMI)", "monthly", True, last + "-01", url="https://data.imf.org/")
+    except Exception as e:
+        note("imf.cbgold", "Réserves d'or des banques centrales (FMI)", "monthly", False, err=e, url="https://data.imf.org/")
 
 
 def do_signals(data):
@@ -1368,9 +1500,9 @@ def do_signals(data):
                 if len(obs) < 50:
                     raise ValueError("série trop courte")
                 long[sid] = obs
-                note("signals." + sid, "Historique long " + sid + " (API FRED, hebdomadaire)", "daily", True, obs[-1][0], url="https://fred.stlouisfed.org/series/" + sid)
+                note("signals." + sid, "Historique long " + sid + " (API FRED, hebdomadaire)", "weekly", True, obs[-1][0], url="https://fred.stlouisfed.org/series/" + sid)
             except Exception as e:
-                note("signals." + sid, "Historique long " + sid + " (API FRED, hebdomadaire)", "daily", False, err=fr_err(e).replace(key, "***"), url="https://fred.stlouisfed.org/series/" + sid)
+                note("signals." + sid, "Historique long " + sid + " (API FRED, hebdomadaire)", "weekly", False, err=fr_err(e).replace(key, "***"), url="https://fred.stlouisfed.org/series/" + sid)
         long_day = today
     else:
         long_day = old.get("long_day")
@@ -1381,8 +1513,10 @@ def do_signals(data):
         h = list(long.get(sid) or [])
         rec = (F.get(sid) or {}).get("hist") or []
         if rec:
-            cut = rec[0][0]
-            h = [p for p in h if p[0] < cut] + [list(p) for p in rec]
+            cut, end = rec[0][0], rec[-1][0]
+            # les points longs plus récents que la source du passage sont gardés (ex. NFCI : fichier de Chicago
+            # arrêté au 24 avr. 2026, alors que l'API FRED va plus loin)
+            h = [p for p in h if p[0] < cut] + [list(p) for p in rec] + [p for p in h if p[0] > end]
         return h
 
     out = {"long_day": long_day, "long": long, "asof": NOW.isoformat(timespec="seconds")}
@@ -1410,7 +1544,13 @@ def do_signals(data):
         rank = round(sum(1 for x in vals if x <= h[-1][1]) / len(vals) * 100)
         m1 = next((v for d, v in reversed(h) if d <= (datetime.strptime(h[-1][0], "%Y-%m-%d") - timedelta(days=30)).strftime("%Y-%m-%d")), None)
         out["hy"] = {"v": h[-1][1], "asof": h[-1][0], "d1m": None if m1 is None else round(h[-1][1] - m1, 2), "rank": rank, "since": h[0][0], "min": vals[0], "max": vals[-1]}
-    # 3) NFCI
+    # 3) NFCI : la valeur affichée par le site (fred.NFCI) suit la source la plus récente. Les blocs tournent en parallèle :
+    # le fichier de Chicago (figé) pouvait écraser la valeur plus récente de l'API FRED.
+    ln = long.get("NFCI") or []
+    if ln and ln[-1][0] > ((F.get("NFCI") or {}).get("asof") or ""):
+        F["NFCI"] = {"v": ln[-1][1], "prev": ln[-2][1] if len(ln) > 1 else None, "asof": ln[-1][0],
+                     "hist": [list(p) for p in ln[-260:]], "via": "FRED (API officielle, hebdomadaire)"}
+        data["fred"] = F
     n = merged("NFCI")
     if n:
         m1 = next((v for d, v in reversed(n) if d <= (datetime.strptime(n[-1][0], "%Y-%m-%d") - timedelta(days=30)).strftime("%Y-%m-%d")), None)
@@ -1977,7 +2117,7 @@ def do_kei(data):
                 out[cur][k]["obs"] = sorted(out[cur][k]["obs"])[-3:]
         DIAG["kei_mesures"] = sorted(set("%s:%s:%s:%s" % (a, (b or "")[:30], c, e) for a, b, c, d, e in labs))[:80]
         data["kei"] = out
-        note("oecd.kei", "Indicateurs clés des 8 économies (OCDE)", "monthly", True, max((o["obs"][-1][0] for c in out.values() for o in c.values()), default=TODAY)[:10], url="https://data-explorer.oecd.org/")
+        note("oecd.kei", "Indicateurs clés des 8 économies (OCDE)", "monthly", True, max((period_date(o["obs"][-1][0]) for c in out.values() for o in c.values()), default=TODAY), url="https://data-explorer.oecd.org/")
     except Exception as e:
         note("oecd.kei", "Indicateurs clés des 8 économies (OCDE)", "monthly", False, err=e, url="https://data-explorer.oecd.org/")
 
@@ -1994,8 +2134,8 @@ def do_ffmem(data):
         if not old or old.get("d", "") <= e["d"][:10]:
             mem[k] = {"p": e["p"], "d": e["d"][:10], "f": e.get("f") or ""}
             n += 1
-        if e.get("a"):
-            mem[k]["a"] = e["a"]
+        if e.get("a") and mem[k].get("d") == e["d"][:10]:
+            mem[k]["a"] = e["a"]  # seulement pour le même événement (avant : le chiffre d'une autre date était recopié)
     data["ffmem"] = mem
     note("ff.mem", "Derniers chiffres publiés, mémorisés depuis le calendrier (%d indicateurs)" % len(mem), "weekly", bool(mem), TODAY if mem else None, url="https://www.forexfactory.com/calendar")
 
@@ -2197,13 +2337,13 @@ def do_rss(data):
                     g.update({"src": name, "c": cur_})
                 with LOCK:
                     items.extend(got)
-                note("rss." + name, "Communiqués " + name, "news", True, max((g["d"] for g in got if g["d"]), default=None), url=url)
+                note("rss." + name, "Communiqués " + name, "cbrss", True, max((g["d"] for g in got if g["d"]), default=None), url=url)
                 ok = True
                 break
             except Exception as e:
                 err = "%s (%s)" % (e, url)
         if not ok:
-            note("rss." + name, "Communiqués " + name, "news", False, err=err, url=urls[0])
+            note("rss." + name, "Communiqués " + name, "cbrss", False, err=err, url=urls[0])
     with ThreadPoolExecutor(8) as ex:
         list(ex.map(one, FEEDS))
     items.sort(key=lambda i: i["d"] or "", reverse=True)
@@ -2823,6 +2963,14 @@ RX_BANKFX = re.compile(r"\b(FX|rates?|dollar|euro|Fed|ECB|yields?|inflation|euro
 RX_RATE = re.compile(r"\b(rate|rates|hike|cut|yield|yields|inflation|CPI|PCE|policy|hawk|dove|hawkish|dovish|pricing|basis points|bps)\b", re.I)
 
 
+def feed_frozen(got, k, urls, days=5):
+    """Flux qui répond mais ne publie plus (ex. RSS officiel de FXEmpire : dernier article le 16 nov. 2026, le précédent
+    en août) : s'il reste une adresse de secours, on passe à la suivante au lieu de garder un flux figé."""
+    newest = max((g["d"] for g in got if g.get("d")), default="")
+    if k < len(urls) - 1 and newest and newest < (NOW - timedelta(days=days)).strftime("%Y-%m-%d"):
+        raise ValueError("flux figé : dernier article du %s" % newest)
+
+
 def do_analyses(data):
     items = []
 
@@ -2831,9 +2979,10 @@ def do_analyses(data):
         err = None
         for k, url in enumerate(urls):
             try:
-                got = parse_feed(http("an_%s_%d.xml" % (re.sub(r"\W", "", name), k), url, tries=1, timeout=25))
+                got = parse_feed(http("an_%s_%d.xml" % (re.sub(r"\W", "", name), k), url, tries=2, timeout=25))
                 if not got:
                     raise ValueError("flux vide")
+                feed_frozen(got, k, urls)
                 keep = 0
                 if name.startswith(("Banques", "BRI")):  # recherche de banques et banquiers centraux : tout est gardé, banque déduite du site
                     for g in got:
@@ -2941,6 +3090,26 @@ RX_ASSET = [("XAU", re.compile(r"\b(gold|XAU|bullion|precious)\b", re.I)), ("USD
             ("NAS", re.compile(r"\b(Nasdaq|S&P|stocks?|equities|Wall Street|tech shares)\b", re.I))]
 
 
+# Pertinence pour les marchés (28 nov. 2026) : les médias généralistes (BBC, Guardian, Al Jazeera…) publient aussi des
+# faits divers (« Elderly 'Scrooge' severs neighbour's Christmas lights… »). On ne garde que les titres qui parlent
+# d'économie, de marchés, de politique économique, d'énergie ou de géopolitique.
+RX_MKT = re.compile(r"\b(econom\w*|market\w*|stock\w*|shares?|equit\w*|bonds?|yields?|inflation|deflation|interest rates?|rates?|"
+                    r"central bank\w*|banks?|banking|finance\w*|financial|invest\w*|currenc\w*|exchange rate|trade|trading|tariffs?|"
+                    r"exports?|imports?|GDP|growth|recession|jobs|unemployment|wages?|prices?|cost of living|budget|deficit|debt|"
+                    r"tax\w*|fiscal|spending|treasury|chancellor|IMF|World Bank|OPEC\+?|oil|crude|gas|LNG|energy|electricity|"
+                    r"commodit\w*|metals?|copper|silver|mining|shipping|supply chains?|semiconductors?|chips?|AI|tech|"
+                    r"compan(y|ies)|profits?|earnings|revenue|merger|takeover|bankrupt\w*|layoffs?|strike|Dow|IPO|refiner\w*|"
+                    r"utilit(y|ies)|data ?cent(er|re)s?|labou?r|airlines?|aviation|cyber\w*|hack\w*|voters?|votes?|prime minister|PM|"
+                    r"war|military|army|troops|missiles?|drones?|attacks?|ceasefire|truce|peace talks|sanctions?|nuclear|"
+                    r"election\w*|government|minister|president|parliament|congress|senate|coup|protests?|"
+                    r"China|Chinese|Russia\w*|Ukrain\w*|Iran\w*|Israel\w*|Gaza|Taiwan|North Korea|Venezuela\w*|Saudi|Gulf|NATO|EU|"
+                    r"Trump|Xi|Putin|Netanyahu|Fed|ECB|BoE|BoJ)\b", re.I)
+
+
+def flash_relevant(title):
+    return bool(RX_MKT.search(title) or RX_URGENT.search(title) or any(rx.search(title) for code, rx in RX_ASSET))
+
+
 def do_flash(data):
     items = []
     GN_CACHE.update({k: v for k, v in ((PREVIOUS.get("gn_urls") or {}).items()) if v and k not in GN_CACHE})
@@ -2953,6 +3122,10 @@ def do_flash(data):
                 got = parse_feed(http("fl_%s_%d.xml" % (re.sub(r"\W", "", name), k), url, tries=1, timeout=20))[:40]
                 if not got:
                     raise ValueError("flux vide")
+                feed_frozen(got, k, urls)
+                newest = max((g["d"] for g in got if g["d"]), default=TODAY)  # date du flux, avant filtrage
+                if name.startswith(FLASH_GEN):  # médias généralistes : faits divers, sport, culture écartés
+                    got = [g for g in got if flash_relevant(g["t"])]
                 if name.startswith("Reuters"):
                     got = [g for g in got if re.search(r"\s[-\u2013]\s*Reuters\s*$", g["t"])]
                     end_ = time.time() + 45
@@ -2979,8 +3152,7 @@ def do_flash(data):
                               "a": [code for code, rx in RX_ASSET if rx.search(g["t"])]})
                 with LOCK:
                     items.extend(got)
-                note("fl." + re.sub(r"\W", "", name).lower(), "Fil flash : " + name, "news", True,
-                     max((g["d"] for g in got if g["d"]), default=TODAY), url=url)
+                note("fl." + re.sub(r"\W", "", name).lower(), "Fil flash : " + name, "news", True, newest, url=url)
                 return
             except Exception as e:
                 err = "%s (%s)" % (fr_err(e), url)
@@ -4890,7 +5062,7 @@ def do_move(data):
 # Minutes minimales entre deux mises à jour d'un bloc (0 = à chaque passage). Le week-end, tout ce qui n'est pas 0 est espacé ×3.
 PERIOD = {"calendar": 0, "flash": 0, "markets": 0, "fng": 25, "rss": 25, "retail": 25, "intraday": 25, "geo": 25,
           "crosses": 55, "daily": 55, "zq": 55, "curves": 55, "fred": 55, "move": 55, "euro": 55, "analyses": 55, "cbnews": 55,
-          "videos": 115, "national": 175, "cot": 175, "cot2": 175, "fredapi": 175, "consensus": 175,
+          "videos": 115, "national": 175, "cot": 175, "cot2": 175, "fredapi": 175, "fredx": 175, "consensus": 175, "cbgold": 1435,
           "policy": 355, "shipping": 355, "goldetf": 355, "ism": 355, "euguide": 355, "ofr": 355,
           "oecd": 715, "kei": 715, "world": 715, "blsinfl": 715, "bankcot": 715, "bea": 715, "oecdsdmx": 715,
           "reserves": 1435, "deficits": 1435, "g8": 1435, "fomc": 1435, "wgcproj": 1435, "ecbproj": 1435}
@@ -5284,7 +5456,7 @@ def main():
         DIAG["acces"] = fr_err(e)[:120]
     data = {"fred": {}, "derived": {}, "oecd": {}, "national": {}, "cot": {}, "news": []}
     steps = [("fred", do_fred), ("oecd", do_oecd), ("national", do_national), ("cot", do_cot), ("fng", do_fng),
-             ("rss", do_rss), ("calendar", do_calendar), ("markets", do_markets), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
+             ("rss", do_rss), ("calendar", do_calendar), ("markets", do_markets), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
              ("wgcproj", lambda d: (do_wgc(d), do_wgc_figures(d))), ("ecbproj", lambda d: (do_projections(d), do_ecb_proj_table(d))), ("geo", do_geo), ("euro", do_euro), ("deficits", do_deficits), ("move", do_move), ("ism", do_ism), ("blsinfl", do_bls_infl), ("bankcot", do_bank_cot), ("euguide", do_euro_guide), ("guideauto", do_guide_auto)]
     # Widget Dukascopy : testé le 30 oct. 2026, le site refuse les serveurs de GitHub (403) ; non affiché faute de vérification.
     def run(step):
@@ -5334,6 +5506,10 @@ def main():
             geo_note(data)  # après les autres blocs : utilise le VIX et le trafic des détroits
         except Exception as e:
             note("geo.note", "Note proposée du pilier Risque et refuge", "daily", False, err=e)
+    try:
+        net_liquidity(data)  # après la fusion : bilan (bloc fred), TGA et RRP (bloc fredx)
+    except Exception as e:
+        DIAG["netliq"] = fr_err(e)[:120]
     if want("fred") or want("fredapi"):
         try:
             do_signals(data)  # après les blocs FRED / Trésor : complète leur historique récent par l'historique long
@@ -5363,6 +5539,9 @@ def main():
             DIAG.setdefault(k, v)
     # Même nettoyage après la fusion avec l'état précédent (sinon d'anciennes pannes FRED reviennent)
     with LOCK:
+        # NFCI : le fichier de Chicago (arrêté au 24 avr. 2026) n'est plus une source quand l'API FRED fournit le chiffre
+        if ((data.get("fred") or {}).get("NFCI") or {}).get("via", "Fed de Chicago") != "Fed de Chicago":
+            SOURCES[:] = [x for x in SOURCES if x["id"] != "chifed.nfci"]
         d_ = data.get("derived") or {}
         repl = {"fred.CPIAUCSL": "us_cpi", "fred.CPILFESL": "us_core", "fred.UNRATE": "us_unemp", "fred.PAYEMS": "us_nfp", "fred.DTWEXBGS": "dxy"}
         SOURCES[:] = [x for x in SOURCES if not (x["id"].startswith("fred.") and not x["ok"] and x["id"][5:] in (data.get("fred") or {}))

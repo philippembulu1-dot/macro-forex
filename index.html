@@ -243,6 +243,7 @@ table.ind { min-width: 860px; }
 table.ind th, table.ind td { padding: 4px 6px; }
 table.ind th.lab, table.ind td.lab { position: sticky; left: 0; z-index: 1; background: var(--panel); min-width: 150px; max-width: 190px; white-space: normal; border-right: 1px solid var(--line2); padding-left: 12px; font-size: 12px; }
 .ind .dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+#deskBody tr.grp td { background: var(--panel2); font: 600 10px var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--amber); padding: 5px 12px; }
 .ind .grp td { background: var(--panel2); font: 600 10px var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--amber); padding: 5px 12px; position: static; }
 .ind td.c { text-align: right; }
 .ind .cell { display: flex; flex-direction: column; align-items: flex-end; padding: 3px 8px; min-height: 40px; justify-content: center; }
@@ -1652,6 +1653,7 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
       <div class="ph"><h2>Flux de l'or</h2><span class="meta" id="fxMeta2">robot</span></div>
       <div class="tbl"><table id="fxList"></table></div>
       <div id="gdBody"></div>
+      <div id="cbgBody"></div>
       <p class="note">« Observé » = chiffre publié par une source officielle (CFTC, Banque mondiale) ; « Calcul » = calcul maison sur ces chiffres ; « Manuel » = pas de source gratuite automatisable, lien vers la source. Flux des ETF : calculés chaque jour par le robot à partir de la taille des fonds GLD et IAU, plus le dernier chiffre mensuel publié. Demande physique : derniers chiffres trimestriels du World Gold Council (saisie datée et sourcée), le robot signale chaque nouvelle édition.</p>
     </section>
 
@@ -2243,11 +2245,14 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
       }
       var ci = m.c === "USD" ? AUTO && AUTO.derived && AUTO.derived.us_cpi : AUTO && AUTO.national && AUTO.national["cpi_" + ({ EUR: "EZ", GBP: "GB", CAD: "CA", CHF: "CH", AUD: "AU", JPY: "JP", NZD: "NZ" })[m.c]], cpiCell = m.cpi + ck.cpi;
       if (ci && ageDays(ci.last_obs || ci.asof) <= 75) cpiCell = fmt(ci.v, 1) + ' %<br><small' + (ci.note ? ' title="' + esc(ci.note) + '"' : "") + '>auto · ' + MOIS[parseInt(String(ci.asof).slice(5, 7), 10) - 1] + (ci.note ? " ⓘ" : "") + "</small>";
-      else cpiCell += manTag(MANUAL[0].d);
+      else { var ic = indAuto("cpi", m.c); /* même chiffre que le tableau « Indicateurs macro » (calendrier si pas de source officielle récente) */
+        if (ic) cpiCell = fmt(ic.v, 1) + ' %<br><small title="' + esc(ic.src) + '">auto · ' + esc(ic.per) + "</small>"; else cpiCell += manTag(MANUAL[0].d); }
       if (!(pr && pr.auto)) rateCell += manTag(MANUAL[0].d);
       var cr = AUTO && AUTO.core && AUTO.core[({ USD: "US", EUR: "EZ", GBP: "GB", JPY: "JP", CHF: "CH", AUD: "AU", CAD: "CA", NZD: "NZ" })[m.c]], coreCell = m.core + (m.core !== "–" ? " <small>man.</small>" : "");
-      if (cr && ageDays(cr.asof) <= 150) coreCell = fmt(cr.v, 1) + ' %<br><small title="' + esc(cr.via) + '">auto · ' + MOIS[parseInt(String(cr.asof).slice(5, 7), 10) - 1] + "</small>";
-      else { var ia = indAuto("core", m.c); if (ia) coreCell = fmt(ia.v, 1) + ' %<br><small title="' + esc(ia.src) + '">auto · ' + esc(ia.per) + "</small>"; }
+      /* même règle que le tableau « Indicateurs macro » (indAuto), pour afficher partout le même chiffre */
+      var ia = indAuto("core", m.c);
+      if (ia) coreCell = fmt(ia.v, 1) + ' %<br><small title="' + esc(ia.src) + '">auto · ' + esc(ia.per) + "</small>";
+      else if (cr && ageDays(cr.asof) <= 150) coreCell = fmt(cr.v, 1) + ' %<br><small title="' + esc(cr.via) + '">auto · ' + MOIS[parseInt(String(cr.asof).slice(5, 7), 10) - 1] + "</small>";
       return '<tr data-det="rate:' + m.c + '"><td><b>' + m.b + "</b> <small>" + m.c + '</small> <span class="more">›</span></td><td class="r num">' + rateCell + "</td><td>" + dec + '</td><td class="r num">' + cpiCell + '</td><td class="r num col-core">' + coreCell + "</td></tr>";
     }).join("");
   }
@@ -2275,9 +2280,6 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
   var IND = [
     { g: "Politique monétaire" },
     { k: "rate", l: "Taux directeur (Fed : borne haute)", u: " %", d: 2, dir: 1, v: { USD: [4.00, 3.75, "sept."], EUR: [2.50, 2.25, "sept."], GBP: [3.75, 3.75, "sept."], JPY: [1.25, 1.00, "sept."], CHF: [0.00, 0.00, "sept."], AUD: [4.60, 4.35, "sept."], CAD: [2.50, 2.25, "oct."], NZD: [2.75, 2.50, "sept."] } },
-    { g: "Croissance" },
-    { k: "gdpq", l: "PIB trimestriel t/t", u: " %", d: 1, dir: 1, v: { USD: [2.2, 2.5, "T2"], EUR: [0.6, 0.0, "T2"], GBP: [0.5, 0.6, "T2"], JPY: [0.4, 0.5, "T2"], CHF: [1.5, 0.5, "T2"], AUD: [0.4, 0.3, "T2"], CAD: [0.8, 0.1, "T2"], NZD: [0.2, 0.9, "T2"] } },
-    { k: "gdpy", l: "PIB a/a", u: " %", d: 1, dir: 1, v: { USD: [2.2, 2.6, "T2"], EUR: [1.2, 0.6, "T2"], GBP: [1.4, 0.8, "T2"], JPY: [0.7, 0.5, "T2"], CHF: [2.3, 0.4, "T2"], AUD: [2.1, 2.5, "T2"], CAD: [1.1, 0.1, "T2"], NZD: [2.6, 1.7, "T2"] } },
     { g: "Inflation", gh: "Cadre du guide (États-Unis) : sous 2 % dovish ; autour de 2,3 % neutre (2 à 2,7 % ici) ; 3 % et plus trop fort. Écart de ±0,1 point avec le consensus = surprise. Le Core PCE est l'indicateur préféré de la Fed." },
     { k: "cpi", l: "Inflation (IPC) a/a", u: " %", d: 1, dir: 1, v: { USD: [3.7, 3.4, "sept."], EUR: [3.8, 3.2, "sept."], GBP: [3.5, 3.1, "sept."], JPY: [2.1, 1.9, "sept."], CHF: [1.0, 0.8, "sept."], AUD: [4.0, 3.5, "août"], CAD: [3.1, 3.0, "sept."], NZD: [3.7, 4.1, "sept."] } },
     { k: "core", l: "Inflation sous-jacente a/a", u: " %", d: 1, dir: 1, v: { USD: [2.6, 2.4, "sept."], EUR: [2.5, 2.4, "sept."], GBP: [2.8, 2.6, "sept."], JPY: [2.1, 1.7, "sept."], CHF: [0.5, 0.4, "sept."], AUD: [3.6, 3.6, "août"], CAD: [2.2, 2.4, "sept."], NZD: [3.2, 3.2, "sept."] } },
@@ -2286,21 +2288,23 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     { k: "supercore", nt: 1, l: "Services hors loyers du logement (proche du supercore)", h: "Moteur de la persistance ; mesure officielle la plus proche du supercore des desks", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
     { k: "shelter", nt: 1, l: "Logement (shelter) a/a", h: "Composante lente du CPI", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
     { k: "ppi", nt: 1, l: "PPI (prix à la production) a/a", h: "Pression en amont", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
-    { k: "ahe", nt: 1, l: "Salaire horaire moyen (AHE) a/a", h: "Risque de boucle prix-salaires", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
-    { k: "eci", nt: 1, l: "Coût de l'emploi (ECI) a/a", h: "Risque de boucle prix-salaires (trimestriel)", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
+    { k: "impp", nt: 1, l: "Prix à l'importation a/a", h: "Choc d'énergie et effet du dollar", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
+    { k: "oil", nt: 1, l: "Pétrole WTI ($ le baril)", h: "Choc d'énergie", u: "", d: 2, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
+    { g: "Anticipations d'inflation", gh: "Ce que les marchés et les ménages attendent : si elles montent durablement, la banque centrale doit rester ferme." },
     { k: "be5y5y", nt: 1, l: "Breakeven 5y5y (inflation attendue dans 5 ans pour 5 ans)", h: "Ancrage des anticipations", u: " %", d: 2, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
     { k: "mich1", nt: 1, l: "Anticipations Michigan à 1 an", h: "Désancrage si hausse durable", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
     { k: "mich5", nt: 1, l: "Anticipations Michigan long terme (5-10 ans)", h: "Désancrage si hausse durable", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
-    { k: "impp", nt: 1, l: "Prix à l'importation a/a", h: "Choc d'énergie et effet du dollar", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
-    { k: "oil", nt: 1, l: "Pétrole WTI ($ le baril)", h: "Choc d'énergie", u: "", d: 2, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
-    { g: "Emploi" },
+    { g: "Emploi et salaires" },
     { k: "unemp", l: "Taux de chômage", u: " %", d: 1, dir: -1, v: { USD: [4.2, 4.1, "sept."], EUR: [6.4, 6.4, "août"], GBP: [4.7, 4.9, "août"], JPY: [2.5, 2.4, "août"], CHF: [3.0, 3.0, "sept."], AUD: [4.7, 4.7, "sept."], CAD: [6.5, 6.4, "sept."], NZD: [5.6, 5.4, "T2"] } },
-    { k: "wage", l: "Salaires a/a", u: " %", d: 1, dir: 1, v: { USD: [4.17, 4.18, "août"], EUR: [3.0, 3.4, "T2"], GBP: [3.7, 3.9, "août"], JPY: [3.8, 4.3, "août"], CHF: null, AUD: [3.2, 3.2, "T2"], CAD: [3.2, 3.39, "juil."], NZD: [2.1, 2.0, "T2"] } },
+    { k: "claims", fid: "ICSA", nt: 1, l: "Inscriptions hebdomadaires au chômage (milliers)", h: "Publiées chaque jeudi : le premier signal d'un marché du travail qui se dégrade", u: " k", d: 0, dir: -1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
+    { k: "jolts", fid: "JTSJOL", nt: 1, l: "Offres d'emploi JOLTS (milliers)", h: "Demande de main-d'œuvre ; précédent = mois d'avant", u: " k", d: 0, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
     { k: "nfp", l: "Emplois créés (NFP, milliers)", u: " k", d: 0, dir: 1, v: { USD: [29, 133, "sept."], EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
-    { g: "Courbe, crédit et conditions financières (États-Unis)" },
-    { k: "t10y2y", fid: "T10Y2Y", nt: 1, l: "Courbe 2s10s (T10Y2Y)", h: "Sous 0 : inversion ; désinversion : contraction proche", u: " pt", d: 2, dir: 0, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
-    { k: "hy", fid: "BAMLH0A0HYM2", nt: 1, l: "Spread high yield", h: "Voir Bloc 1, 1.4", u: " %", d: 2, dir: -1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
-    { k: "nfci", fid: "NFCI", nt: 1, l: "Conditions financières (NFCI)", h: "Sous 0 : conditions plus souples que la moyenne", u: "", d: 3, dir: -1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
+    { k: "wage", l: "Salaires a/a", u: " %", d: 1, dir: 1, v: { USD: [4.17, 4.18, "août"], EUR: [3.0, 3.4, "T2"], GBP: [3.7, 3.9, "août"], JPY: [3.8, 4.3, "août"], CHF: null, AUD: [3.2, 3.2, "T2"], CAD: [3.2, 3.39, "juil."], NZD: [2.1, 2.0, "T2"] } },
+    { k: "ahe", nt: 1, l: "Salaire horaire moyen (AHE) a/a", h: "Risque de boucle prix-salaires", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
+    { k: "eci", nt: 1, l: "Coût de l'emploi (ECI) a/a", h: "Risque de boucle prix-salaires (trimestriel)", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
+    { g: "Croissance" },
+    { k: "gdpq", l: "PIB trimestriel t/t", u: " %", d: 1, dir: 1, v: { USD: [2.2, 2.5, "T2"], EUR: [0.6, 0.0, "T2"], GBP: [0.5, 0.6, "T2"], JPY: [0.4, 0.5, "T2"], CHF: [1.5, 0.5, "T2"], AUD: [0.4, 0.3, "T2"], CAD: [0.8, 0.1, "T2"], NZD: [0.2, 0.9, "T2"] } },
+    { k: "gdpy", l: "PIB a/a", u: " %", d: 1, dir: 1, v: { USD: [2.2, 2.6, "T2"], EUR: [1.2, 0.6, "T2"], GBP: [1.4, 0.8, "T2"], JPY: [0.7, 0.5, "T2"], CHF: [2.3, 0.4, "T2"], AUD: [2.1, 2.5, "T2"], CAD: [1.1, 0.1, "T2"], NZD: [2.6, 1.7, "T2"] } },
     { g: "Activité" },
     { k: "pmim", l: "PMI manufacturier (US : S&P Global)", u: "", d: 1, dir: 1, v: { USD: [56.0, 55.9, "oct."], EUR: [52.4, 52.9, "oct."], GBP: [52.8, 51.9, "oct."], JPY: [53.3, 54.1, "oct."], CHF: [55.3, 57.1, "sept."], AUD: [49.7, 49.6, "oct."], CAD: [51.5, 53.0, "sept."], NZD: [56.5, 53.3, "sept."] } },
     { k: "pmis", l: "PMI services (US : S&P Global)", u: "", d: 1, dir: 1, v: { USD: [57.9, 58.8, "oct."], EUR: [51.7, 53.0, "oct."], GBP: [53.1, 52.1, "oct."], JPY: [52.0, 51.3, "oct."], CHF: [59.8, 58.3, "sept."], AUD: [47.8, 51.9, "oct."], CAD: [48.3, 46.8, "sept."], NZD: [50.9, 51.0, "sept."] } },
@@ -2309,7 +2313,11 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     { k: "retail", l: "Ventes au détail m/m (CH : a/a)", u: " %", d: 1, dir: 1, v: { USD: [0.8, 1.3, "sept."], EUR: [0.1, -0.6, "août"], GBP: [-0.4, 0.7, "sept."], JPY: [-1.2, 2.1, "août"], CHF: [3.2, 2.6, "août"], AUD: null, CAD: [0.7, 1.2, "sept."], NZD: [-0.5, 1.0, "juin"] } },
     { g: "Commerce et confiance" },
     { k: "trade", l: "Balance commerciale (Md, devise locale)", u: "", d: "auto", dir: 1, v: { USD: [-106.0, -92.83, "août"], EUR: [-16.11, 10.7, "août"], GBP: [-0.92, -3.45, "août"], JPY: [-537, -1112, "sept."], CHF: [1.353, 5.369, "sept."], AUD: [0.495, 1.351, "août"], CAD: [4.199, 0.787, "août"], NZD: [-1.971, -1.536, "sept."] } },
-    { k: "conf", l: "Confiance des consommateurs", u: "", d: 1, dir: 1, v: { USD: [48.0, 48.1, "oct."], EUR: [-17.9, -16.8, "oct."], GBP: [-24, -13, "oct."], JPY: [35.4, 35.5, "sept."], CHF: [-36, -33, "sept."], AUD: [80.4, 84.4, "oct."], CAD: [47.3, 48.2, "sept."], NZD: [89.5, 80.4, "sept."] } }
+    { k: "conf", l: "Confiance des consommateurs", u: "", d: 1, dir: 1, v: { USD: [48.0, 48.1, "oct."], EUR: [-17.9, -16.8, "oct."], GBP: [-24, -13, "oct."], JPY: [35.4, 35.5, "sept."], CHF: [-36, -33, "sept."], AUD: [80.4, 84.4, "oct."], CAD: [47.3, 48.2, "sept."], NZD: [89.5, 80.4, "sept."] } },
+    { g: "Courbe, crédit et conditions financières (États-Unis)" },
+    { k: "t10y2y", fid: "T10Y2Y", nt: 1, l: "Courbe 2s10s (T10Y2Y)", h: "Sous 0 : inversion ; désinversion : contraction proche", u: " pt", d: 2, dir: 0, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
+    { k: "hy", fid: "BAMLH0A0HYM2", nt: 1, l: "Spread high yield", h: "Voir Bloc 1, 1.4", u: " %", d: 2, dir: -1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
+    { k: "nfci", fid: "NFCI", nt: 1, l: "Conditions financières (NFCI)", h: "Sous 0 : conditions plus souples que la moyenne", u: "", d: 3, dir: -1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } }
   ];
   var HOW = [
     ["Taux directeur", "Prix de l'argent fixé par la banque centrale. Une hausse, ou un ton plus ferme que prévu, soutient souvent la devise. Une baisse l'affaiblit. Réunions toutes les 6 à 8 semaines."],
@@ -2368,15 +2376,32 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
   function tvInd(k, c) {
     var cc = IND_CC[c]; if (!cc || typeof tvEU !== "function") return null;
     var RX = { pmim: /(^|\s)Manufacturing PMI( Final)?$|^Business NZ PMI$/, pmis: /Services PMI( Final)?$/, trade: /^Balance of Trade$/,
-      conf: /^(GfK|Gfk) Consumer Confidence$|^Consumer Confidence( Flash| Final)?$|^Westpac Consumer Confidence Index$|^ANZ Roy Morgan Consumer Confidence$/,
-      retail: c === "CHF" ? /^Retail Sales YoY$/ : c === "NZD" ? /^Retail Sales QoQ$/ : /^Retail Sales MoM( Final)?$/, core: /^Core Inflation Rate YoY$/ }[k];
+      conf: /^(GfK|Gfk) Consumer Confidence$|^Consumer Confidence( Flash| Final| Index)?$|^Westpac Consumer Confidence Index$|^ANZ Roy Morgan Consumer Confidence$/,
+      retail: c === "CHF" ? /^Retail Sales YoY$/ : c === "NZD" ? /^Retail Sales QoQ$/ : /^Retail Sales MoM( Final)?$/, core: /^Core Inflation Rate YoY( Final| Flash)?$/,
+      /* 28 nov. 2026 : inflation, chômage et salaires suivent aussi le calendrier (chiffre du jour de publication) */
+      cpi: /^Inflation Rate YoY( Final| Flash)?$/, unemp: /^Unemployment Rate$/,
+      wage: c === "CAD" ? /^Average Hourly Wages YoY$/ : c === "AUD" || c === "EUR" ? /^Wage Growth YoY$/ : null }[k];
     if (!RX) return null;
     var x = tvEU(cc, RX); if (!x || (x.d && ageDays(x.d) > 120)) return null;
     return { v: x.v, p: x.prev !== null && x.prev !== undefined ? x.prev : x.v, per: x.d ? shortD(x.d) : "dernier publié", src: "calendrier économique (TradingView), « " + x.t + " »" + (x.d ? ", publié le " + x.d : ", dernier chiffre publié") };
   }
+  /* Calendrier TradingView pour les États-Unis (séries « tv.<titre> » relevées par le robot) : dernier chiffre réel publié.
+     Vérifié le 28 nov. 2026 : ventes au détail d'octobre +0,2 % comme le communiqué du Census (la mémoire Forex Factory
+     donnait +0,6 %, valeur hors automobiles). */
+  function tvUS(rx) {
+    var S = (AUTO && AUTO.ism && AUTO.ism.series) || {}, all = [];
+    Object.keys(S).forEach(function (key) { if (/^tv\./.test(key) && rx.test(key.slice(3))) S[key].forEach(function (e) { if (e.a !== null && e.a !== undefined) all.push({ d: String(e.d).slice(0, 10), a: e.a, p: e.p, t: key.slice(3) }); }); });
+    if (!all.length) return null;
+    all.sort(function (a, b) { return a.d < b.d ? -1 : 1; });
+    var l = all[all.length - 1]; if (ageDays(l.d) > 75) return null;
+    var pv = l.p !== null && l.p !== undefined ? l.p : all.length > 1 ? all[all.length - 2].a : l.a;
+    return { v: l.a, p: pv, per: shortD(l.d), src: "calendrier économique (TradingView), « " + l.t + " », publié le " + l.d };
+  }
   function indAuto(k, c) {
     /* chiffre réel du calendrier en priorité (le plus récent), puis sources officielles, puis dernier chiffre publié */
-    var t = c !== "USD" && ["pmim", "pmis", "retail", "trade", "conf"].indexOf(k) >= 0 ? tvInd(k, c) : null;
+    if (c === "USD" && k === "retail") { var ur = tvUS(/^Retail Sales MoM$/); if (ur) return ur; }
+    if (c === "USD" && k === "conf") { var uc = tvUS(/^Michigan Consumer Sentiment (Final|Prel)$/); if (uc) { uc.src = "Université du Michigan, sentiment des consommateurs ; " + uc.src; return uc; } }
+    var t = c !== "USD" && ["pmim", "pmis", "retail", "trade", "conf", "unemp", "wage"].indexOf(k) >= 0 ? tvInd(k, c) : null;
     if (t && t.per !== "dernier publié") return t;
     return indAuto0(k, c) || t || (c !== "USD" ? tvInd(k, c) : null);
   }
@@ -2390,14 +2415,16 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
       var prev = null;
       if (c === "USD" || c === "EUR") { var f = fred(c === "USD" ? "DFEDTARU" : "ECBDFR"); if (f && f.hist) { for (var i = f.hist.length - 1; i >= 0; i--) if (f.hist[i][1] !== f.v) { prev = f.hist[i][1]; break; } if (prev === null) prev = f.v; } }
       else prev = N["rate_" + cc] && N["rate_" + cc].prev;
-      return { v: p.v, p: prev === null || prev === undefined ? p.v : prev, per: shortD(String(p.d).slice(0, 10)), src: p.src + " du " + p.d };
+      /* période affichée = mois de la dernière décision (comme les saisies), pas la date du relevé */
+      var since = AUTO.policy && AUTO.policy[c] && AUTO.policy[c].since;
+      return { v: p.v, p: prev === null || prev === undefined ? p.v : prev, per: since ? MOIS[parseInt(String(since).slice(5, 7), 10) - 1] : shortD(String(p.d).slice(0, 10)), src: p.src + " du " + p.d + (since ? " ; dernière décision le " + since : "") };
     }
     /* Courbe, spread haut rendement, NFCI : séries quotidiennes / hebdomadaires du robot ; « précédent » = il y a environ 1 mois */
-    if (k === "t10y2y" || k === "hy" || k === "nfci") {
+    if (k === "t10y2y" || k === "hy" || k === "nfci" || k === "claims" || k === "jolts") {
       if (c !== "USD") return null;
-      var fid = { t10y2y: "T10Y2Y", hy: "BAMLH0A0HYM2", nfci: "NFCI" }[k], fs = fred(fid); if (!fs) return null;
-      var back = k === "nfci" ? 4 : 21, hh = fs.hist || [], pv = hh.length > back ? hh[hh.length - 1 - back] : null;
-      return { v: fs.v, p: pv ? pv[1] : fs.v, per: shortD(String(fs.asof).slice(0, 10)), src: (fs.via || "robot") + ", au " + fs.asof + " ; précédent = " + (pv ? pv[0] : fs.asof) + " (il y a environ 1 mois)", lvl: sigLevel(k, fs.v) };
+      var fid = { t10y2y: "T10Y2Y", hy: "BAMLH0A0HYM2", nfci: "NFCI", claims: "ICSA", jolts: "JTSJOL" }[k], fs = fred(fid); if (!fs) return null;
+      var back = k === "nfci" || k === "claims" ? 4 : k === "jolts" ? 1 : 21, hh = fs.hist || [], pv = hh.length > back ? hh[hh.length - 1 - back] : null;
+      return { v: fs.v, p: pv ? pv[1] : fs.v, per: k === "jolts" ? MOIS[parseInt(String(fs.asof).slice(5, 7), 10) - 1] : shortD(String(fs.asof).slice(0, 10)), src: (fs.via || "robot") + ", au " + fs.asof + " ; précédent = " + (pv ? pv[0] : fs.asof) + " (il y a environ 1 mois)", lvl: sigLevel(k, fs.v) };
     }
     /* ISM : chiffres réels du calendrier TradingView (robot) ; repli : dernier chiffre mémorisé du calendrier Forex Factory */
     if (k === "ismm" || k === "isms") {
@@ -2461,23 +2488,37 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     };
     /* Calendrier : dernier chiffre publié mémorisé par le robot (champ « précédent » de Forex Factory) */
     var M = AUTO.ffmem || {}, ff = function (rx) {
-      var best = null; Object.keys(M).forEach(function (key) { var p = key.split("|"); if (p[0] === c && !/^\[/.test(p.slice(1).join("|")) && rx.test(p.slice(1).join("|")) && (!best || M[key].d > best.d)) best = { d: M[key].d, p: M[key].p, t: p.slice(1).join("|") }; });
+      /* 28 nov. 2026 : la zone euro ne prend plus le PMI français ou allemand (« French Flash Manufacturing PMI »),
+         et l'indice LSEG/Ipsos n'est pas la confiance des consommateurs suivie (GfK, Westpac, Michigan…). */
+      var best = null; Object.keys(M).forEach(function (key) { var p = key.split("|"), tt = p.slice(1).join("|"); if (p[0] === c && !/^\[/.test(tt) && !/^(French|German|Italian|Spanish) /.test(tt) && !/LSEG|Ipsos/.test(tt) && rx.test(tt) && (!best || M[key].d > best.d)) best = { d: M[key].d, p: M[key].p, t: tt }; });
       if (!best || ageDays(best.d) > 75) return null; var v = numOf(best.p); if (v === null) return null;
       return { v: v, p: v, per: "avant le " + shortD(best.d), src: "dernier chiffre publié avant le " + best.d + " (« " + best.t + " », calendrier Forex Factory)" };
     };
     var fresh_ = function (o, days) { return o && (!o.t || ageDays(String(o.t).replace(/-Q(\d)$/, function (a, q) { return "-" + String(q * 3).padStart(2, "0"); }).slice(0, 7) + "-01") <= days) ? o : null; };
     if (k === "gdpq") return fresh_(kei("B1GQ_Q", "G1", ["Q"]), 200);
     if (k === "gdpy") return fresh_(kei("B1GQ_Q", "GY", ["Q"]), 200);
-    if (k === "wage") return fresh_(kei("H_EARN", "GY", ["M", "Q"]), 200);
+    if (k === "wage") {
+      /* États-Unis : salaire horaire moyen du BLS (même chiffre que la ligne AHE) ; Royaume-Uni et Japon : chiffre publié
+         (calendrier) ; sinon OCDE. L'OCDE donnait −1,9 % au Canada (mesure différente, juin) et 3,4 % aux États-Unis. */
+      var ah = c === "USD" && AUTO.infl_us && AUTO.infl_us.s && AUTO.infl_us.s.ahe;
+      if (ah && ageDays(ah.asof) <= 130) return { v: ah.v, p: ah.prev === null || ah.prev === undefined ? ah.v : ah.prev, per: per(ah.asof), src: "BLS, salaire horaire moyen du privé (CES0500000003), " + per(ah.asof) + " " + String(ah.asof).slice(0, 4) };
+      var wf = c === "GBP" ? ff(/^Average Earnings incl\. Bonus \(3Mo\/Yr\)$/) : c === "JPY" ? ff(/^Average Cash Earnings (y\/y|YoY)$/) : null;
+      return wf || fresh_(kei("H_EARN", "GY", ["M", "Q"]), 200);
+    }
     if (k === "retail") return ff(/^(Core )?Retail Sales [my]\/[my]$/) || fresh_(kei("TOVM", "G1", ["M"]), 120) || fresh_(kei("TOVM", "G1", ["Q"]), 220);
     if (k === "pmim" && c === "USD") return ff(/^(S&P Global Manufacturing PMI( Final)?|Final Manufacturing PMI|Flash Manufacturing PMI)$/);
     if (k === "pmis" && c === "USD") return ff(/^(S&P Global Services PMI( Final)?|Final Services PMI|Flash Services PMI)$/);
     if (k === "pmim") return ff(/(ISM |Flash |Final |)Manufacturing PMI$|Business NZ Manufacturing Index|^Manufacturing PMI$/);
     if (k === "pmis") return ff(/(ISM |Flash |Final |)Services PMI$|^Services PMI$|Ivey PMI|BusinessNZ Services Index/);
-    if (k === "trade") return ff(/^(Goods )?Trade Balance$/);
-    if (k === "conf") { var fc = ff(/Consumer Confidence|GfK Consumer Climate|Consumer Sentiment|Westpac Consumer Sentiment/); if (fc) return fc; var kc = fresh_(kei("CCICP", "_Z", ["M", "Q"]), 150); if (kc) { kc.src += " (indice OCDE harmonisé, 100 = moyenne)"; return kc; } return null; }
+    /* États-Unis : balance totale (biens et services), comme les autres pays ; la « Goods Trade Balance » ne couvre que les biens */
+    if (k === "trade") return c === "USD" ? ff(/^Balance of Trade$/) || ff(/^Trade Balance$/) : ff(/^(Goods )?Trade Balance$/);
+    /* confiance : un niveau d'indice, jamais une variation (« Consumer Confidence MoM », « Westpac … Change » = % de variation) */
+    if (k === "conf") { var fc = ff(c === "AUD" ? /^Westpac Consumer Confidence Index$/ : /^(?!.*(MoM|Change)).*(Consumer Confidence|GfK Consumer Climate|Consumer Sentiment)/); if (fc) return fc; var kc = fresh_(kei("CCICP", "_Z", ["M", "Q"]), 150); if (kc) { kc.src += " (indice OCDE harmonisé, 100 = moyenne)"; return kc; } return null; }
     if (k === "unemp" && c !== "USD") { var ku = fresh_(kei("UNEMP", "_Z", ["M"]), 120) || ff(/^Unemployment Rate$/) || fresh_(kei("UNEMP", "_Z", ["Q"]), 220); if (ku) return ku; }
-    if (k === "core" && c !== "USD" && AUTO.core) { var co = AUTO.core[cc === "EA" ? "EZ" : cc]; if (co && ageDays(co.asof) <= 120) x = co; else if (c === "JPY") { var fj = ff(/^National Core CPI y\/y$/); if (fj) return fj; } }
+    /* Royaume-Uni : l'ONS publie la sous-jacente hors énergie, alimentation, alcool et tabac (2,8 % en oct. 2026), celle que
+       suivent les marchés ; la définition OCDE (hors alimentation et énergie) donnait 3,1 %. */
+    if (k === "core" && c === "GBP") { var gbc = tvInd("core", "GBP"); if (gbc) return gbc; }
+    if (k === "core" && c !== "USD" && AUTO.core) { var co = AUTO.core[cc === "EA" ? "EZ" : cc]; if (co && ageDays(co.asof) <= 150) x = co; /* 150 j comme le panneau Banques centrales (NZ : trimestriel) */ else if (c === "JPY") { var fj = tvInd("core", "JPY") || ff(/^National Core CPI y\/y$/); if (fj) return fj; } }
     if ((k === "cpi" || k === "core") && c === "USD") {
       var xo = k === "cpi" ? D.us_cpi : D.us_core;
       /* Octobre 2026 : le BLS ne publie pas de glissement annuel (octobre 2025 non collecté). L'âge se mesure alors
@@ -2492,9 +2533,11 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     }
     if (k === "cpi") x = c === "USD" ? D.us_cpi : N["cpi_" + cc];
     if (k === "core" && c === "USD") x = D.us_core;
+    /* Sans source officielle récente (Japon, Australie, Nouvelle-Zélande…) : chiffre publié du calendrier plutôt que la saisie */
+    if ((k === "cpi" || k === "core") && c !== "USD" && (!x || x.v === null || x.v === undefined || ageDays(x.asof) > (k === "core" ? 150 : 80))) { var tc = tvInd(k, c); if (tc) return tc; }
     if (k === "unemp" && c === "USD") x = D.us_unemp;
     if (k === "nfp" && c === "USD") x = D.us_nfp;
-    if (!x || x.v === null || x.v === undefined || ageDays(x.asof) > 80) return null;
+    if (!x || x.v === null || x.v === undefined || ageDays(x.asof) > (k === "core" && c !== "USD" ? 150 : 80)) return null;
     return { v: x.v, p: x.prev === null || x.prev === undefined ? x.v : x.prev, per: per(x.asof), src: "source officielle, mois de " + per(x.asof) + " " + String(x.asof).slice(0, 4) };
   }
   function renderInd() {
@@ -2876,8 +2919,18 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
   /* Fraîcheur calculée selon la fréquence de la source (âge = jours depuis la date de la donnée ; pour une série mensuelle,
      la date est le début du mois de référence, publiée en général 2 à 7 semaines plus tard).
      ≤ MAXAGE : à jour · ≤ STALE : en retard (une publication attendue manque) · au-delà : périmé (source arrêtée ou figée). */
-  var MAXAGE = { daily: 6, weekly: 12, monthly: 80, quarterly: 140, news: 3, calendar: 8, annual: 800 };
-  var STALE = { daily: 15, weekly: 30, monthly: 120, quarterly: 230, news: 10, calendar: 21, annual: 1100 };
+  /* quarterly : la date est la fin du trimestre de référence, publié ~4 mois plus tard (Eurostat : T2 fin oct., T3 fin janv.)
+     → jusqu'à ~205 j sans nouveauté. cbrss : communiqués d'une banque centrale, qui peut se taire plusieurs semaines. */
+  var MAXAGE = { daily: 6, weekly: 12, weeklylag: 19, monthly: 80, monthlylag: 105, quarterly: 215, news: 3, cbrss: 45, calendar: 8, annual: 800 };
+  var STALE = { daily: 15, weekly: 30, weeklylag: 35, monthly: 120, monthlylag: 150, quarterly: 300, news: 10, cbrss: 90, calendar: 21, annual: 1100 };
+  /* Type réel d'une source, y compris pour les états anciens repris tels quels par le robot (blocs non relancés) :
+     communiqués des banques centrales (rss.*) et séries hebdomadaires de l'API FRED (signals.*, NFCI). */
+  function srcKind(s) {
+    var id = String(s.id || "");
+    if (/^rss\./.test(id) && s.kind === "news") return "cbrss";
+    if ((/^signals\./.test(id) || id === "fredapi.NFCI") && s.kind === "daily") return "weekly";
+    return s.kind;
+  }
   var MANUAL = [
     { n: "Banques centrales (taux, inflation)", d: "2026-10-24" }, { n: "Tableau des indicateurs macro", d: "2026-10-25" },
 { n: "Calendrier des réunions", d: "2026-10-30" },
@@ -2893,13 +2946,29 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
   function fnum(v, d) { return typeof v === "number" ? fmt(v, d) : "–"; }
   function fred(id) { return AUTO && AUTO.fred && AUTO.fred[id]; }
   function oecd(k) { return AUTO && AUTO.oecd && AUTO.oecd[k]; }
+  /* Date d'une source en AAAA-MM-JJ : « 2026-Q3 » → fin du trimestre, « 2027-09 » → 1er du mois, sinon les 10 premiers caractères. */
+  function srcDate(a) {
+    a = String(a || "");
+    var q = /^(\d{4})-Q([1-4])$/.exec(a);
+    if (q) return q[1] + "-" + ["03-31", "06-30", "09-30", "12-31"][q[2] - 1];
+    if (/^\d{4}-\d{2}$/.test(a)) return a + "-01";
+    return a.slice(0, 10);
+  }
+  function srcDateTxt(a) {
+    var d = srcDate(a), q = /^(\d{4})-Q([1-4])$/.exec(String(a));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return esc(a);
+    if (d > new Date().toISOString().slice(0, 10)) return "projection → " + parseD(d).toLocaleDateString("fr-FR", { month: "short", year: "numeric" });
+    return q ? "T" + q[2] + " " + q[1] : shortD(d);
+  }
   function srcState(s) {
     if (!s.ok && s.kind === "nofree") return "nf";
     if (!s.ok && s.kind === "config") return "cf";
     if (!s.ok) return "ko";
     if (!s.asof) return "old";
-    var a = ageDays(s.asof);
-    return a <= (MAXAGE[s.kind] || 30) ? "ok" : a <= (STALE[s.kind] || 90) ? "old" : "st";
+    var d = srcDate(s.asof);
+    if (d > new Date().toISOString().slice(0, 10)) return "ok"; /* date future = horizon d'une projection : seul l'appel compte */
+    var a = ageDays(d), k = srcKind(s);
+    return a <= (MAXAGE[k] || 30) ? "ok" : a <= (STALE[k] || 90) ? "old" : "st";
   }
   var BL = { ok: "à jour", old: "en retard", st: "périmé", ko: "échec", nf: "non gratuit", cf: "à configurer" };
   /* Bilan des sources du robot : compte par état (utilisé par la barre d'état, la tuile « Données » et le panneau Fraîcheur) */
@@ -2997,7 +3066,7 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
         '<p class="note" style="margin:0 12px 8px">« À jour » = la dernière valeur correspond au rythme de publication de la source. « En retard » = une publication attendue n\'a pas encore été relevée. « Périmé » = source arrêtée ou figée depuis longtemps : le chiffre est affiché avec sa date, à ne pas utiliser comme une donnée récente.</p>';
       if (st === "ko") h += '<p class="warn" style="margin:0 12px 8px">Le robot n\'a pas écrit de données depuis plus de 36 h : les chiffres automatiques ci-dessus peuvent être périmés. Vérifiez l\'onglet Actions du dépôt.</p>';
       h += '<details class="srcs"><summary>Détail des ' + AUTO.sources.length + ' sources</summary><ul class="src-list">' + AUTO.sources.map(function (s) {
-        var q = srcState(s); return "<li><span>" + (/^https?:/.test(s.url || "") ? '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.label) + "</a>" : esc(s.label)) + (s.ok ? "" : ' <small title="' + esc(s.err) + '">· ' + esc((s.err || "").slice(0, 40)) + "</small>") + "</span><span>" + (s.asof ? shortD(s.asof) + " " : "") + badge(q) + "</span></li>";
+        var q = srcState(s); return "<li><span>" + (/^https?:/.test(s.url || "") ? '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.label) + "</a>" : esc(s.label)) + (s.ok ? "" : ' <small title="' + esc(s.err) + '">· ' + esc((s.err || "").slice(0, 40)) + "</small>") + "</span><span>" + (s.asof ? srcDateTxt(s.asof) + " " : "") + badge(q) + "</span></li>";
       }).join("") + "</ul></details>";
     }
     h += '<div class="tbl"><table><thead><tr><th>À mettre à jour à la main</th><th class="r">Dernière saisie</th><th>État</th></tr></thead><tbody>' + MANUAL.map(function (m) {
@@ -3165,6 +3234,10 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
   });
 
   /* ---------- Fraîcheur d'un chiffre automatique ---------- */
+  /* Fréquence d'une série « fred.* » quand aucune source du même nom n'existe (valeur venue d'un remplaçant) */
+  var FRED_WEEKLY = { NFCI: 1, STLFSI4: 1, WALCL: 1, NETLIQ: 1, WTREGEN: 1, WRESBAL: 1, ICSA: 1, CCSA: 1 };
+  var FRED_M = { M2SL: 1 }, FRED_ML = { JTSJOL: 1, JTSQUR: 1, JTSLDL: 1, TOTALSL: 1 }, FRED_WL = { CCSA: 1 }, FRED_Q = { DRTSCILM: 1, DRSDCILM: 1, DRTSCLCC: 1 };
+  function fredKind(id, s) { return s && s.kind !== "nofree" && s.kind !== "config" ? srcKind(s) : FRED_Q[id] ? "quarterly" : FRED_ML[id] ? "monthlylag" : FRED_WL[id] ? "weeklylag" : FRED_M[id] ? "monthly" : FRED_WEEKLY[id] ? "weekly" : "daily"; }
   function fresh(asof, kind) { var a = ageDays(asof); return a <= (MAXAGE[kind] || 30) ? "ok" : "old"; }
   function srcOf(id) { return AUTO && AUTO.sources ? AUTO.sources.filter(function (s) { return s.id === id; })[0] : null; }
   function chgN(id, n) { var f = fred(id); if (!f || !f.hist || f.hist.length <= n) return null; var h = f.hist; return { d: h[h.length - 1][1] - h[h.length - 1 - n][1], p: (h[h.length - 1][1] / h[h.length - 1 - n][1] - 1) * 100, asof: f.asof }; }
@@ -3456,25 +3529,59 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
   });
 
   /* ---------- Indicateurs des desks (recherche du 30 oct. 2026) ---------- */
+  /* Groupes ajoutés le 28 nov. 2026 (choix de l'utilisateur) : liquidité de la Fed, financement, crédit, SLOOS, emploi avancé, monnaie. */
   var DESK = [
+    { g: "Inflation anticipée et volatilité" },
     ["T10YIE", "Inflation anticipée 10 ans", 2, " %", "Breakeven : l'inflation que le marché obligataire anticipe. En hausse = soutien pour l'or."],
     ["T5YIFR", "Inflation 5 ans dans 5 ans", 2, " %", "Mesure favorite de la Fed pour la crédibilité de sa cible de 2 %."],
     ["GVZCLS", "Volatilité implicite or (GVZ)", 1, "", "Le « VIX de l'or » : au-dessus de 25, mouvements violents à prévoir."],
+    { g: "Liquidité de la Fed" },
+    ["NETLIQ", "Liquidité nette (bilan − TGA − RRP, Md $)", 0, "", "Calcul suivi par les desks : en hausse, plus de dollars disponibles dans le système (soutien aux actifs risqués et à l'or) ; en baisse, l'inverse."],
+    ["WALCL", "Bilan de la Fed (Md $)", 0, "", "Liquidité injectée par la Fed. En baisse = resserrement quantitatif."],
+    ["WTREGEN", "Compte du Trésor à la Fed (TGA, Md $)", 0, "", "Quand le Trésor remplit son compte (émissions de dette), il retire des liquidités du marché ; quand il le vide, il en rend."],
+    ["RRPONTSYD", "Prises en pension inversées (RRP, Md $)", 1, "", "Argent « garé » à la Fed par les fonds monétaires. Proche de zéro : ce coussin de liquidité est épuisé."],
+    ["WRESBAL", "Réserves des banques à la Fed (Md $)", 0, "", "Liquidité du système bancaire. Trop basses (pénurie), elles provoquent des tensions sur les taux courts (2019)."],
+    { g: "Conditions financières et financement à court terme" },
     ["NFCI", "Conditions financières", 2, "", "Fed de Chicago : négatif = conditions plus souples que la moyenne, positif = plus tendues."],
     ["STLFSI4", "Stress financier", 2, "", "OFR (Trésor US) : 0 = normal, au-dessus de 0 = stress."], ["OFRCREDIT", "Stress du crédit", 2, "", "Composante crédit de l'indice OFR : au-dessus de 0 = crédit tendu."],
+    ["SOFR", "Taux SOFR", 2, " %", "Taux de financement au jour le jour garanti par des titres d'État. Nettement au-dessus du taux de la Fed : tension de liquidité."],
+    ["CPFF", "Écart papier commercial − fed funds", 2, " pt", "Coût du financement court terme des entreprises au-dessus du taux de la Fed. Il s'envole dans les crises (2008, mars 2020)."],
+    { g: "Écarts de crédit" },
     ["BAMLC0A0CM", "Spread de crédit qualité", 2, " %", "Prime des entreprises bien notées. En hausse = aversion au risque."],
+    ["BAMLC0A4CBBB", "Spread de crédit BBB", 2, " %", "Dernière catégorie « qualité » : la première à souffrir quand le cycle se retourne."],
     ["BAMLH0A0HYM2", "Spread de crédit HY", 2, " %", "Prime des entreprises risquées : le thermomètre du risque."],
-    ["WALCL", "Bilan de la Fed (Md $)", 0, "", "Liquidité injectée par la Fed. En baisse = resserrement quantitatif."]
+    ["BAMLHE00EHYIOAS", "Spread de crédit HY zone euro", 2, " %", "Même lecture pour les entreprises européennes : utile pour l'euro."],
+    { g: "Crédit bancaire : enquête SLOOS de la Fed (trimestrielle)" },
+    ["DRTSCILM", "Banques qui durcissent le crédit aux entreprises (solde)", 1, " %", "Solde des banques qui durcissent moins celles qui assouplissent. Au-dessus de 0 : crédit plus difficile ; au-dessus de 20-30 : signal de récession historique."],
+    ["DRSDCILM", "Demande de crédit des entreprises (solde)", 1, " %", "Positif : les entreprises demandent plus de crédit (activité qui accélère). Négatif : demande en recul."],
+    ["DRTSCLCC", "Banques qui durcissent les cartes de crédit (solde)", 1, " %", "Accès des ménages au crédit à la consommation. En hausse : la consommation risque de ralentir."],
+    { g: "Emploi avancé (États-Unis)" },
+    ["ICSA", "Inscriptions hebdomadaires au chômage (milliers)", 0, "", "Publiées chaque jeudi : le premier signal d'un marché du travail qui se dégrade. Une hausse durable au-dessus de ~250 000 inquiète."],
+    ["CCSA", "Inscriptions continues au chômage (milliers)", 0, "", "Personnes qui restent au chômage : en hausse, retrouver un emploi devient plus difficile."],
+    ["JTSJOL", "Offres d'emploi JOLTS (milliers)", 0, "", "Demande de main-d'œuvre des entreprises. En baisse : marché du travail qui se détend, moins de pression sur les salaires."],
+    ["JTSQUR", "Taux de démission JOLTS", 1, " %", "Les salariés démissionnent quand ils trouvent facilement mieux : taux en baisse = moins de pression salariale."],
+    ["JTSLDL", "Licenciements JOLTS (milliers)", 0, "", "En hausse nette : début de dégradation de l'emploi."],
+    { g: "Monnaie et crédit" },
+    ["M2SL", "Masse monétaire M2 (Md $)", 0, "", "Quantité de monnaie dans l'économie. Une croissance forte nourrit l'inflation et les actifs réels (or) ; une contraction freine l'économie."],
+    ["TOTALSL", "Crédit à la consommation (Md $)", 0, "", "Encours des crédits aux ménages (hors immobilier). Un ralentissement net annonce une consommation plus faible."]
   ];
+  /* Variation sur environ 1 mois (1 trimestre pour les séries trimestrielles), mesurée par date et non par nombre de points */
+  function chgMonth(id) {
+    var f = fred(id); if (!f || !f.hist || f.hist.length < 2) return null;
+    var h = f.hist, last = h[h.length - 1], back = FRED_Q[id] ? 80 : 26, lim = new Date(Date.parse(last[0]) - back * 864e5).toISOString().slice(0, 10);
+    for (var i = h.length - 2; i >= 0; i--) if (h[i][0] <= lim) return { d: last[1] - h[i][1], from: h[i][0] };
+    return null;
+  }
   function renderDesk() {
     var b = $("deskBody");
     if (!AUTO || !AUTO.fred) { b.innerHTML = '<p class="note pad">En attente des données du robot.</p>'; return; }
-    b.innerHTML = '<div class="tbl"><table><thead><tr><th>Indicateur</th><th class="r">Dernier</th><th class="r">Var. 20 pts</th><th>Date</th><th class="col-core">À quoi ça sert</th></tr></thead><tbody>' + DESK.map(function (x) {
-      var f = fred(x[0]), s = srcOf("fred." + x[0]), kind = s ? s.kind : "daily";
-      if (!f) { var nfree = s && s.kind === "nofree"; return '<tr data-det="fred:' + x[0] + '"><td><b>' + x[1] + '</b><span class="more">détail ›</span></td><td class="r">–</td><td class="r">–</td><td>' + (nfree ? '<span class="pill">non disponible gratuitement</span>' : badge("ko")) + '</td><td class="col-core"><small>' + x[4] + "</small></td></tr>"; }
-      var val = x[0] === "WALCL" ? f.v / 1000 : f.v, c = chgN(x[0], 20), dv = c ? (x[0] === "WALCL" ? c.d / 1000 : c.d) : null;
-      return '<tr data-det="fred:' + x[0] + '"><td><b>' + x[1] + '</b><span class="more">détail ›</span></td><td class="r num">' + fmtN(val, x[2]) + x[3] + '</td><td class="r num">' + (dv === null ? "–" : (dv >= 0 ? "+" : "−") + fmtN(Math.abs(dv), x[2] || 0)) + "</td><td>" + shortD(f.asof) + (f.via ? " <small>" + esc(f.via) + "</small>" : "") + " " + badge(fresh(f.asof, kind)) + '</td><td class="col-core" style="white-space:normal"><small>' + x[4] + "</small></td></tr>";
-    }).join("") + '</tbody></table></div><p class="note">Sélection issue de la recherche : facteurs du modèle du World Gold Council (taux réels, dollar, inflation anticipée, volatilité implicite), conditions financières et crédit suivis par les desks. Source : FRED, sans clé. FRED refuse les serveurs de GitHub : les taux viennent alors du Trésor américain, la volatilité du CBOE, les conditions financières de la Fed de Chicago, et l\'inflation anticipée est calculée (taux nominal − taux réel), la source est indiquée sous chaque date. Sans remplaçant gratuit (affichés en échec) : spreads de crédit ICE, stress financier, bilan de la Fed. Non disponibles gratuitement : indice de surprise Citi, risk reversals d\'options, flux d\'ETF quotidiens.</p>';
+    b.innerHTML = '<div class="tbl"><table><thead><tr><th>Indicateur</th><th class="r">Dernier</th><th class="r" title="Trimestrielles : sur 1 trimestre">Var. 1 mois</th><th>Date</th><th class="col-core">À quoi ça sert</th></tr></thead><tbody>' + DESK.map(function (x) {
+      if (x.g) return '<tr class="grp"><td colspan="5">' + esc(x.g) + "</td></tr>";
+      var f = fred(x[0]), s = srcOf("fred." + x[0]) || srcOf("fredx." + x[0]), kind = fredKind(x[0], s);
+      if (!f) { var nfree = s && s.kind === "nofree", cfg = s && s.kind === "config"; return '<tr data-det="fred:' + x[0] + '"><td><b>' + x[1] + '</b><span class="more">détail ›</span></td><td class="r">–</td><td class="r">–</td><td>' + (nfree ? '<span class="pill">non disponible gratuitement</span>' : cfg ? badge("cf") : s && !s.ok ? badge("ko") : '<span class="pill">au prochain passage du robot</span>') + '</td><td class="col-core"><small>' + x[4] + "</small></td></tr>"; }
+      var val = x[0] === "WALCL" ? f.v / 1000 : f.v, c = chgMonth(x[0]), dv = c ? (x[0] === "WALCL" ? c.d / 1000 : c.d) : null;
+      return '<tr data-det="fred:' + x[0] + '"><td><b>' + x[1] + '</b><span class="more">détail ›</span></td><td class="r num">' + fmtN(val, x[2]) + x[3] + '</td><td class="r num"' + (c ? ' title="depuis le ' + c.from + '"' : "") + ">" + (dv === null ? "–" : (dv >= 0 ? "+" : "−") + fmtN(Math.abs(dv), x[2] || 0)) + "</td><td>" + shortD(f.asof) + (f.via ? " <small>" + esc(f.via) + "</small>" : "") + " " + badge(fresh(f.asof, kind)) + '</td><td class="col-core" style="white-space:normal"><small>' + x[4] + "</small></td></tr>";
+    }).join("") + '</tbody></table></div><p class="note">Sélection issue de la recherche : facteurs du modèle du World Gold Council (taux réels, dollar, inflation anticipée, volatilité implicite), liquidité de la Fed, financement, crédit et emploi avancé suivis par les desks. Sources : Trésor américain, CBOE, Fed (H.4.1), OFR et API officielle de FRED (clé gratuite) ; la source est indiquée sous chaque date. La liquidité nette est un calcul (bilan − compte du Trésor − prises en pension inversées). Non disponibles gratuitement : indice de surprise Citi, risk reversals d\'options, flux d\'ETF quotidiens.</p>';
   }
 
   /* ---------- Écarts de taux ---------- */
@@ -5423,8 +5530,10 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
      Sources lues directement par le navigateur (CORS ouvert, vérifié depuis le site le 6 nov. 2026) :
      FinancialJuice (RSS), CNBC (2 flux RSS), MarketWatch (bulletins), investingLive (via rss2json, toutes les 5 min). */
   var LN = { items: [], at: 0, ok: {}, t0: Date.now(), il: 0 };
+  /* FinancialJuice retiré de la lecture directe (28 nov. 2026) : appelé toutes les 60 s par chaque appareil, il répond
+     429 « Too Many Requests » sans en-tête CORS, donc « Failed to fetch » dans le navigateur. Le robot le lit sans
+     problème (40 flashs par passage, champ flash de macro.json) : le site utilise cette copie. */
   var LN_SRC = [
-    ["FinancialJuice", "https://www.financialjuice.com/feed.ashx?xy=rss", "marchés"],
     ["CNBC Monde", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100727362", "marchés"],
     ["CNBC Finance", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664", "marchés"],
     ["MarketWatch", "https://feeds.content.dowjones.io/public/rss/mw_bulletins", "marchés"]
@@ -5440,7 +5549,7 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
       var dx = g("description").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim().slice(0, 600);
       if (dx === t || /^FinancialJuice/i.test(dx)) dx = "";
       return t && !isNaN(ts) ? { t: t, x: dx, l: g("link"), ts: new Date(ts).toISOString().slice(0, 16) + "Z", d: new Date(ts).toISOString().slice(0, 10), src: src, k: k, u: LN_URG.test(t), a: lnTag(t), live: 1 } : null;
-    }).filter(Boolean);
+    }).filter(function (x) { return x && newsRelevant(x); });
   }
   function lnGet(u, ms) { var c = typeof AbortController === "function" ? new AbortController() : null, tm = setTimeout(function () { if (c) c.abort(); }, ms || 9000); return fetch(u, c ? { signal: c.signal, cache: "no-store" } : { cache: "no-store" }).then(function (r) { clearTimeout(tm); if (!r.ok) throw new Error("http " + r.status); return r.text(); }); }
   function pollNews() {
@@ -5745,7 +5854,7 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
   /* ---------- Fil FinancialJuice seul, rapport du jour (ING, investingLive) et projections des banques (8 nov. 2026) ---------- */
   function fjHtml() {
     var L = allNews().filter(function (x) { return /financialjuice/i.test(x.src || "") || /financialjuice\.com/.test(x.l || ""); }).sort(function (a, b) { return (flashTime(b) || 0) - (flashTime(a) || 0); }).slice(0, 40);
-    if (!L.length) return '<p class="hint">Le fil FinancialJuice arrive au prochain passage du robot ou à la prochaine lecture en direct (toutes les 60 secondes).</p>';
+    if (!L.length) return '<p class="hint">Le fil FinancialJuice arrive au prochain passage du robot (relevé côté serveur, environ toutes les 12 minutes en semaine).</p>';
     var now = Date.now();
     return '<ul class="flash fjlist">' + L.map(function (x) { var t = flashTime(x), age = (now - t) / 6e4, when = isNaN(t) ? "" : new Date(t).toLocaleTimeString("fr-FR", { timeZone: KIN, hour: "2-digit", minute: "2-digit" });
       return '<li class="' + (x.u ? "urg " : "") + (age < 30 ? "fjnew" : "") + '"><span class="ft num">' + when + "</span>" + '<a href="' + esc(x.l) + '" target="_blank" rel="noopener">' + esc(String(x.t).replace(/^FinancialJuice:\s*/i, "")) + "</a>" + (x.a && x.a.length ? '<span class="fs">' + x.a.join(" ") + "</span>" : "") + "</li>"; }).join("") + '</ul><p class="hint">Titres courts publiés par FinancialJuice (flash de marché), relus toutes les 60 secondes. En rouge : urgent ; surligné : moins de 30 minutes.</p>';
@@ -5996,6 +6105,7 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
         { l: "Euro : asset managers", f: function () { var c = gCOT("EUR", "am"); if (!c) return null; return { v: gfmt(c.net, 0), ch: "percentile " + c.pct, th: "lecture de fond", sig: 0, d: c.date, src: "CFTC (TFF)" }; } },
         { l: "ETF or (GLD + IAU), 4 semaines", f: function () { var s = AUTO && AUTO.goldetf && AUTO.goldetf.snap; if (!s) return null; var tot = 0, d = null, ok = 0; ["GLD_nq", "IAU_nq"].forEach(function (k) { var L = s[k] || []; if (L.length < 2) return; var a = L[L.length - 1], lim = new Date(Date.parse(a.d) - 28 * 864e5).toISOString().slice(0, 10), b = L.filter(function (x) { return x.d <= lim; }).pop() || L[0]; if (a.aum && b.aum) { tot += (a.aum / b.aum - 1) * 100; ok++; d = a.d; } }); if (!ok) return null; return { v: gSgn(tot / ok, 1) + " % de parts", ch: "variation des encours (parts) sur 4 semaines", th: "entrées = soutien", sig: tot / ok > 1 ? 1 : tot / ok < -1 ? -1 : 0, d: d, src: "Nasdaq (encours ETF)" }; } },
         { l: "Achats des banques centrales (Gold Demand Trends)", f: function () { var w = AUTO && AUTO.wgc; if (!w || !w.fig || !w.fig.cb) return null; return { v: gfmt(w.fig.cb.v, 0) + " t", ch: w.latest, th: "achats forts = soutien de fond", sig: w.fig.cb.v > 200 ? 1 : 0, d: w.latest, src: "World Gold Council" }; } },
+        { l: "Achats mensuels des banques centrales (FMI, 3 mois)", f: function () { var c = cbGold(); if (!c) return null; return { v: (c.m3 >= 0 ? "+" : "−") + gfmt(Math.abs(c.m3), 0) + " t", ch: "12 mois " + (c.m12 >= 0 ? "+" : "−") + gfmt(Math.abs(c.m12), 0) + " t · " + c.n + " pays", th: "achats nets soutenus = soutien de fond ; ventes nettes = vent contraire", sig: c.m3 > 30 ? 1 : c.m3 < -30 ? -1 : 0, d: c.asof, src: "FMI (IRFCL)" }; } },
         { l: "Prime Shanghai vs Londres", man: 1, k: "sge", th: "prime élevée = demande chinoise forte" },
         { l: "Décote / prime en Inde", man: 1, k: "inde", th: "prime = demande ; décote = demande faible" }
       ] },
@@ -6696,6 +6806,10 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
   function g8Save() { try { localStorage.setItem("mf-g8", JSON.stringify({ i: g8Ind, y: g8Yrs, c: g8Cmp })); } catch (e) { /* stockage indisponible */ } }
   function g8Now(cur, ind) {
     var c = G8.filter(function (x) { return x[0] === cur; })[0], G = AUTO && AUTO.g8 && AUTO.g8.s, last = function (k) { var s = G && G[k] && G[k][cur]; return s && s.length ? { v: s[s.length - 1][1], d: String(s[s.length - 1][0]), src: "Banque mondiale (annuel)" } : null; };
+    /* 28 nov. 2026 : même chiffre que le tableau « Indicateurs macro » (avant : Fed 3,875 % = milieu de fourchette BRI
+       contre 4,00 % borne haute ailleurs ; chômage et croissance annuels de la Banque mondiale au lieu du dernier publié) */
+    var same = { cpi: "cpi", rate: "rate", unemp: "unemp", gdp: "gdpy" }[ind];
+    if (same && IND_C.indexOf(cur) >= 0) { var a = indAuto(same, cur); if (a) return { v: a.v, d: a.per, src: (ind === "gdp" ? "PIB sur 1 an ; " : "") + a.src }; }
     if (ind === "rate") { var p = AUTO && AUTO.policy && AUTO.policy[cur]; return p ? { v: p.v, d: shortD(p.asof), src: p.via || "BRI" } : null; }
     if (ind === "cpi") {
       var n = cur === "USD" ? AUTO && AUTO.derived && AUTO.derived.us_cpi : AUTO && AUTO.national && AUTO.national["cpi_" + c[3]];
@@ -6713,7 +6827,7 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     var seg = '<div class="seg" role="group" aria-label="Indicateur">' + G8_IND.map(function (x) { return '<button type="button" data-g8i="' + x[0] + '" aria-pressed="' + (x[0] === g8Ind) + '">' + x[1] + "</button>"; }).join("") + "</div>";
     var V = G8.map(function (c) { return { c: c, n: g8Now(c[0], g8Ind) }; }).filter(function (x) { return x.n; });
     if (!V.length) return seg + '<p class="hint">Données en attente du robot.</p>';
-    var vals = V.map(function (x) { return x.n.v; }), mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
+    var vals = V.map(function (x) { return x.n.v; }), mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals), dg = g8Ind === "rate" ? 2 : 1; /* taux directeurs : 1,25 % et non 1,3 % */
     var col = function (v) { var t = mx > mn ? (v - mn) / (mx - mn) : 0.5; return "hsl(" + (38 - t * 38).toFixed(0) + ",85%," + (30 + t * 22).toFixed(0) + "%)"; };
     /* mini-carte : les pays du G8 colorés (zone euro = ses 21 membres) */
     var map = "";
@@ -6721,12 +6835,12 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
       var by = {}; V.forEach(function (x) { by[x.c[2]] = x; }); var ez = by.EMU;
       map = '<svg class="g8map" viewBox="0 30 ' + WMAP.w + " " + (WMAP.h - 60) + '" role="img" aria-label="Carte du G8 : ' + ind[1] + '">' + WMAP.c.map(function (r) {
         var x = by[r[0]] || (ez && EZ.indexOf(r[0]) >= 0 ? ez : null);
-        return '<path d="' + r[2] + '" fill="' + (x ? col(x.n.v) : "#24221b") + '" stroke="#0b0b0c" stroke-width=".4"' + (x ? ' data-g8c="' + x.c[0] + '"' : "") + "><title>" + esc(r[1]) + (x ? " : " + fmt(x.n.v, 1) + ind[2] : "") + "</title></path>";
+        return '<path d="' + r[2] + '" fill="' + (x ? col(x.n.v) : "#24221b") + '" stroke="#0b0b0c" stroke-width=".4"' + (x ? ' data-g8c="' + x.c[0] + '"' : "") + "><title>" + esc(r[1]) + (x ? " : " + fmt(x.n.v, dg) + ind[2] : "") + "</title></path>";
       }).join("") + "</svg>";
     }
-    var chips = '<div class="g8chips">' + V.map(function (x) { return '<button type="button" class="g8chip" data-g8c="' + x.c[0] + '" aria-pressed="' + (g8Cmp.indexOf(x.c[0]) >= 0) + '"><i style="background:' + col(x.n.v) + '"></i>' + x.c[1] + ' <b class="num">' + fmt(x.n.v, 1) + ind[2] + "</b></button>"; }).join("") + "</div>";
+    var chips = '<div class="g8chips">' + V.map(function (x) { return '<button type="button" class="g8chip" data-g8c="' + x.c[0] + '" aria-pressed="' + (g8Cmp.indexOf(x.c[0]) >= 0) + '"><i style="background:' + col(x.n.v) + '"></i>' + x.c[1] + ' <b class="num">' + fmt(x.n.v, dg) + ind[2] + "</b></button>"; }).join("") + "</div>";
     var rk = V.slice().sort(function (a, b) { return b.n.v - a.n.v; });
-    var rank = '<ol class="g8rank">' + rk.map(function (x) { return "<li><span>" + x.c[1] + ' <small>' + x.c[0] + '</small></span><span class="dt"><i style="width:' + Math.max(3, mx > mn ? (x.n.v - Math.min(0, mn)) / (mx - Math.min(0, mn)) * 100 : 50).toFixed(0) + "%;background:" + col(x.n.v) + '"></i></span><b class="num">' + fmt(x.n.v, 1) + ind[2] + '</b><small class="g8d">' + esc(x.n.d) + "</small></li>"; }).join("") + "</ol>";
+    var rank = '<ol class="g8rank">' + rk.map(function (x) { return "<li><span>" + x.c[1] + ' <small>' + x.c[0] + '</small></span><span class="dt"><i style="width:' + Math.max(3, mx > mn ? (x.n.v - Math.min(0, mn)) / (mx - Math.min(0, mn)) * 100 : 50).toFixed(0) + "%;background:" + col(x.n.v) + '"></i></span><b class="num">' + fmt(x.n.v, dg) + ind[2] + '</b><small class="g8d">' + esc(x.n.d) + "</small></li>"; }).join("") + "</ol>";
     /* comparaison sur 1, 5 ou 10 ans (séries annuelles) */
     var cmp = "", G = AUTO && AUTO.g8 && AUTO.g8.s && AUTO.g8.s[g8Ind];
     if (G) {
@@ -6811,7 +6925,7 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     { id: "flash", t: "Actualités", f: function () { return flashHtml(18); }, w: 1 },
     { id: "essentiel", nodash: 1, t: "L'essentiel du jour", f: essHtml, w: 1 },
     { id: "jour", nodash: 1, t: "Rapport du jour : ING, investingLive et projections des banques", f: jourHtml, w: 1 },
-    { id: "fj", nodash: 1, t: "Fil FinancialJuice en direct", f: fjHtml, w: 1 },
+    { id: "fj", nodash: 1, t: "Fil FinancialJuice (relevé par le robot)", f: fjHtml, w: 1 },
     { id: "articles", nodash: 1, t: "Articles : à lire et déjà lus", f: artsHtml, w: 1 },
     { id: "tv", t: "Bloomberg TV en direct", f: tvHtml },
     { id: "alertes", t: "Mes alertes", f: alertsHtml }
@@ -7102,7 +7216,25 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     BAMLH0A0HYM2: ["Spread de crédit haut rendement", " %", 2, "Prime payée par les entreprises les plus risquées par rapport à l'État américain.", "Sous 3,5 % : crédit détendu. Au-dessus de 5 % : stress de crédit, plutôt risk-off.", "https://fred.stlouisfed.org/series/BAMLH0A0HYM2"],
     OFRCREDIT: ["Stress du crédit (OFR)", "", 2, "Composante « crédit » de l'indice de stress financier de l'OFR (Trésor américain) : écarts de taux des obligations d'entreprises, mesurés par rapport à leur histoire.", "0 = normal. Au-dessus de 0 : crédit sous tension, souvent risk-off. En dessous : crédit détendu.", "https://www.financialresearch.gov/financial-stress-index/"],
     BAMLC0A0CM: ["Spread de crédit qualité", " %", 2, "Prime payée par les entreprises bien notées.", "Une hausse rapide signale une aversion au risque qui monte.", "https://fred.stlouisfed.org/series/BAMLC0A0CM"],
-    WALCL: ["Bilan de la Fed", " Md $", 0, "Total des actifs détenus par la Fed (obligations achetées, prêts).", "En baisse : la Fed retire des liquidités (resserrement quantitatif), plutôt défavorable aux actifs risqués. En hausse : elle en injecte.", "https://www.federalreserve.gov/releases/h41/current/"],
+    NETLIQ: ["Liquidité nette de la Fed", " Md $", 0, "Calcul : bilan de la Fed − compte du Trésor à la Fed (TGA) − prises en pension inversées (RRP), chaque mercredi. C'est l'argent réellement disponible pour les banques et les marchés.", "En hausse : plus de liquidités, plutôt favorable aux actifs risqués et à l'or. En baisse rapide (Trésor qui remplit son compte, Fed qui réduit son bilan) : resserrement, prudence.", "https://fred.stlouisfed.org/series/WALCL"],
+    WTREGEN: ["Compte du Trésor à la Fed (TGA)", " Md $", 0, "Solde du compte courant du Trésor américain auprès de la Fed.", "Il monte quand le Trésor emprunte plus qu'il ne dépense (liquidités retirées du marché) et baisse quand il dépense sa trésorerie (liquidités rendues).", "https://fred.stlouisfed.org/series/WTREGEN"],
+    RRPONTSYD: ["Prises en pension inversées (RRP)", " Md $", 1, "Argent que les fonds monétaires placent chaque soir à la Fed.", "Un RRP élevé est un réservoir de liquidité ; proche de zéro, ce coussin est vide et toute ponction (TGA, bilan) touche directement les réserves des banques.", "https://fred.stlouisfed.org/series/RRPONTSYD"],
+    WRESBAL: ["Réserves des banques à la Fed", " Md $", 0, "Dépôts des banques auprès de la Fed.", "Quand elles deviennent rares, les taux courts (SOFR) se tendent (septembre 2019) : la Fed arrête alors de réduire son bilan.", "https://fred.stlouisfed.org/series/WRESBAL"],
+    ICSA: ["Inscriptions hebdomadaires au chômage", " k", 0, "Nouvelles demandes d'allocations chômage aux États-Unis, publiées chaque jeudi (milliers).", "Indicateur avancé de l'emploi : une hausse durable annonce des NFP plus faibles et une Fed plus accommodante (souvent favorable à l'or, défavorable au dollar).", "https://fred.stlouisfed.org/series/ICSA"],
+    CCSA: ["Inscriptions continues au chômage", " k", 0, "Nombre de personnes qui touchent encore l'allocation chômage (milliers).", "En hausse : les chômeurs retrouvent plus difficilement un emploi, le marché du travail se détend.", "https://fred.stlouisfed.org/series/CCSA"],
+    JTSJOL: ["Offres d'emploi (JOLTS)", " k", 0, "Postes vacants aux États-Unis (milliers), enquête mensuelle du BLS, publiée avec environ 5 semaines de retard.", "En baisse : moins de tension sur le marché du travail et sur les salaires, la Fed peut assouplir.", "https://www.bls.gov/jlt/"],
+    JTSQUR: ["Taux de démission (JOLTS)", " %", 1, "Part des salariés qui démissionnent chaque mois.", "Les salariés partent quand ils trouvent facilement mieux payé : un taux en baisse annonce une hausse des salaires plus lente.", "https://www.bls.gov/jlt/"],
+    JTSLDL: ["Licenciements (JOLTS)", " k", 0, "Licenciements et renvois du mois (milliers).", "Une hausse nette et durable marque le début d'une dégradation de l'emploi.", "https://www.bls.gov/jlt/"],
+    DRTSCILM: ["SLOOS : durcissement du crédit aux entreprises", " %", 1, "Enquête trimestrielle de la Fed auprès des banques : part de celles qui durcissent leurs conditions de prêt aux grandes et moyennes entreprises, moins celles qui les assouplissent.", "Au-dessus de 0 : crédit plus difficile. Au-dessus de 20 à 30 : niveau historiquement observé avant les récessions.", "https://www.federalreserve.gov/data/sloos.htm"],
+    DRSDCILM: ["SLOOS : demande de crédit des entreprises", " %", 1, "Part des banques qui voient la demande de crédit des entreprises augmenter, moins celles qui la voient baisser.", "Négatif : les entreprises investissent et empruntent moins.", "https://www.federalreserve.gov/data/sloos.htm"],
+    DRTSCLCC: ["SLOOS : durcissement des cartes de crédit", " %", 1, "Part des banques qui durcissent l'octroi de cartes de crédit, moins celles qui l'assouplissent.", "En hausse : les ménages accèdent plus difficilement au crédit, la consommation risque de ralentir.", "https://www.federalreserve.gov/data/sloos.htm"],
+    SOFR: ["Taux SOFR", " %", 2, "Taux des prêts au jour le jour garantis par des titres du Trésor : la référence des taux courts en dollar.", "Il évolue normalement dans la fourchette de la Fed. Au-dessus de la borne haute : tension de liquidité dans le système.", "https://www.newyorkfed.org/markets/reference-rates/sofr"],
+    CPFF: ["Écart papier commercial 3 mois − fed funds", " pt", 2, "Coût du financement à court terme des entreprises au-dessus du taux de la Fed.", "Normalement faible (sous 0,5 pt). Il s'envole dans les crises de financement (2008, mars 2020) : signal de stress.", "https://fred.stlouisfed.org/series/CPFF"],
+    BAMLC0A4CBBB: ["Spread de crédit BBB", " %", 2, "Prime payée par les entreprises notées BBB (dernière catégorie « qualité ») au-dessus de l'État américain.", "Elle s'élargit tôt quand le cycle se retourne ; une hausse rapide signale une aversion au risque.", "https://fred.stlouisfed.org/series/BAMLC0A4CBBB"],
+    BAMLHE00EHYIOAS: ["Spread de crédit haut rendement zone euro", " %", 2, "Prime payée par les entreprises européennes les plus risquées.", "Même lecture que pour les États-Unis ; un stress européen pèse plutôt sur l'euro.", "https://fred.stlouisfed.org/series/BAMLHE00EHYIOAS"],
+    M2SL: ["Masse monétaire M2", " Md $", 0, "Monnaie en circulation, dépôts et placements monétaires aux États-Unis.", "Une croissance rapide nourrit l'inflation et les actifs réels comme l'or ; une contraction (2023) freine l'économie.", "https://fred.stlouisfed.org/series/M2SL"],
+    TOTALSL: ["Crédit à la consommation", " Md $", 0, "Encours des crédits aux ménages hors immobilier (cartes, automobile, études).", "Un ralentissement net annonce une consommation plus faible ; une accélération forte, un risque de surendettement.", "https://fred.stlouisfed.org/series/TOTALSL"],
+    WALCL: ["Bilan de la Fed", " Md $", 0,"Total des actifs détenus par la Fed (obligations achetées, prêts).", "En baisse : la Fed retire des liquidités (resserrement quantitatif), plutôt défavorable aux actifs risqués. En hausse : elle en injecte.", "https://www.federalreserve.gov/releases/h41/current/"],
     PCEPILFE: ["Inflation PCE sous-jacente", " %", 2, "Mesure d'inflation préférée de la Fed (hors énergie et alimentation).", "La Fed vise 2 %. Au-dessus, elle reste ferme.", "https://www.bea.gov/data/personal-consumption-expenditures-price-index-excluding-food-and-energy"]
   };
   function detNow(id, f) {
@@ -7154,7 +7286,7 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
       if (!f) return openDetail({ t: d[0], val: "–", sub: s && s.kind === "nofree" ? "Non disponible gratuitement en automatique" : "Indisponible pour l'instant", what: d[3], how: d[4], src: d[5],
         now: s && s.kind === "nofree" ? "Cette série n'est publiée gratuitement que par la Fed de St. Louis (FRED), dont le site refuse les serveurs de GitHub. Consultez-la directement avec le lien ci-dessous ; aucun chiffre n'est inventé ici." : "La source n'a pas répondu au dernier passage du robot (voir la branche Données)." });
       var val = id === "WALCL" ? f.v / 1000 : f.v, h = (f.hist || []).map(function (p) { return [p[0], id === "WALCL" ? p[1] / 1000 : p[1]]; });
-      return openDetail({ t: d[0], val: fmtN(val, d[2]) + d[1], sub: "au " + shortD(String(f.asof).slice(0, 10)) + " " + badge(fresh(f.asof, s ? s.kind : "daily")) + (f.via ? " · " + esc(f.via) : ""),
+      return openDetail({ t: d[0], val: fmtN(val, d[2]) + d[1], sub: "au " + shortD(String(f.asof).slice(0, 10)) + " " + badge(fresh(f.asof, fredKind(id, s))) + (f.via ? " · " + esc(f.via) : ""),
         chart: h.length > 3 ? h : null, zero: id === "T10Y2Y", now: detNow(id, f), what: d[3], how: d[4], src: d[5] });
     }
     if (type === "cot") {
@@ -8352,6 +8484,18 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
       var r30 = histAt(R.hist, 30), b30 = histAt(B.hist, 30);
       if (r30 && b30) { var dr = R.v - r30[1], db = B.v - b30[1]; dec += '<p class="hint" style="max-width:none">Sur un mois, le mouvement du 10 ans vient surtout ' + (Math.abs(dr) >= Math.abs(db) ? "du <b>taux réel</b> (" + bp(R.v, r30[1]) + ") : c'est lui qui pèse le plus sur l'or (taux réel en baisse = favorable à l'or)." : "de l'<b>inflation attendue</b> (" + bp(B.v, b30[1]) + ") : le marché révise ses craintes d'inflation.") + "</p>"; }
     }
+    /* Taux forward implicites (28 nov. 2026) : ce que la courbe « prévoit » pour plus tard. Calcul sur les rendements au pair
+       du Trésor, composés annuellement (approximation usuelle, sans courbe zéro-coupon). */
+    var yrs = { "1A": 1, "2A": 2, "3A": 3, "5A": 5, "7A": 7, "10A": 10, "20A": 20, "30A": 30 };
+    var fwd = function (s, a, b) { var ya = at(s, a), yb = at(s, b); if (ya === null || yb === null || ya === undefined || yb === undefined) return null; var A = yrs[a], B = yrs[b]; return (Math.pow(Math.pow(1 + yb / 100, B) / Math.pow(1 + ya / 100, A), 1 / (B - A)) - 1) * 100; };
+    var FW = [["Taux à 1 an dans 1 an", "1A", "2A"], ["Taux à 3 ans dans 2 ans", "2A", "5A"], ["Taux à 5 ans dans 5 ans", "5A", "10A"], ["Taux à 10 ans dans 10 ans", "10A", "20A"]];
+    var f11 = fwd(C.now, "1A", "2A"), fr = fred("DFEDTARU");
+    dec += '<table><thead><tr><th>Taux forward implicites</th><th class="r">Niveau</th><th class="r">1 semaine</th><th class="r">1 mois</th></tr></thead><tbody>' + FW.map(function (w) {
+      var n = fwd(C.now, w[1], w[2]);
+      return "<tr><td>" + w[0] + '</td><td class="r num">' + (n === null ? "–" : fmt(n, 2) + " %") + '</td><td class="r num">' + bp(n, fwd(C.w1, w[1], w[2])) + '</td><td class="r num">' + bp(n, fwd(C.m1, w[1], w[2])) + "</td></tr>";
+    }).join("") + "</tbody></table>" +
+      '<p class="hint" style="max-width:none">Taux forward = taux que la courbe actuelle implique pour une période future (ex. « 1 an dans 1 an » : le taux à 1 an attendu dans un an). Calcul maison sur les rendements du Trésor (approximation, prime de terme incluse).' +
+      (f11 !== null && fr ? " Le taux à 1 an dans 1 an (" + fmt(f11, 2) + " %) est " + (f11 < fr.v - 0.25 ? "<b>sous</b> la borne haute de la Fed (" + fmt(fr.v, 2) + " %) : la courbe intègre des <b>baisses de taux</b> (favorable à l'or, défavorable au dollar)." : f11 > fr.v + 0.1 ? "<b>au-dessus</b> de la borne haute de la Fed (" + fmt(fr.v, 2) + " %) : la courbe intègre des <b>hausses de taux</b> (favorable au dollar)." : "proche de la borne haute de la Fed (" + fmt(fr.v, 2) + " %) : la courbe n'intègre pas de grand changement de taux.") : "") + "</p>";
     $("ciDec").innerHTML = dec;
     $("ciTxt").innerHTML = sh ? "Sur un mois : " + sh + "." : "";
     $("ciMeta").innerHTML = "Trésor US " + shortD(C.now.d) + " " + badge(fresh(C.now.d, "daily")) + (R ? " · réel et inflation attendue " + shortD(R.asof) : "");
@@ -8400,6 +8544,16 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
   }
 
   /* Flux de l'or : ce qui est observé, séparé de ce qui n'est pas disponible gratuitement */
+  /* Réserves d'or des banques centrales (FMI, robot do_cb_gold) : variation par pays sur 1, 3 et 12 mois, mesurée par date */
+  function cbGold() {
+    var G = AUTO && AUTO.cbgold; if (!G || !G.c) return null;
+    var back = function (h, m) { var l = h[h.length - 1][0], d = new Date(Date.UTC(+l.slice(0, 4), +l.slice(5, 7) - 1 - m, 1)).toISOString().slice(0, 7); for (var i = h.length - 1; i >= 0; i--) if (h[i][0] === d) return h[h.length - 1][1] - h[i][1]; return null; };
+    var rows = Object.keys(G.c).map(function (k) { var h = G.c[k].h; return { c: k, n: G.c[k].n, t: h[h.length - 1][1], m: h[h.length - 1][0], d1: back(h, 1), d3: back(h, 3), d12: back(h, 12) }; });
+    rows.sort(function (a, b) { return (b.d12 || 0) - (a.d12 || 0); });
+    var fresh_ = rows.filter(function (r) { return ageDays(r.m + "-01") <= 150; });
+    var sum = function (k) { return fresh_.reduce(function (s, r) { return s + (r[k] || 0); }, 0); };
+    return { rows: rows, n: fresh_.length, m3: sum("d3"), m12: sum("d12"), asof: G.asof, top: rows.filter(function (r) { return r.d12 > 0.5; }).slice(0, 3) };
+  }
   function renderFlux() {
     var box = $("fxList"); if (!box) return;
     var x = AUTO && AUTO.cot2 && AUTO.cot2.XAU, c1 = AUTO && AUTO.cot && AUTO.cot.XAU, R = AUTO && AUTO.reserves, h = "";
@@ -8418,9 +8572,16 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
       var o = resOf(R.WLD);
       if (o && o.gold !== null) h += row("Or des banques centrales (monde)", fmtN(o.gold, 0) + " Md $", "Part de l'or dans les réserves mondiales : " + fmt(o.gp, 1) + " % (" + o.y + "). Monte si les banques centrales achètent ou si le prix grimpe.", "Banque mondiale, annuel", "OBSERVÉ");
     }
+    var cg = cbGold();
+    if (cg) h += row("Achats d'or des banques centrales (" + cg.n + " pays déclarants)", (cg.m3 >= 0 ? "+" : "−") + fmtN(Math.abs(cg.m3), 0) + " t sur 3 mois", "Sur 12 mois : " + (cg.m12 >= 0 ? "+" : "−") + fmtN(Math.abs(cg.m12), 0) + " t. Plus gros acheteurs sur 12 mois : " + cg.top.map(function (x) { return x.n + " " + (x.d12 >= 0 ? "+" : "−") + fmtN(Math.abs(x.d12), 0) + " t"; }).join(", ") + ". Achats soutenus = soutien de fond pour l'or. Détail par pays ci-dessous.", "FMI (réserves internationales), mensuel, dernier mois " + esc(cg.asof), "OBSERVÉ");
     var g = AUTO && AUTO.daily && AUTO.daily.gold;
     if (g && g.c && g.c.length > 21) { var a = g.c[g.c.length - 1][1], b = g.c[g.c.length - 21][1]; h += row("Prix de l'or sur 20 séances", (a / b - 1 >= 0 ? "+" : "−") + fmt(Math.abs(a / b - 1) * 100, 2) + " %", "À comparer aux flux : des fonds acheteurs pendant que le prix baisse signalent une divergence.", "contrat à terme, clôtures (Yahoo)", "CALCUL"); }
     box.innerHTML = '<thead><tr><th>Flux</th><th class="r">Dernier</th><th>Lecture</th><th>Nature</th></tr></thead><tbody>' + h + "</tbody>";
+    var cb = $("cbgBody");
+    if (cb) cb.innerHTML = cg ? '<h3 class="pad" style="margin:12px 0 4px;font-size:12px">Réserves d\'or des banques centrales par pays (FMI, tonnes)</h3><div class="tbl"><table><thead><tr><th>Pays</th><th class="r">Détenu</th><th class="r">1 mois</th><th class="r">3 mois</th><th class="r">12 mois</th><th>Mois</th></tr></thead><tbody>' +
+      cg.rows.map(function (x) { var s = function (v) { return v === null ? "–" : '<span class="' + (v > 0.05 ? "up" : v < -0.05 ? "down" : "") + '">' + (v >= 0 ? "+" : "−") + fmt(Math.abs(v), 1) + "</span>"; };
+        return "<tr><td><b>" + esc(x.n) + '</b></td><td class="r num">' + fmtN(x.t, 0) + '</td><td class="r num">' + s(x.d1) + '</td><td class="r num">' + s(x.d3) + '</td><td class="r num">' + s(x.d12) + "</td><td>" + esc(x.m) + (ageDays(x.m + "-01") > 150 ? ' <span class="ck bad" title="Le pays n\'a pas déclaré de chiffre plus récent au FMI">ancien</span>' : "") + "</td></tr>"; }).join("") +
+      '</tbody></table></div><p class="note">Chiffres déclarés par chaque banque centrale au FMI (or en onces fines, converti en tonnes), avec environ 2 mois de retard. Classés par achats sur 12 mois. Les mois manifestement erronés côté source sont écartés' + (AUTO.cbgold.bad && AUTO.cbgold.bad.length ? " (" + esc(AUTO.cbgold.bad.join(", ")) + ")" : "") + ". Certains pays acheteurs (Ouzbékistan, Qatar, Irak…) ne publient pas tous les mois. Total trimestriel mondial : World Gold Council (ligne du guide).</p>" : "";
     $("fxMeta2").innerHTML = x ? "COT détaillé du " + shortD(x.date) + " " + badge(fresh(x.date, "weekly")) : "robot";
   }
 
@@ -8994,13 +9155,32 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
       .then(function (r) { clearTimeout(tm); if (!r.ok) throw new Error("http " + r.status); return r.json(); });
   }
   function validAuto(j) { return j && typeof j === "object" && j.generated && Array.isArray(j.sources); }
+  /* NFCI (28 nov. 2026) : le fichier de la Fed de Chicago est figé au 24 avr. 2026 alors que l'API FRED est à jour.
+     Le robot corrigé choisit déjà la plus récente ; ceci corrige aussi les fichiers produits avant ce correctif. */
+  /* Pertinence marchés des titres des médias généralistes (même règle que flash_relevant() du robot) */
+  var NEWS_GEN = /^(BBC|Al Jazeera|The Guardian|France 24|DW|NPR|AP Monde|CNBC Monde)/;
+  var NEWS_REL = /\b(econom\w*|market\w*|stock\w*|shares?|equit\w*|bonds?|yields?|inflation|deflation|interest rates?|rates?|central bank\w*|banks?|banking|financ\w*|invest\w*|currenc\w*|exchange rate|trade|trading|tariffs?|exports?|imports?|GDP|growth|recession|jobs|unemployment|wages?|prices?|cost of living|budget|deficit|debt|tax\w*|fiscal|spending|treasury|chancellor|IMF|World Bank|OPEC\+?|oil|crude|gas|LNG|energy|electricity|commodit\w*|metals?|gold|copper|silver|mining|shipping|supply chains?|semiconductors?|chips?|AI|tech|compan(y|ies)|profits?|earnings|revenue|merger|takeover|bankrupt\w*|layoffs?|strikes?|Dow|Nasdaq|S&P|Wall Street|IPO|refiner\w*|utilit(y|ies)|data ?cent(er|re)s?|labou?r|airlines?|aviation|cyber\w*|hack\w*|voters?|votes?|prime minister|PM|war|military|army|troops|missiles?|drones?|attacks?|ceasefire|truce|peace talks|sanction\w*|nuclear|election\w*|government|minister|president|parliament|congress|senate|coup|protests?|China|Chinese|Russia\w*|Ukrain\w*|Iran\w*|Israel\w*|Gaza|Taiwan|North Korea|Venezuela\w*|Saudi|Gulf|Hormuz|NATO|EU|Trump|Xi|Putin|Netanyahu|Fed|FOMC|ECB|BoE|BoJ|dollar|euro|yen|sterling)\b/i;
+  function newsRelevant(x) { return !NEWS_GEN.test(x.src || "") || NEWS_REL.test(x.t || ""); }
+  function fixAuto(j) {
+    if (Array.isArray(j.flash)) j.flash = j.flash.filter(newsRelevant);
+    var nf = j.sources.filter(function (x) { return x.ok && /^(fredapi|signals)\.NFCI$/.test(x.id); }).map(function (x) { return String(x.asof || ""); }).sort().pop() || "";
+    j.sources = j.sources.filter(function (x) { return !(x.id === "chifed.nfci" && nf > String(x.asof || "")); });
+    var L = j.signals && j.signals.long && j.signals.long.NFCI, F = j.fred && j.fred.NFCI;
+    if (L && L.length > 5 && F && L[L.length - 1][0] > String(F.asof || "")) {
+      var last = L[L.length - 1], m1d = new Date(Date.parse(last[0]) - 30 * 864e5).toISOString().slice(0, 10), m1 = null;
+      for (var i = L.length - 1; i >= 0; i--) if (L[i][0] <= m1d) { m1 = L[i][1]; break; }
+      j.fred.NFCI = { v: last[1], prev: L[L.length - 2][1], asof: last[0], hist: L.slice(-260), via: "FRED (API officielle, hebdomadaire)" };
+      if (j.signals.nfci) { j.signals.nfci.v = last[1]; j.signals.nfci.asof = last[0]; j.signals.nfci.d1m = m1 === null ? null : Math.round((last[1] - m1) * 1000) / 1000; }
+    }
+    return j;
+  }
   function loadAuto() {
-    var p = Promise.reject(new Error("start")), pick = function (u) { return function () { return getJson(u).then(function (j) { if (!validAuto(j)) throw new Error("format"); return j; }); }; };
+    var p = Promise.reject(new Error("start")), pick = function (u) { return function () { return getJson(u).then(function (j) { if (!validAuto(j)) throw new Error("format"); return fixAuto(j); }); }; };
     AUTO_URLS.forEach(function (u) { p = p.catch(pick(u)); });
     return p.then(function (j) { if (AUTO && AUTO.generated === j.generated && !autoErr) { autoSame = true; return; } autoSame = false; AUTO = j; autoErr = ""; var save = function () { try { localStorage.setItem("mf-macro", JSON.stringify(j)); } catch (e) { } }; clearTimeout(loadAuto.sv); loadAuto.sv = setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(save, { timeout: 10000 }); else save(); }, 15000); /* copie de secours : jamais pendant l'ouverture du site */ })
       .catch(function (e) {
         autoErr = String(e && e.message || e); autoSame = false;
-        if (!AUTO) { try { var c = JSON.parse(localStorage.getItem("mf-macro")); if (validAuto(c)) AUTO = c; } catch (x) { } }
+        if (!AUTO) { try { var c = JSON.parse(localStorage.getItem("mf-macro")); if (validAuto(c)) AUTO = fixAuto(c); } catch (x) { } }
       }).then(function () { if (!autoSame) renderAuto(); });
   }
 
