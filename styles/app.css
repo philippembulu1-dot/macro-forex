@@ -1133,3 +1133,8 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
 .iaag-code label { display: block; font-size: 13px; margin-bottom: 6px; }
 .iaag-code div { display: flex; gap: 8px; } .iaag-code input { flex: 1; min-width: 0; }
 .iaag-code button { background: var(--amber); color: #060607; border: 0; border-radius: 6px; padding: 6px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+/* uPlot dans les fiches (29 nov. 2026) */
+.uchart { margin: 4px 0 8px; }
+.uchart .u-legend { color: var(--fg); font: 11px var(--font-mono); text-align: left; }
+.uchart .u-legend th { font-weight: 400; color: var(--muted); }
+.uchart .u-select { background: rgba(242,176,30,.12); }

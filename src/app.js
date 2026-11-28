@@ -5454,6 +5454,40 @@
     if (id === "NFCI") l.push(f.v < 0 ? "Conditions financières <b>souples</b>." : "Conditions financières <b>tendues</b>.");
     return l.join(" ") || "Pas assez d'historique pour une lecture automatique.";
   }
+  /* Graphiques à vrais axes de dates (29 nov. 2026, docs/ARCHITECTURE.md §3) : uPlot (licence MIT, 50 Ko), chargé à la
+     première fiche ouverte, version figée. La courbe SVG maison est dessinée d'abord et reste en place si uPlot ne se charge pas. */
+  var UPL = null, UPV = "1.6.32";
+  var UFR = { MMMM: ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
+    MMM: ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."],
+    WWWW: ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"], WWW: ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."] };
+  function loadUplot() {
+    if (UPL) return UPL;
+    UPL = new Promise(function (res, rej) {
+      if (window.uPlot) return res(window.uPlot);
+      var l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://cdn.jsdelivr.net/npm/uplot@" + UPV + "/dist/uPlot.min.css"; document.head.appendChild(l);
+      var s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/uplot@" + UPV + "/dist/uPlot.iife.min.js";
+      s.onload = function () { window.uPlot ? res(window.uPlot) : rej(new Error("uPlot absent")); };
+      s.onerror = function () { UPL = null; rej(new Error("uPlot injoignable")); };
+      document.head.appendChild(s);
+    });
+    return UPL;
+  }
+  function dateChart(svg, pts) {
+    if (!svg || !pts || pts.length < 3 || !pts.every(function (p) { return /^\d{4}-\d{2}/.test(String(p[0])); })) return;
+    loadUplot().then(function (uPlot) {
+      if (!document.body.contains(svg)) return; /* fiche refermée entre-temps */
+      var xs = [], ys = [];
+      pts.forEach(function (p) { var d = String(p[0]), t = Date.parse((d.length === 7 ? d + "-01" : d.slice(0, 10)) + "T00:00:00Z"); if (!isNaN(t) && p[1] !== null && p[1] !== undefined) { xs.push(t / 1000); ys.push(p[1]); } });
+      if (xs.length < 3) return;
+      var box = document.createElement("div"); box.className = "uchart"; svg.parentNode.replaceChild(box, svg);
+      var ax = { stroke: "#9a9486", grid: { stroke: "rgba(255,255,255,.06)" }, ticks: { stroke: "rgba(255,255,255,.12)" }, font: "11px IBM Plex Mono, monospace" };
+      new uPlot({ width: Math.max(260, box.clientWidth || 480), height: 220, fmtDate: function (tpl) { return uPlot.fmtDate(tpl, UFR); }, tzDate: function (ts) { return uPlot.tzDate(new Date(ts * 1e3), "UTC"); },
+        cursor: { drag: { x: true, y: false } },
+        series: [{ label: "Date", value: function (u, v) { return v == null ? "–" : new Date(v * 1e3).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }); } },
+          { label: "Valeur", stroke: "#f2b01e", width: 1.6, points: { show: false }, value: function (u, v) { return v == null ? "–" : fmtN(v, Math.abs(v) >= 100 ? 1 : 2); } }],
+        axes: [Object.assign({}, ax), Object.assign({ size: 54 }, ax)], scales: { x: { time: true } } }, [xs, ys], box);
+    }).catch(function () { /* hors connexion ou CDN injoignable : la courbe SVG reste affichée */ });
+  }
   function openDetail(o) {
     var back = $("dback"), dr = $("drawer");
     dr.innerHTML = '<div class="dtop"><h2>' + esc(o.t) + '</h2><button type="button" class="copybtn" id="dcopy" aria-label="Copier les données de la fiche">Copier</button><button type="button" class="x" id="dclose" aria-label="Fermer">✕</button></div>' +
@@ -5465,6 +5499,7 @@
       (o.src ? '<h3>Source</h3><p><a href="' + esc(o.src) + '" target="_blank" rel="noopener">' + esc(o.src.replace(/^https?:\/\//, "").split("/")[0]) + "</a>" + (o.srcTxt ? " · " + o.srcTxt : "") + "</p>" : "") +
       '<p class="fine" style="padding:12px 0 0">Lecture automatique et éducative, pas un conseil d\'investissement.</p>';
     if (o.chart) lineChart($("dchart"), 520, 210, [{ pts: o.chart.map(function (p, i) { return [i, p[1]]; }), c: "#f2b01e" }], { n: o.chart.length, zero: o.zero, xl: o.chart.map(function (p, i) { return i === 0 || i === o.chart.length - 1 || i === Math.floor(o.chart.length / 2) ? (/^\d{4}-\d{2}/.test(p[0]) ? shortD(String(p[0]).slice(0, 10)) : String(p[0])) : ""; }), lab: o.chart.map(function (p) { return /^\d{4}-\d{2}-\d{2}/.test(p[0]) ? longD(String(p[0]).slice(0, 10)) : String(p[0]); }) });
+    if (o.chart) dateChart($("dchart"), o.chart); /* remplace la courbe par uPlot (axe de dates) quand c'est possible */
     var ctext = o.copy || [o.t, String(o.val || "").replace(/<[^>]+>/g, ""), String(o.sub || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(), String(o.now || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(), o.src ? "Source : " + o.src : ""].filter(Boolean).join("\n");
     $("dcopy").onclick = function () { copyText(ctext, $("dcopy")); };
     countUp(dr);
