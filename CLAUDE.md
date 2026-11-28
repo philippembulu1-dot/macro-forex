@@ -140,3 +140,11 @@ Avant d'ajouter des indicateurs, **rechercher sur le web et citer des sources** 
 - **Manuel restant (daté, « à vérifier »)** : tableau « Indicateurs » (3 cases sans source gratuite : PMI services CH et NZ, confiance CA), projections BCE, secrets Myfxbook ; ligne « inflation Australie réel 104.91 » = défaut de la source du calendrier.
 - **À faire par l'utilisateur** : confirmer que le chat IA répond ; renouveler le jeton Cloudflare exposé dans une capture et mettre à jour le secret `CLOUDFLARE_API_TOKEN`.
 - **Pistes non commencées** : alertes Telegram, page de confluence par paire, journal de trading (interdit par la règle 1), blocs NAS100, backtest réel des scores.
+
+## 18. 27-28 nov. 2026 : refonte (branche `refonte`) — LIRE EN PREMIER
+- Nouveau cahier des charges (Parties 1-10) : **la Partie 10-A (code en modules séparés) remplace la règle « un seul index.html »** (validé par l'utilisateur le 28 nov.). Modules JS natifs sans compilation, dossier `src/`.
+- Sauvegarde de l'état d'origine : branche `sauvegarde-avant-refonte` (les tags sont refusés par le proxy de la session). Travail sur `refonte` ; `main` = site en ligne, intact jusqu'à validation.
+- Documents : `docs/AUDIT.md` (étape 1), `docs/ARCHITECTURE.md` (étape 2, 8 sections, plan des étapes).
+- Étape 3a (fiabilité) faite : glissements BLS **par date** (`yoy_series`, `mom` ; octobre 2026 sans glissement annuel officiel → note + variation mensuelle) ; fraîcheur calculée `srcState` à 3 niveaux (MAXAGE / STALE) + `srcTally` ; badge « EN DIRECT » dynamique (`liveNature`) ; `manTag` (saisie · N j / périmée) ; `src/core/backup.js` (export/import des données personnelles, secrets exclus).
+- Le robot ne tourne que depuis `main` (le workflow fait `git reset --hard origin/main`) : une correction du robot faite sur `refonte` n'est vérifiable en réel qu'après fusion.
+- Suite prévue : 3b (fin de la boucle du robot, branche `data`), 3c (coquille 8 sections, tokens CSS).
