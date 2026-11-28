@@ -450,6 +450,10 @@ td .gspark { width: 120px; height: 24px; }
 /* ---------- Branches : accueil en tuiles, vues, transitions ---------- */
 .bnav { position: sticky; top: 0; z-index: 20; display: flex; gap: 6px; overflow-x: auto; padding: 8px 0; background: linear-gradient(var(--bg) 80%, transparent); scrollbar-width: none; }
 .bnav::-webkit-scrollbar { display: none; }
+/* Étape 3c : choix de la section sur téléphone (la barre latérale n'apparaît qu'à partir de 1100 px) */
+.bnav .secsel { flex: none; font: 600 11px var(--font-mono); color: var(--amber); background: var(--panel); border: 1px solid var(--line); padding: 5px 6px; max-width: 46vw; }
+.side-in a .secn { float: right; opacity: .45; font-size: 10px; margin-left: 6px; }
+@media (min-width: 1100px) { .bnav .secsel { display: none; } }
 .bnav a { flex: none; font: 600 11px var(--font-mono); letter-spacing: .06em; text-decoration: none; color: var(--muted); border: 1px solid var(--line); padding: 6px 11px; background: var(--panel); transition: color .2s, border-color .2s, background .2s; }
 .bnav a:hover { color: var(--fg); border-color: var(--amber); }
 .bnav a[aria-current="page"] { color: #111; background: var(--amber); border-color: var(--amber); }
@@ -4882,6 +4886,26 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
       sp.title = on ? base : "Direct indisponible — " + why + ". (" + base + ")";
     });
   }
+  /* Étape 3c (29 nov. 2026) : une seule navigation en 8 sections (docs/ARCHITECTURE.md §1). Les 22 pages restent des
+     sous-pages avec leur adresse d'origine (#/or, #/banques…) : les favoris continuent de marcher. « » = tableau de bord. */
+  var SECT = [
+    { id: "tableau", t: "Tableau de bord", ic: "▣", p: ["", "matin", "conf", "alertes"] },
+    { id: "macro", t: "Macro", ic: "▤", p: ["macro", "courbes", "carte"] },
+    { id: "bc", t: "Banques centrales et taux", ic: "⌂", p: ["banques", "taux"] },
+    { id: "marches", t: "Marchés", ic: "◆", p: ["direct", "or", "drivers", "analyse", "correl", "saison", "cot", "dmx"] },
+    { id: "geo", t: "Géopolitique", ic: "⚑", p: ["geo"] },
+    { id: "news", t: "Actualités et calendrier", ic: "▦", p: ["calendrier", "actus"] },
+    { id: "analyses", t: "Analyses et outils", ic: "◎", p: ["guide", "outils"] },
+    { id: "sources", t: "Sources et qualité", ic: "✓", p: ["donnees"] }
+  ];
+  function secOf(id) { return SECT.filter(function (s) { return s.p.indexOf(id) >= 0; })[0] || SECT[0]; }
+  function pageName(id) { if (!id) return "Mon tableau de bord"; var b = BR.filter(function (x) { return x.id === id; })[0]; return b ? b.t : id; }
+  function renderSecNav(id) {
+    var s = secOf(id), nav = $("bnav");
+    if (nav) nav.innerHTML = '<select class="secsel" aria-label="Section">' + SECT.map(function (x) { return '<option value="' + x.p[0] + '"' + (x.id === s.id ? " selected" : "") + ">" + x.ic + " " + x.t + "</option>"; }).join("") + '</select><span class="bgsep">' + s.t + "</span>" + s.p.map(function (p) { return '<a href="#/' + p + '"' + (p === id ? ' aria-current="page"' : "") + ">" + pageName(p) + "</a>"; }).join("");
+    Array.prototype.forEach.call(document.querySelectorAll(".side-in a[data-sec]"), function (a) { a.setAttribute("aria-current", a.getAttribute("data-sec") === s.id ? "page" : "false"); });
+  }
+  document.addEventListener("change", function (e) { if (e.target && e.target.classList && e.target.classList.contains("secsel")) location.hash = "#/" + e.target.value; });
   function buildBranches() {
     var main = document.querySelector(".main"), anchor = document.querySelector(".main > .grid"); /* après le bandeau et sa note */
     var nav = document.createElement("nav"); nav.className = "bnav"; nav.id = "bnav"; nav.setAttribute("aria-label", "Branches");
@@ -4891,7 +4915,7 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     main.insertBefore(hub, anchor);
     BR.forEach(function (b) {
       var box = document.createElement("div"); box.className = "branch"; box.id = "br-" + b.id; box.setAttribute("role", "region"); box.setAttribute("aria-label", b.t);
-      box.innerHTML = '<div class="bhead"><a href="#/">← Accueil</a><h1>' + b.t + "</h1><p>" + b.d + '</p>' + (EN_CLAIR[b.id] ? '<p class="enclair"><b>En clair :</b> ' + EN_CLAIR[b.id] + "</p>" : "") + '<div class="bstat" aria-label="Fraîcheur"></div></div>';
+      var sc = secOf(b.id); box.innerHTML = '<div class="bhead"><a href="#/' + sc.p[0] + '">' + sc.ic + " " + sc.t + "</a> › <h1>" + b.t + "</h1><p>" + b.d + '</p>' + (EN_CLAIR[b.id] ? '<p class="enclair"><b>En clair :</b> ' + EN_CLAIR[b.id] + "</p>" : "") + '<div class="bstat" aria-label="Fraîcheur"></div></div>';
       (b.blocks || []).forEach(function (bid) {
         var d = DASH.filter(function (x) { return x.id === bid; })[0]; if (!d) return;
         var sec = document.createElement("section"); sec.className = "dblk brblk wide"; sec.setAttribute("data-blk", bid);
@@ -4919,7 +4943,7 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     });
     Array.prototype.forEach.call(document.querySelectorAll(".main > .grid, .main > .tools, .main > .duo2"), function (x) { x.classList.add("oldwrap"); });
     var side = document.querySelector(".side-in");
-    if (side) side.innerHTML = '<div class="brand"><span class="mark"></span>MACRO FOREX</div><a href="#/">▣ Mon tableau de bord</a>' + BR.map(function (b, i) { return (i === 0 || BR[i - 1].grp !== b.grp ? '<div class="grp">' + b.grp + "</div>" : "") + '<a href="#/' + b.id + '">' + b.ic + " " + b.t + "</a>"; }).join("");
+    if (side) side.innerHTML = '<div class="brand"><span class="mark"></span>MACRO FOREX</div>' + SECT.map(function (s) { return '<a href="#/' + s.p[0] + '" data-sec="' + s.id + '">' + s.ic + " " + s.t + '<small class="secn">' + s.p.length + "</small></a>"; }).join("");
     $("fkeys").innerHTML = "";
     window.addEventListener("hashchange", route);
     document.addEventListener("click", function (e) {
@@ -4936,7 +4960,7 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
       curBr = id;
       $("hub").classList.toggle("on", !id); $("hub").style.display = id ? "none" : "";
       BR.forEach(function (b) { $("br-" + b.id).classList.toggle("on", b.id === id); });
-      Array.prototype.forEach.call(document.querySelectorAll("#bnav a, .side-in a"), function (a) { a.setAttribute("aria-current", a.getAttribute("href") === "#/" + id ? "page" : "false"); });
+      renderSecNav(id); /* étape 3c : sous-pages de la section ouverte, section active dans la barre latérale */
       var cur = document.querySelector('#bnav a[aria-current="page"]'); if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: "nearest", inline: "center" });
       if (id === "taux" && !rateMinisDone) { rateMinisDone = true; initRateMinis(); }
       if (id === "or") { initGoldSilver(); renderOrVol(); }
@@ -7109,11 +7133,12 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     var calE = (AUTO && AUTO.calendar && AUTO.calendar.events) || [], nT = calE.filter(function (e) { var d = new Date(e.d); return !isNaN(d) && kinDay(d) === kinDay() && e.i === "High"; }).length;
     var gS = dSeries("gold"); T.matin = [nT ? nT + " publication" + (nT > 1 ? "s" : "") + " forte" + (nT > 1 ? "s" : "") : "Pas de publication forte",  gS ? 'or hier <span class="' + cls(gS.last[1] - gS.prev[1]) + '">' + pct((gS.last[1] / gS.prev[1] - 1) * 100) + "</span> · résumé en un écran" : "résumé en un écran"];
     if (AUTO && AUTO.sources) { var tl = srcTally(); T.donnees = [tl.ok + " / " + tl.tot, "sources à jour" + (tl.old + tl.st + tl.ko ? " · " + (tl.old + tl.st + tl.ko) + " à surveiller" : "")]; }
-    hub.innerHTML = '<div class="dash" style="grid-column:1/-1">' + dashHtml() + '</div><div class="hubhead" style="grid-column:1/-1"><h1>TOUTES LES RUBRIQUES</h1><span>Touchez une rubrique pour le détail · ou tapez une recherche en haut (ex. zone euro, Ormuz, inflation)</span></div>' + BR.map(function (b, i) {
-      var gh = i === 0 || BR[i - 1].grp !== b.grp ? '<h2 class="hubgrp" style="grid-column:1/-1">' + b.grp + "</h2>" : "";
+    hub.innerHTML = '<div class="dash" style="grid-column:1/-1">' + dashHtml() + '</div><div class="hubhead" style="grid-column:1/-1"><h1>TOUTES LES RUBRIQUES</h1><span>Touchez une rubrique pour le détail · ou tapez une recherche en haut (ex. zone euro, Ormuz, inflation)</span></div>' + SECT.map(function (s) { /* étape 3c : tuiles rangées par section */
+      return '<h2 class="hubgrp" style="grid-column:1/-1">' + s.ic + " " + s.t + "</h2>" + s.p.filter(function (id) { return id; }).map(function (id) { return BR.filter(function (x) { return x.id === id; })[0]; }).filter(Boolean).map(function (b) {
+      var gh = "";
       var x = T[b.id] || ["–", ""];
       return gh + '<a class="tilecard" href="#/' + b.id + '"><div class="tk">' + b.t + "<i>" + b.ic + '</i></div><div class="big">' + x[0] + '</div><div class="sub">' + x[1] + '</div><div class="desc">' + b.d + '</div><div class="go">Entrer →</div></a>';
-    }).join("");
+    }).join(""); }).join("");
   }
 
   /* ---------- Taux & pricing ---------- */
