@@ -5452,8 +5452,10 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
      Sources lues directement par le navigateur (CORS ouvert, vérifié depuis le site le 6 nov. 2026) :
      FinancialJuice (RSS), CNBC (2 flux RSS), MarketWatch (bulletins), investingLive (via rss2json, toutes les 5 min). */
   var LN = { items: [], at: 0, ok: {}, t0: Date.now(), il: 0 };
+  /* FinancialJuice retiré de la lecture directe (28 nov. 2026) : appelé toutes les 60 s par chaque appareil, il répond
+     429 « Too Many Requests » sans en-tête CORS, donc « Failed to fetch » dans le navigateur. Le robot le lit sans
+     problème (40 flashs par passage, champ flash de macro.json) : le site utilise cette copie. */
   var LN_SRC = [
-    ["FinancialJuice", "https://www.financialjuice.com/feed.ashx?xy=rss", "marchés"],
     ["CNBC Monde", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100727362", "marchés"],
     ["CNBC Finance", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664", "marchés"],
     ["MarketWatch", "https://feeds.content.dowjones.io/public/rss/mw_bulletins", "marchés"]
@@ -5774,7 +5776,7 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
   /* ---------- Fil FinancialJuice seul, rapport du jour (ING, investingLive) et projections des banques (8 nov. 2026) ---------- */
   function fjHtml() {
     var L = allNews().filter(function (x) { return /financialjuice/i.test(x.src || "") || /financialjuice\.com/.test(x.l || ""); }).sort(function (a, b) { return (flashTime(b) || 0) - (flashTime(a) || 0); }).slice(0, 40);
-    if (!L.length) return '<p class="hint">Le fil FinancialJuice arrive au prochain passage du robot ou à la prochaine lecture en direct (toutes les 60 secondes).</p>';
+    if (!L.length) return '<p class="hint">Le fil FinancialJuice arrive au prochain passage du robot (relevé côté serveur, environ toutes les 12 minutes en semaine).</p>';
     var now = Date.now();
     return '<ul class="flash fjlist">' + L.map(function (x) { var t = flashTime(x), age = (now - t) / 6e4, when = isNaN(t) ? "" : new Date(t).toLocaleTimeString("fr-FR", { timeZone: KIN, hour: "2-digit", minute: "2-digit" });
       return '<li class="' + (x.u ? "urg " : "") + (age < 30 ? "fjnew" : "") + '"><span class="ft num">' + when + "</span>" + '<a href="' + esc(x.l) + '" target="_blank" rel="noopener">' + esc(String(x.t).replace(/^FinancialJuice:\s*/i, "")) + "</a>" + (x.a && x.a.length ? '<span class="fs">' + x.a.join(" ") + "</span>" : "") + "</li>"; }).join("") + '</ul><p class="hint">Titres courts publiés par FinancialJuice (flash de marché), relus toutes les 60 secondes. En rouge : urgent ; surligné : moins de 30 minutes.</p>';
@@ -6840,7 +6842,7 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     { id: "flash", t: "Actualités", f: function () { return flashHtml(18); }, w: 1 },
     { id: "essentiel", nodash: 1, t: "L'essentiel du jour", f: essHtml, w: 1 },
     { id: "jour", nodash: 1, t: "Rapport du jour : ING, investingLive et projections des banques", f: jourHtml, w: 1 },
-    { id: "fj", nodash: 1, t: "Fil FinancialJuice en direct", f: fjHtml, w: 1 },
+    { id: "fj", nodash: 1, t: "Fil FinancialJuice (relevé par le robot)", f: fjHtml, w: 1 },
     { id: "articles", nodash: 1, t: "Articles : à lire et déjà lus", f: artsHtml, w: 1 },
     { id: "tv", t: "Bloomberg TV en direct", f: tvHtml },
     { id: "alertes", t: "Mes alertes", f: alertsHtml }
