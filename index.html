@@ -2368,15 +2368,32 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
   function tvInd(k, c) {
     var cc = IND_CC[c]; if (!cc || typeof tvEU !== "function") return null;
     var RX = { pmim: /(^|\s)Manufacturing PMI( Final)?$|^Business NZ PMI$/, pmis: /Services PMI( Final)?$/, trade: /^Balance of Trade$/,
-      conf: /^(GfK|Gfk) Consumer Confidence$|^Consumer Confidence( Flash| Final)?$|^Westpac Consumer Confidence Index$|^ANZ Roy Morgan Consumer Confidence$/,
-      retail: c === "CHF" ? /^Retail Sales YoY$/ : c === "NZD" ? /^Retail Sales QoQ$/ : /^Retail Sales MoM( Final)?$/, core: /^Core Inflation Rate YoY$/ }[k];
+      conf: /^(GfK|Gfk) Consumer Confidence$|^Consumer Confidence( Flash| Final| Index)?$|^Westpac Consumer Confidence Index$|^ANZ Roy Morgan Consumer Confidence$/,
+      retail: c === "CHF" ? /^Retail Sales YoY$/ : c === "NZD" ? /^Retail Sales QoQ$/ : /^Retail Sales MoM( Final)?$/, core: /^Core Inflation Rate YoY( Final| Flash)?$/,
+      /* 28 nov. 2026 : inflation, chômage et salaires suivent aussi le calendrier (chiffre du jour de publication) */
+      cpi: /^Inflation Rate YoY( Final| Flash)?$/, unemp: /^Unemployment Rate$/,
+      wage: c === "CAD" ? /^Average Hourly Wages YoY$/ : c === "AUD" || c === "EUR" ? /^Wage Growth YoY$/ : null }[k];
     if (!RX) return null;
     var x = tvEU(cc, RX); if (!x || (x.d && ageDays(x.d) > 120)) return null;
     return { v: x.v, p: x.prev !== null && x.prev !== undefined ? x.prev : x.v, per: x.d ? shortD(x.d) : "dernier publié", src: "calendrier économique (TradingView), « " + x.t + " »" + (x.d ? ", publié le " + x.d : ", dernier chiffre publié") };
   }
+  /* Calendrier TradingView pour les États-Unis (séries « tv.<titre> » relevées par le robot) : dernier chiffre réel publié.
+     Vérifié le 28 nov. 2026 : ventes au détail d'octobre +0,2 % comme le communiqué du Census (la mémoire Forex Factory
+     donnait +0,6 %, valeur hors automobiles). */
+  function tvUS(rx) {
+    var S = (AUTO && AUTO.ism && AUTO.ism.series) || {}, all = [];
+    Object.keys(S).forEach(function (key) { if (/^tv\./.test(key) && rx.test(key.slice(3))) S[key].forEach(function (e) { if (e.a !== null && e.a !== undefined) all.push({ d: String(e.d).slice(0, 10), a: e.a, p: e.p, t: key.slice(3) }); }); });
+    if (!all.length) return null;
+    all.sort(function (a, b) { return a.d < b.d ? -1 : 1; });
+    var l = all[all.length - 1]; if (ageDays(l.d) > 75) return null;
+    var pv = l.p !== null && l.p !== undefined ? l.p : all.length > 1 ? all[all.length - 2].a : l.a;
+    return { v: l.a, p: pv, per: shortD(l.d), src: "calendrier économique (TradingView), « " + l.t + " », publié le " + l.d };
+  }
   function indAuto(k, c) {
     /* chiffre réel du calendrier en priorité (le plus récent), puis sources officielles, puis dernier chiffre publié */
-    var t = c !== "USD" && ["pmim", "pmis", "retail", "trade", "conf"].indexOf(k) >= 0 ? tvInd(k, c) : null;
+    if (c === "USD" && k === "retail") { var ur = tvUS(/^Retail Sales MoM$/); if (ur) return ur; }
+    if (c === "USD" && k === "conf") { var uc = tvUS(/^Michigan Consumer Sentiment (Final|Prel)$/); if (uc) { uc.src = "Université du Michigan, sentiment des consommateurs ; " + uc.src; return uc; } }
+    var t = c !== "USD" && ["pmim", "pmis", "retail", "trade", "conf", "unemp", "wage"].indexOf(k) >= 0 ? tvInd(k, c) : null;
     if (t && t.per !== "dernier publié") return t;
     return indAuto0(k, c) || t || (c !== "USD" ? tvInd(k, c) : null);
   }
@@ -2390,7 +2407,9 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
       var prev = null;
       if (c === "USD" || c === "EUR") { var f = fred(c === "USD" ? "DFEDTARU" : "ECBDFR"); if (f && f.hist) { for (var i = f.hist.length - 1; i >= 0; i--) if (f.hist[i][1] !== f.v) { prev = f.hist[i][1]; break; } if (prev === null) prev = f.v; } }
       else prev = N["rate_" + cc] && N["rate_" + cc].prev;
-      return { v: p.v, p: prev === null || prev === undefined ? p.v : prev, per: shortD(String(p.d).slice(0, 10)), src: p.src + " du " + p.d };
+      /* période affichée = mois de la dernière décision (comme les saisies), pas la date du relevé */
+      var since = AUTO.policy && AUTO.policy[c] && AUTO.policy[c].since;
+      return { v: p.v, p: prev === null || prev === undefined ? p.v : prev, per: since ? MOIS[parseInt(String(since).slice(5, 7), 10) - 1] : shortD(String(p.d).slice(0, 10)), src: p.src + " du " + p.d + (since ? " ; dernière décision le " + since : "") };
     }
     /* Courbe, spread haut rendement, NFCI : séries quotidiennes / hebdomadaires du robot ; « précédent » = il y a environ 1 mois */
     if (k === "t10y2y" || k === "hy" || k === "nfci") {
@@ -2461,23 +2480,34 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     };
     /* Calendrier : dernier chiffre publié mémorisé par le robot (champ « précédent » de Forex Factory) */
     var M = AUTO.ffmem || {}, ff = function (rx) {
-      var best = null; Object.keys(M).forEach(function (key) { var p = key.split("|"); if (p[0] === c && !/^\[/.test(p.slice(1).join("|")) && rx.test(p.slice(1).join("|")) && (!best || M[key].d > best.d)) best = { d: M[key].d, p: M[key].p, t: p.slice(1).join("|") }; });
+      /* 28 nov. 2026 : la zone euro ne prend plus le PMI français ou allemand (« French Flash Manufacturing PMI »),
+         et l'indice LSEG/Ipsos n'est pas la confiance des consommateurs suivie (GfK, Westpac, Michigan…). */
+      var best = null; Object.keys(M).forEach(function (key) { var p = key.split("|"), tt = p.slice(1).join("|"); if (p[0] === c && !/^\[/.test(tt) && !/^(French|German|Italian|Spanish) /.test(tt) && !/LSEG|Ipsos/.test(tt) && rx.test(tt) && (!best || M[key].d > best.d)) best = { d: M[key].d, p: M[key].p, t: tt }; });
       if (!best || ageDays(best.d) > 75) return null; var v = numOf(best.p); if (v === null) return null;
       return { v: v, p: v, per: "avant le " + shortD(best.d), src: "dernier chiffre publié avant le " + best.d + " (« " + best.t + " », calendrier Forex Factory)" };
     };
     var fresh_ = function (o, days) { return o && (!o.t || ageDays(String(o.t).replace(/-Q(\d)$/, function (a, q) { return "-" + String(q * 3).padStart(2, "0"); }).slice(0, 7) + "-01") <= days) ? o : null; };
     if (k === "gdpq") return fresh_(kei("B1GQ_Q", "G1", ["Q"]), 200);
     if (k === "gdpy") return fresh_(kei("B1GQ_Q", "GY", ["Q"]), 200);
-    if (k === "wage") return fresh_(kei("H_EARN", "GY", ["M", "Q"]), 200);
+    if (k === "wage") {
+      /* États-Unis : salaire horaire moyen du BLS (même chiffre que la ligne AHE) ; Royaume-Uni et Japon : chiffre publié
+         (calendrier) ; sinon OCDE. L'OCDE donnait −1,9 % au Canada (mesure différente, juin) et 3,4 % aux États-Unis. */
+      var ah = c === "USD" && AUTO.infl_us && AUTO.infl_us.s && AUTO.infl_us.s.ahe;
+      if (ah && ageDays(ah.asof) <= 130) return { v: ah.v, p: ah.prev === null || ah.prev === undefined ? ah.v : ah.prev, per: per(ah.asof), src: "BLS, salaire horaire moyen du privé (CES0500000003), " + per(ah.asof) + " " + String(ah.asof).slice(0, 4) };
+      var wf = c === "GBP" ? ff(/^Average Earnings incl\. Bonus \(3Mo\/Yr\)$/) : c === "JPY" ? ff(/^Average Cash Earnings (y\/y|YoY)$/) : null;
+      return wf || fresh_(kei("H_EARN", "GY", ["M", "Q"]), 200);
+    }
     if (k === "retail") return ff(/^(Core )?Retail Sales [my]\/[my]$/) || fresh_(kei("TOVM", "G1", ["M"]), 120) || fresh_(kei("TOVM", "G1", ["Q"]), 220);
     if (k === "pmim" && c === "USD") return ff(/^(S&P Global Manufacturing PMI( Final)?|Final Manufacturing PMI|Flash Manufacturing PMI)$/);
     if (k === "pmis" && c === "USD") return ff(/^(S&P Global Services PMI( Final)?|Final Services PMI|Flash Services PMI)$/);
     if (k === "pmim") return ff(/(ISM |Flash |Final |)Manufacturing PMI$|Business NZ Manufacturing Index|^Manufacturing PMI$/);
     if (k === "pmis") return ff(/(ISM |Flash |Final |)Services PMI$|^Services PMI$|Ivey PMI|BusinessNZ Services Index/);
-    if (k === "trade") return ff(/^(Goods )?Trade Balance$/);
-    if (k === "conf") { var fc = ff(/Consumer Confidence|GfK Consumer Climate|Consumer Sentiment|Westpac Consumer Sentiment/); if (fc) return fc; var kc = fresh_(kei("CCICP", "_Z", ["M", "Q"]), 150); if (kc) { kc.src += " (indice OCDE harmonisé, 100 = moyenne)"; return kc; } return null; }
+    /* États-Unis : balance totale (biens et services), comme les autres pays ; la « Goods Trade Balance » ne couvre que les biens */
+    if (k === "trade") return c === "USD" ? ff(/^Balance of Trade$/) || ff(/^Trade Balance$/) : ff(/^(Goods )?Trade Balance$/);
+    /* confiance : un niveau d'indice, jamais une variation (« Consumer Confidence MoM », « Westpac … Change » = % de variation) */
+    if (k === "conf") { var fc = ff(c === "AUD" ? /^Westpac Consumer Confidence Index$/ : /^(?!.*(MoM|Change)).*(Consumer Confidence|GfK Consumer Climate|Consumer Sentiment)/); if (fc) return fc; var kc = fresh_(kei("CCICP", "_Z", ["M", "Q"]), 150); if (kc) { kc.src += " (indice OCDE harmonisé, 100 = moyenne)"; return kc; } return null; }
     if (k === "unemp" && c !== "USD") { var ku = fresh_(kei("UNEMP", "_Z", ["M"]), 120) || ff(/^Unemployment Rate$/) || fresh_(kei("UNEMP", "_Z", ["Q"]), 220); if (ku) return ku; }
-    if (k === "core" && c !== "USD" && AUTO.core) { var co = AUTO.core[cc === "EA" ? "EZ" : cc]; if (co && ageDays(co.asof) <= 120) x = co; else if (c === "JPY") { var fj = ff(/^National Core CPI y\/y$/); if (fj) return fj; } }
+    if (k === "core" && c !== "USD" && AUTO.core) { var co = AUTO.core[cc === "EA" ? "EZ" : cc]; if (co && ageDays(co.asof) <= 120) x = co; else if (c === "JPY") { var fj = tvInd("core", "JPY") || ff(/^National Core CPI y\/y$/); if (fj) return fj; } }
     if ((k === "cpi" || k === "core") && c === "USD") {
       var xo = k === "cpi" ? D.us_cpi : D.us_core;
       /* Octobre 2026 : le BLS ne publie pas de glissement annuel (octobre 2025 non collecté). L'âge se mesure alors
@@ -2492,6 +2522,8 @@ tr.calxrow>td{padding:0!important;background:rgba(0,0,0,.25)}.calx{padding:12px 
     }
     if (k === "cpi") x = c === "USD" ? D.us_cpi : N["cpi_" + cc];
     if (k === "core" && c === "USD") x = D.us_core;
+    /* Sans source officielle récente (Japon, Australie, Nouvelle-Zélande…) : chiffre publié du calendrier plutôt que la saisie */
+    if ((k === "cpi" || k === "core") && c !== "USD" && (!x || x.v === null || x.v === undefined || ageDays(x.asof) > 80)) { var tc = tvInd(k, c); if (tc) return tc; }
     if (k === "unemp" && c === "USD") x = D.us_unemp;
     if (k === "nfp" && c === "USD") x = D.us_nfp;
     if (!x || x.v === null || x.v === undefined || ageDays(x.asof) > 80) return null;
