@@ -4,7 +4,7 @@ name: Analyste IA
 # Sans clé API (secret GEMINI_API_KEY), le script s'arrête proprement et le site affiche « non activé ».
 on:
   schedule:
-    - cron: "7,37 * * * *"   # le script décide seul s'il y a quelque chose de nouveau ; sinon aucun appel à l'IA
+    - cron: "17 * * * *"   # une fois par heure (étape 3b) ; le script décide seul s'il y a quelque chose de nouveau, sinon aucun appel à l'IA
   workflow_dispatch:
     inputs:
       force:
@@ -32,6 +32,9 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+      - name: Reprendre les dernières données publiées (branche data)
+        run: |
+          if git fetch -q origin data; then git checkout -q FETCH_HEAD -- data/ && git reset -q && echo "Données reprises de la branche data"; else echo "Pas encore de branche data"; fi
       - name: Analyser (un appel à l'IA seulement si une tâche est due)
         env:
           PYTHONUNBUFFERED: "1"
@@ -45,25 +48,12 @@ jobs:
           PYTHONUNBUFFERED: "1"
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          git fetch -q origin main && git show origin/main:data/macro.json > data/macro.json || true
-          git show origin/main:data/tr.json > data/tr.json 2>/dev/null || rm -f data/tr.json
+          # données les plus récentes : branche data (main ne reçoit plus qu'un instantané par jour)
+          if git fetch -q origin data; then git show FETCH_HEAD:data/macro.json > data/macro.json || true; git show FETCH_HEAD:data/tr.json > data/tr.json 2>/dev/null || git show origin/main:data/tr.json > data/tr.json 2>/dev/null || rm -f data/tr.json; fi
           timeout 300 python scripts/translate_titles.py
-      - name: Publier les résultats
+      - name: Publier les résultats (branche data)
         run: |
           git config user.name "macro-forex-robot"
           git config user.email "actions@users.noreply.github.com"
-          mkdir -p /tmp/ai-out && rm -f /tmp/ai-out/*.json
-          for f in ai-analyst ai-state ai-context tr; do [ -f data/$f.json ] && cp data/$f.json /tmp/ai-out/ || true; done
-          if [ -z "$(ls -A /tmp/ai-out)" ]; then echo "Aucun résultat à publier"; exit 0; fi
-          for i in 1 2 3 4; do
-            # On repart de la dernière version du dépôt (le robot de données y publie toutes les 12 minutes) puis on y pose nos deux fichiers
-            git fetch -q origin main && git reset -q --hard origin/main
-            cp /tmp/ai-out/*.json data/
-            for f in ai-analyst ai-state ai-context tr; do [ -f data/$f.json ] && git add data/$f.json; done
-            if git diff --staged --quiet; then echo "Rien de nouveau"; exit 0; fi
-            git commit -q -m "Analyste IA : mise à jour"
-            if git push -q origin HEAD:main; then echo "Publié"; exit 0; fi
-            echo "Envoi refusé, nouvel essai ($i)"; sleep 6
-          done
           # Un échec de publication ne doit jamais faire échouer le site : on le signale sans bloquer
-          echo "Publication impossible ce passage-ci"; exit 0
+          bash scripts/publish_data.sh "Analyste IA : mise à jour" ai-analyst.json ai-state.json ai-context.json tr.json || echo "Publication impossible ce passage-ci"

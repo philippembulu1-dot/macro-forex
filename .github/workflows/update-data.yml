@@ -1,23 +1,30 @@
 name: Mise à jour des données
+# Étape 3b (29 nov. 2026) : fin de la boucle continue.
+# - Un passage court (quelques minutes) toutes les 15 min en semaine, toutes les heures le week-end. Chaque bloc du robot
+#   garde son propre rythme (PERIOD dans update_data.py) et est relu tout de suite après une publication qui le concerne
+#   (RELEASE_TRIGGERS) : les données lentes ne sont pas relues à chaque passage.
+# - Les données sont publiées sur la branche « data » (un seul commit, réécrit à chaque passage) : main ne grossit plus.
+# - Une fois par jour, un instantané des fichiers principaux est posé sur main (secours si la branche data est illisible).
 on:
   schedule:
-    - cron: "2,32 * * * *"  # GitHub retarde ou saute des passages (≈ 1 par heure en pratique) : chaque passage tourne donc en boucle ~1 h
+    - cron: "*/15 * * 1-5"   # semaine : GitHub retarde parfois les passages de 5 à 30 min ; le panneau « Fraîcheur » reste l'arbitre
+    - cron: "7 * * * 0,6"    # week-end (marchés fermés) : une fois par heure
   workflow_dispatch:
   push:
     branches: [main]
     paths:
       - "scripts/update_data.py"
+      - "scripts/publish_data.sh"
       - ".github/workflows/update-data.yml"
 permissions:
   contents: write
-  actions: write  # relancer la boucle suivante (workflow_dispatch est autorisé avec le jeton du robot)
 concurrency:
   group: update-data
   cancel-in-progress: false
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -26,51 +33,40 @@ jobs:
       - name: Lecteur de fichiers Excel (indice géopolitique GPR)
         run: |
           pip install --quiet xlrd==2.0.1 || echo "xlrd indisponible, l'indice GPR sera noté en échec"
-      - name: Récupérer et publier les données toutes les 12 minutes pendant environ 1 heure
+      - name: Reprendre les dernières données publiées (branche data)
+        run: |
+          # le robot part de sa dernière publication : mémoires, historiques et horaires des blocs
+          if git fetch -q origin data; then git checkout -q FETCH_HEAD -- data/ && git reset -q && echo "Données reprises de la branche data"; else echo "Pas encore de branche data : on part des fichiers de main"; fi
+      - name: Récupérer les données
         env:
           PYTHONUNBUFFERED: "1"
           MYFXBOOK_EMAIL: ${{ secrets.MYFXBOOK_EMAIL }}
           MYFXBOOK_PASSWORD: ${{ secrets.MYFXBOOK_PASSWORD }}
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           ACCESS_CODE: ${{ secrets.ACCESS_CODE }}
-          CYCLES: ${{ github.event_name == 'push' && '1' || '5' }}
           MF_FULL: ${{ github.event_name == 'push' && '1' || '0' }}
-          GH_TOKEN: ${{ github.token }}
+        run: python scripts/update_data.py
+      - name: Publier sur la branche data
         run: |
           git config user.name "macro-forex-robot"
           git config user.email "actions@users.noreply.github.com"
-          publish() {
-            mkdir -p /tmp/out && rm -f /tmp/out/*.json && cp data/macro.json data/seasonal.json /tmp/out/ && for f in macro-ta macro-history surprises reactions gold-etf geo-history acces robot-cache; do cp data/$f.json /tmp/out/ 2>/dev/null || true; done
-            for i in 1 2 3; do
-              # On repart de la dernière version du dépôt et on y pose les nouvelles données (évite les conflits entre deux passages)
-              git fetch -q origin main && git reset -q --hard origin/main
-              cp /tmp/out/*.json data/
-              git add data/*.json
-              if git diff --staged --quiet; then echo "Rien de nouveau"; return 0; fi
-              git commit -q -m "Données mises à jour"
-              if git push -q origin HEAD:main; then echo "Publié"; return 0; fi
-              echo "Envoi refusé, nouvel essai ($i)"; sleep 5
-            done
-            return 1
-          }
-          ok=0
-          wd0=$(date -u +%u); hh0=$(date -u +%H)
-          if [ "$CYCLES" -gt 1 ] && { [ "$wd0" = 6 ] || { [ "$wd0" = 7 ] && [ "$hh0" -lt 20 ]; } || { [ "$wd0" = 5 ] && [ "$hh0" -ge 22 ]; }; }; then CYCLES=2; fi  # week-end : 2 passages espacés de 30 min par boucle
-          for c in $(seq 1 $CYCLES); do
-            start=$(date +%s)
-            echo "=== Passage $c / $CYCLES : $(date -u +%H:%M) UTC"
-            # le robot part de la dernière version publiée (mémoires et historiques à jour)
+          bash scripts/publish_data.sh "Données mises à jour" macro.json seasonal.json macro-ta.json macro-history.json surprises.json reactions.json gold-etf.json geo-history.json acces.json robot-cache.json
+      - name: Instantané quotidien sur main (secours)
+        run: |
+          git config user.name "macro-forex-robot"
+          git config user.email "actions@users.noreply.github.com"
+          git fetch -q origin main
+          last=$(git log -1 --format=%cd --date=format:%Y-%m-%d origin/main -- data/macro.json)
+          if [ "$last" = "$(date -u +%F)" ]; then echo "Instantané du jour déjà fait ($last)"; exit 0; fi
+          mkdir -p /tmp/snap && for f in macro.json seasonal.json acces.json ai-analyst.json ai-context.json tr.json; do [ -f data/$f ] && cp data/$f /tmp/snap/; done
+          git fetch -q origin data && for f in ai-analyst.json ai-context.json tr.json; do git show FETCH_HEAD:data/$f > /tmp/snap/$f 2>/dev/null || rm -f /tmp/snap/$f; done
+          for i in 1 2 3; do
             git fetch -q origin main && git reset -q --hard origin/main
-            if python scripts/update_data.py && publish; then ok=1; else echo "Passage $c en échec"; fi
-            # Réveille l'analyste IA après chaque mise à jour : l'horaire de GitHub est trop irrégulier pour lui (aucun passage pendant 7 h la nuit dernière).
-            # Il décide seul s'il y a quelque chose à faire (débriefing du jour, séance, publication) ; sinon il s'arrête en quelques secondes sans appeler l'IA.
-            [ "$CYCLES" -gt 1 ] && { gh workflow run ai-analyst.yml --ref main -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 && echo "Analyste IA réveillé" || echo "Réveil de l'analyste impossible (l'horaire GitHub prendra le relais)"; }
-            # Semaine : un passage toutes les 12 min. Week-end (marchés fermés) : toutes les 30 min.
-            wd=$(date -u +%u); hh=$(date -u +%H); gap=720
-            if [ "$wd" = 6 ] || { [ "$wd" = 7 ] && [ "$hh" -lt 21 ]; } || { [ "$wd" = 5 ] && [ "$hh" -ge 22 ]; }; then gap=1800; fi
-            [ "$CYCLES" -gt 1 ] && sleep $(( gap - ($(date +%s) - start) > 30 ? gap - ($(date +%s) - start) : 30 ))
+            cp /tmp/snap/*.json data/
+            git add data/*.json
+            if git diff --staged --quiet; then echo "Rien de nouveau"; exit 0; fi
+            git commit -q -m "Instantané quotidien des données"
+            if git push -q origin HEAD:main; then echo "Instantané publié sur main"; exit 0; fi
+            sleep 5
           done
-          # Chaîne : en fin de boucle, on relance le robot tout de suite (sans attendre l'horaire GitHub, souvent en retard).
-          # Le groupe « concurrency » garde au plus un passage en attente : pas d'emballement possible.
-          if [ "$CYCLES" -gt 1 ]; then gh workflow run update-data.yml --ref main -R "$GITHUB_REPOSITORY" && echo "Boucle suivante lancée" || echo "Relance impossible : l'horaire GitHub prendra le relais"; fi
-          [ $ok = 1 ]
+          echo "Instantané impossible aujourd'hui (non bloquant)"; exit 0
