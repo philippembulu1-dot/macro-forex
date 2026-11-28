@@ -1498,12 +1498,160 @@ def do_cbwatch(data):
         except Exception as e:
             errs.append("%s : %s" % (cur, fr_err(e)[:60]))
         time.sleep(1)  # délai demandé par le site (robots.txt : Crawl-delay 1)
+    # Historique quotidien des probabilités (29 nov. 2026) : une photo par jour et par banque, 120 jours, pour suivre
+    # comment les attentes évoluent et mesurer la surprise le jour de la décision.
+    hist = dict((PREVIOUS.get("cbprob") or {}).get("hist") or {})
+    for cur, v in out.items():
+        h = [x for x in hist.get(cur, []) if x.get("d") != TODAY]
+        h.append({"d": TODAY, "meet": v["meet"], "what": v.get("what"), "p": v.get("p"), "rate": (v.get("path") or [{}])[0].get("rate")})
+        hist[cur] = h[-120:]
     if out:
-        data["cbprob"] = {"b": out, "src": "Central Bank Watch (calcul à partir des contrats à terme de taux courts)", "fetched": NOW.strftime("%Y-%m-%dT%H:%MZ")}
+        data["cbprob"] = {"b": out, "hist": hist, "src": "Central Bank Watch (calcul à partir des contrats à terme de taux courts)", "fetched": NOW.strftime("%Y-%m-%dT%H:%MZ")}
     note("cbw.prob", "Probabilités de taux des banques centrales (Central Bank Watch, site tiers) %d/8" % len(out), "daily", bool(out),
          max((v["asof"] for v in out.values()), default=None), err="; ".join(errs)[:160] if not out else None, url="https://centralbank.watch/")
     if errs:
         DIAG["cbw"] = errs
+
+
+# Outils des banques centrales (29 nov. 2026, demande de l'utilisateur) — sources officielles, chacune isolée :
+# votes de la BoE (compte rendu de chaque réunion), discours et auditions à venir des membres du Board de la Fed
+# (calendrier JSON de la Fed), taux neutre r* (modèle Holston-Laubach-Williams, Fed de New York, trimestriel),
+# interventions de change du Japon (ministère des Finances, CSV officiel depuis 1991).
+
+
+def xlsx_rows(raw, sheet_no):
+    """Lit une feuille .xlsx sans bibliothèque externe (un .xlsx est un zip de fichiers XML)."""
+    import zipfile
+    z = zipfile.ZipFile(io.BytesIO(raw))
+    ns = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+    ss = []
+    if "xl/sharedStrings.xml" in z.namelist():
+        ss = ["".join(t.text or "" for t in si.iter(ns + "t")) for si in ET.fromstring(z.read("xl/sharedStrings.xml")).findall(ns + "si")]
+    rows = []
+    for r in ET.fromstring(z.read("xl/worksheets/sheet%d.xml" % sheet_no)).iter(ns + "row"):
+        vals = {}
+        for c in r.findall(ns + "c"):
+            v = c.find(ns + "v")
+            x = v.text if v is not None else ""
+            if c.get("t") == "s" and x:
+                x = ss[int(x)]
+            vals["".join(ch for ch in c.get("r") if ch.isalpha())] = x
+        rows.append(vals)
+    return rows
+
+
+def http_raw(key, url, timeout=40):  # octets bruts (xlsx, CSV japonais) ; à ne pas confondre avec http_bytes(url) de GDELT
+    if MOCK:
+        p = os.path.join(MOCK, key)
+        with open(p, "rb") as f:
+            return f.read()
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+
+def do_cbtools(data):
+    old = PREVIOUS.get("cbtools") or {}
+    out = {}
+    # 1. Votes du comité de la BoE : comptes rendus des 4 derniers mois de réunion
+    try:
+        votes = []
+        for k in range(0, 7):
+            y, m = NOW.year, NOW.month - k
+            while m <= 0:
+                m += 12
+                y -= 1
+            url = "https://www.bankofengland.co.uk/monetary-policy-summary-and-minutes/%d/%s-%d" % (y, MONTHS_EN[m - 1], y)
+            try:
+                h = http("boe_mps_%d%02d.html" % (y, m), url, tries=1, timeout=25)
+            except Exception:
+                continue
+            t = re.sub(r"\s+", " ", _html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"<script.*?</script>|<style.*?</style>", "", h, flags=re.S))))
+            vm = re.search(r"voted (by a majority of (\d+)\s*[–—-]\s*(\d+)|unanimously) to ([^.]*?(?:\d\.\d+[^.]*?)?)(?:\.\s|$)", t)
+            if not vm:
+                continue
+            split = "%s-%s" % (vm.group(2), vm.group(3)) if vm.group(2) else "unanime"
+            votes.append({"d": "%d-%02d" % (y, m), "split": split, "txt": vm.group(0)[:260], "url": url})
+            if len(votes) >= 4:
+                break
+        if not votes:
+            raise ValueError("aucun compte rendu trouvé")
+        out["boe_votes"] = votes
+        note("boe.votes", "Votes du comité de politique monétaire de la BoE", "monthly", True, votes[0]["d"] + "-01", url="https://www.bankofengland.co.uk/monetary-policy-summary-and-minutes/monetary-policy-summary-and-minutes")
+    except Exception as e:
+        if old.get("boe_votes"):
+            out["boe_votes"] = old["boe_votes"]
+        note("boe.votes", "Votes du comité de politique monétaire de la BoE", "monthly", False, err=e, url="https://www.bankofengland.co.uk/monetary-policy-summary-and-minutes/monetary-policy-summary-and-minutes")
+    # 2. Discours et auditions à venir des membres du Board (calendrier officiel de la Fed)
+    try:
+        j = json.loads(http("fed_calendar.json", "https://www.federalreserve.gov/json/calendar.json", tries=2, timeout=40).lstrip("﻿"))
+        up = []
+        for e in j.get("events") or []:
+            if e.get("type") not in ("Speeches", "Testimony"):
+                continue
+            mo, days = e.get("month") or "", str(e.get("days") or "").split(",")[0].strip()
+            if not re.match(r"^\d{4}-\d{2}$", mo) or not days.isdigit():
+                continue
+            d = "%s-%02d" % (mo, int(days))
+            if TODAY <= d <= (NOW + timedelta(days=30)).strftime("%Y-%m-%d"):
+                up.append({"d": d, "time": e.get("time") or "", "who": re.sub(r"^(Speech|Testimony)\s*-\s*", "", e.get("title") or ""), "type": e.get("type"),
+                           "what": (e.get("description") or "")[:140], "where": (e.get("location") or "")[:100]})
+        out["fedcal"] = sorted(up, key=lambda x: (x["d"], x["time"]))[:25]
+        note("fed.calendar", "Discours et auditions à venir du Board de la Fed (calendrier officiel)", "daily", True, TODAY, url="https://www.federalreserve.gov/newsevents/calendar.htm")
+    except Exception as e:
+        if old.get("fedcal"):
+            out["fedcal"] = [x for x in old["fedcal"] if x["d"] >= TODAY]
+        note("fed.calendar", "Discours et auditions à venir du Board de la Fed", "daily", False, err=e, url="https://www.federalreserve.gov/newsevents/calendar.htm")
+    # 3. Taux neutre r* (Holston-Laubach-Williams, Fed de New York) : États-Unis, Canada, zone euro
+    try:
+        if old.get("rstar") and old["rstar"].get("day") == TODAY:
+            out["rstar"] = old["rstar"]
+        else:
+            rows = xlsx_rows(http_raw("hlw.xlsx", "https://www.newyorkfed.org/medialibrary/media/research/economists/williams/data/Holston_Laubach_Williams_current_estimates.xlsx"), 2)
+            fin = next((r.get("A", "") for r in rows if "Final data point" in r.get("A", "")), "")
+            ser = {"US": [], "CA": [], "EA": []}
+            for r in rows:
+                a = r.get("A", "")
+                if not re.match(r"^\d{5}(\.\d+)?$", a):
+                    continue
+                dt = (datetime(1899, 12, 30) + timedelta(days=float(a))).strftime("%Y-%m-%d")
+                for cc, col in (("US", "K"), ("CA", "L"), ("EA", "M")):
+                    v = num(r.get(col))
+                    if v is not None:
+                        ser[cc].append([dt, round(v, 3)])
+            if not ser["US"]:
+                raise ValueError("série r* vide")
+            out["rstar"] = {"day": TODAY, "final": fin.replace("Final data point:", "").strip(), "s": {k: v[-40:] for k, v in ser.items()}}
+        note("nyfed.rstar", "Taux neutre r* (modèle HLW, Fed de New York)", "quarterly", True, out["rstar"]["s"]["US"][-1][0], url="https://www.newyorkfed.org/research/policy/rstar")
+    except Exception as e:
+        if old.get("rstar"):
+            out["rstar"] = old["rstar"]
+        note("nyfed.rstar", "Taux neutre r* (Fed de New York)", "quarterly", False, err=e, url="https://www.newyorkfed.org/research/policy/rstar")
+    # 4. Interventions de change du Japon (ministère des Finances)
+    try:
+        raw = http_raw("mof_feio.csv", "https://www.mof.go.jp/english/policy/international_policy/reference/feio/foreign_exchange_intervention_operations.csv")
+        txt = raw.decode("cp932", errors="replace")
+        ops = []
+        for r in csv.reader(io.StringIO(txt)):
+            if len(r) >= 9 and r[3].strip().isdigit() and r[5].strip().isdigit():
+                try:
+                    d = datetime.strptime("%s %s %s" % (r[3].strip(), r[4].strip()[:3], r[5].strip()), "%Y %b %d").strftime("%Y-%m-%d")
+                except ValueError:
+                    continue
+                amt = num(r[6])
+                if amt is not None:
+                    ops.append({"d": d, "bn_yen": round(amt / 10, 1), "pair": r[8].strip()[:80]})  # unité du fichier : 100 millions de yens
+        if not ops:
+            raise ValueError("aucune opération lue")
+        ops.sort(key=lambda x: x["d"])
+        out["mof"] = {"last": ops[-1], "recent": ops[-12:], "n": len(ops)}
+        note("mof.interventions", "Interventions de change du Japon (ministère des Finances, fichier relu ; dernière opération le %s)" % ops[-1]["d"], "monthly", True, TODAY, url="https://www.mof.go.jp/english/policy/international_policy/reference/feio/index.html")
+    except Exception as e:
+        if old.get("mof"):
+            out["mof"] = old["mof"]
+        note("mof.interventions", "Interventions de change du Japon (ministère des Finances)", "monthly", False, err=e, url="https://www.mof.go.jp/english/policy/international_policy/reference/feio/index.html")
+    if out:
+        data["cbtools"] = out
 
 
 # Membres du FOMC et ton de leurs déclarations (29 nov. 2026). Liste officielle lue sur le site de la Fed ; déclarations =
@@ -5213,7 +5361,7 @@ def do_move(data):
 # Minutes minimales entre deux mises à jour d'un bloc (0 = à chaque passage). Le week-end, tout ce qui n'est pas 0 est espacé ×3.
 PERIOD = {"calendar": 0, "flash": 0, "markets": 0, "fng": 25, "rss": 25, "retail": 25, "intraday": 25, "geo": 25,
           "crosses": 55, "daily": 55, "zq": 55, "curves": 55, "fred": 55, "move": 55, "euro": 55, "analyses": 55, "cbnews": 55,
-          "videos": 115, "national": 175, "cot": 175, "cot2": 175, "fredapi": 175, "fredx": 175, "consensus": 175, "cbgold": 1435, "cbwatch": 175, "fedspeak": 115,
+          "videos": 115, "national": 175, "cot": 175, "cot2": 175, "fredapi": 175, "fredx": 175, "consensus": 175, "cbgold": 1435, "cbwatch": 175, "fedspeak": 115, "cbtools": 355,
           "policy": 355, "shipping": 355, "goldetf": 355, "ism": 355, "euguide": 355, "ofr": 355,
           "oecd": 715, "kei": 715, "world": 715, "blsinfl": 715, "bankcot": 715, "bea": 715, "oecdsdmx": 715,
           "reserves": 1435, "deficits": 1435, "g8": 1435, "fomc": 1435, "wgcproj": 1435, "ecbproj": 1435}
@@ -5235,7 +5383,7 @@ RELEASE_TRIGGERS = {
     "euguide": (NON_US, r"."),        # séries TradingView des 7 autres économies (tableau « Indicateurs macro »)
     "national": (NON_US, r"CPI|Inflation|Unemployment|GDP"),
     "policy": ("USD|" + NON_US, CB_RX), "cbnews": (NON_US, CB_RX), "cbwatch": ("USD|" + NON_US, r"CPI|Inflation|Non[- ]?Farm|Payrolls|Unemployment Rate|GDP|" + CB_RX),  # publications qui font bouger les probabilités
-    "fedspeak": ("USD", r"FOMC|Fed |Powell|Warsh|Speech|Speaks|Testimony"),
+    "fedspeak": ("USD", r"FOMC|Fed |Powell|Warsh|Speech|Speaks|Testimony"), "cbtools": ("USD|GBP|JPY", CB_RX + r"|Minutes|MPC"),
 }
 TRIGGERED = set()
 
@@ -5351,6 +5499,31 @@ def do_guide_auto(data):
                      "url": fed + "/newsevents/pressreleases/monetary%sa.htm" % st[-1], "add": added, "rem": removed, "hawk": hk, "dove": dv, "vote": va, "vote_prev": vb, "diss": da,
                      "ton": "hawkish" if hk - dv >= 1 else "dovish" if dv - hk >= 1 else "neutre"}
         note("guide.fomc", "Communiqué du FOMC : phrases ajoutées et retirées (Fed)", "monthly", True, G["fomc"]["d"], url=G["fomc"]["url"])
+        # Historique du ton et des votes (29 nov. 2026) : les 8 derniers communiqués, chacun comparé au précédent.
+        # Recalculé seulement quand un nouveau communiqué paraît (sinon repris du passage précédent).
+        prevh = (PREVIOUS.get("guide") or {}).get("fomc_hist") or []
+        if prevh and prevh[-1].get("d") == G["fomc"]["d"]:
+            G["fomc_hist"] = prevh
+        else:
+            cache_b, hist = {st[-1]: (a, va, da), st[-2]: (b, vb, db)}, []
+            def bd(d8):
+                if d8 not in cache_b:
+                    cache_b[d8] = body(d8)
+                return cache_b[d8]
+            for i in range(max(1, len(st) - 8), len(st)):
+                try:
+                    (x, vx, dx), (y, _vy, _dy) = bd(st[i]), bd(st[i - 1])
+                    sx, sy = [s for s in _sentences(x) if len(s) > 25], [s for s in _sentences(y) if len(s) > 25]
+                    nx_, ny_ = set(norm(s) for s in sx), set(norm(s) for s in sy)
+                    ad, rm = [s for s in sx if norm(s) not in ny_], [s for s in sy if norm(s) not in nx_]
+                    h_ = len(re.findall(HAWK, " ".join(ad), re.I)) - len(re.findall(HAWK, " ".join(rm), re.I)) + (1 if re.search(r"preferr\w* to (?:raise|increase)", dx) else 0)
+                    d_ = len(re.findall(DOVE, " ".join(ad), re.I)) - len(re.findall(DOVE, " ".join(rm), re.I)) + (1 if re.search(r"preferr\w* to (?:lower|reduce|cut)", dx) else 0)
+                    hist.append({"d": "%s-%s-%s" % (st[i][:4], st[i][4:6], st[i][6:]), "vote": vx, "diss": dx[:300], "hawk": h_, "dove": d_, "chg": len(ad),
+                                 "ton": "hawkish" if h_ - d_ >= 1 else "dovish" if d_ - h_ >= 1 else "neutre"})
+                except Exception as e2:
+                    DIAG["fomc_hist_" + st[i]] = fr_err(e2)[:60]
+            if hist:
+                G["fomc_hist"] = hist
     except Exception as e:
         note("guide.fomc", "Communiqué du FOMC : phrases ajoutées et retirées (Fed)", "monthly", False, err=e, url=fed + "/monetarypolicy/fomccalendars.htm")
     # 2. Minutes : dernière publication
@@ -5652,7 +5825,7 @@ def main():
         DIAG["acces"] = fr_err(e)[:120]
     data = {"fred": {}, "derived": {}, "oecd": {}, "national": {}, "cot": {}, "news": []}
     steps = [("fred", do_fred), ("oecd", do_oecd), ("national", do_national), ("cot", do_cot), ("fng", do_fng),
-             ("rss", do_rss), ("calendar", do_calendar), ("markets", do_markets), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
+             ("rss", do_rss), ("calendar", do_calendar), ("markets", do_markets), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
              ("wgcproj", lambda d: (do_wgc(d), do_wgc_figures(d))), ("ecbproj", lambda d: (do_projections(d), do_ecb_proj_table(d))), ("geo", do_geo), ("euro", do_euro), ("deficits", do_deficits), ("move", do_move), ("ism", do_ism), ("blsinfl", do_bls_infl), ("bankcot", do_bank_cot), ("euguide", do_euro_guide), ("guideauto", do_guide_auto)]
     # Widget Dukascopy : testé le 30 oct. 2026, le site refuse les serveurs de GitHub (403) ; non affiché faute de vérification.
     def run(step):
