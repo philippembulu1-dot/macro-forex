@@ -918,6 +918,76 @@
     trade: { main: /^Balance of Trade$/, comps: [] },
     conf: { main: { USD: /^Michigan Consumer Sentiment (Final|Prel)$/, EUR: /^Consumer Confidence( Flash| Final)?$/, GBP: /^Consumer Confidence Index$/, JPY: /^Consumer Confidence$/, CHF: /^Consumer Confidence$/, CAD: /^Consumer Confidence Index$/, NZD: /^Westpac Consumer Confidence$/ }, comps: [["Confiance du Conference Board", "tv:^CB Consumer Confidence$"], ["Conditions actuelles (Michigan)", "tv:^Michigan Current Conditions (Final|Prel)$"], ["Anticipations (Michigan)", "tv:^Michigan Consumer Expectations (Final|Prel)$"]] }
   };
+  /* ---------- Composantes réelles par pays (29 nov. 2026, demande de l'utilisateur) ----------
+     Zone euro : séries du calendrier (EU, DE, FR, IT) et postes Eurostat (hz:) ; États-Unis : séries TradingView, ISM, BLS (iu:). */
+  var ANA_EU = {
+    cpi: [["Sous-jacente a/a", "tve:^Core Inflation Rate YoY( Flash| Final)?$"], ["IPC sur 1 mois", "tve:^Inflation Rate MoM( Flash| Final)?$"], ["Énergie a/a (Eurostat)", "hz:NRG"], ["Services a/a (Eurostat)", "hz:SERV"],
+      ["Alimentation, alcool, tabac a/a", "hz:FOOD"], ["Biens industriels hors énergie a/a", "hz:IGD_NNRG"], ["Électricité et gaz a/a", "hz:ELC_GAS"], ["Carburants a/a", "hz:FUEL"], ["Allemagne (IPCH) a/a", "tvc:DE:^Harmonised Inflation Rate YoY( Prel| Final)?$"],
+      ["France (IPCH) a/a", "tvc:FR:^Harmonised Inflation Rate YoY( Prel| Final)?$"], ["Italie (IPCH) a/a", "tvc:IT:^Harmonised Inflation Rate YoY( Prel| Final)?$"], ["Salaires négociés a/a", "tve:^Wage Growth YoY$"]],
+    core: [["Services a/a (Eurostat)", "hz:SERV"], ["Biens industriels hors énergie a/a", "hz:IGD_NNRG"], ["Services du logement a/a", "hz:SERV_HOUS"], ["Services de transport a/a", "hz:SERV_TRA"], ["Loisirs et services personnels a/a", "hz:SERV_REC"],
+      ["Sous-jacente sur 1 mois", "tve:^Core Inflation Rate MoM( Flash| Final)?$"], ["IPCH global a/a", "tve:^Inflation Rate YoY( Flash| Final)?$"], ["Salaires négociés a/a", "tve:^Wage Growth YoY$"]],
+    unemp: [["Allemagne", "tvc:DE:^Unemployment Rate$"], ["France", "tvc:FR:^Unemployment Rate$"], ["Italie", "tvc:IT:^Unemployment Rate$"], ["Salaires a/a", "tve:^Wage Growth YoY$"], ["PIB a/a", "tve:^GDP Growth Rate YoY( Flash| 2nd Est| 3rd Est)?$"]],
+    gdpq: [["Allemagne t/t", "tvc:DE:^GDP Growth Rate QoQ( Flash| Final)?$"], ["France t/t", "tvc:FR:^GDP Growth Rate QoQ( Prel| Final)?$"], ["Italie t/t", "tvc:IT:^GDP Growth Rate QoQ( Adv| Final)?$"], ["Zone euro a/a", "tve:^GDP Growth Rate YoY( Flash| 2nd Est| 3rd Est)?$"], ["PMI composite", "tve:^S&P Global Composite PMI( Final| Flash)?$"]],
+    gdpy: [["Allemagne a/a", "tvc:DE:^GDP Growth Rate YoY( Flash| Final)?$"], ["France a/a", "tvc:FR:^GDP Growth Rate YoY( Prel| Final)?$"], ["Italie a/a", "tvc:IT:^GDP Growth Rate YoY( Adv| Final)?$"], ["Zone euro t/t", "tve:^GDP Growth Rate QoQ( Flash| 2nd Est| 3rd Est)?$"]],
+    pmim: [["Allemagne", "tvc:DE:^S&P Global Manufacturing PMI( Final| Flash)?$"], ["France", "tvc:FR:^S&P Global Manufacturing PMI( Final| Flash)?$"], ["PMI services", "tve:^S&P Global Services PMI( Final| Flash)?$"], ["PMI composite", "tve:^S&P Global Composite PMI( Final| Flash)?$"], ["Ifo (Allemagne)", "tvc:DE:^Ifo Business Climate$"]],
+    pmis: [["Allemagne", "tvc:DE:^S&P Global Services PMI( Final| Flash)?$"], ["France", "tvc:FR:^S&P Global Services PMI( Final| Flash)?$"], ["PMI manufacturier", "tve:^S&P Global Manufacturing PMI( Final| Flash)?$"], ["PMI composite", "tve:^S&P Global Composite PMI( Final| Flash)?$"], ["Services a/a (prix, Eurostat)", "hz:SERV"]],
+    retail: [["Sur 1 an", "tve:^Retail Sales YoY$"], ["Allemagne m/m", "tvc:DE:^Retail Sales MoM Real$"], ["France m/m", "tvc:FR:^Retail Sales MoM$"], ["Confiance des consommateurs", "tve:^Consumer Confidence( Flash| Final)?$"]],
+    trade: [["Allemagne", "tvc:DE:^Balance of Trade$"], ["France", "tvc:FR:^Balance of Trade$"], ["Italie", "tvc:IT:^Balance of Trade$"]],
+    conf: [["Sentix (investisseurs)", "tve:^Sentix Investor Confidence$"], ["ZEW (analystes)", "tve:^ZEW Economic Sentiment Index$"], ["Ifo (entreprises allemandes)", "tvc:DE:^Ifo Business Climate$"], ["Ifo : anticipations", "tvc:DE:^Ifo Expectations$"], ["GfK (ménages allemands)", "tvc:DE:^GfK Consumer Confidence$"], ["France", "tvc:FR:^Consumer Confidence$"]],
+    wage: [["IPCH a/a", "tve:^Inflation Rate YoY( Flash| Final)?$"], ["Sous-jacente a/a", "tve:^Core Inflation Rate YoY( Flash| Final)?$"], ["Services a/a (Eurostat)", "hz:SERV"], ["Chômage", "tve:^Unemployment Rate$"]]
+  };
+  (function () { /* États-Unis : d'où vient l'inflation (BLS) */
+    var add = function (k, L) { if (ANA[k]) ANA[k].comps = (ANA[k].comps || []).concat(L); };
+    add("cpi", [["Énergie a/a", "iu:cpi_energy"], ["Alimentation a/a", "iu:cpi_food"], ["Biens hors alim. et énergie a/a", "iu:cpi_goods"], ["Services hors énergie a/a", "iu:cpi_serv"], ["Loyer imputé des propriétaires a/a", "iu:cpi_oer"], ["Voitures d'occasion a/a", "iu:cpi_usedcars"]]);
+    add("core", [["Biens hors alim. et énergie a/a", "iu:cpi_goods"], ["Services hors énergie a/a", "iu:cpi_serv"], ["Loyer imputé a/a", "iu:cpi_oer"], ["Loyers a/a", "iu:cpi_rent"], ["Services de transport a/a", "iu:cpi_transp"], ["Services médicaux a/a", "iu:cpi_medsrv"], ["Voitures d'occasion a/a", "iu:cpi_usedcars"]]);
+  })();
+  /* Analyse des composantes : dernier chiffre, mois d'avant, moyenne sur 1 an, tendance (accélère / ralentit) */
+  function compAnalysis(comps, cc) {
+    if (!comps.length) return "";
+    var acc = 0, dec_ = 0, hot = [];
+    var rows = comps.map(function (cp) {
+      var R = cp.rows, L = R[R.length - 1], P = R.length > 1 ? R[R.length - 2] : null, lim = new Date(Date.parse(L.d) - 366 * 864e5).toISOString().slice(0, 10);
+      var Y = R.filter(function (e) { return e.d > lim; }).map(function (e) { return e.a; }), avg = Y.length ? Y.reduce(function (s, v) { return s + v; }, 0) / Y.length : null;
+      var t3 = R.length >= 4 ? L.a - R[R.length - 4].a : null, d = P ? L.a - P.a : null, gap = avg === null ? null : L.a - avg;
+      var trend = t3 === null ? "–" : Math.abs(t3) < Math.max(0.05, Math.abs(avg || 0) * 0.02) ? "stable" : t3 > 0 ? "accélère" : "ralentit";
+      if (trend === "accélère") acc++; else if (trend === "ralentit") dec_++;
+      if (gap !== null) hot.push({ l: cp.l, g: gap, rel: avg ? gap / Math.max(0.1, Math.abs(avg)) : 0 });
+      return "<tr><td>" + esc(cp.l) + '</td><td class="r num"><b>' + anaNum(L.a) + "</b><br><small>" + shortD(L.d) + '</small></td><td class="r num ' + (d === null || Math.abs(d) < 1e-9 ? "" : d > 0 ? "up" : "down") + '">' + (d === null ? "–" : (d > 0 ? "+" : "−") + anaNum(Math.abs(d))) + '</td><td class="r num">' + (avg === null ? "–" : anaNum(avg)) + '</td><td class="r num ' + (gap === null || Math.abs(gap) < 1e-9 ? "" : gap > 0 ? "up" : "down") + '">' + (gap === null ? "–" : (gap > 0 ? "+" : "−") + anaNum(Math.abs(gap))) + "</td><td>" + (trend === "accélère" ? '<span class="up">▲ accélère</span>' : trend === "ralentit" ? '<span class="down">▼ ralentit</span>' : trend) + "</td></tr>";
+    }).join("");
+    hot.sort(function (a, b) { return b.rel - a.rel; });
+    var txt = "Sur " + comps.length + " composantes : <b>" + acc + " accélèrent</b> et <b>" + dec_ + " ralentissent</b> sur les 3 dernières publications." +
+      (hot.length >= 2 ? " Le plus au-dessus de sa moyenne d'un an : <b>" + esc(hot[0].l) + "</b> ; le plus en dessous : <b>" + esc(hot[hot.length - 1].l) + "</b>." : "") +
+      (acc > dec_ + 1 ? " Lecture : la pression se <b>diffuse</b> (plus de composantes qui montent que qui baissent)." : dec_ > acc + 1 ? " Lecture : la pression se <b>calme</b> dans la plupart des composantes." : " Lecture : signaux <b>partagés</b> entre composantes.");
+    return '<section class="anap"><header><h2>Analyse des composantes (' + (cc === "EUR" ? "zone euro" : "États-Unis") + ')</h2><em>Chaque composante comparée à son mois d\'avant et à sa moyenne d\'un an ; tendance sur 3 publications.</em></header><p class="anatxt">' + txt +
+      '</p><div class="anascroll"><table class="anat"><thead><tr><th>Composante</th><th class="r">Dernier</th><th class="r">Sur 1 publication</th><th class="r">Moyenne 1 an</th><th class="r">Écart à la moyenne</th><th>Tendance</th></tr></thead><tbody>' + rows + "</tbody></table></div></section>";
+  }
+  /* Dernier communiqué et prochain, en détail (Econoday) : toutes les lignes avec leur bande */
+  var ECO_IND = { cpi: /^CPI$|^HICP|Consumer Price/i, core: /^CPI$|^HICP|Consumer Price/i, supercore: /^CPI$/i, shelter: /^CPI$/i, pce: /Personal Income/i, pcec: /Personal Income/i, ppi: /^PPI/i, impp: /Import and Export/i,
+    nfp: /Employment Situation/i, unemp: /Employment Situation|^Unemployment Rate/i, ahe: /Employment Situation/i, wage: /Employment Situation|Labour Costs|Negotiated/i, claims: /Jobless Claims/i, jolts: /JOLTS/i,
+    gdpq: /^GDP/i, gdpy: /^GDP/i, ismm: /ISM Manufacturing/i, isms: /ISM Services/i, pmim: /PMI Manufacturing|PMI Composite/i, pmis: /PMI Services|PMI Composite/i, retail: /Retail Sales/i,
+    trade: /International Trade|Merchandise Trade|Trade Balance/i, conf: /Consumer Sentiment|Consumer Confidence|Ifo|ZEW|Sentix|Economic Sentiment/i, eci: /Employment Cost/i, mich1: /Consumer Sentiment/i, mich5: /Consumer Sentiment/i };
+  function ecoAll() { var o = {}, a = (AUTO && AUTO.econoday && AUTO.econoday.ev) || {}, b = (CALF && CALF.eco) || {}; Object.keys(a).forEach(function (k) { o[k] = a[k]; }); Object.keys(b).forEach(function (k) { o[k] = b[k]; }); return o; }
+  function ecoTab(ev) {
+    var dec = function (s) { return esc(String(s === null || s === undefined || s === "" ? "–" : s).replace(/(\d)\.(\d)/g, "$1,$2")); };
+    return '<div class="anascroll"><table class="anat"><thead><tr><th>Composante</th><th class="r">Précédent</th><th class="r">Consensus</th><th class="r">Bande basse</th><th class="r">Bande haute</th><th class="r">Réel</th><th>Lecture</th></tr></thead><tbody>' + ev.rows.map(function (r) {
+      var lo = ecoVal(r.lo), hi = ecoVal(r.hi), a = ecoVal(r.a), cs = ecoVal(r.cs), ps = ecoPos(a, lo, hi);
+      var tag = ps ? '<span class="' + (ps.indexOf("dessus") >= 0 ? "up" : ps.indexOf("sous") >= 0 ? "down" : "") + '">' + (ps === "dans la fourchette" && cs !== null ? (a > cs ? "dans la bande, au-dessus de la médiane" : a < cs ? "dans la bande, sous la médiane" : "sur la médiane") : ps) + "</span>" : a !== null && cs !== null ? (a > cs ? "au-dessus du consensus" : a < cs ? "sous le consensus" : "conforme") : a === null ? "à venir" : "–";
+      return "<tr><td>" + esc(r.n) + '</td><td class="r">' + dec(r.pr) + (r.rv && r.rv !== r.pr ? "<br><small>révisé " + dec(r.rv) + "</small>" : "") + '</td><td class="r">' + dec(r.cs) + '</td><td class="r">' + dec(r.lo) + '</td><td class="r">' + dec(r.hi) + '</td><td class="r"><b>' + dec(r.a) + "</b></td><td>" + tag + "</td></tr>";
+    }).join("") + "</tbody></table></div>";
+  }
+  function ecoLatest(k, c) {
+    var rx = ECO_IND[k]; if (!rx || (c !== "USD" && c !== "EUR")) return "";
+    var E = ecoAll(), now = new Date().toISOString(), rank = { US: 0, EZ: 0, DE: 1, FR: 2, IT: 3 };
+    var L = Object.keys(E).map(function (x) { return E[x]; }).filter(function (x) { return x && (x.c || "USD") === c && rx.test(x.n || "") && (x.rows || []).length; }).sort(function (a, b) { return (rank[a.cc] || 0) - (rank[b.cc] || 0) || String(b.d).localeCompare(String(a.d)); });
+    var cc0 = L.length ? L[0].cc : null; L = L.filter(function (x) { return x.cc === cc0; });
+    var past = L.filter(function (x) { return String(x.d) <= now; }).sort(function (a, b) { return String(b.d).localeCompare(String(a.d)); })[0], next = L.filter(function (x) { return String(x.d) > now; }).sort(function (a, b) { return String(a.d).localeCompare(String(b.d)); })[0];
+    if (!past && !next) return "";
+    var CCN = { US: "États-Unis", EZ: "zone euro", DE: "Allemagne", FR: "France", IT: "Italie" }, h = "";
+    var lbl = function (x) { return esc(x.n) + " · " + (CCN[x.cc] || x.cc) + (x.per ? " · " + esc(x.per) : "") + " · " + new Date(x.d).toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + " (Kinshasa)"; };
+    if (next) h += "<h3 class=\"anah3\">Prochain communiqué : " + lbl(next) + "</h3>" + ecoTab(next) + (next.out ? '<p class="anatxt"><b>Ce qu\'attendent les prévisionnistes :</b> ' + esc(next.out) + "</p>" : "");
+    if (past) h += "<h3 class=\"anah3\">Dernier communiqué : " + lbl(past) + "</h3>" + ecoTab(past) + (past.hl ? '<p class="anatxt"><b>Analyse Econoday :</b> ' + esc(past.hl) + "</p>" : "");
+    return '<section class="anap"><header><h2>Communiqué en détail et bande des prévisions</h2><em>Toutes les lignes publiées le même jour, avec la prévision la plus basse et la plus haute des économistes (sondage Econoday).</em></header>' + h + "</section>";
+  }
   /* Relevés du calendrier : [{ d, a (réel), f (prévu), p (précédent), t }] triés par date de publication */
   function anaRows(c, rx) {
     var out = [], push = function (t, arr) { arr.forEach(function (e) { out.push({ d: String(e.d).slice(0, 10), a: e.a, f: e.f, p: e.p, t: t }); }); };
@@ -932,6 +1002,11 @@
     if (src instanceof RegExp) return anaRows(c, src);
     var p = String(src).split(":"), kind = p[0], key = p.slice(1).join(":");
     if (kind === "tv") return anaRows("USD", new RegExp(key));
+    if (kind === "tve") return anaRows("EUR", new RegExp(key));
+    if (kind === "tvc") { var q_ = key.split(":"), cc_ = q_[0], rx_ = new RegExp(q_.slice(1).join(":")), T_ = (AUTO && AUTO.eu_guide && AUTO.eu_guide.tv) || {}, o_ = [];
+      Object.keys(T_).forEach(function (k_) { var p_ = k_.split("|"); if (p_[0] === cc_ && rx_.test(p_.slice(1).join("|"))) T_[k_].forEach(function (e) { if (e.a !== null && e.a !== undefined) o_.push({ d: String(e.d).slice(0, 10), a: e.a, f: e.f, p: e.p, t: k_ }); }); });
+      o_.sort(function (a, b) { return a.d < b.d ? -1 : 1; }); var m_ = {}; o_.forEach(function (e) { m_[e.d] = e; }); return Object.keys(m_).sort().map(function (x) { return m_[x]; }); }
+    if (kind === "hz") { var H_ = AUTO && AUTO.hicp_ez && AUTO.hicp_ez.rate && AUTO.hicp_ez.rate[key]; return H_ ? H_.map(function (x) { return { d: x[0] + "-01", a: x[1], f: null, p: null, t: key, ref: 1 }; }) : []; }
     if (kind === "ism") return (((AUTO && AUTO.ism && AUTO.ism.series) || {})[key] || []).map(function (e) { return { d: String(e.d).slice(0, 10), a: e.a, f: e.f, p: e.p, t: key }; });
     if (kind === "iu") { var o = AUTO && AUTO.infl_us && AUTO.infl_us.s && AUTO.infl_us.s[key]; return o && o.hist ? o.hist.map(function (x) { return { d: x[0], a: x[1], f: null, p: null, t: key, ref: 1 }; }) : []; }
     if (kind === "fred") { var f = fred(key); return f && f.hist ? f.hist.slice(-80).map(function (x) { return { d: x[0], a: x[1], f: null, p: null, t: key, ref: 1 }; }) : []; }
@@ -1053,7 +1128,7 @@
     var lo = Math.min(0, Math.min.apply(null, vals.map(function (v) { return v[1]; }))), hi = Math.max(0, Math.max.apply(null, vals.map(function (v) { return v[1]; }))), span = hi - lo || 1, z0 = (0 - lo) / span * 100;
     var rank = vals.map(function (v) { var w = Math.abs(v[1]) / span * 100, l = v[1] >= 0 ? z0 : z0 - w;
       return '<button type="button" class="anarank' + (v[0] === anaCur.c ? " on" : "") + '" data-anac="' + v[0] + '"><span>' + v[0] + '</span><span class="anabar2"><i style="left:' + l + "%;width:" + Math.max(w, .6) + "%;background:" + ANA_COL[v[0]] + '"></i>' + (lo < 0 ? '<em style="left:' + z0 + '%"></em>' : "") + "</span><b>" + f(v[1]) + "</b><small>" + shortD(ST[v[0]].last.d) + "</small></button>"; }).join("");
-    var comps = (ANA[k].comps || []).map(function (cp) { return { l: cp[0], rows: anaSrc(cp[1], "USD").filter(function (e) { return e.a !== null && e.a !== undefined; }) }; }).filter(function (cp) { return cp.rows.length; });
+    var comps = (anaCur.c === "EUR" ? (ANA_EU[k] || []) : anaCur.c === "USD" ? (ANA[k].comps || []) : []).map(function (cp) { return { l: cp[0], rows: anaSrc(cp[1], anaCur.c).filter(function (e) { return e.a !== null && e.a !== undefined; }) }; }).filter(function (cp) { return cp.rows.length; });
     var compH = comps.map(function (cp, i) { var L = cp.rows[cp.rows.length - 1], P = cp.rows.length > 1 ? cp.rows[cp.rows.length - 2] : null, d = P ? L.a - P.a : null;
       return '<div class="anacmp"><div class="anacmph"><span>' + esc(cp.l) + "</span><b>" + anaNum(L.a) + "</b></div><small>" + shortD(L.d) + (d === null ? "" : ', <span class="' + (d > 0 ? "up" : d < 0 ? "down" : "") + '">' + (d > 0 ? "▲ +" : d < 0 ? "▼ −" : "= ") + anaNum(Math.abs(d)) + "</span> vs préc.") + '</small><div class="anaspark" id="anaSp' + i + '"></div></div>'; }).join("");
     var stRows = have.map(function (cc) { var s = ST[cc]; return '<tr><td><i style="background:' + ANA_COL[cc] + '"></i>' + cc + '</td><td class="r">' + f(s.last.a) + '</td><td class="r">' + f(s.min) + '</td><td class="r">' + f(s.max) + '</td><td class="r">' + s.rank + ' %</td><td class="r">' + fmtN(s.z, 1) + '</td><td class="r">' + sg(s.sAvg) + '</td><td class="r">' + (s.beat === null ? "–" : s.beat + " %") + '</td><td class="r">' + s.n + "</td></tr>"; }).join("");
@@ -1068,7 +1143,10 @@
         '<section class="anap"><header><h2>Surprises de ' + anaCur.c + "</h2><em>Écart entre le chiffre publié et le consensus. Vert : au-dessus ; rouge : en dessous.</em></header><div class=\"anachart\" id=\"anaSur\"></div></section>" +
         '<section class="anap"><header><h2>Classement des 8 économies</h2><em>Dernier chiffre publié. Cliquez un pays pour l\'analyser.</em></header><div class="anaranks">' + (rank || '<p class="anaempty">Aucune donnée.</p>') + "</div></section>" +
       "</div>" +
-      (comps.length ? '<section class="anap"><header><h2>Composantes (États-Unis)</h2><em>Chaque morceau a sa propre échelle : on voit d\'où vient le mouvement.</em></header><div class="anacmps">' + compH + "</div></section>" : "") +
+      (comps.length ? '<section class="anap"><header><h2>Composantes (' + (anaCur.c === "EUR" ? "zone euro" : "États-Unis") + ')</h2><em>Chaque morceau a sa propre échelle : on voit d\'où vient le mouvement.</em></header><div class="anacmps">' + compH + "</div></section>" : "") +
+      compAnalysis(comps, anaCur.c) +
+      ((k === "cpi" || k === "core") ? (function () { var hz = anaCur.c === "EUR" ? evInflEZ() : anaCur.c === "USD" ? evInflUS() : ""; return hz ? '<section class="anap anainfl">' + hz + "</section>" : ""; })() : "") +
+      ecoLatest(k, anaCur.c) +
       '<details class="anap anadet"><summary>Statistiques détaillées des ' + have.length + ' économies</summary><div class="anascroll"><table class="anat"><thead><tr><th>Pays</th><th class="r">Dernier</th><th class="r">Plus bas</th><th class="r">Plus haut</th><th class="r" title="Part des publications inférieures ou égales">Rang</th><th class="r" title="Écart à la moyenne, en écarts-types">Écart-type</th><th class="r">Surprise moyenne (6)</th><th class="r">Au-dessus du consensus</th><th class="r">Publications</th></tr></thead><tbody>' + stRows + "</tbody></table></div></details>" +
       (how ? '<section class="anap"><header><h2>Comment le lire</h2></header><p class="anatxt">' + esc(how[1]) + "</p></section>" : "") +
       '<p class="anasrc">Chiffres publiés, consensus et précédents : calendrier économique relevé par le robot (TradingView, non officiel, environ 14 publications par indicateur). Composantes : BLS, FRED, ISM. Lecture éducative, pas un conseil.</p></div>';

@@ -3035,7 +3035,7 @@ def do_econoday(data):
             errs.append(fr_err(e)[:80])
     with ThreadPoolExecutor(4) as ex:
         list(ex.map(one, todo))
-    lim = (NOW - timedelta(days=10)).strftime("%Y-%m-%d")
+    lim = (NOW - timedelta(days=40)).strftime("%Y-%m-%d")  # 40 jours : le dernier communiqué de chaque indicateur mensuel
     ev = dict((k, v) for k, v in prev.items() if v.get("d") and v["d"][:10] >= lim)
     data["econoday"] = {"ev": ev, "src": "Econoday (sondage des économistes : consensus et fourchette)", "fetched": NOW.strftime("%Y-%m-%dT%H:%MZ")}
     n_rg = sum(1 for v in ev.values() for r in v.get("rows") or [] if r.get("lo"))
@@ -6185,7 +6185,7 @@ def main():
     # chaque minute autour des publications ; contient aussi les attentes Kalshi.
     mk = out.get("markets") or {}
     cal = {"generated": out["generated"], "calendar": out.get("calendar"), "kx": mk.get("eco") or [], "kx_last": mk.get("eco_last") or {},
-           "eco": (out.get("econoday") or {}).get("ev") or {}}
+           "eco": dict((k, v) for k, v in ((out.get("econoday") or {}).get("ev") or {}).items() if str(v.get("d") or "") >= (NOW - timedelta(days=10)).strftime("%Y-%m-%d"))}
     with open(os.path.join(os.path.dirname(os.path.abspath(OUT)), "calendar.json"), "w", encoding="utf-8") as f:
         f.write(json.dumps(cal, ensure_ascii=False, separators=(",", ":")))
 

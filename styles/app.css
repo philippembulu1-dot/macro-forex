@@ -1392,3 +1392,7 @@ td.hzbar { width: 30%; } td.hzbar i { display: block; height: 8px; border-radius
 @media (max-width: 600px) { .hzdiv > div { grid-template-columns: 1fr 60px; } .hzdiv i, .hzdiv small { display: none; } }
 li.anTheme { background: #1a1813; border-radius: 10px; }
 li.anTheme .btn { margin-left: 8px; }
+/* Vue d'analyse : composantes par pays, décomposition, communiqué en détail (29 nov. 2026) */
+.anap h3, .anah3 { font: 600 14px/1.35 var(--font-body); letter-spacing: 0; text-transform: none; color: #f6f1e6; margin: 16px 0 6px; }
+.anainfl .hint { color: #a8a191; font-size: 12.5px; line-height: 1.5; }
+.anainfl .tbl table, .anap .anat { width: 100%; }
