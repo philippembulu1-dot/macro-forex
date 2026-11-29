@@ -4999,9 +4999,9 @@
     var ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
     var R = Math.min(W, H) / 2 - 6, pr = d3.geoOrthographic().scale(R * GLB.zoom).translate([W / 2, H / 2]).rotate(GLB.rot).clipAngle(90), path = d3.geoPath(pr, ctx), ctr = [-GLB.rot[0], -GLB.rot[1]];
     var vis = function (lon, lat) { return d3.geoDistance([lon, lat], ctr) < Math.PI / 2 - 0.02; };
-    ctx.beginPath(); path({ type: "Sphere" }); ctx.fillStyle = "#0a0f17"; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = "#26231e"; ctx.stroke();
+    ctx.beginPath(); path({ type: "Sphere" }); ctx.fillStyle = "#0b1420"; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = "#26231e"; ctx.stroke();
     ctx.beginPath(); path(d3.geoGraticule10()); ctx.strokeStyle = "rgba(255,255,255,.05)"; ctx.lineWidth = 0.6; ctx.stroke();
-    ctx.beginPath(); path(GLB.land); ctx.fillStyle = "#1c1a16"; ctx.fill(); ctx.strokeStyle = "#3a372f"; ctx.lineWidth = 0.6; ctx.stroke();
+    ctx.beginPath(); path(GLB.land); ctx.fillStyle = "#2c2924"; ctx.fill(); ctx.strokeStyle = "#57534a"; ctx.lineWidth = 0.7; ctx.stroke();
     if (GLB.lay.lanes) { ctx.setLineDash([3, 4]); ctx.strokeStyle = "rgba(90,169,230,.45)"; ctx.lineWidth = 1.1; GX_LANES.forEach(function (l) { ctx.beginPath(); path({ type: "LineString", coordinates: l }); ctx.stroke(); }); ctx.setLineDash([]); }
     var G = geoData(), hit = [];
     if (GLB.lay.eq) (G.quakes || []).forEach(function (q, i) { if (!vis(q[1], q[0])) return; var p = pr([q[1], q[0]]); ctx.beginPath(); ctx.arc(p[0], p[1], 2 + (q[2] - 5) * 2.2, 0, 7); ctx.strokeStyle = "rgba(246,241,230,.8)"; ctx.lineWidth = 1.2; ctx.stroke(); hit.push({ x: p[0], y: p[1], r: 8, k: "eq", i: i }); });
