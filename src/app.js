@@ -5448,7 +5448,7 @@
   });
   /* Dessin : pays (remplissage selon l'activité ou le filtre), frontières, infrastructures, noms et capitales */
   function gxDrawCountries(ctx, path) {
-    var F = GLB.cty; if (!F || !REF.c) return;
+    var F = !GLB.fast && GLB.zoom >= 2.6 && GLB.cty50 ? GLB.cty50 : GLB.cty; if (!F || !REF.c) return;
     var S = gxCtyStats(), filt = GXF.reg || GXF.lv || GXF.cat || GXF.imp;
     F.features.forEach(function (f) {
       var a3 = REF.byNum[String(+f.id)], s = a3 && S[a3], on = filt ? a3 && gxCtyPass(a3) : true, col = null;
