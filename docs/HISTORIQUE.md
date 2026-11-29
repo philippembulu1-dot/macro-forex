@@ -196,3 +196,10 @@ Avant d'ajouter des indicateurs, **rechercher sur le web et citer des sources** 
 - Globe : frontières 110m (50m au zoom ≥ 2,2), noms des pays, capitales, activité par pays (titres 72 h + GDELT + dossiers ; pas une note officielle), filtres région / activité / type de crise / importance, clic pays → fiche (crises, faits confirmés, sanctions UE/OFAC/OFSI/Federal Register, infrastructures, détroits, voisins, marchés), clic pipeline/terminal → fiche (type d'incident, statut, portée, marchés, conditions de confirmation).
 - Constat : cotations CNBC en direct bloquées par CORS dans le navigateur (« DIRECT indisponible ») → à traiter dans la partie trading.
 - AIS : le robot ne voit pas le secret AISSTREAM_API_KEY (à vérifier côté GitHub : Settings > Secrets and variables > Actions > Repository secrets).
+
+### 29-30 nov. 2026 — Géopolitique réorganisée, AIS en service, cours en direct rétablis
+- Rubriques : Jour (direct + ce qui a changé + à surveiller + résumé), Carte (globe / carte plane, tactile : toucher pays, détroit, route, pipeline, terminal, zone ; pincer, zoom ×24), Pays (tous les pays, filtres, recherche), Dossiers, Flux maritimes (état des détroits, incidents, routes, zones, 28 passages), Énergie (50 sites par type, incidents 72 h), Mesures et sanctions, Timeline, Sources. Anciens onglets « vue » → jour, « routes » → carte.
+- AIS : le secret s'appelait AISSTREAM et était d'abord dans un autre dépôt ; le workflow accepte plusieurs noms. Le serveur d'aisstream exige l'ALPN http/1.1 et répond de façon irrégulière (3 essais). Premier relevé 30 nov. 00:05 Kinshasa : 266 navires (Singapour, Baltique, Panama, Gibraltar, Cap, Pas de Calais) ; Ormuz, mer Rouge, mer Noire, Taïwan non couverts par les stations gratuites → affiché « zone non couverte ».
+- Cours : CNBC refuse (403/CORS) → passerelle GET /q dans worker/agent.js (Yahoo Finance côté serveur, retard annoncé).
+- Workflow : verrou sur le job update seul ; un seul relais à la fois (avant, le relais bloquait 20 min tous les passages).
+- Incidents : CENTCOM, MARAD (officiels) et UKMTO (cité par la presse) via Google Actualités ; accès directs 403.
