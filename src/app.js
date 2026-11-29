@@ -5065,9 +5065,12 @@
     gxGlobeLib().then(function () { cv.parentNode.classList.remove("load"); gxGlobeBind(cv); gxGlobeLoop(); })
       .catch(function () { cv.parentNode.innerHTML = '<p class="hint">Le globe n\'a pas pu être chargé (bibliothèque ou fond de carte injoignable). Les données restent dans le tableau ci-dessous.</p>'; });
   }
+  function gxReq(fast) { if (fast) GLB.busy = Date.now(); if (GLB.rq) return; GLB.rq = requestAnimationFrame(function () { GLB.rq = 0; gxGlobeDraw(); }); clearTimeout(GLB.idle); GLB.idle = setTimeout(function () { GLB.busy = 0; gxGlobeDraw(); }, 260); }
   function gxGlobeLoop() {
     cancelAnimationFrame(GLB.raf);
-    var step = function () { var cv = $("gxGlobe"); if (!cv || !cv.isConnected) return; if (GLB.auto && GLB.mode !== "plan" && !document.hidden) GLB.rot[0] += 0.12; gxGlobeDraw(); if (GLB.auto || GLB.lay.st || GLB.lay.inc) GLB.raf = requestAnimationFrame(step); };
+    var last = 0, step = function (ts) { var cv = $("gxGlobe"); if (!cv || !cv.isConnected) return; var busy = Date.now() - (GLB.busy || 0) < 250;
+      if (!busy && (!ts || ts - last >= 40)) { last = ts || 0; if (GLB.auto && GLB.mode !== "plan" && !document.hidden) GLB.rot[0] += 0.3; gxGlobeDraw(); }
+      if (GLB.auto || (GLB.lay.st && GLB.pulse)) GLB.raf = requestAnimationFrame(step); };
     step();
   }
   function gxGlobeDraw() {
@@ -5083,14 +5086,14 @@
     ctx.beginPath(); path({ type: "Sphere" }); ctx.fillStyle = "#0b1420"; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = "#26231e"; ctx.stroke();
     ctx.beginPath(); path(d3.geoGraticule10()); ctx.strokeStyle = "rgba(255,255,255,.05)"; ctx.lineWidth = 0.6; ctx.stroke();
     ctx.beginPath(); path(GLB.land); ctx.fillStyle = "#2c2924"; ctx.fill(); ctx.strokeStyle = "#57534a"; ctx.lineWidth = 0.7; ctx.stroke();
-    GLB.pr = pr; if (GLB.zoom >= 2.2) gxLoad50(); gxDrawCountries(ctx, path);
+    GLB.pr = pr; GLB.fast = Date.now() - (GLB.busy || 0) < 250; GLB.pulse = 0; if (GLB.zoom >= 2.6) gxLoad50(); gxDrawCountries(ctx, path);
     if (GLB.lay.lanes) { ctx.lineWidth = 1.2; ctx.globalAlpha = 0.55; GX_LANES.forEach(function (l) { ctx.beginPath(); path({ type: "LineString", coordinates: l.p }); ctx.strokeStyle = l.c; ctx.stroke(); }); ctx.globalAlpha = 1; }
     GLB.lbl = [];
     var G = geoData(), hit = [];
     if (GLB.lay.eq) (G.quakes || []).forEach(function (q, i) { if (!vis(q[1], q[0])) return; var p = pr([q[1], q[0]]); ctx.beginPath(); ctx.arc(p[0], p[1], 2 + (q[2] - 5) * 2.2, 0, 7); ctx.strokeStyle = "rgba(246,241,230,.8)"; ctx.lineWidth = 1.2; ctx.stroke(); hit.push({ x: p[0], y: p[1], r: 8, k: "eq", i: i }); });
     if (GLB.lay.hot) (G.hot || []).forEach(function (h, i) { if (!vis(h[1], h[0])) return; var p = pr([h[1], h[0]]), r = 2.2 + Math.min(5, Math.sqrt(h[4] || 1) * 0.9); ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.fillStyle = "rgba(242,140,30,.75)"; ctx.fill(); hit.push({ x: p[0], y: p[1], r: r + 4, k: "hot", i: i }); });
     var P = (WMAP && WMAP.pts) || {}, CC = gxCache(), T = performance.now() / 1000, rad = function (v) { return 3 + Math.min(11, Math.sqrt(Math.max(0, v || 0)) * 0.75); };
-    if (GLB.lay.ais && AIS && AIS.zones) {
+    if (GLB.lay.ais && AIS && AIS.zones && !GLB.fast) {
       ctx.strokeStyle = "rgba(242,176,30,.28)"; ctx.lineWidth = 1;
       Object.keys(AIS.zones).forEach(function (k) { var b = AIS.zones[k].b; if (!vis((b[0][1] + b[1][1]) / 2, (b[0][0] + b[1][0]) / 2)) return; ctx.beginPath(); path({ type: "LineString", coordinates: [[b[0][1], b[0][0]], [b[1][1], b[0][0]], [b[1][1], b[1][0]], [b[0][1], b[1][0]], [b[0][1], b[0][0]]] }); ctx.stroke(); });
       var zz = 1.2 + 0.45 * Math.min(4, GLB.zoom);
@@ -5110,7 +5113,7 @@
         var q = P[n], l = CC.lv[n], x = l && l.x; if (!q || !x || !vis(q[3], q[2])) return;
         var p = pr([q[3], q[2]]), r = rad(x.a), col = l.c;
         if (l.b && l.b.y[0] >= 5) { ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.arc(p[0], p[1], rad(l.b.y[0]), 0, 7); ctx.strokeStyle = "rgba(217,209,191,.55)"; ctx.lineWidth = 1; ctx.stroke(); ctx.setLineDash([]); }
-        if (l.k === "bloq" || l.k === "forte") { var ph = (T * 0.6) % 1; ctx.beginPath(); ctx.arc(p[0], p[1], r + 3 + ph * 12, 0, 7); ctx.strokeStyle = col; ctx.globalAlpha = 0.8 * (1 - ph); ctx.lineWidth = 1.6; ctx.stroke(); ctx.globalAlpha = 1; }
+        if (l.k === "bloq" || l.k === "forte") { GLB.pulse = 1; var ph = (T * 0.6) % 1; ctx.beginPath(); ctx.arc(p[0], p[1], r + 3 + ph * 12, 0, 7); ctx.strokeStyle = col; ctx.globalAlpha = 0.8 * (1 - ph); ctx.lineWidth = 1.6; ctx.stroke(); ctx.globalAlpha = 1; }
         ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.fillStyle = col + "40"; ctx.fill(); ctx.lineWidth = GLB.sel && GLB.sel.n === n ? 2.6 : 1.5; ctx.strokeStyle = col; ctx.stroke();
         if (GLB.lay.inc && CC.inc[n]) { var tx = p[0] + r * 0.7, ty = p[1] - r - 4; ctx.beginPath(); ctx.moveTo(tx, ty - 7); ctx.lineTo(tx + 6, ty + 3); ctx.lineTo(tx - 6, ty + 3); ctx.closePath(); ctx.fillStyle = "#ff3b3b"; ctx.fill(); ctx.fillStyle = "#fff"; ctx.font = "bold 8px IBM Plex Sans, sans-serif"; ctx.fillText("!", tx - 1.5, ty + 2); }
         if (GX_BOARD.indexOf(n) >= 0 || GLB.zoom >= 1.8) gxLabel(ctx, x.fr.replace(/^Détroit (de la |de |d')/, "").replace(/^Canal (de |du )/, "").replace(/ \(mer Rouge\)/, ""), p[0] + r + 3, p[1] + 4, "600 11px IBM Plex Sans, sans-serif", "rgba(246,241,230,.92)");
@@ -5139,8 +5142,10 @@
   function gxGlobeBind(cv) {
     if (cv._b) return; cv._b = 1; var drag = null;
     cv.addEventListener("pointerdown", function (e) { drag = { x: e.clientX, y: e.clientY, r: GLB.rot.slice(), m: 0 }; GLB.auto = false; cancelAnimationFrame(GLB.raf); try { cv.setPointerCapture(e.pointerId); } catch (x) { /* facultatif */ } });
+    var hovT = 0;
     cv.addEventListener("pointermove", function (e) {
-      if (drag) { var dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.m = Math.max(drag.m, Math.abs(dx) + Math.abs(dy)); var k = 0.35 / GLB.zoom; GLB.rot = [drag.r[0] + dx * k, Math.max(-80, Math.min(80, drag.r[1] - dy * k))]; gxGlobeDraw(); return; }
+      if (!drag) { var nt = Date.now(); if (nt - hovT < 60) return; hovT = nt; }
+      if (drag) { var dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.m = Math.max(drag.m, Math.abs(dx) + Math.abs(dy)); var k = 0.35 / GLB.zoom; GLB.rot = [drag.r[0] + dx * k, Math.max(-80, Math.min(80, drag.r[1] - dy * k))]; gxReq(1); return; }
       var h = gxGlobePick(cv, e), tip = $("gxGtip"); cv.style.cursor = h ? "pointer" : "grab";
       if (!h && tip && !drag && GLB.lay.lanes && GLB.pr) { var bl = cv.getBoundingClientRect(), mx = e.clientX - bl.left, my = e.clientY - bl.top, ln = null;
         GX_LANES.forEach(function (l) { var P2 = l.p.map(function (q) { return GLB.pr(q); }); for (var k = 1; k < P2.length; k++) { var A = P2[k - 1], B = P2[k]; if (!A || !B || Math.abs(A[0] - B[0]) > 200) continue; var dx = B[0] - A[0], dy = B[1] - A[1], l2 = dx * dx + dy * dy, tt = l2 ? Math.max(0, Math.min(1, ((mx - A[0]) * dx + (my - A[1]) * dy) / l2)) : 0; if (Math.hypot(mx - A[0] - tt * dx, my - A[1] - tt * dy) < 4) { ln = l; break; } } });
@@ -5149,7 +5154,7 @@
       if (tip) { if (h && h.k === "st") { var x = gxStrait(h.n), lv = gxLvl(h.n); tip.hidden = false; tip.textContent = x.fr + " : " + fmt(x.a, 0) + " navires/j · " + (lv ? lv.t : ""); var b = cv.getBoundingClientRect(); tip.style.left = (e.clientX - b.left + 12) + "px"; tip.style.top = (e.clientY - b.top + 8) + "px"; } else tip.hidden = true; }
     });
     cv.addEventListener("pointerup", function (e) { var moved = drag && drag.m > 4; drag = null; if (!moved) { var hh = gxGlobePick(cv, e); if (!hh) { var bb = cv.getBoundingClientRect(); hh = gxPickLine(e.clientX - bb.left, e.clientY - bb.top) || gxPickCty(cv, e); } gxGlobeSel(hh); } gxGlobeLoop(); });
-    cv.addEventListener("wheel", function (e) { e.preventDefault(); GLB.zoom = Math.max(0.8, Math.min(4, GLB.zoom * (e.deltaY < 0 ? 1.12 : 0.89))); gxGlobeDraw(); }, { passive: false });
+    cv.addEventListener("wheel", function (e) { e.preventDefault(); GLB.zoom = Math.max(0.8, Math.min(6, GLB.zoom * (e.deltaY < 0 ? 1.12 : 0.89))); gxReq(1); }, { passive: false });
     if (window.ResizeObserver) new ResizeObserver(function () { gxGlobeDraw(); }).observe(cv);
   }
   document.addEventListener("click", function (e) {
@@ -5382,7 +5387,7 @@
   });
   /* Dessin : pays (remplissage selon l'activité ou le filtre), frontières, infrastructures, noms et capitales */
   function gxDrawCountries(ctx, path) {
-    var F = GLB.zoom >= 2.2 && GLB.cty50 ? GLB.cty50 : GLB.cty; if (!F || !REF.c) return;
+    var F = GLB.cty; if (!F || !REF.c) return;
     var S = gxCtyStats(), filt = GXF.reg || GXF.lv || GXF.cat || GXF.imp;
     F.features.forEach(function (f) {
       var a3 = REF.byNum[String(+f.id)], s = a3 && S[a3], on = filt ? a3 && gxCtyPass(a3) : true, col = null;
@@ -5390,7 +5395,7 @@
       if (GLB.selC === a3) col = "rgba(242,176,30,.45)";
       if (col) { ctx.beginPath(); path(f); ctx.fillStyle = col; ctx.fill(); }
     });
-    ctx.beginPath(); path(GLB.zoom >= 2.2 && GLB.bor50 ? GLB.bor50 : GLB.bor); ctx.strokeStyle = "rgba(246,241,230,.32)"; ctx.lineWidth = GLB.zoom >= 2.2 ? 0.8 : 0.55; ctx.stroke();
+    ctx.beginPath(); path(!GLB.fast && GLB.zoom >= 2.6 && GLB.bor50 ? GLB.bor50 : GLB.bor); ctx.strokeStyle = "rgba(246,241,230,.32)"; ctx.lineWidth = GLB.zoom >= 2.2 ? 0.8 : 0.55; ctx.stroke();
   }
   function gxDrawInfra(ctx, path, pr, vis, hit) {
     if (!GLB.lay.inf || !REF.inf) return; var live = gxInfLive(); GLB.lines = [];
@@ -5416,10 +5421,11 @@
     (GLB.lbl = GLB.lbl || []).push(b); ctx.fillStyle = col; ctx.textAlign = "left"; ctx.fillText(txt, x0, y); return true;
   }
   function gxDrawLabels(ctx, pr, vis) {
-    if (!GLB.cty || !REF.c || !GLB.lay.names) return; var F = GLB.cty;
+    if (!GLB.cty || !REF.c || !GLB.lay.names || GLB.fast) return; var F = GLB.cty;
     if (!GLB.cen) { GLB.cen = {}; F.features.forEach(function (f) { GLB.cen[f.id] = [window.d3.geoCentroid(f), Math.sqrt(window.d3.geoArea(f))]; }); }
     ctx.textAlign = "center"; ctx.font = (GLB.zoom >= 3 ? "11px" : "10px") + " IBM Plex Sans, sans-serif";
-    F.features.slice().sort(function (a, b) { return ((GLB.cen[b.id] || [0, 0])[1]) - ((GLB.cen[a.id] || [0, 0])[1]); }).forEach(function (f) { var a3 = REF.byNum[String(+f.id)], c = a3 && gxC(a3), ce = GLB.cen[f.id]; if (!c || !ce || ce[1] * GLB.zoom < 0.2 || !vis(ce[0][0], ce[0][1])) return; var p = pr(ce[0]); gxLabel(ctx, c.n.toUpperCase(), p[0], p[1], (GLB.zoom >= 3 ? "11px" : "10px") + " IBM Plex Sans, sans-serif", "rgba(246,241,230,.5)", 1); });
+    if (!GLB.lord) GLB.lord = F.features.slice().sort(function (a, b) { return ((GLB.cen[b.id] || [0, 0])[1]) - ((GLB.cen[a.id] || [0, 0])[1]); });
+    GLB.lord.forEach(function (f) { var a3 = REF.byNum[String(+f.id)], c = a3 && gxC(a3), ce = GLB.cen[f.id]; if (!c || !ce || ce[1] * GLB.zoom < 0.2 || !vis(ce[0][0], ce[0][1])) return; var p = pr(ce[0]); gxLabel(ctx, c.n.toUpperCase(), p[0], p[1], (GLB.zoom >= 3 ? "11px" : "10px") + " IBM Plex Sans, sans-serif", "rgba(246,241,230,.5)", 1); });
     ctx.textAlign = "left";
     if (GLB.zoom >= 2.6) (REF.c.cities || []).forEach(function (v) { if (!vis(v[2], v[1])) return; var p = pr([v[2], v[1]]); ctx.beginPath(); ctx.arc(p[0], p[1], 1.6, 0, 7); ctx.fillStyle = "rgba(246,241,230,.6)"; ctx.fill(); gxLabel(ctx, v[0], p[0] + 3, p[1] - 2, "9px IBM Plex Sans, sans-serif", "rgba(246,241,230,.6)"); });
     if (GLB.zoom >= 2.2) Object.keys(REF.c.c).forEach(function (a3) { var c = REF.c.c[a3]; if (!c.cll || !vis(c.cll[1], c.cll[0])) return; var p = pr([c.cll[1], c.cll[0]]); ctx.beginPath(); ctx.arc(p[0], p[1], 2.2, 0, 7); ctx.fillStyle = "#f6f1e6"; ctx.fill(); ctx.strokeStyle = "#0b1420"; ctx.stroke(); gxLabel(ctx, c.cap, p[0] + 4, p[1] - 3, "10px IBM Plex Sans, sans-serif", "rgba(246,241,230,.8)"); });
@@ -5432,7 +5438,7 @@
   function gxPickCty(cv, ev) {
     if (!GLB.pr || !GLB.cty || !REF.c) return null; var b = cv.getBoundingClientRect(), ll = GLB.pr.invert([ev.clientX - b.left, ev.clientY - b.top]); if (!ll || isNaN(ll[0])) return null;
     if (GLB.mode !== "plan" && window.d3.geoDistance(ll, [-GLB.rot[0], -GLB.rot[1]]) > Math.PI / 2) return null;
-    var f = (GLB.zoom >= 2.2 && GLB.cty50 ? GLB.cty50 : GLB.cty).features.filter(function (f) { return window.d3.geoContains(f, ll); })[0], a3 = f && REF.byNum[String(+f.id)];
+    var f = GLB.cty.features.filter(function (f) { return window.d3.geoContains(f, ll); })[0], a3 = f && REF.byNum[String(+f.id)];
     return a3 ? { k: "cty", a3: a3 } : null;
   }
   function gxLoad50() {
