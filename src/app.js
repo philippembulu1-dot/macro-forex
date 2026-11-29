@@ -5409,7 +5409,7 @@
       else if (i.pt && vis(i.pt[0], i.pt[1]) && (i.imp === "mondial" || GLB.zoom >= 1.6)) {
         var p = pr(i.pt), z = 3.2 + (i.imp === "mondial" ? 1.2 : 0); ctx.beginPath(); ctx.rect(p[0] - z, p[1] - z, z * 2, z * 2);
         ctx.fillStyle = ev ? "#ff3b3b" : /GNL/.test(i.ty) ? "#4fb3bf" : /port/.test(i.ty) ? "#cfc8b8" : "#d4a017"; ctx.fill(); ctx.strokeStyle = "#0b1420"; ctx.lineWidth = 0.8; ctx.stroke();
-        if (GLB.zoom >= 2.4) { gxLabel(ctx, i.n.replace(/^(Terminal|Port|Usine de traitement|Raffinerie et port|Port et stockage|Port et raffinage|Raffinerie|Stockage|Ports?) (de |du |d'|des )?/, ""), p[0] + z + 3, p[1] + 3, "10px IBM Plex Sans, sans-serif", "rgba(246,241,230,.75)"); }
+        if (GLB.zoom >= 2.4) { gxLabel(ctx, i.n.replace(/^(Usine de traitement|Raffinerie et port|Port et stockage|Port et raffinage|Port et raffinerie|Ports du canal|Ports|Terminal pétrolier|Terminal|Raffinerie|Stockage|Port) (de l'île |de l'|de |du |d'|des )?/, "").replace(/ \(Port-Saïd, Aïn Soukhna\)/, ""), p[0] + z + 3, p[1] + 3, "10px IBM Plex Sans, sans-serif", "rgba(246,241,230,.75)"); }
         hit.push({ x: p[0], y: p[1], r: z + 5, k: "inf", id: i.id });
       }
     });
