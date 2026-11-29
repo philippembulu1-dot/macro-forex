@@ -1496,3 +1496,7 @@ body.rdon .drawer, body.rdon .dback { visibility: hidden; }
 /* Fiche pays : partenaires commerciaux (30 nov. 2026) */
 .gxctg { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
 .gxct { margin: 4px 0 0; padding-left: 18px; font-size: 13px; } .gxct .num { color: #bdb6a6; font-family: "IBM Plex Mono", monospace; font-size: 12px; }
+
+/* Carte MarineTraffic intégrée (30 nov. 2026) */
+.gxmt { border-radius: 14px; overflow: hidden; border: 1px solid #1f1d19; background: #0b1420; margin-top: 8px; }
+.gxmt iframe { display: block; width: 100%; border: 0; }

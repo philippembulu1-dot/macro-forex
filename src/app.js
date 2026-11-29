@@ -4918,7 +4918,7 @@
     var S = (AUTO.shipping && AUTO.shipping.c) || {}, L = Object.keys(S).map(function (n) { return { n: n, x: gxStrait(n), o: shipName(n).o }; }).filter(function (r) { return r.x; }).sort(function (a, b) { return a.o - b.o; });
     var sh = AUTO.shipping || {};
     return '<section class="gxsec"><h3>Passages stratégiques : état contre la normale d\'avant la crise</h3>' + gxBoard() + '<p class="hint">FMI PortWatch, semaine au ' + shortD(sh.asof || "") + " (environ une semaine de retard : pas du temps réel). Normale = moyenne 2025. Moins de 15 % de la normale = quasi bloqué, moins de 50 % = fortement réduit, moins de 80 % = réduit. Touchez une carte pour la voir sur la Carte.</p></section>" +
-      '<section class="gxsec"><h3>Incidents et avertissements</h3>' + gxNavHtml(6) + "</section>" +
+      gxMTSec() + '<section class="gxsec"><h3>Incidents et avertissements</h3>' + gxNavHtml(6) + "</section>" +
       '<section class="gxsec"><h3>Grandes routes maritimes</h3><div class="gxcl">' + GX_LANES.map(function (l, i) { return '<button type="button" class="chip" data-gxlane="' + i + '"><i style="display:inline-block;width:10px;height:3px;background:' + l.c + ';vertical-align:middle;margin-right:6px"></i>' + esc(l.n) + "</button>"; }).join("") + "</div>" +
       '<h3>Zones de surveillance</h3><div class="gxcl">' + GX_ZONES.map(function (z, i) { return '<button type="button" class="chip" data-gxzone="' + i + '">' + esc(z[1]) + "</button>"; }).join("") + "</div></section>" +
       '<section class="gxsec"><h3>Tous les passages suivis (' + L.length + ')</h3><div class="tbl"><table class="gxt"><thead><tr><th>Passage</th><th>60 jours</th><th class="r">Navires par jour (7 j)</th><th class="r">vs normale (60 j)</th><th class="r">Pétroliers vs normale</th><th class="r">Conteneurs vs normale</th><th>Lecture</th><th>Données</th></tr></thead><tbody>' + L.map(function (r) {
@@ -4983,7 +4983,7 @@
       [["Navires par jour (7 j)", fmt(x.a, 0), x.base !== null ? "normale " + fmt(x.base, 0) : ""], ["Pétroliers par jour", tk.a === null ? "–" : fmt(tk.a, 1), tk.base !== null ? "normale " + fmt(tk.base, 1) : ""], ["Porte-conteneurs par jour", ct.a === null ? "–" : fmt(ct.a, 1), ct.base !== null ? "normale " + fmt(ct.base, 1) : ""], ["Tonnage par jour", cap.a === null ? "–" : fmtN(cap.a / 1000, 0) + " kt", cap.dev === null || (x.base !== null && x.base < 5) ? "" : gxSign(cap.dev, 0) + " % vs normale"]]
         .map(function (t) { return '<div class="stat"><small>' + t[0] + "</small><b>" + t[1] + "</b><small>" + t[2] + "</small></div>"; }).join("") + "</div>" +
       "<p>" + gxStraitTxt(x) + (x.dev !== null && !(x.base < 5) ? " : " + gxSign(x.dev, 0) + " % contre la moyenne des 60 jours précédents, " + gxSign(x.w, 0) + " % contre la semaine d'avant." : ".") + "</p>" +
-      gxNormHtml(n) + gxAisHtml(n) + '<div class="uchart" id="gxStCh"></div>' + gxIncHtml(n, 7, 8) +
+      gxNormHtml(n) + gxAisHtml(n) + '<p><button type="button" class="chip" data-gxmtst="' + esc(n) + '">Voir les navires en direct (MarineTraffic)</button></p><div id="gxStMt"></div>' + '<div class="uchart" id="gxStCh"></div>' + gxIncHtml(n, 7, 8) +
       (dos.length ? "<h3>Dossiers concernés</h3><p>" + dos.map(function (d) { return '<button type="button" class="gxlink" data-gxdos="' + d.id + '">' + esc(d.t) + "</button>"; }).join(" · ") + "</p>" : "") +
       '<p class="hint">FMI PortWatch : passages comptés par satellite (signaux AIS), données quotidiennes publiées chaque semaine, du ' + shortD(s[0][0]) + " au " + shortD(x.last) + ". Une baisse ne prouve pas une perturbation : elle peut venir d'un détournement, d'une saison ou d'un retard de données.</p>";
     openDetail({ t: x.fr, val: fmt(x.a, 0) + " navires par jour", sub: "Passage maritime · semaine au " + shortD(x.last), extra: h, src: "FMI PortWatch" });
@@ -5577,6 +5577,19 @@
     if (st.none) return "<h3>Flux réel mesuré</h3><p>Aucune donnée de flux publiée au point « " + esc(st.g.pt) + " » (ENTSOG) : gazoduc à l'arrêt ou point non publié.</p>";
     return "<h3>Flux réel mesuré (ENTSOG)</h3><p><b>" + fmt(st.v, 0) + " GWh/jour</b> le " + shortD(st.d) + " à " + esc(st.g.pt) + (st.av > 1 ? " · moyenne 30 jours " + fmt(st.av, 0) + " GWh/j (" + gxSign(st.dev, 0) + " %)" : "") + (st.stop ? ' · <span class="gxbdi">flux tombé à zéro</span>' : st.zero ? " · flux nul (déjà nul sur 30 jours)" : "") + '</p><div class="uchart" id="gxGasCh"></div><p class="hint">Flux physique quotidien mesuré par les gestionnaires de réseau, publié sur la plateforme officielle ENTSOG (données de la veille).</p>';
   }
+  /* Carte officielle MarineTraffic intégrée (version « embed » prévue pour les sites ; leurs données, leur affichage, satellite compris).
+     Le terminal n'extrait aucune donnée de MarineTraffic : la carte s'affiche telle quelle dans un cadre. */
+  var GX_MT = [["Ormuz et golfe d'Oman", 26.0, 56.5, 7], ["Bab el-Mandeb et mer Rouge", 14.5, 42.5, 6], ["Canal de Suez", 30.3, 32.4, 8], ["Mer Noire et Bosphore", 43.2, 33.5, 6],
+    ["Détroit de Taïwan", 24.2, 119.8, 7], ["Malacca et Singapour", 2.8, 101.5, 7], ["Canal de Panama", 9.1, -79.7, 9], ["Baltique", 58.5, 22, 6], ["Monde", 20, 30, 2]];
+  function gxMTUrl(lat, lon, z) { return "https://www.marinetraffic.com/en/ais/embed/zoom:" + z + "/centery:" + lat + "/centerx:" + lon + "/maptype:4/shownames:false/mmsi:0/shipid:0/fleet:/fleet_id:/vtypes:/showmenu:/remember:false"; }
+  function gxMTFrame(lat, lon, z, h) { return '<div class="gxmt"><iframe title="Carte MarineTraffic en direct" src="' + gxMTUrl(lat, lon, z) + '" loading="lazy" referrerpolicy="no-referrer-when-downgrade" style="height:' + (h || 460) + 'px"></iframe></div><p class="hint">Carte en direct de MarineTraffic (service extérieur intégré : positions AIS terrestres et satellite, couleurs MarineTraffic : vert = cargo, rouge = pétrolier, bleu = passagers). Touchez un navire dans la carte pour son nom. Le terminal n\'enregistre ni ne recalcule ces données.</p>'; }
+  function gxMTSec() {
+    var i = Math.max(0, Math.min(GX_MT.length - 1, GX.mt || 0)), m = GX_MT[i];
+    return '<section class="gxsec"><h3>Navires en direct (carte MarineTraffic)</h3><div class="gxcl">' + GX_MT.map(function (x, k) { return '<button type="button" class="chip" data-gxmt="' + k + '" aria-pressed="' + (k === i) + '">' + esc(x[0]) + "</button>"; }).join("") + "</div>" + gxMTFrame(m[1], m[2], m[3]) + "</section>";
+  }
+  document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-gxmt],[data-gxmtst]"); if (!t) return; e.preventDefault();
+    if (t.dataset.gxmt) { GX.mt = +t.dataset.gxmt; renderGeoX(); var f = document.querySelector(".gxmt"); if (f) f.scrollIntoView({ block: "center" }); return; }
+    var q = ((WMAP && WMAP.pts) || {})[t.dataset.gxmtst]; if (!q) return; var box = $("gxStMt"); if (box) box.innerHTML = gxMTFrame(q[2], q[3], 8, 380); });
   /* ---------- Fiche d'un dossier ---------- */
   function gxOpen(id) {
     var o = gxBuild().filter(function (x) { return x.d.id === id; })[0]; if (!o) return; var d = o.d, G = geoData(), C = o.C, c = C[0];
