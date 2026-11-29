@@ -3388,7 +3388,30 @@ def do_ais(data):
             if per[v[8]] <= 160:
                 out_v.append(v)
         keep = sorted(ty.items(), key=lambda kv: kv[1][3] if len(kv[1]) > 3 else "", reverse=True)[:9000]
-        ais = {"generated": NOW.strftime("%Y-%m-%dT%H:%MZ"), "win": win, "msgs": len(msgs), "zones": zones, "v": out_v, "ty": dict(keep),
+        # navires distincts vus dans la journée (UTC), par zone ; historique de 14 jours (comptes seulement)
+        day = old.get("day") or {}
+        if day.get("d") != TODAY:
+            hist = dict(old.get("hist") or {})
+            if day.get("d"):
+                hist[day["d"]] = dict((z, [len(v.get("all") or []), len(v.get("tk") or [])]) for z, v in (day.get("z") or {}).items())
+            hist = dict(sorted(hist.items())[-14:])
+            day = {"d": TODAY, "z": {}}
+        else:
+            hist = old.get("hist") or {}
+        for v in vs:
+            if (v[7] or "") < (NOW - timedelta(minutes=20)).strftime("%Y-%m-%dT%H:%MZ"):
+                continue  # seulement les navires captés à ce passage
+            zd = day["z"].setdefault(v[8], {"all": [], "tk": []})
+            if v[0] not in zd["all"]:
+                zd["all"].append(v[0])
+            if ais_kind(v[5]) == "tk" and v[0] not in zd["tk"]:
+                zd["tk"].append(v[0])
+        for zid, z in zones.items():
+            zd = day["z"].get(zid) or {}
+            z["day_n"], z["day_tk"] = len(zd.get("all") or []), len(zd.get("tk") or [])
+            y = hist.get((NOW - timedelta(days=1)).strftime("%Y-%m-%d"), {}).get(zid)
+            z["yday"] = y
+        ais = {"generated": NOW.strftime("%Y-%m-%dT%H:%MZ"), "win": win, "msgs": len(msgs), "zones": zones, "v": out_v, "ty": dict(keep), "day": day, "hist": hist,
                "src": "aisstream.io (signaux AIS captés par des stations à terre)"}
         if not out_v:
             raise ValueError("aucun navire reçu dans les zones pendant %d s (%d messages)" % (win, len(msgs)))
@@ -3430,6 +3453,115 @@ def do_navwarn(data):
         note("nga.asam", "Actes hostiles contre des navires (NGA, ASAM)", "daily", False, err=e, url="https://msi.nga.mil/Piracy")
     if ok:
         data["navwarn"] = out
+
+
+# ---------------------------------------------------------------- Incidents maritimes officiels (UKMTO, MARAD, CENTCOM) — 29 nov. 2026
+# Appels simples (aucun contournement de protection) : si le site refuse les serveurs de GitHub, c'est noté en échec.
+def do_mar_official(data):
+    out = []
+    def ukmto():
+        j = json.loads(http("ukmto_all.json", "https://sc.royalnavy.mod.uk/api/ukmto/all", timeout=30, tries=1))
+        L = j if isinstance(j, list) else (j.get("incidents") or j.get("data") or j.get("items") or [])
+        n = 0
+        for x in L[:60]:
+            if not isinstance(x, dict):
+                continue
+            t = x.get("title") or x.get("heading") or x.get("name") or ""
+            d = str(x.get("date") or x.get("incidentDate") or x.get("publishedDate") or x.get("created") or "")[:16]
+            if t:
+                out.append({"src": "UKMTO (Royal Navy)", "t": re.sub(r"\s+", " ", str(t))[:200], "d": d, "x": re.sub(r"<[^>]+>|\s+", " ", str(x.get("description") or x.get("summary") or ""))[:400],
+                            "lat": num(x.get("latitude") or x.get("lat")), "lon": num(x.get("longitude") or x.get("lng") or x.get("lon")), "l": "https://www.ukmto.org/recent-incidents"})
+                n += 1
+        if not n:
+            raise ValueError("format inattendu ou liste vide")
+    def marad():
+        h = http("marad_msci.html", "https://www.maritime.dot.gov/msci-advisories", timeout=30, tries=1)
+        n = 0
+        for m in re.finditer(r'href="(/msci/[^"]+)"[^>]*>\s*([^<]{8,200})<', h):
+            out.append({"src": "MARAD (États-Unis)", "t": re.sub(r"\s+", " ", m.group(2)).strip(), "d": "", "l": "https://www.maritime.dot.gov" + m.group(1)})
+            n += 1
+            if n >= 20:
+                break
+        if not n:
+            raise ValueError("aucun avis trouvé dans la page")
+    def centcom():
+        its = parse_feed(http("centcom.xml", "https://www.centcom.mil/RSS/", timeout=30, tries=1))
+        n = 0
+        for it in its[:30]:
+            if re.search(r"houthi|red sea|hormuz|vessel|ship|tanker|maritime|naval|strait|gulf|iran|missile|drone", (it.get("t") or "") + " " + (it.get("x") or ""), re.I):
+                out.append({"src": "CENTCOM (armée américaine)", "t": it.get("t"), "d": it.get("ts") or "", "l": it.get("l") or "", "x": (it.get("x") or "")[:400]})
+                n += 1
+        if not its:
+            raise ValueError("flux vide")
+    for key, lab, fn, url in (("ukmto", "Incidents maritimes UKMTO (Royal Navy)", ukmto, "https://www.ukmto.org/recent-incidents"),
+                              ("marad", "Avis de sécurité maritime MARAD (États-Unis)", marad, "https://www.maritime.dot.gov/msci-advisories"),
+                              ("centcom", "Communiqués CENTCOM (armée américaine)", centcom, "https://www.centcom.mil/MEDIA/PRESS-RELEASES/")):
+        try:
+            fn()
+            note("maroff." + key, lab, "daily", True, TODAY, url=url)
+        except Exception as e:
+            note("maroff." + key, lab, "daily", False, err=e, url=url)
+    if out:
+        data["mar_off"] = {"asof": NOW.strftime("%Y-%m-%dT%H:%MZ"), "it": out[:80]}
+
+
+# ---------------------------------------------------------------- Registres officiels : sanctions UE et R.-U., droits de douane (États-Unis) — 29 nov. 2026
+def do_trade_reg(data):
+    reg = {"asof": NOW.strftime("%Y-%m-%dT%H:%MZ")}
+    try:  # Carte des sanctions de l'UE (Commission) : régimes, dernière modification, dernier acte juridique
+        j = json.loads(http("eu_sanctionsmap.json", "https://www.sanctionsmap.eu/api/v1/regime", timeout=40, tries=2))
+        L = []
+        for r in j.get("data") or []:
+            am = r.get("amendment")
+            if not isinstance(am, (int, float)):
+                continue
+            acts = ((r.get("legal_acts") or {}).get("data") or [])
+            c = ((r.get("country") or {}).get("data") or {})
+            L.append({"t": r.get("specification") or "", "c": c.get("code") or "", "cn": c.get("title") or "", "d": datetime.fromtimestamp(am, timezone.utc).strftime("%Y-%m-%d"),
+                      "act": (acts[-1].get("number") if acts else "") or "", "l": (acts[-1].get("url") if acts else "") or "https://www.sanctionsmap.eu/"})
+        if not L:
+            raise ValueError("aucun régime")
+        reg["eu"] = sorted(L, key=lambda x: x["d"], reverse=True)
+        note("reg.eu", "Sanctions de l'UE : %d régimes (carte officielle des sanctions)" % len(L), "daily", True, reg["eu"][0]["d"], url="https://www.sanctionsmap.eu/")
+    except Exception as e:
+        note("reg.eu", "Sanctions de l'UE (carte officielle des sanctions)", "daily", False, err=e, url="https://www.sanctionsmap.eu/")
+    try:  # Royaume-Uni : avis de l'OFSI (Trésor britannique)
+        its = parse_feed(http("uk_ofsi.xml", "https://www.gov.uk/search/news-and-communications.atom?organisations%5B%5D=office-of-financial-sanctions-implementation", timeout=30, tries=2))
+        reg["uk"] = [{"t": it.get("t"), "l": it.get("l"), "d": (it.get("ts") or "")[:10]} for it in its[:30] if it.get("t")]
+        if not reg["uk"]:
+            raise ValueError("flux vide")
+        note("reg.uk", "Sanctions du Royaume-Uni : avis de l'OFSI", "daily", True, reg["uk"][0]["d"], url="https://www.gov.uk/government/organisations/office-of-financial-sanctions-implementation")
+    except Exception as e:
+        note("reg.uk", "Sanctions du Royaume-Uni : avis de l'OFSI", "daily", False, err=e, url="https://www.gov.uk/government/organisations/office-of-financial-sanctions-implementation")
+    try:  # États-Unis : Journal officiel fédéral (décrets présidentiels, USTR, Commerce) sur les droits de douane
+        base = "https://www.federalregister.gov/api/v1/documents.json?per_page=40&order=newest&fields%5B%5D=title&fields%5B%5D=publication_date&fields%5B%5D=html_url&fields%5B%5D=type&fields%5B%5D=agencies&fields%5B%5D=abstract"
+        seen, L = set(), []
+        for nm, q in (("pres", "&conditions%5Btype%5D%5B%5D=PRESDOCU&conditions%5Bterm%5D=tariff"), ("ustr", "&conditions%5Bagencies%5D%5B%5D=trade-representative-office-of-united-states"),
+                      ("s232", "&conditions%5Bterm%5D=%22section+232%22"), ("hts", "&conditions%5Bterm%5D=%22harmonized+tariff+schedule%22")):
+            jj = json.loads(http("fr_%s.json" % nm, base + q, timeout=30, tries=2))
+            for r in jj.get("results") or []:
+                if r.get("html_url") in seen:
+                    continue
+                seen.add(r.get("html_url"))
+                L.append({"t": r.get("title"), "d": r.get("publication_date"), "l": r.get("html_url"), "ty": r.get("type"), "ag": ", ".join(a.get("name") or "" for a in (r.get("agencies") or []))[:80],
+                          "x": (r.get("abstract") or "")[:300]})
+        if not L:
+            raise ValueError("aucun document")
+        reg["us"] = sorted(L, key=lambda x: x["d"] or "", reverse=True)[:60]
+        note("reg.us", "Droits de douane américains : Journal officiel fédéral (Federal Register)", "daily", True, reg["us"][0]["d"], url="https://www.federalregister.gov/")
+    except Exception as e:
+        note("reg.us", "Droits de douane américains : Journal officiel fédéral (Federal Register)", "daily", False, err=e, url="https://www.federalregister.gov/")
+    try:  # USTR : communiqués
+        its = parse_feed(http("ustr.xml", "https://ustr.gov/rss.xml", timeout=30, tries=2))
+        L = sorted([{"t": it.get("t"), "l": it.get("l"), "d": (it.get("ts") or "")[:10]} for it in its if it.get("t") and it.get("ts")], key=lambda x: x["d"], reverse=True)[:30]
+        if not L:
+            raise ValueError("flux vide")
+        reg["ustr"] = L
+        note("reg.ustr", "Représentant américain au commerce (USTR) : communiqués", "daily", True, L[0]["d"], url="https://ustr.gov/")
+    except Exception as e:
+        note("reg.ustr", "Représentant américain au commerce (USTR) : communiqués", "daily", False, err=e, url="https://ustr.gov/")
+    if len(reg) > 1:
+        data["trade_reg"] = reg
 
 
 # ---------------------------------------------------------------- Banque mondiale + FMI (tous les pays)
@@ -5973,7 +6105,7 @@ def do_move(data):
 
 # Fréquence de chaque bloc (8 nov. 2026) : l'utile au jour le jour à chaque passage, le lent moins souvent.
 # Minutes minimales entre deux mises à jour d'un bloc (0 = à chaque passage). Le week-end, tout ce qui n'est pas 0 est espacé ×3.
-PERIOD = {"calendar": 0, "flash": 0, "markets": 0, "econoday": 0, "ais": 0, "navwarn": 55, "fng": 25, "rss": 25, "retail": 25, "intraday": 25, "geo": 25,
+PERIOD = {"calendar": 0, "flash": 0, "markets": 0, "econoday": 0, "ais": 0, "navwarn": 55, "maroff": 55, "tradereg": 115, "fng": 25, "rss": 25, "retail": 25, "intraday": 25, "geo": 25,
           "crosses": 55, "daily": 55, "zq": 55, "curves": 55, "fred": 55, "move": 55, "euro": 55, "analyses": 55, "cbnews": 55,
           "videos": 115, "national": 175, "cot": 175, "cot2": 175, "fredapi": 175, "fredx": 175, "consensus": 175, "cbgold": 1435, "cbwatch": 175, "fedspeak": 115, "cbtools": 355, "hicpez": 355,
           "policy": 355, "shipping": 355, "goldetf": 355, "ism": 355, "euguide": 355, "ofr": 355,
@@ -6450,7 +6582,7 @@ def main():
         DIAG["acces"] = fr_err(e)[:120]
     data = {"fred": {}, "derived": {}, "oecd": {}, "national": {}, "cot": {}, "news": []}
     steps = [("fred", do_fred), ("oecd", do_oecd), ("national", do_national), ("cot", do_cot), ("fng", do_fng),
-             ("rss", do_rss), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("ais", do_ais), ("navwarn", do_navwarn), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
+             ("rss", do_rss), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("ais", do_ais), ("navwarn", do_navwarn), ("maroff", do_mar_official), ("tradereg", do_trade_reg), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
              ("wgcproj", lambda d: (do_wgc(d), do_wgc_figures(d))), ("ecbproj", lambda d: (do_projections(d), do_ecb_proj_table(d))), ("geo", do_geo), ("euro", do_euro), ("deficits", do_deficits), ("move", do_move), ("ism", do_ism), ("blsinfl", do_bls_infl), ("bankcot", do_bank_cot), ("euguide", do_euro_guide), ("guideauto", do_guide_auto)]
     # Widget Dukascopy : testé le 30 oct. 2026, le site refuse les serveurs de GitHub (403) ; non affiché faute de vérification.
     def run(step):

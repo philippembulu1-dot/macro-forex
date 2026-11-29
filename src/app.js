@@ -4887,6 +4887,11 @@
   function gxMeasures() {
     var R = [], G = geoData();
     ((G.sanc && G.sanc.it) || []).forEach(function (s) { R.push({ d: s.d, t: s.t, l: s.l, ty: "Sanctions", st: "appliquée", off: 1, cty: gxCtys(s.t), sec: gxSecs(s.t), src: "Trésor américain (OFAC)" }); });
+    var TR = (AUTO && AUTO.trade_reg) || {};
+    (TR.eu || []).forEach(function (r) { R.push({ d: r.d, t: "UE : " + r.t + (r.act ? " (" + r.act + ")" : ""), l: r.l, ty: "Sanctions", st: "modifiée", off: 1, cty: r.cn ? [r.cn] : gxCtys(r.t), sec: gxSecs(r.t), src: "Union européenne, carte officielle des sanctions" }); });
+    (TR.uk || []).forEach(function (r) { R.push({ d: r.d, t: r.t, l: r.l, ty: "Sanctions", st: "avis officiel", off: 1, cty: gxCtys(r.t), sec: gxSecs(r.t), src: "Royaume-Uni, OFSI (Trésor britannique)" }); });
+    (TR.us || []).forEach(function (r) { R.push({ d: r.d, t: r.t, l: r.l, ty: /export control|entity list/i.test(r.t) ? "Contrôle à l'export" : "Droits de douane", st: r.ty === "Presidential Document" ? "décret présidentiel" : r.ty === "Rule" ? "règle adoptée" : r.ty === "Proposed Rule" ? "proposée" : "avis officiel", off: 1, cty: gxCtys(r.t + " " + (r.x || "")), sec: gxSecs(r.t), src: "États-Unis, Journal officiel fédéral" + (r.ag ? " (" + r.ag + ")" : "") }); });
+    (TR.ustr || []).forEach(function (r) { R.push({ d: r.d, t: r.t, l: r.l, ty: /section 301|tariff|duties/i.test(r.t) ? "Droits de douane" : /agreement|deal|framework/i.test(r.t) ? "Accord ou suspension" : "Autre mesure", st: "communiqué officiel", off: 1, cty: gxCtys(r.t), sec: gxSecs(r.t), src: "Représentant américain au commerce (USTR)" }); });
     var M = /\b(tariffs?|(import|customs|export) duties|duties on|droits de douane|anti-dumping|countervailing|sanctions? (on|against|over|package)|new sanctions|sanctioned|sanctions? relief|export controls?|export (ban|curbs?)|import ban|embargo|entity list|retaliat\w*|r[eé]torsion|counter-?sanctions?|trade (deal|truce|war|talks))\b/i, seen = {};
     gxClusters(gxItems().filter(function (x) { return M.test(x.t); })).forEach(function (c) {
       if (seen[c.key]) return; seen[c.key] = 1;
@@ -4905,7 +4910,7 @@
       (L.length ? '<div class="tbl"><table class="gxt"><thead><tr><th>Date</th><th>Mesure</th><th>Type</th><th>Pays</th><th>Secteurs</th><th>Statut</th></tr></thead><tbody>' + L.slice(0, 120).map(function (r) {
         return '<tr><td class="num">' + shortD(r.d) + '</td><td><a href="' + esc(r.l) + '" target="_blank" rel="noopener">' + esc(r.t) + "</a><br><small>" + esc(r.src) + "</small></td><td>" + esc(r.ty) + "</td><td>" + esc(r.cty.join(", ") || "–") + "</td><td>" + esc(r.sec.join(", ") || "–") + "</td><td>" + (r.off ? '<span class="gxpill off">' + esc(r.st) + " (officiel)</span>" : '<span class="gxpill one">' + esc(r.st) + "</span><br><small>d'après le titre, à confirmer</small>") + "</td></tr>";
       }).join("") + "</tbody></table></div>" : '<p class="hint">Aucune mesure relevée avec ces filtres.</p>') +
-      '<p class="hint">Sanctions : liste officielle du Trésor américain (OFAC), titres en anglais. Les autres mesures viennent des titres des agences et médias pro : type et statut (menace, proposée, adoptée, appliquée, suspendue) sont lus dans le titre et restent à confirmer ; la date d\'entrée en vigueur n\'est indiquée que si elle figure dans le titre.</p>';
+      '<p class="hint">Registres officiels lus par le robot : Trésor américain (OFAC), carte des sanctions de l\'UE (date de la dernière modification de chaque régime), avis de l\'OFSI (Royaume-Uni), Journal officiel fédéral américain (décrets, USTR, Commerce : droits de douane, antidumping, section 232/301) et communiqués de l\'USTR' + (AUTO.trade_reg ? " (relevé du " + gxWhen(Date.parse(AUTO.trade_reg.asof)) + ")" : " (pas encore reçus)") + '. Titres en anglais. Les autres mesures viennent des titres des agences et médias pro : type et statut (menace, proposée, adoptée, appliquée, suspendue) sont lus dans le titre et restent à confirmer ; la date d\'entrée en vigueur n\'est indiquée que si elle figure dans le titre.</p>';
   }
   function gxTabRoutes() {
     var S = (AUTO.shipping && AUTO.shipping.c) || {}, L = Object.keys(S).map(function (n) { return { n: n, x: gxStrait(n), o: shipName(n).o }; }).filter(function (r) { return r.x; }).sort(function (a, b) { return a.o - b.o; });
@@ -5147,8 +5152,10 @@
   function gxAisZoneHtml(zid, short) {
     var z = AIS && AIS.zones && AIS.zones[zid]; if (!z) return "";
     var a = gxAisAge(), old = a > 45, t = "<b>" + z.n + "</b> navire" + (z.n > 1 ? "s" : "") + " vu" + (z.n > 1 ? "s" : "") + (z.tk ? ", dont " + z.tk + " pétrolier" + (z.tk > 1 ? "s" : "") + (z.tkstop ? " (" + z.tkstop + " à l'arrêt)" : "") : "") + (z.cg ? ", " + z.cg + " cargo" + (z.cg > 1 ? "s" : "") : "") + (z.mil ? ", " + z.mil + " militaire" + (z.mil > 1 ? "s" : "") : "") + (z.stop ? " · " + z.stop + " à l'arrêt au total" : "");
+    var dy = typeof z.day_n === "number" ? " · aujourd'hui : " + z.day_n + " navires distincts" + (z.day_tk ? " (dont " + z.day_tk + " pétroliers)" : "") + (z.yday ? " ; hier : " + z.yday[0] + (z.yday[1] ? " (" + z.yday[1] + " pétroliers)" : "") : "") : "";
+    t += dy;
     if (short) return '<span class="gxais' + (old ? " old" : "") + '">AIS ' + (old ? "ancien" : "en direct") + " : " + t.replace(/<\/?b>/g, "") + "</span>";
-    return '<p class="gxaisp' + (old ? " old" : "") + '"><b>En direct (AIS)</b> · relevé ' + (a === null ? "–" : a < 2 ? "à l'instant" : "il y a " + a + " min") + (old ? " (ancien : le robot n'a pas relu récemment)" : "") + " · " + esc(z.fr) + " : " + t + '. <small>Navires captés par des stations à terre pendant l\'écoute du robot (' + (AIS.win || "–") + " s) et dans l'heure précédente ; une zone mal couverte peut sembler plus vide qu'elle ne l'est.</small></p>";
+    return '<p class="gxaisp' + (old ? " old" : "") + '"><b>En direct (AIS)</b> · relevé ' + (a === null ? "–" : a < 2 ? "à l'instant" : "il y a " + a + " min") + (old ? " (ancien : le robot n'a pas relu récemment)" : "") + " · " + esc(z.fr) + " : " + t + '. <small>Navires captés par des stations à terre pendant l\'écoute du robot (' + (AIS.win || "–") + " s toutes les 15 min) et dans l'heure précédente. « Navires distincts aujourd'hui » = navires différents captés depuis minuit (UTC) : c'est un minimum, pas un comptage exhaustif comme PortWatch ; une zone mal couverte par les stations peut sembler plus vide qu'elle ne l'est.</small></p>";
   }
   function gxAisHtml(n) { return GX_AZ[n] ? gxAisZoneHtml(GX_AZ[n]) : ""; }
   /* Zones suivies seulement par AIS (non couvertes par PortWatch) */
@@ -5166,9 +5173,10 @@
   /* Incidents et avertissements officiels (NGA, États-Unis) */
   function gxNav() { return (AUTO && AUTO.navwarn) || null; }
   function gxNavHtml(max) {
-    var N = gxNav(); if (!N) return '<p class="hint">Avertissements officiels de navigation (NGA) : pas encore reçus par le robot (service souvent en maintenance).</p>';
+    var MO = (AUTO && AUTO.mar_off && AUTO.mar_off.it) || [], moH = MO.length ? "<h4>Incidents et avis officiels (UKMTO, MARAD, CENTCOM)</h4><ul class=\"gxlist\">" + MO.slice(0, max || 5).map(function (x) { return "<li><small>" + esc(x.src) + (x.d ? " · " + esc(String(x.d).slice(0, 10)) : "") + '</small><br><a href="' + esc(x.l) + '" target="_blank" rel="noopener">' + esc(x.t) + "</a></li>"; }).join("") + "</ul>" : "";
+    var N = gxNav(); if (!N) return moH + '<p class="hint">Avertissements officiels de navigation (NGA) : service indisponible (maintenance) au dernier essai du robot ; UKMTO, MARAD et CENTCOM ' + (MO.length ? "répondent." : "refusent pour l'instant les serveurs du robot.") + " Le robot réessaie toutes les heures.</p>";
     var A = (N.asam || []).slice(0, max || 5), W = (N.warn || []).slice(0, max || 5);
-    return (A.length ? "<h4>Actes hostiles contre des navires (NGA, ASAM)</h4><ul class=\"gxlist\">" + A.map(function (a) { return "<li><small>" + shortD(a.d) + " · " + esc(a.h || "incident") + (a.v ? " · " + esc(a.v) : "") + "</small><br>" + esc(a.t.slice(0, 260)) + "</li>"; }).join("") + "</ul>" : "") +
+    return moH + (A.length ? "<h4>Actes hostiles contre des navires (NGA, ASAM)</h4><ul class=\"gxlist\">" + A.map(function (a) { return "<li><small>" + shortD(a.d) + " · " + esc(a.h || "incident") + (a.v ? " · " + esc(a.v) : "") + "</small><br>" + esc(a.t.slice(0, 260)) + "</li>"; }).join("") + "</ul>" : "") +
       (W.length ? "<h4>Avertissements de navigation en vigueur (NGA, NAVAREA)</h4><ul class=\"gxlist\">" + W.map(function (w) { return "<li><small>" + esc(w.id) + (w.area ? " · " + esc(w.area) : "") + (w.d ? " · " + esc(w.d) : "") + "</small><br>" + esc(w.t.slice(0, 260)) + "</li>"; }).join("") + "</ul>" : "") +
       '<p class="hint">Source officielle : NGA (agence américaine de renseignement géospatial), relevé du ' + gxWhen(Date.parse(N.asof)) + ". Textes d'origine en anglais.</p>";
   }
@@ -5208,6 +5216,8 @@
     if (AIS && AIS.zones) { var zh = AIS.zones.hormuz, tot = 0; Object.keys(AIS.zones).forEach(function (k) { tot += AIS.zones[k].n; }); P.push("Navires en direct (AIS, il y a " + gxAisAge() + " min) : " + tot + " vus dans les zones suivies" + (zh ? ", dont " + zh.n + " à Ormuz (" + zh.tk + " pétroliers)" : "") + "."); }
     var ms = gxMeasures().filter(function (m) { return m.d >= new Date(Date.now() - 864e5).toISOString().slice(0, 10); }).length; if (ms) P.push(ms + " mesure" + (ms > 1 ? "s" : "") + " commerciale" + (ms > 1 ? "s" : "") + " ou sanction" + (ms > 1 ? "s" : "") + " relevée" + (ms > 1 ? "s" : "") + " depuis hier (onglet Mesures et sanctions).");
     var mk = gxMkRows(); if (mk.length) P.push("Marchés (dernière clôture) : " + mk.map(function (a) { return esc(a.n) + " " + gxSign(a.c1, 2) + (a.bp ? " pb" : " %"); }).join(", ") + ".");
+    var TRd = (AUTO.trade_reg || {}), y1 = new Date(Date.now() - 864e5).toISOString().slice(0, 10), nTR = ["eu", "uk", "us", "ustr"].reduce(function (a, k) { return a + (TRd[k] || []).filter(function (r) { return r.d >= y1; }).length; }, 0);
+    if (nTR) P.push(nTR + " acte" + (nTR > 1 ? "s" : "") + " officiel" + (nTR > 1 ? "s" : "") + " sur les sanctions ou les droits de douane depuis hier (UE, Royaume-Uni, États-Unis).");
     var N = gxNav(); if (N && N.asam && N.asam[0]) P.push("Dernier acte hostile contre un navire recensé par la NGA : " + shortD(N.asam[0].d) + ".");
     return '<section class="gxsec gxsum"><h3>Résumé du jour</h3><ul class="gxlist">' + P.map(function (x) { return "<li>" + x + "</li>"; }).join("") + '</ul><p class="hint">Résumé construit automatiquement le ' + gxWhen(Date.now()) + " à partir des seules données de cette page (aucune phrase inventée). Ce n'est pas un conseil d'investissement.</p></section>";
   }

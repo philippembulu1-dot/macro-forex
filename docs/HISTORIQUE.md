@@ -185,3 +185,8 @@ Avant d'ajouter des indicateurs, **rechercher sur le web et citer des sources** 
 - Robot : `pw_baseline` (FMI PortWatch, `outStatistics` groupé par passage) → `shipping.base` = moyenne 2025 et même mois 2025 (total, pétroliers, conteneurs, tonnage). Relu de force si absent (`due`).
 - Site : tableau d'état des 12 passages stratégiques (quasi bloqué < 15 % de la normale 2025, fortement réduit < 50 %, réduit < 80 %), points de transit animés (1 point ≈ 2 navires/j, positions illustratives), anneau pointillé = taille normale 2025, triangle rouge = titre pro/officiel sur le passage en 72 h (`GX_STK` + `GX_INC`), fiche avec tableau vs 2025.
 - UKMTO : API derrière Cloudflare (sc.royalnavy.mod.uk) → non utilisée. NGA 503, MARAD 403. Positions AIS réelles : il faut une clé (ex. aisstream.io), à créer par l'utilisateur.
+
+### 29 nov. 2026 (soir) — Sources officielles maritimes, sanctions, droits de douane, AIS du jour
+- Robot `do_trade_reg` : carte des sanctions de l'UE (`sanctionsmap.eu/api/v1/regime`, champ `amendment`), avis OFSI (atom gov.uk), Federal Register (décrets, USTR, section 232, HTS), communiqués USTR (`ustr.gov/rss.xml`) → `trade_reg`, fusionnés dans le tableau des mesures (statut officiel).
+- Robot `do_mar_official` : UKMTO (`sc.royalnavy.mod.uk/api/ukmto/all`), MARAD, CENTCOM, appels simples sans contournement ; 403 depuis le poste local, résultat GitHub dans le panneau des sources.
+- AIS : `day` (navires distincts depuis minuit UTC par zone) et `hist` (14 jours) dans ais.json.
