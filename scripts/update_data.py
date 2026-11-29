@@ -3449,6 +3449,7 @@ def do_shipping(data):
             raise ValueError("données reçues trop anciennes (%s)" % newest)
         data["shipping"] = {"src": "UN Global Platform ; FMI PortWatch (portwatch.imf.org)", "asof": newest, "c": out}
         note("imf.portwatch", lab, "weekly", True, newest, url="https://portwatch.imf.org/")
+        pw_baseline(url0, data["shipping"])
     except Exception as e:
         prev = PREVIOUS.get("shipping")
         if prev and prev.get("asof") and ageDaysPy(prev["asof"]) <= 30:
@@ -3456,6 +3457,42 @@ def do_shipping(data):
             note("imf.portwatch", lab + " — dernières données valides conservées", "weekly", True, prev["asof"], url="https://portwatch.imf.org/")
         else:
             note("imf.portwatch", lab, "weekly", False, err=e, url="https://portwatch.imf.org/")
+
+
+def pw_baseline(url0, sh):
+    """Normale d'avant la crise : moyenne 2025 par passage (année entière et même mois de 2025), FMI PortWatch."""
+    lab = "Trafic des détroits : normale 2025 (FMI PortWatch)"
+    prev = (PREVIOUS.get("shipping") or {}).get("base")
+    try:
+        st = [{"statisticType": "avg", "onStatisticField": f, "outStatisticFieldName": "a_" + f} for f in ("n_total", "n_tanker", "n_container", "capacity")]
+        st.append({"statisticType": "count", "onStatisticField": "n_total", "outStatisticFieldName": "n"})
+        def q(where, name):
+            v = {"where": where, "groupByFieldsForStatistics": "portname", "outStatistics": json.dumps(st), "f": "json"}
+            jj = json.loads(http(name, url0 + "?" + urllib.parse.urlencode(v), timeout=40, tries=2))
+            if jj.get("error"):
+                raise ValueError(str(jj["error"].get("message"))[:60])
+            o = {}
+            for f in jj.get("features") or []:
+                a_ = f.get("attributes") or {}
+                if a_.get("portname") and (a_.get("n") or 0) >= 20:
+                    o[a_["portname"]] = [round(a_.get("a_" + k) or 0, 1) for k in ("n_total", "n_tanker", "n_container")] + [round((a_.get("a_capacity") or 0))]
+            return o
+        y = q("year = 2025", "portwatch_base.json")
+        if len(y) < 20:
+            raise ValueError("seulement %d passage(s)" % len(y))
+        m = {}
+        try:
+            m = q("year = 2025 AND month = %d" % NOW.month, "portwatch_base_m.json")
+        except Exception:
+            m = (prev or {}).get("m") or {}
+        sh["base"] = {"y": y, "m": m, "mois": NOW.month, "periode": "2025"}
+        note("imf.portwatch.base", lab, "weekly", True, NOW.strftime("%Y-%m-%d"), url="https://portwatch.imf.org/")
+    except Exception as e:
+        if prev:
+            sh["base"] = prev
+            note("imf.portwatch.base", lab + " — dernière normale valide conservée", "weekly", True, NOW.strftime("%Y-%m-%d"), url="https://portwatch.imf.org/")
+        else:
+            note("imf.portwatch.base", lab, "weekly", False, err=e, url="https://portwatch.imf.org/")
 
 
 def pw_date(v):

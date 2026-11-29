@@ -1463,3 +1463,17 @@ body.rdon .drawer, body.rdon .dback { visibility: hidden; }
 .gxgsel { background: #0d0c0b; border: 1px solid #1f1d19; border-radius: 12px; padding: 10px 12px; font-size: 13px; color: #ddd7c9; }
 .gxgsel a { color: #f2b01e; }
 @media (max-width: 600px) { .gxgbtn { margin-left: 0; } }
+
+/* Géopolitique : tableau d'état des passages et légende du globe (29 nov. 2026) */
+.gxboard { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin: 0 0 8px; }
+.gxbd { display: flex; flex-direction: column; gap: 2px; text-align: left; background: #0d0c0b; border: 1px solid #1f1d19; border-radius: 12px; padding: 8px 10px; color: #ddd7c9; font: inherit; font-size: 12.5px; cursor: pointer; }
+.gxbd:hover { border-color: #3a352a; }
+.gxbdn { font-weight: 600; color: #f6f1e6; }
+.gxbds { font-size: 12px; }
+.gxbd .num { font-family: "IBM Plex Mono", monospace; font-size: 11.5px; color: #bdb6a6; }
+.gxbdi { color: #ff5c4f; font-size: 11.5px; } .gxbdq { color: #8d877a; font-size: 11.5px; }
+.gxgleg i.bq { border-color: #ff3b3b; background: #ff3b3b55; } .gxgleg i.fr { border-color: #ef7d45; background: #ef7d4555; } .gxgleg i.nm { border-color: #3ddc97; background: #3ddc9755; }
+.gxgleg i.ring { border-style: dashed; border-color: #d9d1bf; background: none; }
+.gxgleg i.tk, .gxgleg i.ct, .gxgleg i.ot { width: 6px; height: 6px; border: 0; vertical-align: 1px; } .gxgleg i.tk { background: #e5586c; } .gxgleg i.ct { background: #5aa9e6; } .gxgleg i.ot { background: #d9d1bf; }
+.gxtri { color: #ff3b3b; font-size: 10px; margin-right: 5px; }
+.gxgsel .tbl { margin: 6px 0; }
