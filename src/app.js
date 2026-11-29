@@ -3559,7 +3559,7 @@
       if (id === "or") { initGoldSilver(); renderOrVol(); }
       if (id === "analyse") loadTa();
       if (id === "courbes") renderCourbes();
-      if (id === "geo") { loadGJ(); renderGeoX(); }
+      if (id === "geo") { loadGJ(); loadAIS(); renderGeoX(); }
       if (id === "matin") loadIA(); /* l'analyse IA n'est téléchargée qu'à l'ouverture de cette branche : zéro coût au démarrage */
       var bb = BR.filter(function (x) { return x.id === id; })[0]; if (bb && bb.blocks) setTimeout(function () { bb.blocks.forEach(renderDashBlock); }, 0);
       if (id === "taux") renderPricing();
@@ -4630,7 +4630,7 @@
      (Reuters, Bloomberg, AP, BBC, Guardian, Al Jazeera, DW, France 24, NPR, CNBC) et chez des sources officielles
      (journal du robot data/geo-journal.json, 90 jours). Aucun score affiché, aucun signal d'achat ou de vente. */
   var GJ = null, GJ_LOAD = 0, GX = { tab: "vue", f: { reg: "", cat: "", per: "7", st: "", q: "" }, prevSeen: null };
-  try { GX.prevSeen = localStorage.getItem("mf-geo-seen"); GX.tab = localStorage.getItem("mf-geo-tab") || "vue"; } catch (e) { /* facultatif */ }
+  try { GX.prevSeen = localStorage.getItem("mf-geo-seen"); GX.tab = localStorage.getItem("mf-geo-tab") || "jour"; } catch (e) { /* facultatif */ }
   var GX_PRO = /^(Reuters|Bloomberg|AP |AP$|AP News|AP Monde|BBC|The Guardian|Al Jazeera|DW|France 24|NPR|CNBC|Financial Times|AFP|Associated Press)/;
   function loadGJ() {
     if (GJ_LOAD === 1 || (GJ && Date.now() - GJ_LOAD < 10 * 6e4)) return; GJ_LOAD = 1;
@@ -4736,7 +4736,7 @@
     var L = (GJ && GJ.it) || [], seen = {}, out = [];
     L.concat(((AUTO && AUTO.flash) || []).filter(function (x) { return GX_PRO.test(x.src || ""); })).forEach(function (x) {
       if (!x || !x.t || !x.ts || seen[x.l || x.t]) return; seen[x.l || x.t] = 1;
-      if (x.o || GX_PRO.test(x.src || "")) out.push(x);
+      if (x.o || x.m || GX_PRO.test(x.src || "")) out.push(x);
     });
     return out.sort(function (a, b) { return a.ts < b.ts ? 1 : -1; });
   }
@@ -4798,11 +4798,11 @@
     if (!AUTO) { box.innerHTML = '<p class="hint">Chargement des données du robot…</p>'; return; }
     var D = gxBuild(), G = geoData();
     try { if (!GX.seenSet) { GX.seenSet = 1; localStorage.setItem("mf-geo-seen", new Date().toISOString()); } } catch (e) { /* facultatif */ }
-    var tabs = [["vue", "Vue d'ensemble"], ["dossiers", "Dossiers"], ["mesures", "Mesures et sanctions"], ["routes", "Routes maritimes et globe"], ["timeline", "Timeline"], ["donnees", "Données"]];
+    var tabs = [["jour", "Jour (en direct)"], ["vue", "Vue d'ensemble"], ["dossiers", "Dossiers"], ["mesures", "Mesures et sanctions"], ["routes", "Routes maritimes et globe"], ["timeline", "Timeline"], ["donnees", "Données"]];
     var head = '<div class="gxhead"><div class="seg gxtabs" role="group" aria-label="Vue">' + tabs.map(function (t) { return '<button type="button" data-gxtab="' + t[0] + '" aria-pressed="' + (GX.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div>" + gxFresh(G) + "</div>";
-    var body = GX.tab === "dossiers" ? gxTabDossiers(D) : GX.tab === "mesures" ? gxTabMesures() : GX.tab === "routes" ? gxTabRoutes() : GX.tab === "timeline" ? gxTabTimeline(D) : GX.tab === "donnees" ? gxTabDonnees(G) : gxTabVue(D, G);
+    var body = GX.tab === "dossiers" ? gxTabDossiers(D) : GX.tab === "mesures" ? gxTabMesures() : GX.tab === "routes" ? gxTabRoutes() : GX.tab === "timeline" ? gxTabTimeline(D) : GX.tab === "donnees" ? gxTabDonnees(G) : GX.tab === "vue" ? gxTabVue(D, G) : gxTabJour(D);
     if (GX.tab === "routes") setTimeout(gxGlobeStart, 30);
-    box.innerHTML = head + body + '<p class="gxfoot">Titres pris seulement chez les agences et médias professionnels (Reuters, Bloomberg, AP, BBC, The Guardian, Al Jazeera, DW, France 24, NPR, CNBC) et chez des sources officielles (ONU, Département d\'État, Maison-Blanche, Conseil de l\'UE, Commission européenne, Affaires étrangères britanniques, Trésor américain). Un statut de confirmation décrit les sources, pas la vérité du fait. Ordre des dossiers : nombre de faits récents, confirmation et flux physiques concernés. Le terminal organise l\'information ; l\'analyse et les décisions restent les vôtres.</p>';
+    box.innerHTML = head + body + gxSummary(D) + '<p class="gxfoot">Titres pris seulement chez les agences et médias professionnels (Reuters, Bloomberg, AP, BBC, The Guardian, Al Jazeera, DW, France 24, NPR, CNBC) et chez des sources officielles (ONU, Département d\'État, Maison-Blanche, Conseil de l\'UE, Commission européenne, Affaires étrangères britanniques, Trésor américain). Un statut de confirmation décrit les sources, pas la vérité du fait. Ordre des dossiers : nombre de faits récents, confirmation et flux physiques concernés. Le terminal organise l\'information ; l\'analyse et les décisions restent les vôtres.</p>';
   }
   function gxFresh(G) {
     var j = GJ && GJ.generated, sh = AUTO.shipping && AUTO.shipping.asof, mk = G.mkt && G.mkt["BZ=F"] && G.mkt["BZ=F"].d, sc = G.sanc && G.sanc.it && G.sanc.it[0] && G.sanc.it[0].d;
@@ -4909,7 +4909,7 @@
   }
   function gxTabRoutes() {
     var S = (AUTO.shipping && AUTO.shipping.c) || {}, L = Object.keys(S).map(function (n) { return { n: n, x: gxStrait(n), o: shipName(n).o }; }).filter(function (r) { return r.x; }).sort(function (a, b) { return a.o - b.o; });
-    return gxGlobeHtml() + '<section class="gxsec"><h3>Tous les passages suivis (' + L.length + ')</h3><div class="tbl"><table class="gxt"><thead><tr><th>Passage</th><th>60 jours</th><th class="r">Navires par jour (7 j)</th><th class="r">vs normale (60 j)</th><th class="r">Pétroliers vs normale</th><th class="r">Conteneurs vs normale</th><th>Lecture</th><th>Données</th></tr></thead><tbody>' + L.map(function (r) {
+    return gxGlobeHtml() + '<section class="gxsec"><h3>Incidents et avertissements officiels</h3>' + gxNavHtml(6) + "</section>" + '<section class="gxsec"><h3>Tous les passages suivis (' + L.length + ')</h3><div class="tbl"><table class="gxt"><thead><tr><th>Passage</th><th>60 jours</th><th class="r">Navires par jour (7 j)</th><th class="r">vs normale (60 j)</th><th class="r">Pétroliers vs normale</th><th class="r">Conteneurs vs normale</th><th>Lecture</th><th>Données</th></tr></thead><tbody>' + L.map(function (r) {
       var x = r.x, old = ageDays(x.last) > 14, nil = x.base !== null && x.base < 5, tk = gxShipCol(r.n, 2), ct = gxShipCol(r.n, 3);
       return '<tr><td><button type="button" class="gxlink" data-gxst="' + esc(r.n) + '">' + esc(x.fr) + "</button></td><td>" + geoSpark(gxShipRows(r.n).slice(-60).map(function (q) { return q[1]; }), 110, 22) + '</td><td class="r num">' + fmt(x.a, 0) + '</td><td class="r num">' + (nil ? "–" : gxSign(x.dev, 0) + " %") + '</td><td class="r num">' + (nil || tk.dev === null ? "–" : gxSign(tk.dev, 0) + " %") + '</td><td class="r num">' + (nil || ct.dev === null ? "–" : gxSign(ct.dev, 0) + " %") + "</td><td>" + gxStraitTxt(x) + "</td><td>" + (old ? '<span class="gxpill cont">trop anciennes</span>' : "jusqu'au " + shortD(x.last)) + "</td></tr>";
     }).join("") + "</tbody></table></div></section>" +
@@ -4945,14 +4945,13 @@
       [["Navires par jour (7 j)", fmt(x.a, 0), x.base !== null ? "normale " + fmt(x.base, 0) : ""], ["Pétroliers par jour", tk.a === null ? "–" : fmt(tk.a, 1), tk.base !== null ? "normale " + fmt(tk.base, 1) : ""], ["Porte-conteneurs par jour", ct.a === null ? "–" : fmt(ct.a, 1), ct.base !== null ? "normale " + fmt(ct.base, 1) : ""], ["Tonnage par jour", cap.a === null ? "–" : fmtN(cap.a / 1000, 0) + " kt", cap.dev === null || (x.base !== null && x.base < 5) ? "" : gxSign(cap.dev, 0) + " % vs normale"]]
         .map(function (t) { return '<div class="stat"><small>' + t[0] + "</small><b>" + t[1] + "</b><small>" + t[2] + "</small></div>"; }).join("") + "</div>" +
       "<p>" + gxStraitTxt(x) + (x.dev !== null && !(x.base < 5) ? " : " + gxSign(x.dev, 0) + " % contre la moyenne des 60 jours précédents, " + gxSign(x.w, 0) + " % contre la semaine d'avant." : ".") + "</p>" +
-      gxNormHtml(n) + '<div class="uchart" id="gxStCh"></div>' + gxIncHtml(n, 7, 8) +
+      gxNormHtml(n) + gxAisHtml(n) + '<div class="uchart" id="gxStCh"></div>' + gxIncHtml(n, 7, 8) +
       (dos.length ? "<h3>Dossiers concernés</h3><p>" + dos.map(function (d) { return '<button type="button" class="gxlink" data-gxdos="' + d.id + '">' + esc(d.t) + "</button>"; }).join(" · ") + "</p>" : "") +
       '<p class="hint">FMI PortWatch : passages comptés par satellite (signaux AIS), données quotidiennes publiées chaque semaine, du ' + shortD(s[0][0]) + " au " + shortD(x.last) + ". Une baisse ne prouve pas une perturbation : elle peut venir d'un détournement, d'une saison ou d'un retard de données.</p>";
     openDetail({ t: x.fr, val: fmt(x.a, 0) + " navires par jour", sub: "Passage maritime · semaine au " + shortD(x.last), extra: h, src: "FMI PortWatch" });
     setTimeout(function () { anaChart($("gxStCh"), [{ main: true, label: "Total", color: "#f2b01e", width: 2, pts: s.map(function (r) { return [r[0], r[1]]; }) }, { label: "Pétroliers", color: "#e5586c", width: 1.4, pts: s.map(function (r) { return [r[0], r[2]]; }) }, { label: "Conteneurs", color: "#5aa9e6", width: 1.4, pts: s.map(function (r) { return [r[0], r[3]]; }) }], { h: 220, dec: 0, tags: true }); }, 80);
   }
   /* ---------- État des passages contre la normale d'avant la crise (moyenne 2025, FMI PortWatch) et faits signalés ---------- */
-  var GX_DIR = { "Suez Canal": 90, "Panama Canal": 135, "Bosporus Strait": 50, "Bab el-Mandeb Strait": 117, "Malacca Strait": 135, "Strait of Hormuz": 340, "Cape of Good Hope": 0, "Gibraltar Strait": 0, "Dover Strait": 40, "Oresund Strait": 90, "Taiwan Strait": 60, "Korea Strait": 45, "Tsugaru Strait": 0, "Luzon Strait": 90, "Lombok Strait": 90, "Ombai Strait": 0, "Bohai Strait": 90, "Torres Strait": 0, "Sunda Strait": 45, "Makassar Strait": 90, "Magellan Strait": 0, "Yucatan Channel": 90, "Windward Passage": 90, "Mona Passage": 90, "Balabac Strait": 0, "Bering Strait": 90, "Mindoro Strait": 90, "Kerch Strait": 90 };
   var GX_STK = { "Strait of Hormuz": /hormuz|ormuz|persian gulf|golfe persique|gulf of oman|golfe d'oman/i, "Bab el-Mandeb Strait": /bab.el.mandeb|red sea|mer rouge|houthis?|gulf of aden|golfe d'aden/i, "Suez Canal": /suez/i,
     "Malacca Strait": /malacca|singapore strait|détroit de singapour/i, "Taiwan Strait": /taiwan strait|détroit de ta[iï]wan/i, "Bosporus Strait": /bosp[ho]+r|black sea|mer noire|dardanel/i, "Kerch Strait": /kerch|kertch|sea of azov|mer d'azov/i,
     "Panama Canal": /panama canal|canal de panama/i, "Gibraltar Strait": /gibraltar/i, "Dover Strait": /english channel|strait of dover|pas de calais|la manche/i, "Korea Strait": /korea strait|tsushima/i, "Luzon Strait": /luzon strait|bashi channel/i,
@@ -4966,7 +4965,7 @@
     var rt = b && b.y[1] >= 3 && tk.a !== null ? tk.a / b.y[1] : null;
     if (r === null) { src = "60 j"; r = x.base !== null && x.base >= 5 && x.dev !== null ? 1 + x.dev / 100 : null; }
     var k = r === null ? "nil" : r < 0.15 ? "bloq" : r < 0.5 ? "forte" : r < 0.8 ? "red" : r <= 1.2 ? "norm" : "haut";
-    return { x: x, b: b, tk: tk.a, ct: ct.a, k: k, t: GX_LV[k][0], c: GX_LV[k][1], r: r, rt: rt, src: src };
+    return { n: n, x: x, b: b, tk: tk.a, ct: ct.a, k: k, t: GX_LV[k][0], c: GX_LV[k][1], r: r, rt: rt, src: src };
   }
   function gxInc(n, days) {
     var rx = GX_STK[n], L = (GJ && GJ.it) || []; if (!rx) return [];
@@ -4993,11 +4992,11 @@
       var l = gxLvl(n); if (!l) return ""; var inc = gxInc(n, 3).length;
       return '<button type="button" class="gxbd" data-gxgo="' + esc(n) + '"><span class="gxbdn">' + esc(l.x.fr) + '</span><span class="gxbds" style="color:' + l.c + '">● ' + l.t + '</span><span class="num">' + fmt(l.x.a, 0) + " navires/j" + (l.r !== null ? " · " + gxPct(l.r) + (l.src === "2025" ? " vs 2025" : " vs 60 j") : "") + "</span>" +
         (l.rt !== null ? '<span class="num">pétroliers ' + fmt(l.tk, 0) + "/j · " + gxPct(l.rt) + " vs 2025</span>" : "") +
-        (GX_STK[n] ? (inc ? '<span class="gxbdi">⚠ ' + inc + " titre" + (inc > 1 ? "s" : "") + " en 72 h</span>" : '<span class="gxbdq">aucun titre en 72 h</span>') : "") + "</button>";
-    }).join("") + "</div>";
+        (GX_AZ[n] && AIS ? gxAisZoneHtml(GX_AZ[n], 1) : "") + (GX_STK[n] ? (inc ? '<span class="gxbdi">⚠ ' + inc + " titre" + (inc > 1 ? "s" : "") + " en 72 h</span>" : '<span class="gxbdq">aucun titre en 72 h</span>') : "") + "</button>";
+    }).join("") + gxBoardAis() + "</div>";
   }
   function gxCache() {
-    var k = (AUTO.shipping ? AUTO.shipping.asof + (AUTO.shipping.base ? "b" : "") : "") + "|" + (GJ ? GJ.generated : "");
+    var k = (AUTO.shipping ? AUTO.shipping.asof + (AUTO.shipping.base ? "b" : "") : "") + "|" + (GJ ? GJ.generated : "") + "|" + (AIS ? AIS.generated : "");
     if (GLB.ck === k) return GLB.cc; var lv = {}, inc = {};
     Object.keys((AUTO.shipping && AUTO.shipping.c) || {}).forEach(function (n) { var l = gxLvl(n); if (l) lv[n] = l; inc[n] = gxInc(n, 3).length; });
     GLB.ck = k; GLB.cc = { lv: lv, inc: inc }; return GLB.cc;
@@ -5018,7 +5017,7 @@
     [[-74, 40], [-40, 45], [-9.5, 43]],
     [[29, 41.1], [26, 39], [23, 36], [14, 36.5]],
     [[129, 34.5], [121.5, 31.2]]];
-  var GLB = { rot: [-45, -22], zoom: 1, auto: true, lay: { st: 1, tr: 1, inc: 1, lanes: 1, hot: 0, eq: 0 }, hit: [], sel: null, raf: 0, p: null, land: null, per: 2 };
+  var GLB = { rot: [-45, -22], zoom: 1, auto: true, lay: { st: 1, ais: 1, off: 1, inc: 1, lanes: 1, hot: 0, eq: 0 }, hit: [], sel: null, raf: 0, p: null, land: null, per: 2 };
   function gxScript(src) { return new Promise(function (res, rej) { var s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
   function gxGlobeLib() {
     if (GLB.p) return GLB.p;
@@ -5030,15 +5029,15 @@
     return GLB.p;
   }
   function gxGlobeHtml() {
-    var lay = [["st", "État des passages"], ["tr", "Transits (points)"], ["inc", "Faits signalés"], ["lanes", "Itinéraires"], ["hot", "Points chauds (GDELT)"], ["eq", "Séismes"]], sh = AUTO.shipping || {};
+    var lay = [["st", "État des passages"], ["ais", "Navires en direct (AIS)"], ["inc", "Faits signalés"], ["off", "Incidents officiels (NGA)"], ["lanes", "Itinéraires"], ["hot", "Points chauds (GDELT)"], ["eq", "Séismes"]], sh = AUTO.shipping || {};
     return '<section class="gxsec"><h3>Passages stratégiques : état contre la normale d\'avant la crise</h3>' + gxBoard() +
       '<p class="hint">Données FMI PortWatch au ' + shortD(sh.asof || "") + ' (comptage par satellite publié chaque semaine, avec environ une semaine de retard : ce n\'est pas du temps réel). Normale = moyenne 2025' + (sh.base ? "" : " (pas encore reçue : comparaison provisoire aux 60 jours précédents)") + '. Seuils : moins de 15 % de la normale = quasi bloqué, moins de 50 % = fortement réduit, moins de 80 % = réduit. Titres = journal des sources pro et officielles. Touchez un passage pour le voir sur le globe.</p>' +
       '<h3>Globe</h3><div class="gxglay">' + lay.map(function (l) { return '<label><input type="checkbox" data-gxlay="' + l[0] + '"' + (GLB.lay[l[0]] ? " checked" : "") + "> " + l[1] + "</label>"; }).join("") +
       '<span class="gxgbtn"><button type="button" class="btn" data-gxglb="in" aria-label="Zoomer">+</button><button type="button" class="btn" data-gxglb="out" aria-label="Dézoomer">−</button><button type="button" class="btn" data-gxglb="spin">' + (GLB.auto ? "Arrêter la rotation" : "Faire tourner") + '</button></span></div>' +
       '<div class="gxgwrap"><canvas id="gxGlobe" aria-label="Globe des passages maritimes et des points chauds"></canvas><div class="gxgtip" id="gxGtip" hidden></div></div>' +
-      '<div class="gxgleg"><span><i class="bq"></i>quasi bloqué</span><span><i class="fr"></i>fortement réduit</span><span><i class="mid"></i>réduit</span><span><i class="nm"></i>normal</span><span><i class="hi"></i>au-dessus</span><span><i class="ring"></i>taille normale 2025</span><span><i class="tk"></i>pétroliers</span><span><i class="ct"></i>porte-conteneurs</span><span><i class="ot"></i>autres navires</span><span><b class="gxtri">▲</b>titre en 72 h</span><span><i class="hot"></i>point chaud</span><span><i class="eq"></i>séisme</span></div>' +
+      '<div class="gxgleg"><span><i class="bq"></i>quasi bloqué</span><span><i class="fr"></i>fortement réduit</span><span><i class="mid"></i>réduit</span><span><i class="nm"></i>normal</span><span><i class="hi"></i>au-dessus</span><span><i class="ring"></i>taille normale 2025</span><span><i class="tk"></i>pétrolier (AIS)</span><span><i class="ct"></i>cargo (AIS)</span><span><i class="ot"></i>autre navire (AIS)</span><span><i class="ot" style="background:none;border:1px solid #d9d1bf"></i>navire à l\'arrêt</span><span><b class="gxtri" style="color:#c77dff">◆</b>incident officiel (NGA)</span><span><b class="gxtri">▲</b>titre en 72 h</span><span><i class="hot"></i>point chaud</span><span><i class="eq"></i>séisme</span></div>' +
       '<div id="gxGsel" class="gxgsel"><p class="hint">Touchez un passage ou un point chaud pour son détail. Faites glisser pour tourner le globe.</p></div>' +
-      '<p class="hint">Taille d\'un passage = navires par jour (moyenne 7 j, FMI PortWatch, semaine au ' + shortD(AUTO.shipping ? AUTO.shipping.asof : "") + "). Points de transit : 1 point ≈ " + GLB.per + " navires par jour, couleur selon le type ; leur position et leur mouvement sont illustratifs (ce ne sont pas des positions réelles de navires). Points chauds = lieux d'événements de conflit dans la presse mondiale (GDELT, relevé du " + (geoData().asof ? gxWhen(Date.parse(geoData().asof.replace("Z", ":00Z"))) : "–") + "). Les positions réelles des navires (AIS) demandent un compte gratuit avec clé : pas encore branché. Fond de carte Natural Earth.</p></section>";
+      '<p class="hint">Taille d\'un passage = navires par jour (moyenne 7 j, FMI PortWatch, semaine au ' + shortD(AUTO.shipping ? AUTO.shipping.asof : "") + "). Navires : positions réelles émises par les navires (AIS, aisstream.io), relevées par le robot " + (AIS ? (gxAisAge() < 2 ? "à l'instant" : "il y a " + gxAisAge() + " min") + " dans les zones encadrées" : "— pas encore branché (clé à créer)") + " ; une flèche indique le cap, un rond creux un navire à l'arrêt. Points chauds = lieux d'événements de conflit dans la presse mondiale (GDELT, relevé du " + (geoData().asof ? gxWhen(Date.parse(geoData().asof.replace("Z", ":00Z"))) : "–") + "). Fond de carte Natural Earth.</p></section>";
   }
   function gxGlobeStart() {
     var cv = $("gxGlobe"); if (!cv) return;
@@ -5048,7 +5047,7 @@
   }
   function gxGlobeLoop() {
     cancelAnimationFrame(GLB.raf);
-    var step = function () { var cv = $("gxGlobe"); if (!cv || !cv.isConnected) return; if (GLB.auto && !document.hidden) GLB.rot[0] += 0.12; gxGlobeDraw(); if (GLB.auto || GLB.lay.tr || GLB.lay.inc) GLB.raf = requestAnimationFrame(step); };
+    var step = function () { var cv = $("gxGlobe"); if (!cv || !cv.isConnected) return; if (GLB.auto && !document.hidden) GLB.rot[0] += 0.12; gxGlobeDraw(); if (GLB.auto || GLB.lay.st || GLB.lay.inc) GLB.raf = requestAnimationFrame(step); };
     step();
   }
   function gxGlobeDraw() {
@@ -5066,21 +5065,20 @@
     if (GLB.lay.eq) (G.quakes || []).forEach(function (q, i) { if (!vis(q[1], q[0])) return; var p = pr([q[1], q[0]]); ctx.beginPath(); ctx.arc(p[0], p[1], 2 + (q[2] - 5) * 2.2, 0, 7); ctx.strokeStyle = "rgba(246,241,230,.8)"; ctx.lineWidth = 1.2; ctx.stroke(); hit.push({ x: p[0], y: p[1], r: 8, k: "eq", i: i }); });
     if (GLB.lay.hot) (G.hot || []).forEach(function (h, i) { if (!vis(h[1], h[0])) return; var p = pr([h[1], h[0]]), r = 2.2 + Math.min(5, Math.sqrt(h[4] || 1) * 0.9); ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.fillStyle = "rgba(242,140,30,.75)"; ctx.fill(); hit.push({ x: p[0], y: p[1], r: r + 4, k: "hot", i: i }); });
     var P = (WMAP && WMAP.pts) || {}, CC = gxCache(), T = performance.now() / 1000, rad = function (v) { return 3 + Math.min(11, Math.sqrt(Math.max(0, v || 0)) * 0.75); };
-    if (GLB.lay.tr) Object.keys(CC.lv).forEach(function (n) {
-      var q = P[n], l = CC.lv[n]; if (!q || !vis(q[3], q[2])) return;
-      var tot = l.x.a || 0, tk = l.tk || 0, ct = l.ct || 0, ot = Math.max(0, tot - tk - ct), cols = [], i;
-      for (i = 0; i < Math.round(tk / GLB.per); i++) cols.push("#e5586c");
-      for (i = 0; i < Math.round(ct / GLB.per); i++) cols.push("#5aa9e6");
-      for (i = 0; i < Math.round(ot / GLB.per); i++) cols.push("#d9d1bf");
-      cols = cols.slice(0, 70);
-      var a = (GX_DIR[n] || 0) * Math.PI / 180, L = 2.2, ux = Math.cos(a), uy = Math.sin(a), cl = Math.max(0.3, Math.cos(q[2] * Math.PI / 180)), N = cols.length;
-      cols.forEach(function (col, j) {
-        var dir = j % 2 ? 1 : -1, ph = (((j / N + j * 0.137 + dir * T * 0.035) % 1) + 1) % 1, sv = (ph * 2 - 1) * L, off = (((j >> 1) % 3) - 1) * 0.22 + dir * 0.12;
-        var lon = q[3] + (sv * ux - off * uy) / cl, lat = q[2] + sv * uy + off * ux; if (!vis(lon, lat)) return;
-        var pp = pr([lon, lat]); ctx.globalAlpha = 1 - Math.pow(Math.abs(ph * 2 - 1), 4); ctx.beginPath(); ctx.arc(pp[0], pp[1], 1.6 + 0.3 * GLB.zoom, 0, 7); ctx.fillStyle = col; ctx.fill();
+    if (GLB.lay.ais && AIS && AIS.zones) {
+      ctx.strokeStyle = "rgba(242,176,30,.28)"; ctx.lineWidth = 1;
+      Object.keys(AIS.zones).forEach(function (k) { var b = AIS.zones[k].b; if (!vis((b[0][1] + b[1][1]) / 2, (b[0][0] + b[1][0]) / 2)) return; ctx.beginPath(); path({ type: "LineString", coordinates: [[b[0][1], b[0][0]], [b[1][1], b[0][0]], [b[1][1], b[1][0]], [b[0][1], b[1][0]], [b[0][1], b[0][0]]] }); ctx.stroke(); });
+      var zz = 1.2 + 0.45 * Math.min(4, GLB.zoom);
+      (AIS.v || []).forEach(function (v, i) {
+        if (!vis(v[2], v[1])) return; var p = pr([v[2], v[1]]), col = GX_AKC[gxAk(v[5])][1], st = typeof v[3] === "number" && v[3] < 0.5;
+        ctx.save(); ctx.translate(p[0], p[1]);
+        if (st || typeof v[4] !== "number" || v[4] >= 360) { ctx.beginPath(); ctx.arc(0, 0, zz, 0, 7); if (st) { ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.stroke(); } else { ctx.fillStyle = col; ctx.fill(); } }
+        else { ctx.rotate(v[4] * Math.PI / 180); ctx.beginPath(); ctx.moveTo(0, -zz * 2.2); ctx.lineTo(zz, zz * 1.2); ctx.lineTo(-zz, zz * 1.2); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); }
+        ctx.restore(); if (GLB.zoom >= 1.5) hit.push({ x: p[0], y: p[1], r: 5, k: "v", i: i });
       });
-      ctx.globalAlpha = 1;
-    });
+    }
+    var NV = gxNav();
+    if (GLB.lay.off && NV && NV.asam) NV.asam.forEach(function (a, i) { if (a.lat === null || a.lon === null || !vis(a.lon, a.lat) || Date.now() - Date.parse(a.d) > 90 * 864e5) return; var p = pr([a.lon, a.lat]); ctx.beginPath(); ctx.moveTo(p[0], p[1] - 6); ctx.lineTo(p[0] + 5, p[1]); ctx.lineTo(p[0], p[1] + 6); ctx.lineTo(p[0] - 5, p[1]); ctx.closePath(); ctx.fillStyle = "#c77dff"; ctx.fill(); hit.push({ x: p[0], y: p[1], r: 8, k: "asam", i: i }); });
     if (GLB.lay.st) {
       Object.keys((AUTO.shipping && AUTO.shipping.c) || {}).forEach(function (n) {
         var q = P[n], l = CC.lv[n], x = l && l.x; if (!q || !x || !vis(q[3], q[2])) return;
@@ -5102,8 +5100,10 @@
   function gxGlobeSel(h) {
     var box = $("gxGsel"), G = geoData(); if (!box) return; GLB.sel = h;
     if (!h) { box.innerHTML = '<p class="hint">Touchez un passage ou un point chaud pour son détail.</p>'; return; }
-    if (h.k === "st") { var x = gxStrait(h.n); box.innerHTML = "<b>" + esc(x.fr) + "</b> <small>· données au " + shortD(x.last) + " (FMI PortWatch, publiées chaque semaine)</small>" + gxNormHtml(h.n) + gxIncHtml(h.n, 7, 4) + '<p><button type="button" class="gxlink" data-gxst="' + esc(h.n) + '">fiche complète et courbe 60 jours ›</button></p>'; }
+    if (h.k === "st") { var x = gxStrait(h.n); box.innerHTML = "<b>" + esc(x.fr) + "</b> <small>· données au " + shortD(x.last) + " (FMI PortWatch, publiées chaque semaine)</small>" + gxNormHtml(h.n) + gxAisHtml(h.n) + gxIncHtml(h.n, 7, 4) + '<p><button type="button" class="gxlink" data-gxst="' + esc(h.n) + '">fiche complète et courbe 60 jours ›</button></p>'; }
     else if (h.k === "hot") { var p = (G.hot || [])[h.i]; box.innerHTML = p ? "<b>" + esc(p[6]) + "</b> · " + esc(ctyName(p[2])) + " · " + esc((typeof CAMEO !== "undefined" && CAMEO[p[3]]) || "événement de conflit") + " · " + p[4] + " mentions dans la presse" + (p[7] ? ' · <a href="' + esc(p[7]) + '" target="_blank" rel="noopener">article source</a>' : "") + ' <small>(GDELT : codage automatique, à vérifier)</small>' : ""; }
+    else if (h.k === "v") { var v = AIS.v[h.i], kk = GX_AKC[gxAk(v[5])], zn = AIS.zones[v[8]]; box.innerHTML = v ? "<b>" + esc(v[6] || "Navire sans nom") + '</b> <span style="color:' + kk[1] + '">● ' + kk[0] + "</span> · " + (typeof v[3] === "number" ? fmt(v[3], 1) + " nœuds" + (v[3] < 0.5 ? " (à l'arrêt)" : "") : "vitesse inconnue") + (typeof v[4] === "number" && v[4] < 360 ? " · cap " + Math.round(v[4]) + "°" : "") + (v[10] ? " · destination annoncée : " + esc(v[10]) : "") + " · vu le " + gxWhen(Date.parse(v[7])) + (zn ? " · zone : " + esc(zn.fr) : "") + " · MMSI " + esc(String(v[0])) + ' <small>(position réelle émise par le navire, AIS via aisstream.io)</small>' : ""; }
+    else if (h.k === "asam") { var a = gxNav().asam[h.i]; box.innerHTML = a ? "<b>" + esc(a.h || "Acte hostile") + "</b> · " + shortD(a.d) + (a.v ? " · " + esc(a.v) : "") + "<br>" + esc(a.t) + ' <small>(source officielle : NGA, ASAM ' + esc(a.ref) + ")</small>" : ""; }
     else { var q = (G.quakes || [])[h.i]; box.innerHTML = q ? "<b>Séisme M" + fmt(q[2], 1) + "</b> · " + esc(q[3]) + " · " + shortD(q[4].slice(0, 10)) + (q[5] ? ' · <a href="' + esc(q[5]) + '" target="_blank" rel="noopener">USGS</a>' : "") : ""; }
     gxGlobeDraw();
   }
@@ -5120,7 +5120,8 @@
     if (window.ResizeObserver) new ResizeObserver(function () { gxGlobeDraw(); }).observe(cv);
   }
   document.addEventListener("click", function (e) {
-    var t = e.target.closest && e.target.closest("[data-gxglb],[data-gxst],[data-gxgo]"); if (!t) return;
+    var t = e.target.closest && e.target.closest("[data-gxglb],[data-gxst],[data-gxgo],[data-gxgoz]"); if (!t) return;
+    if (t.dataset.gxgoz) { e.preventDefault(); if (GX.tab !== "routes") { GX.tab = "routes"; renderGeoX(); setTimeout(function () { gxGoZ(t.dataset.gxgoz); }, 900); } else gxGoZ(t.dataset.gxgoz); return; }
     if (t.dataset.gxgo) { e.preventDefault(); gxGo(t.dataset.gxgo); gxGlobeLoop(); return; }
     if (t.dataset.gxst) { e.preventDefault(); gxStraitOpen(t.dataset.gxst); return; }
     var a = t.dataset.gxglb; if (a === "in") GLB.zoom = Math.min(4, GLB.zoom * 1.25); else if (a === "out") GLB.zoom = Math.max(0.8, GLB.zoom / 1.25);
@@ -5128,6 +5129,88 @@
     gxGlobeDraw();
   });
   document.addEventListener("change", function (e) { var t = e.target; if (!t.dataset || !t.dataset.gxlay) return; GLB.lay[t.dataset.gxlay] = t.checked ? 1 : 0; gxGlobeLoop(); });
+  /* ---------- Navires en direct (AIS) : fichier ais.json écrit par le robot (aisstream.io), relu toutes les 3 minutes ---------- */
+  var AIS = null, AIS_LOAD = 0;
+  function loadAIS() {
+    if (AIS_LOAD === 1 || (AIS_LOAD && Date.now() - AIS_LOAD < 3 * 6e4)) return; AIS_LOAD = 1;
+    var p = Promise.reject(new Error("start")), t = Math.floor(Date.now() / 6e4);
+    AUTO_URLS.forEach(function (u) { p = p.catch(function () { return fetch(u.replace("macro.json", "ais.json") + "?t=" + t, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); }).then(function (j) { if (!j || !j.zones) throw new Error("format"); return j; }); }); });
+    p.then(function (j) { var ch = !AIS || AIS.generated !== j.generated; AIS = j; AIS_LOAD = Date.now(); if (ch) gxRefresh(); }).catch(function () { AIS_LOAD = Date.now(); });
+  }
+  function gxRefresh() { var b = $("geox"); if (!b || !b.offsetParent) return; if (GX.tab === "routes" && $("gxGlobe")) { GLB.ck = null; gxGlobeDraw(); } else renderGeoX(); }
+  setInterval(function () { var b = $("geox"); if (!b || !b.offsetParent || document.hidden) return; loadGJ(); loadAIS(); if (GX.tab === "jour") renderGeoX(); }, 6e4);
+  var GX_AZ = { "Strait of Hormuz": "hormuz", "Bab el-Mandeb Strait": "bab", "Suez Canal": "suez", "Malacca Strait": "malacca", "Taiwan Strait": "taiwan", "Bosporus Strait": "bosph", "Kerch Strait": "kerch", "Gibraltar Strait": "gib", "Panama Canal": "panama", "Dover Strait": "dover", "Oresund Strait": "danish", "Bering Strait": "bering", "Cape of Good Hope": "cape" };
+  var GX_AKC = { tk: ["pétrolier", "#e5586c"], cg: ["cargo (conteneurs, vrac)", "#5aa9e6"], pa: ["passagers", "#3ddc97"], mil: ["militaire", "#f6f1e6"], fi: ["pêche", "#b48cf2"], ot: ["autre", "#d9d1bf"], "?": ["type inconnu", "#8d877a"] };
+  function gxAk(t) { t = +t; return !t && t !== 0 ? "?" : t >= 80 && t <= 89 ? "tk" : t >= 70 && t <= 79 ? "cg" : t >= 60 && t <= 69 ? "pa" : t === 35 ? "mil" : t === 30 ? "fi" : t ? "ot" : "?"; }
+  function gxAisAge() { return AIS && AIS.generated ? Math.round((Date.now() - Date.parse(AIS.generated)) / 6e4) : null; }
+  function gxAisFresh() { var a = gxAisAge(); return a === null ? null : a <= 45; }
+  function gxAisZoneHtml(zid, short) {
+    var z = AIS && AIS.zones && AIS.zones[zid]; if (!z) return "";
+    var a = gxAisAge(), old = a > 45, t = "<b>" + z.n + "</b> navire" + (z.n > 1 ? "s" : "") + " vu" + (z.n > 1 ? "s" : "") + (z.tk ? ", dont " + z.tk + " pétrolier" + (z.tk > 1 ? "s" : "") + (z.tkstop ? " (" + z.tkstop + " à l'arrêt)" : "") : "") + (z.cg ? ", " + z.cg + " cargo" + (z.cg > 1 ? "s" : "") : "") + (z.mil ? ", " + z.mil + " militaire" + (z.mil > 1 ? "s" : "") : "") + (z.stop ? " · " + z.stop + " à l'arrêt au total" : "");
+    if (short) return '<span class="gxais' + (old ? " old" : "") + '">AIS ' + (old ? "ancien" : "en direct") + " : " + t.replace(/<\/?b>/g, "") + "</span>";
+    return '<p class="gxaisp' + (old ? " old" : "") + '"><b>En direct (AIS)</b> · relevé ' + (a === null ? "–" : a < 2 ? "à l'instant" : "il y a " + a + " min") + (old ? " (ancien : le robot n'a pas relu récemment)" : "") + " · " + esc(z.fr) + " : " + t + '. <small>Navires captés par des stations à terre pendant l\'écoute du robot (' + (AIS.win || "–") + " s) et dans l'heure précédente ; une zone mal couverte peut sembler plus vide qu'elle ne l'est.</small></p>";
+  }
+  function gxAisHtml(n) { return GX_AZ[n] ? gxAisZoneHtml(GX_AZ[n]) : ""; }
+  /* Zones suivies seulement par AIS (non couvertes par PortWatch) */
+  var GX_AISONLY = ["fujairah", "darda", "novo", "odesa", "primorsk", "murmansk"];
+  function gxBoardAis() {
+    if (!AIS || !AIS.zones) return "";
+    return GX_AISONLY.map(function (zid) { var z = AIS.zones[zid]; if (!z) return ""; return '<button type="button" class="gxbd" data-gxgoz="' + zid + '"><span class="gxbdn">' + esc(z.fr) + '</span><span class="gxbds muted">suivi par AIS seulement</span>' + gxAisZoneHtml(zid, 1) + "</button>"; }).join("");
+  }
+  function gxGoZ(zid) {
+    var z = AIS && AIS.zones && AIS.zones[zid]; if (!z) return; var b = z.b, lat = (b[0][0] + b[1][0]) / 2, lon = (b[0][1] + b[1][1]) / 2;
+    GLB.auto = false; GLB.rot = [-lon, Math.max(-60, Math.min(60, -lat))]; GLB.zoom = Math.max(GLB.zoom, 2.6);
+    var sel = $("gxGsel"); if (sel) sel.innerHTML = "<b>" + esc(z.fr) + "</b>" + gxAisZoneHtml(zid);
+    var cv = $("gxGlobe"); if (cv && cv.scrollIntoView) cv.scrollIntoView({ behavior: "smooth", block: "center" }); gxGlobeLoop();
+  }
+  /* Incidents et avertissements officiels (NGA, États-Unis) */
+  function gxNav() { return (AUTO && AUTO.navwarn) || null; }
+  function gxNavHtml(max) {
+    var N = gxNav(); if (!N) return '<p class="hint">Avertissements officiels de navigation (NGA) : pas encore reçus par le robot (service souvent en maintenance).</p>';
+    var A = (N.asam || []).slice(0, max || 5), W = (N.warn || []).slice(0, max || 5);
+    return (A.length ? "<h4>Actes hostiles contre des navires (NGA, ASAM)</h4><ul class=\"gxlist\">" + A.map(function (a) { return "<li><small>" + shortD(a.d) + " · " + esc(a.h || "incident") + (a.v ? " · " + esc(a.v) : "") + "</small><br>" + esc(a.t.slice(0, 260)) + "</li>"; }).join("") + "</ul>" : "") +
+      (W.length ? "<h4>Avertissements de navigation en vigueur (NGA, NAVAREA)</h4><ul class=\"gxlist\">" + W.map(function (w) { return "<li><small>" + esc(w.id) + (w.area ? " · " + esc(w.area) : "") + (w.d ? " · " + esc(w.d) : "") + "</small><br>" + esc(w.t.slice(0, 260)) + "</li>"; }).join("") + "</ul>" : "") +
+      '<p class="hint">Source officielle : NGA (agence américaine de renseignement géospatial), relevé du ' + gxWhen(Date.parse(N.asof)) + ". Textes d'origine en anglais.</p>";
+  }
+  /* ---------- Onglet « Jour » : ce qui se passe maintenant ---------- */
+  function gxDay() {
+    var lim = Date.now() - 24 * 36e5, C = gxClusters(gxItems().filter(function (x) { return Date.parse(x.ts) >= lim - 36 * 36e5; })).filter(function (c) { return c.t1 >= lim; });
+    C.forEach(function (c) { var tx = c.it.map(function (x) { return x.t; }).join(" "); c.dos = GX_D.filter(function (d) { return d.kw.test(tx) && (!d.need || d.need.test(tx)); })[0] || null; c.sc = c.src.length + (c.off ? 2 : 0); });
+    return C;
+  }
+  var GX_MK = [["BZ=F"], ["TTF=F"], ["GC=F"], ["DX-Y.NYB"], ["^TNX"], ["eur", 1]];
+  function gxMkRows() { return GX_MK.map(gxAsset).filter(Boolean); }
+  function gxAlertSt() {
+    var L = []; Object.keys((AUTO.shipping && AUTO.shipping.c) || {}).forEach(function (n) { var l = gxLvl(n); if (l && (l.k === "bloq" || l.k === "forte")) L.push(l); });
+    return L.sort(function (a, b) { return a.r - b.r; });
+  }
+  function gxTabJour(D) {
+    var C = gxDay(), top = C.slice().sort(function (a, b) { return b.sc - a.sc || b.t1 - a.t1; }).slice(0, 5), mar = C.filter(function (c) { return c.it.some(function (x) { return x.m; }) || GX_INC.test(c.title) && /\b(ship|tanker|vessel|navire|strait|détroit|port|maritime|naval|houthi)/i.test(c.title); });
+    var li = function (c) { return '<li><time>' + new Date(c.t1).toLocaleTimeString("fr-FR", { timeZone: KIN, hour: "2-digit", minute: "2-digit" }) + "</time><div>" + (c.dos ? '<button type="button" class="gxlink" data-gxdos="' + c.dos.id + '">' + esc(c.dos.t) + "</button> " : "") + gxPill(c) + '<br><a href="' + esc(c.l) + '" target="_blank" rel="noopener">' + esc(c.title) + '</a><small class="gxsrcs">' + esc(c.src.slice(0, 5).join(", ")) + "</small></div></li>"; };
+    var al = gxAlertSt(), mk = gxMkRows();
+    var h = '<section class="gxsec gxlive"><h3><span class="gxdot"></span>En direct</h3><p class="hint">Titres relus toutes les 15 min par le robot (dernier relevé ' + (GJ && GJ.generated ? gxWhen(Date.parse(GJ.generated)) : "–") + ")" + (AIS ? " · navires (AIS) relevés " + (gxAisAge() < 2 ? "à l'instant" : "il y a " + gxAisAge() + " min") : " · navires en direct (AIS) : pas encore branché") + ". Cette page se met à jour toute seule chaque minute.</p></section>";
+    h += '<section class="gxsec"><h3>Les faits les plus repris (24 h)</h3>' + (top.length ? '<ul class="gxtl">' + top.map(li).join("") + "</ul>" : '<p class="hint">Aucun fait chez les sources pro et officielles depuis 24 h.</p>') + "</section>";
+    h += '<section class="gxsec"><h3>Passages maritimes en ce moment</h3>' + (al.length ? '<ul class="gxlist">' + al.map(function (l) { var n = l.n; return '<li><button type="button" class="gxlink" data-gxst="' + esc(n) + '">' + esc(l.x.fr) + '</button> <span style="color:' + l.c + '">● ' + l.t + "</span> · " + fmt(l.x.a, 0) + " navires/j (semaine au " + shortD(l.x.last) + ") · " + gxPct(l.r) + " vs " + (l.src === "2025" ? "2025" : "60 j") + (GX_AZ[n] ? "<br>" + gxAisZoneHtml(GX_AZ[n], 1) : "") + "</li>"; }).join("") + "</ul>" : '<p class="hint">Aucun passage suivi n\'est quasi bloqué ou fortement réduit.</p>') + (gxBoardAis() ? '<div class="gxboard">' + gxBoardAis() + "</div>" : "") + "</section>";
+    h += '<section class="gxsec"><h3>Incidents maritimes (24 h)</h3>' + (mar.length ? '<ul class="gxtl">' + mar.slice(0, 8).map(li).join("") + "</ul>" : '<p class="hint">Aucun incident maritime dans les titres depuis 24 h.</p>') + gxNavHtml(3) + "</section>";
+    h += '<section class="gxsec"><h3>Réaction des marchés</h3>' + (mk.length ? '<div class="tbl"><table class="gxt"><thead><tr><th>Actif</th><th class="r">Dernier</th><th class="r">1 j</th><th class="r">5 j</th><th>Clôture</th></tr></thead><tbody>' + mk.map(function (a) { var u = a.bp ? " pb" : " %"; return "<tr><td>" + esc(a.n) + '</td><td class="r num">' + fmt(a.c, 2) + '</td><td class="r num">' + gxSign(a.c1, 2) + u + '</td><td class="r num">' + gxSign(a.c5, 2) + u + "</td><td>" + shortD(a.d) + "</td></tr>"; }).join("") + "</tbody></table></div><p class=\"hint\">Clôtures de la veille ou du jour (Yahoo) : un mouvement n'est pas forcément dû à la géopolitique. Cours en direct : bandeau du haut.</p>" : '<p class="hint">Cours pas encore reçus.</p>') + "</section>";
+    h += '<section class="gxsec"><h3>Toutes les informations des 24 h (' + C.length + ")</h3>" + (C.length ? '<ul class="gxtl">' + C.slice(0, 40).map(li).join("") + "</ul>" : "") + "</section>";
+    return h;
+  }
+  /* ---------- Résumé du jour (bas de page) : phrases construites uniquement à partir des données affichées ---------- */
+  function gxSummary(D) {
+    var C = gxDay(), conf = C.filter(function (c) { return c.st !== "one"; }).length, cnt = {}, P = [];
+    C.forEach(function (c) { if (c.dos) cnt[c.dos.id] = (cnt[c.dos.id] || 0) + 1; });
+    var act = GX_D.filter(function (d) { return cnt[d.id]; }).sort(function (a, b) { return cnt[b.id] - cnt[a.id]; }).slice(0, 3);
+    P.push("<b>" + C.length + "</b> information" + (C.length > 1 ? "s" : "") + " en 24 h chez les sources pro et officielles, dont <b>" + conf + "</b> confirmée" + (conf > 1 ? "s" : "") + " (source officielle ou plusieurs médias).");
+    if (act.length) P.push("Dossiers les plus actifs : " + act.map(function (d) { return '<button type="button" class="gxlink" data-gxdos="' + d.id + '">' + esc(d.t) + "</button> (" + cnt[d.id] + ")"; }).join(", ") + ".");
+    var best = C.slice().sort(function (a, b) { return b.sc - a.sc; })[0]; if (best && best.src.length > 1) P.push("Le fait le plus repris : « " + esc(best.title) + " » (" + best.src.length + " sources).");
+    var al = gxAlertSt(); if (al.length) P.push("Passages en alerte (semaine au " + shortD(al[0].x.last) + ") : " + al.map(function (l) { return esc(l.x.fr) + " " + l.t + " (" + gxPct(l.r) + " vs " + (l.src === "2025" ? "2025" : "60 j") + ")"; }).join(" ; ") + ".");
+    if (AIS && AIS.zones) { var zh = AIS.zones.hormuz, tot = 0; Object.keys(AIS.zones).forEach(function (k) { tot += AIS.zones[k].n; }); P.push("Navires en direct (AIS, il y a " + gxAisAge() + " min) : " + tot + " vus dans les zones suivies" + (zh ? ", dont " + zh.n + " à Ormuz (" + zh.tk + " pétroliers)" : "") + "."); }
+    var ms = gxMeasures().filter(function (m) { return m.d >= new Date(Date.now() - 864e5).toISOString().slice(0, 10); }).length; if (ms) P.push(ms + " mesure" + (ms > 1 ? "s" : "") + " commerciale" + (ms > 1 ? "s" : "") + " ou sanction" + (ms > 1 ? "s" : "") + " relevée" + (ms > 1 ? "s" : "") + " depuis hier (onglet Mesures et sanctions).");
+    var mk = gxMkRows(); if (mk.length) P.push("Marchés (dernière clôture) : " + mk.map(function (a) { return esc(a.n) + " " + gxSign(a.c1, 2) + (a.bp ? " pb" : " %"); }).join(", ") + ".");
+    var N = gxNav(); if (N && N.asam && N.asam[0]) P.push("Dernier acte hostile contre un navire recensé par la NGA : " + shortD(N.asam[0].d) + ".");
+    return '<section class="gxsec gxsum"><h3>Résumé du jour</h3><ul class="gxlist">' + P.map(function (x) { return "<li>" + x + "</li>"; }).join("") + '</ul><p class="hint">Résumé construit automatiquement le ' + gxWhen(Date.now()) + " à partir des seules données de cette page (aucune phrase inventée). Ce n'est pas un conseil d'investissement.</p></section>";
+  }
   /* ---------- Fiche d'un dossier ---------- */
   function gxOpen(id) {
     var o = gxBuild().filter(function (x) { return x.d.id === id; })[0]; if (!o) return; var d = o.d, G = geoData(), C = o.C, c = C[0];

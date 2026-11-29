@@ -3118,6 +3118,11 @@ GEO_OFFICIAL = [("ONU", "https://news.un.org/feed/subscribe/en/news/topic/peace-
                 ("Conseil de l'UE", "https://www.consilium.europa.eu/en/rss/pressreleases.ashx"),
                 ("Commission européenne", "https://ec.europa.eu/commission/presscorner/api/rss?language=en"),
                 ("Affaires étrangères (Royaume-Uni)", "https://www.gov.uk/search/news-and-communications.atom?organisations%5B%5D=foreign-commonwealth-development-office")]
+GEO_MAR = [("gCaptain", "https://gcaptain.com/feed/"), ("Splash247", "https://splash247.com/feed/"),
+           ("Maritime Executive", "https://maritime-executive.com/articles.rss"), ("Hellenic Shipping News", "https://www.hellenicshippingnews.com/feed/")]
+GEO_MRX = re.compile(r"\b(attack\w*|strikes?|struck|seiz\w*|detain\w*|board(ed|ing)|houthis?|hormuz|red sea|bab.el.mandeb|suez|black sea|baltic|sanction\w*|shadow fleet|dark fleet|"
+                     r"navy|naval|warships?|pira\w*|hijack\w*|drones?|missiles?|mines?|blockade|jamming|spoofing|gps interference|gnss|ukmto|jmic|escort\w*|convoy\w*|war.risk|"
+                     r"iran\w*|russia\w*|ukrain\w*|taiwan\w*|coast guard|south china sea|arctic|explosion|fire|sinking|sank|collision|crew (killed|missing|kidnapped))\b", re.I)
 GEO_PRO = re.compile(r"^(Reuters|Bloomberg|AP |AP$|BBC|The Guardian|Al Jazeera|DW|France 24|NPR|CNBC|Financial Times|AFP|Associated Press)")
 GEO_RX = re.compile(r"\b(war|wars|military|army|navy|missiles?|strikes?|attacks?|drones?|troops|soldiers|ceasefire|truce|peace (talks|deal|plan)|sanctions?|tariffs?|trade (war|deal|talks|truce)|"
                     r"export (controls?|ban|curbs?)|import ban|embargo|blockade|strait|hormuz|red sea|houthis?|nato|nuclear|invasion|invade|border|coup|insurgents?|rebels?|militants?|"
@@ -3157,6 +3162,20 @@ def do_geo_journal(data):
             note("geoj." + re.sub(r"\W+", "_", name)[:24], "Sources officielles : " + name, "daily", False, err=e, url=url)
     with ThreadPoolExecutor(4) as ex:
         list(ex.map(one, GEO_OFFICIAL))
+
+    def mar(feed):  # presse maritime professionnelle : seulement sécurité, sanctions, incidents
+        name, url = feed
+        try:
+            its = parse_feed(http("geom_%s.xml" % re.sub(r"\W+", "_", name)[:30], url, tries=2, timeout=25))
+            for it in its:
+                if it.get("ts") and GEO_MRX.search((it.get("t") or "") + " " + (it.get("x") or "")[:300]):
+                    with LOCK:
+                        new.append({"t": it["t"], "l": it.get("l") or "", "src": name, "ts": it["ts"], "m": 1, "x": (it.get("x") or "")[:300]})
+            note("geom." + re.sub(r"\W+", "_", name)[:24], "Presse maritime : " + name, "daily", True, TODAY, url=url)
+        except Exception as e:
+            note("geom." + re.sub(r"\W+", "_", name)[:24], "Presse maritime : " + name, "daily", False, err=e, url=url)
+    with ThreadPoolExecutor(4) as ex:
+        list(ex.map(mar, GEO_MAR))
     for it in (data.get("flash") or []):  # titres des agences et médias pro relevés par le bloc « flash »
         src = it.get("src") or ""
         if GEO_PRO.search(src) and it.get("ts") and GEO_RX.search((it.get("t") or "") + " " + (it.get("x") or "")):
@@ -3175,6 +3194,241 @@ def do_geo_journal(data):
                            "src": "agences et médias professionnels (Reuters, Bloomberg, AP, BBC, Guardian, Al Jazeera, DW, France 24, NPR, CNBC) et sources officielles"}
     note("geo.journal", "Journal géopolitique : %d titres pro et officiels sur 90 jours" % len(out), "daily", bool(out), TODAY if out else None,
          err=("sources officielles en panne : " + ", ".join(errs)) if errs and not out else None)
+
+
+# ---------------------------------------------------------------- Navires en direct (AIS, aisstream.io) — 29 nov. 2026
+# Le robot écoute le flux AIS public d'aisstream.io pendant ~75 s à chaque passage, seulement dans des zones choisies
+# (détroits, mer Noire, Baltique, Arctique). La clé (secret GitHub AISSTREAM_API_KEY) reste côté robot : jamais sur le site.
+# Positions RÉELLES (émises par les navires, captées par des stations à terre) ; la couverture dépend des stations :
+# une zone sans station peut sembler vide. Publié à part dans data/ais.json.
+AIS_ZONES = [
+    ("hormuz", "Détroit d'Ormuz", [[25.2, 55.4], [27.2, 57.6]]),
+    ("fujairah", "Golfe d'Oman (Fujaïrah, attente)", [[24.0, 56.2], [25.4, 58.0]]),
+    ("bab", "Bab el-Mandeb", [[11.8, 42.6], [13.4, 44.0]]),
+    ("suez", "Canal de Suez", [[29.8, 32.2], [31.4, 32.7]]),
+    ("malacca", "Détroit de Singapour (Malacca)", [[1.0, 103.4], [1.6, 104.5]]),
+    ("taiwan", "Détroit de Taïwan", [[23.0, 118.8], [25.3, 120.6]]),
+    ("bosph", "Bosphore", [[40.95, 28.9], [41.25, 29.15]]),
+    ("darda", "Dardanelles", [[40.0, 26.15], [40.45, 26.75]]),
+    ("novo", "Mer Noire : Novorossiisk", [[44.5, 37.6], [44.8, 38.0]]),
+    ("odesa", "Mer Noire : Odessa", [[46.2, 30.6], [46.65, 31.1]]),
+    ("kerch", "Détroit de Kertch", [[44.95, 36.35], [45.45, 36.8]]),
+    ("gib", "Détroit de Gibraltar", [[35.8, -5.9], [36.2, -5.2]]),
+    ("panama", "Canal de Panama", [[8.85, -79.95], [9.45, -79.5]]),
+    ("dover", "Pas de Calais", [[50.85, 1.2], [51.2, 1.75]]),
+    ("primorsk", "Baltique : golfe de Finlande (Primorsk, Oust-Louga)", [[59.5, 27.8], [60.5, 29.2]]),
+    ("danish", "Baltique : Grand Belt et Øresund", [[54.9, 10.7], [56.2, 12.8]]),
+    ("murmansk", "Arctique : Mourmansk", [[68.8, 32.8], [69.4, 33.8]]),
+    ("bering", "Arctique : détroit de Béring", [[64.8, -170.5], [66.6, -167.5]]),
+    ("cape", "Cap de Bonne-Espérance", [[-35.2, 17.6], [-33.6, 20.2]]),
+]
+
+
+def ws_listen(host, path, first_msg, seconds):
+    """Petit client WebSocket (bibliothèque standard) : envoie un message puis lit pendant `seconds` secondes."""
+    import base64, socket, ssl, struct
+    raw = socket.create_connection((host, 443), timeout=20)
+    sk = ssl.create_default_context().wrap_socket(raw, server_hostname=host)
+    key = base64.b64encode(os.urandom(16)).decode()
+    sk.sendall(("GET %s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: %s\r\n"
+                "Sec-WebSocket-Version: 13\r\nUser-Agent: macro-forex-robot\r\n\r\n" % (path, host, key)).encode())
+    buf = b""
+    while b"\r\n\r\n" not in buf:
+        c = sk.recv(4096)
+        if not c:
+            raise ValueError("connexion fermée pendant la poignée de main")
+        buf += c
+    head, buf = buf.split(b"\r\n\r\n", 1)
+    line = head.split(b"\r\n")[0].decode("latin-1")
+    if " 101" not in line:
+        raise ValueError("refus du serveur : " + line[:60])
+
+    def send(op, payload):
+        mask, n = os.urandom(4), len(payload)
+        hdr = bytes([0x80 | op]) + (bytes([0x80 | n]) if n < 126 else bytes([0x80 | 126]) + struct.pack(">H", n) if n < 65536 else bytes([0x80 | 127]) + struct.pack(">Q", n))
+        sk.sendall(hdr + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(payload)))
+
+    def frame(b):
+        if len(b) < 2:
+            return None
+        n, i = b[1] & 0x7F, 2
+        if n == 126:
+            if len(b) < 4:
+                return None
+            n, i = struct.unpack(">H", b[2:4])[0], 4
+        elif n == 127:
+            if len(b) < 10:
+                return None
+            n, i = struct.unpack(">Q", b[2:10])[0], 10
+        mk = None
+        if b[1] & 0x80:
+            mk, i = b[i:i + 4], i + 4
+        if len(b) < i + n:
+            return None
+        pl = b[i:i + n]
+        if mk:
+            pl = bytes(x ^ mk[j % 4] for j, x in enumerate(pl))
+        return b[0] & 0x0F, bool(b[0] & 0x80), pl, i + n
+    send(1, first_msg.encode())
+    sk.settimeout(3)
+    end, msgs, frag = time.time() + seconds, [], b""
+    while time.time() < end:
+        fr = frame(buf)
+        if fr is None:
+            try:
+                c = sk.recv(65536)
+            except socket.timeout:
+                continue
+            if not c:
+                break
+            buf += c
+            continue
+        op, fin, pl, used = fr
+        buf = buf[used:]
+        if op == 9:
+            send(10, pl)
+        elif op == 8:
+            if not msgs:
+                raise ValueError("connexion fermée par le serveur : " + pl[2:].decode("utf-8", "replace")[:80])
+            break
+        elif op in (0, 1, 2):
+            frag += pl
+            if fin:
+                msgs.append(frag)
+                frag = b""
+    try:
+        sk.close()
+    except Exception:
+        pass
+    return msgs
+
+
+def ais_kind(t):
+    try:
+        t = int(t)
+    except Exception:
+        return "?"
+    return "tk" if 80 <= t <= 89 else "cg" if 70 <= t <= 79 else "pa" if 60 <= t <= 69 else "mil" if t == 35 else "fi" if t == 30 else "ot"
+
+
+def do_ais(data):
+    lab = "Navires en direct dans les détroits (AIS, aisstream.io)"
+    key = os.environ.get("AISSTREAM_API_KEY", "").strip()
+    if not key:
+        note("ais.stream", lab, "intraday", False, err="clé absente : créer un compte gratuit sur aisstream.io et ranger la clé dans le secret GitHub AISSTREAM_API_KEY", url="https://aisstream.io/")
+        return
+    path = os.path.join(os.path.dirname(os.path.abspath(OUT)), "ais.json")
+    old = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            old = json.load(f) or {}
+    except Exception:
+        old = {}
+    try:
+        sub = json.dumps({"APIKey": key, "BoundingBoxes": [z[2] for z in AIS_ZONES],
+                          "FilterMessageTypes": ["PositionReport", "StandardClassBPositionReport", "ShipStaticData"]})
+        t0 = time.time()
+        msgs = ws_listen("stream.aisstream.io", "/v0/stream", sub, int(os.environ.get("MF_AIS_SECONDS", "75")))
+        win = round(time.time() - t0)
+        ty = dict((old.get("ty") or {}))
+        pos, err = {}, None
+        for raw in msgs:
+            try:
+                m = json.loads(raw.decode("utf-8", "replace"))
+            except Exception:
+                continue
+            if isinstance(m, dict) and m.get("error"):
+                err = str(m.get("error"))[:100]
+                continue
+            md, typ = m.get("MetaData") or {}, m.get("MessageType")
+            body = (m.get("Message") or {}).get(typ) or {}
+            mm = str(md.get("MMSI") or body.get("UserID") or "")
+            if not mm:
+                continue
+            if typ == "ShipStaticData":
+                ty[mm] = [body.get("Type"), (body.get("Name") or md.get("ShipName") or "").strip()[:24], (body.get("Destination") or "").strip()[:20], TODAY]
+                continue
+            lat, lon = md.get("latitude"), md.get("longitude")
+            if not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)) or abs(lat) > 90 or abs(lon) > 180:
+                continue
+            pos[mm] = [round(lat, 4), round(lon, 4), body.get("Sog"), body.get("Cog"), body.get("NavigationalStatus"), (md.get("ShipName") or "").strip()[:24], NOW.strftime("%Y-%m-%dT%H:%MZ")]
+        if err and not pos:
+            raise ValueError("aisstream : " + err)
+        # navires vus au passage précédent (moins de 60 min) gardés avec leur vraie heure
+        lim = (NOW - timedelta(minutes=60)).strftime("%Y-%m-%dT%H:%MZ")
+        for v in old.get("v") or []:
+            mm = str(v[0])
+            if mm not in pos and (v[7] or "") >= lim:
+                pos[mm] = [v[1], v[2], v[3], v[4], v[9], v[6], v[7]]
+        zones, vs = {}, []
+        for zid, fr, b in AIS_ZONES:
+            zones[zid] = {"fr": fr, "b": b, "n": 0, "tk": 0, "cg": 0, "pa": 0, "mil": 0, "ot": 0, "stop": 0, "tkstop": 0}
+        for mm, p_ in pos.items():
+            lat, lon = p_[0], p_[1]
+            zid = next((z[0] for z in AIS_ZONES if z[2][0][0] <= lat <= z[2][1][0] and z[2][0][1] <= lon <= z[2][1][1]), None)
+            if not zid:
+                continue
+            t_ = (ty.get(mm) or [None])[0]
+            k = ais_kind(t_)
+            z = zones[zid]
+            z["n"] += 1
+            z[k if k in z else "ot"] += 1
+            stop = isinstance(p_[2], (int, float)) and p_[2] < 0.5
+            if stop:
+                z["stop"] += 1
+                if k == "tk":
+                    z["tkstop"] += 1
+            name = p_[5] or (ty.get(mm) or [None, ""])[1]
+            vs.append([int(mm) if mm.isdigit() else mm, p_[0], p_[1], p_[2], p_[3], t_, name, p_[6], zid, p_[4], (ty.get(mm) or [None, "", ""])[2]])
+        # liste bornée par zone (les comptes portent sur tous les navires)
+        per, out_v = {}, []
+        for v in sorted(vs, key=lambda x: x[7], reverse=True):
+            per[v[8]] = per.get(v[8], 0) + 1
+            if per[v[8]] <= 160:
+                out_v.append(v)
+        keep = sorted(ty.items(), key=lambda kv: kv[1][3] if len(kv[1]) > 3 else "", reverse=True)[:9000]
+        ais = {"generated": NOW.strftime("%Y-%m-%dT%H:%MZ"), "win": win, "msgs": len(msgs), "zones": zones, "v": out_v, "ty": dict(keep),
+               "src": "aisstream.io (signaux AIS captés par des stations à terre)"}
+        if not out_v:
+            raise ValueError("aucun navire reçu dans les zones pendant %d s (%d messages)" % (win, len(msgs)))
+        data["ais_file"] = ais
+        DIAG["ais"] = {"messages": len(msgs), "navires": len(out_v), "fenetre_s": win}
+        note("ais.stream", lab + " : %d navires vus" % len(out_v), "intraday", True, TODAY, url="https://aisstream.io/")
+    except Exception as e:
+        note("ais.stream", lab, "intraday", False, err=e, url="https://aisstream.io/")
+
+
+# ---------------------------------------------------------------- Avertissements officiels de navigation (NGA, États-Unis)
+def do_navwarn(data):
+    out = {"asof": NOW.strftime("%Y-%m-%dT%H:%MZ"), "warn": [], "asam": []}
+    ok = False
+    try:
+        j = json.loads(http("nga_warn.json", "https://msi.nga.mil/api/publications/broadcast-warn?output=json&status=active", timeout=40, tries=2))
+        L = j.get("broadcast-warn") if isinstance(j, dict) else j
+        for w in L or []:
+            tx = re.sub(r"\s+", " ", str(w.get("text") or ""))
+            if not re.search(r"HORMUZ|PERSIAN GULF|ARABIAN GULF|GULF OF OMAN|RED SEA|BAB EL|GULF OF ADEN|SUEZ|BLACK SEA|BOSPORUS|DARDANELLES|KERCH|AZOV|BALTIC|TAIWAN|SOUTH CHINA SEA|MALACCA|SINGAPORE|MILITARY|MISSILE|ROCKET|GUNNERY|HAZARD|GNSS|GPS|JAMMING|ATTACK|PIRACY|MINE", tx):
+                continue
+            out["warn"].append({"id": "%s %s/%s" % (w.get("navArea") or "", w.get("msgNumber") or "", w.get("msgYear") or ""), "area": w.get("subregion") or w.get("navArea") or "",
+                                "d": str(w.get("issueDate") or "")[:24], "t": tx[:420], "by": w.get("authority") or ""})
+        out["warn"] = out["warn"][:80]
+        ok = True
+        note("nga.warn", "Avertissements de navigation en vigueur (NGA, NAVAREA)", "daily", True, TODAY, url="https://msi.nga.mil/NavWarnings")
+    except Exception as e:
+        note("nga.warn", "Avertissements de navigation en vigueur (NGA, NAVAREA)", "daily", False, err=e, url="https://msi.nga.mil/NavWarnings")
+    try:
+        d0 = (NOW - timedelta(days=120)).strftime("%Y-%m-%d")
+        j = json.loads(http("nga_asam.json", "https://msi.nga.mil/api/publications/asam?output=json&sort=date&minOccurDate=" + d0, timeout=40, tries=2))
+        L = j.get("asam") if isinstance(j, dict) else j
+        for a in (L or [])[:60]:
+            out["asam"].append({"d": str(a.get("date") or "")[:10], "lat": num(a.get("latitude")), "lon": num(a.get("longitude")), "area": a.get("navArea") or "",
+                                "h": a.get("hostility") or "", "v": a.get("victim") or "", "t": re.sub(r"\s+", " ", str(a.get("description") or ""))[:420], "ref": a.get("reference") or ""})
+        ok = True
+        note("nga.asam", "Actes hostiles contre des navires (NGA, ASAM)", "daily", True, TODAY, url="https://msi.nga.mil/Piracy")
+    except Exception as e:
+        note("nga.asam", "Actes hostiles contre des navires (NGA, ASAM)", "daily", False, err=e, url="https://msi.nga.mil/Piracy")
+    if ok:
+        data["navwarn"] = out
 
 
 # ---------------------------------------------------------------- Banque mondiale + FMI (tous les pays)
@@ -5718,7 +5972,7 @@ def do_move(data):
 
 # Fréquence de chaque bloc (8 nov. 2026) : l'utile au jour le jour à chaque passage, le lent moins souvent.
 # Minutes minimales entre deux mises à jour d'un bloc (0 = à chaque passage). Le week-end, tout ce qui n'est pas 0 est espacé ×3.
-PERIOD = {"calendar": 0, "flash": 0, "markets": 0, "econoday": 0, "fng": 25, "rss": 25, "retail": 25, "intraday": 25, "geo": 25,
+PERIOD = {"calendar": 0, "flash": 0, "markets": 0, "econoday": 0, "ais": 0, "navwarn": 55, "fng": 25, "rss": 25, "retail": 25, "intraday": 25, "geo": 25,
           "crosses": 55, "daily": 55, "zq": 55, "curves": 55, "fred": 55, "move": 55, "euro": 55, "analyses": 55, "cbnews": 55,
           "videos": 115, "national": 175, "cot": 175, "cot2": 175, "fredapi": 175, "fredx": 175, "consensus": 175, "cbgold": 1435, "cbwatch": 175, "fedspeak": 115, "cbtools": 355, "hicpez": 355,
           "policy": 355, "shipping": 355, "goldetf": 355, "ism": 355, "euguide": 355, "ofr": 355,
@@ -6195,7 +6449,7 @@ def main():
         DIAG["acces"] = fr_err(e)[:120]
     data = {"fred": {}, "derived": {}, "oecd": {}, "national": {}, "cot": {}, "news": []}
     steps = [("fred", do_fred), ("oecd", do_oecd), ("national", do_national), ("cot", do_cot), ("fng", do_fng),
-             ("rss", do_rss), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
+             ("rss", do_rss), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("ais", do_ais), ("navwarn", do_navwarn), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
              ("wgcproj", lambda d: (do_wgc(d), do_wgc_figures(d))), ("ecbproj", lambda d: (do_projections(d), do_ecb_proj_table(d))), ("geo", do_geo), ("euro", do_euro), ("deficits", do_deficits), ("move", do_move), ("ism", do_ism), ("blsinfl", do_bls_infl), ("bankcot", do_bank_cot), ("euguide", do_euro_guide), ("guideauto", do_guide_auto)]
     # Widget Dukascopy : testé le 30 oct. 2026, le site refuse les serveurs de GitHub (403) ; non affiché faute de vérification.
     def run(step):
@@ -6304,6 +6558,7 @@ def main():
     with LOCK:
         cache = {k: out.pop(k, None) or (PREVIOUS.get(k) or {}) for k in CACHE_KEYS}  # sortis de macro.json (allègement du site)
         gj = out.pop("geo_journal", None)
+        aisf = out.pop("ais_file", None)
         ta = {"generated": out["generated"], "crosses": out.pop("crosses", None) or (PREVIOUS.get("crosses") or {})}
         ttxt = json.dumps(ta, ensure_ascii=False, separators=(",", ":"))
         txt = json.dumps(out, ensure_ascii=False, separators=(",", ":"))
@@ -6314,6 +6569,9 @@ def main():
         f.write(ttxt)
     with open(OUT, "w", encoding="utf-8") as f:
         f.write(txt)
+    if aisf:  # navires en direct : fichier à part, chargé seulement par la page Géopolitique
+        with open(os.path.join(os.path.dirname(os.path.abspath(OUT)), "ais.json"), "w", encoding="utf-8") as f:
+            f.write(json.dumps(aisf, ensure_ascii=False, separators=(",", ":")))
     if gj:  # journal géopolitique : fichier à part, chargé seulement par la page Géopolitique
         with open(os.path.join(os.path.dirname(os.path.abspath(OUT)), "geo-journal.json"), "w", encoding="utf-8") as f:
             f.write(json.dumps(gj, ensure_ascii=False, separators=(",", ":")))
