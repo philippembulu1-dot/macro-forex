@@ -1486,3 +1486,9 @@ body.rdon .drawer, body.rdon .dback { visibility: hidden; }
 @keyframes gxpulse { 0% { box-shadow: 0 0 0 0 rgba(255,59,59,.6); } 70% { box-shadow: 0 0 0 8px rgba(255,59,59,0); } 100% { box-shadow: 0 0 0 0 rgba(255,59,59,0); } }
 .gxsum { border: 1px solid #3a2f12; background: #120f07; }
 .gxsec h4 { margin: 10px 0 4px; font-size: 13px; color: #ddd7c9; }
+
+/* Géopolitique : carte politique, infrastructures, filtres de pays (29 nov. 2026) */
+.gxgleg i.ol, .gxgleg i.gz { width: 14px; height: 0; border-radius: 0; border: 0; border-top: 2px solid #d4a017; vertical-align: 3px; } .gxgleg i.gz { border-top-color: #4fb3bf; }
+.gxgleg i.sq { border-radius: 2px; border: 0; background: #d4a017; width: 8px; height: 8px; } .gxgleg i.ev { border: 0; background: #ff3b3b; border-radius: 2px; width: 8px; height: 8px; }
+.gxgleg i.rk { border: 0; border-radius: 2px; background: rgba(255,92,79,.45); }
+.gxcf { margin-bottom: 6px; } .gxcl { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
