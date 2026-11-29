@@ -5786,6 +5786,8 @@ def due(name):
         return True
     if name == "blsinfl" and "cpi_all" not in ((PREVIOUS.get("infl_us") or {}).get("s") or {}):  # composantes de l'IPC (29 nov. 2026)
         return True
+    if name == "shipping" and not (PREVIOUS.get("shipping") or {}).get("base"):  # normale 2025 des détroits (29 nov. 2026)
+        return True
     if name == "fredx" and "PAYEMS" not in (PREVIOUS.get("fred") or {}):  # emploi par secteur et PIB (29 nov. 2026)
         return True
     per = PERIOD[name]
