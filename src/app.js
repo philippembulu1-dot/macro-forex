@@ -4942,7 +4942,7 @@
     var tk = gxShipCol(n, 2), ct = gxShipCol(n, 3), cap = gxShipCol(n, 4), G = geoData();
     var dos = GX_D.filter(function (d) { return d.st.indexOf(n) >= 0; });
     var h = '<div class="stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px">' +
-      [["Navires par jour (7 j)", fmt(x.a, 0), x.base !== null ? "normale " + fmt(x.base, 0) : ""], ["Pétroliers par jour", tk.a === null ? "–" : fmt(tk.a, 1), tk.base !== null ? "normale " + fmt(tk.base, 1) : ""], ["Porte-conteneurs par jour", ct.a === null ? "–" : fmt(ct.a, 1), ct.base !== null ? "normale " + fmt(ct.base, 1) : ""], ["Tonnage par jour", cap.a === null ? "–" : fmtN(cap.a / 1000, 0) + " kt", cap.dev === null ? "" : gxSign(cap.dev, 0) + " % vs normale"]]
+      [["Navires par jour (7 j)", fmt(x.a, 0), x.base !== null ? "normale " + fmt(x.base, 0) : ""], ["Pétroliers par jour", tk.a === null ? "–" : fmt(tk.a, 1), tk.base !== null ? "normale " + fmt(tk.base, 1) : ""], ["Porte-conteneurs par jour", ct.a === null ? "–" : fmt(ct.a, 1), ct.base !== null ? "normale " + fmt(ct.base, 1) : ""], ["Tonnage par jour", cap.a === null ? "–" : fmtN(cap.a / 1000, 0) + " kt", cap.dev === null || (x.base !== null && x.base < 5) ? "" : gxSign(cap.dev, 0) + " % vs normale"]]
         .map(function (t) { return '<div class="stat"><small>' + t[0] + "</small><b>" + t[1] + "</b><small>" + t[2] + "</small></div>"; }).join("") + "</div>" +
       "<p>" + gxStraitTxt(x) + (x.dev !== null && !(x.base < 5) ? " : " + gxSign(x.dev, 0) + " % contre la moyenne des 60 jours précédents, " + gxSign(x.w, 0) + " % contre la semaine d'avant." : ".") + "</p>" +
       '<div class="uchart" id="gxStCh"></div>' +
@@ -5113,6 +5113,8 @@
     RUS: /russ|moscou|moscow|kremlin|poutine|putin/i, UKR: /ukrain|kiev|kyiv|zelensky/i, YEM: /yémen|yemen|houthi/i, SAU: /saoudi|saudi|riyad|riyadh/i, SYR: /syri/i, IRQ: /irak|iraq|bagdad|baghdad/i, VEN: /venezuela|maduro|caracas/i,
     IND: /\binde\b|india|new delhi|modi/i, PAK: /pakistan|islamabad/i, PHL: /philippin|scarborough|manille|manila/i, JPN: /japon|japan|tokyo/i, KOR: /corée du sud|south korea|séoul|seoul/i, PRK: /corée du nord|north korea|pyongyang|kim jong/i,
     NER: /\bniger\b|niamey/i, NGA: /nigeria|nigéria/i, SDN: /soudan|sudan|khartoum/i, COD: /congo|\brdc\b|kinshasa/i, LBY: /libye|libya|tripoli/i, ETH: /éthiopie|ethiopia/i, SOM: /somali/i, MLI: /\bmali\b|bamako/i,
+    ESP: /espagne|spain|spanish|madrid|s[aá]nchez/i, FRA: /\bfrance\b|french|paris|macron/i, DEU: /allemagne|germany|german|berlin|merz/i, GBR: /royaume-uni|\bu\.?k\.?\b|britain|british|london|starmer/i,
+    ITA: /italie|italy|italian|rome|meloni/i, NLD: /pays-bas|netherlands|dutch/i, CAN: /canada|canadian|ottawa/i, AUS: /australi/i, NZL: /new zealand|nouvelle-z[eé]lande/i, ARG: /argentin/i, HUN: /hungar|hongrie|orb[aá]n/i, SRB: /serbi/i, ROU: /romani|roumanie/i,
     MEX: /mexique|mexico/i, CUB: /cuba|havane|havana/i, COL: /colombi/i, BRA: /brésil|brazil/i, BLR: /biélorussie|belarus|minsk/i, POL: /pologne|poland/i, TUR: /turquie|turkey|türkiye|ankara/i, EGY: /égypte|egypt|caire|cairo/i };
   function gcRegion(R, G) {
     var C = G.c || {}, TS = G.ts || {}, ser = null;
