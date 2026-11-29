@@ -6501,9 +6501,9 @@
     if (c.events.some(function (e) { var t = Date.parse(e.d); return !e.a && (e.i === "High" || e.i === "Medium") && t < now - 45e3 && t > now - 25 * 60e3; })) loadCalF();
   }, 60000);
   function KX() { var m = (AUTO && AUTO.markets) || {}; return { open: (CALF && CALF.kx) || m.eco || [], last: (CALF && CALF.kx_last) || m.eco_last || {} }; }
-  var KX_MAP = [["KXCPI", /^CPI m\/m$/i, "%"], ["KXCPICORE", /^Core CPI m\/m$/i, "%"], ["KXCPIYOY", /^CPI y\/y$/i, "%"], ["KXPAYROLLS", /Non-?Farm (Employment Change|Payrolls)/i, "K"],
-    ["KXU3", /^Unemployment Rate$/i, "%"], ["KXGDP", /^(Advance |Prelim |Final )?GDP q\/q$/i, "%"], ["KXJOBLESSCLAIMS", /^Unemployment Claims$|^Initial Jobless Claims$/i, "K"],
-    ["KXPCECORE", /^Core PCE Price Index m\/m$/i, "%"], ["KXISMPMI", /^ISM Manufacturing PMI$/i, ""]];
+  var KX_MAP = [["KXCPI", /^CPI m\/m$|^Inflation Rate MoM$/i, "%"], ["KXCPICORE", /^Core CPI m\/m$|^Core Inflation Rate MoM$/i, "%"], ["KXCPIYOY", /^CPI y\/y$|^Inflation Rate YoY$/i, "%"], ["KXPAYROLLS", /Non[- ]?Farm (Employment Change|Payrolls)$/i, "K"],
+    ["KXU3", /^Unemployment Rate$/i, "%"], ["KXGDP", /^(Advance |Prelim |Final )?GDP q\/q$|^GDP Growth Rate QoQ( Adv| 2nd Est| 3rd Est)?$/i, "%"], ["KXJOBLESSCLAIMS", /^Unemployment Claims$|^Initial Jobless Claims$/i, "K"],
+    ["KXPCECORE", /^Core PCE Price Index (m\/m|MoM)$/i, "%"], ["KXISMPMI", /^ISM Manufacturing PMI$/i, ""]];
   function kxFor(e) {
     if (e.c !== "USD") return null; var mp = KX_MAP.filter(function (x) { return x[1].test(e.t); })[0]; if (!mp) return null;
     var t = Date.parse(e.d), K = KX(), hit = null, near = function (r) { return r && r.s === mp[0] && Math.abs(Date.parse(r.close + (r.close.length <= 16 ? ":00Z" : "")) - t) < 36 * 36e5; };
@@ -6538,6 +6538,8 @@
     var c = CAL(); if (!c) return ""; var t = Date.parse(e.d);
     var B = c.events.filter(function (x) { return x.c === e.c && Math.abs(Date.parse(x.d) - t) <= 60e3 && !/holiday/i.test(x.t) && (x.f || x.p || x.a); });
     if (B.length < 2) return "";
+    var rk = function (x) { return x === e ? 0 : x.f ? (calImpOf(x) === "High" ? 1 : 2) : 3; };
+    B.sort(function (x, y) { return rk(x) - rk(y); });
     var dec = function (s) { return esc(String(s === null || s === undefined ? "" : s).replace(/(\d)\.(\d)/g, "$1,$2")); };
     var good = 0, bad = 0, same = 0;
     var rows = B.map(function (x) {
@@ -6551,9 +6553,9 @@
     return '<h3>Publié en même temps (' + B.length + ")</h3><p class=\"hint\" style=\"max-width:none\">" + read + '</p><div class="tbl"><table class="evbund"><thead><tr><th>Composante</th><th class="r">Réel</th><th class="r">Prévu</th><th class="r">Précédent</th><th>Lecture</th></tr></thead><tbody>' + rows + "</tbody></table></div>";
   }
   /* Lien vers la vue d'analyse de l'indicateur (historique, consensus, composantes officielles) */
-  var EV_ANA = [[/Non-?Farm (Employment Change|Payrolls)/i, "nfp"], [/^Unemployment Rate$/i, "unemp"], [/^Core CPI|Core Inflation Rate|^Trimmed Mean CPI|^Median CPI|^CPI Core/i, "core"], [/^CPI |^Inflation Rate|^HICP|^National CPI|^Tokyo CPI|^Consumer Price Index/i, "cpi"],
+  var EV_ANA = [[/Non[- ]?Farm (Employment Change|Payrolls)$/i, "nfp"], [/^Unemployment Rate$/i, "unemp"], [/^Core CPI|Core Inflation Rate|^Trimmed Mean CPI|^Median CPI|^CPI Core/i, "core"], [/^CPI |^Inflation Rate|^HICP|^National CPI|^Tokyo CPI|^Consumer Price Index/i, "cpi"],
     [/^Core PCE Price Index/i, "pcec"], [/^PCE Price Index/i, "pce"], [/^(Core )?PPI/i, "ppi"], [/^Average (Hourly|Weekly) Earnings|^Average Earnings|^Wage (Price Index|Growth)|^Average Cash Earnings/i, "wage"], [/^Employment Cost Index/i, "eci"],
-    [/^JOLTS/i, "jolts"], [/Unemployment Claims|Jobless Claims/i, "claims"], [/GDP q\/q/i, "gdpq"], [/GDP y\/y/i, "gdpy"], [/^ISM Manufacturing PMI/i, "ismm"], [/^ISM Services PMI/i, "isms"],
+    [/^JOLTS/i, "jolts"], [/Unemployment Claims|Jobless Claims/i, "claims"], [/GDP q\/q|GDP Growth Rate QoQ/i, "gdpq"], [/GDP y\/y|GDP Growth Rate YoY/i, "gdpy"], [/^ISM Manufacturing PMI/i, "ismm"], [/^ISM Services PMI/i, "isms"],
     [/Manufacturing PMI/i, "pmim"], [/Services PMI/i, "pmis"], [/Retail Sales/i, "retail"], [/Trade Balance/i, "trade"], [/Consumer (Confidence|Sentiment)|UoM Consumer Sentiment/i, "conf"],
     [/Inflation Expectations/i, "mich1"], [/Import Prices/i, "impp"]];
   function evAnaKey(e) { var m = EV_ANA.filter(function (x) { return x[0].test(e.t); })[0]; return m && typeof ANA !== "undefined" && ANA[m[1]] ? m[1] : null; }
@@ -6569,7 +6571,7 @@
   /* Ce qu'en disent les analystes et la presse : titres relevés par le robot autour de la publication (pas de chiffre inventé) */
   var EV_CTY = { USD: /\bU\.?S\.?\b|United States|America|\bFed\b|Treasur|Wall Street|dollar/i, EUR: /euro|ECB|German|France|French|Ital|Spain|Spanish|Eurozone/i, GBP: /\bUK\b|Brit|England|BoE|sterling|pound/i, JPY: /Japan|BoJ|Tokyo|\byen\b/i,
     CHF: /Swiss|Switzerland|SNB|franc/i, AUD: /Australia|RBA|\bAussie\b/i, CAD: /Canad|BoC|loonie/i, NZD: /New Zealand|RBNZ|\bkiwi\b/i };
-  var EV_KW = [[/Non-?Farm|Payrolls|Employment Change/i, /payroll|\bNFP\b|jobs report|employment|nonfarm|job growth|hiring/i], [/CPI|Inflation|HICP|PCE|Price Index/i, /\bCPI\b|inflation|\bPCE\b|prices/i],
+  var EV_KW = [[/Non[- ]?Farm|Payrolls|Employment Change/i, /payroll|\bNFP\b|jobs report|employment|nonfarm|job growth|hiring/i], [/CPI|Inflation|HICP|PCE|Price Index/i, /\bCPI\b|inflation|\bPCE\b|prices/i],
     [/Unemployment|Claims/i, /unemployment|jobless|claims|labou?r market/i], [/GDP/i, /\bGDP\b|growth|economy (grew|shrank|contract|expand)/i], [/PMI|ISM/i, /\bPMI\b|\bISM\b|manufactur|services sector|business activity/i],
     [/Retail Sales|Spending/i, /retail sales|consumer spending|household spending/i], [/Rate Decision|Statement|Press Conference|Minutes|Monetary Policy/i, /rate (decision|hike|cut)|hold rates|monetary policy|minutes|press conference/i],
     [/Trade Balance/i, /trade (balance|deficit|surplus)|exports|imports/i], [/Confidence|Sentiment/i, /confidence|sentiment/i], [/Wage|Earnings/i, /wage|earnings|pay growth/i]];
