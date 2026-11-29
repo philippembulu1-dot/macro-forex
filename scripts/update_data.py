@@ -3316,7 +3316,7 @@ def do_ais(data):
     lab = "Navires en direct dans les détroits (AIS, aisstream.io)"
     key = os.environ.get("AISSTREAM_API_KEY", "").strip()
     if not key:
-        note("ais.stream", lab, "intraday", False, err="clé absente : créer un compte gratuit sur aisstream.io et ranger la clé dans le secret GitHub AISSTREAM_API_KEY", url="https://aisstream.io/")
+        note("ais.stream", lab, "intraday", False, err="clé absente : le robot ne trouve aucun secret GitHub nommé AISSTREAM_API_KEY (dépôt > Settings > Secrets and variables > Actions > Repository secrets)", url="https://aisstream.io/")
         return
     path = os.path.join(os.path.dirname(os.path.abspath(OUT)), "ais.json")
     old = {}

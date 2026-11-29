@@ -44,7 +44,7 @@ jobs:
           MYFXBOOK_EMAIL: ${{ secrets.MYFXBOOK_EMAIL }}
           MYFXBOOK_PASSWORD: ${{ secrets.MYFXBOOK_PASSWORD }}
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
-          AISSTREAM_API_KEY: ${{ secrets.AISSTREAM_API_KEY }}
+          AISSTREAM_API_KEY: ${{ secrets.AISSTREAM_API_KEY || secrets.AISSTREAM_KEY || secrets.AIS_API_KEY || secrets.AISSTREAM || secrets.AIS_KEY || secrets.API_KEY_AISSTREAM || vars.AISSTREAM_API_KEY || vars.AISSTREAM_KEY || vars.AIS_API_KEY }}
           ACCESS_CODE: ${{ secrets.ACCESS_CODE }}
           MF_FULL: ${{ github.event_name == 'push' && '1' || '0' }}
         run: python scripts/update_data.py
