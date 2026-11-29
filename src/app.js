@@ -2670,7 +2670,7 @@
   /* ---------- Carte du monde ---------- */
   var WMAP = null, mapSel = "", EZ = ["AUT", "BEL", "BGR", "HRV", "CYP", "EST", "FIN", "FRA", "DEU", "GRC", "IRL", "ITA", "LVA", "LTU", "LUX", "MLT", "NLD", "PRT", "SVK", "SVN", "ESP"];
   var MAJ = { USA: "USD", GBR: "GBP", JPN: "JPY", CHE: "CHF", AUS: "AUD", CAN: "CAD", NZL: "NZD" };
-  var MAPIND = [["ship", "Trafic maritime (détroits, pétroliers)", ""], ["inf", "Inflation (dernière année)", " %"], ["gdp", "Croissance du PIB", " %"], ["unemp", "Chômage", " %"], ["ca", "Compte courant (% PIB)", " %"], ["lend", "Taux prêteur bancaire", " %"], ["res", "Réserves des banques centrales", " Md $"], ["resg", "Part de l'or dans les réserves", " %"], ["geo", "Géopolitique : tension par pays (24 h)", ""], ["gpr", "Risque géopolitique GPR (44 pays, mensuel)", ""], ["adv", "Avis de voyage officiels (niveaux 1 à 4)", ""]];
+  var MAPIND = [["ship", "Trafic maritime (détroits, pétroliers)", ""], ["inf", "Inflation (dernière année)", " %"], ["gdp", "Croissance du PIB", " %"], ["unemp", "Chômage", " %"], ["ca", "Compte courant (% PIB)", " %"], ["lend", "Taux prêteur bancaire", " %"], ["res", "Réserves des banques centrales", " Md $"], ["resg", "Part de l'or dans les réserves", " %"], ["geo", "Géopolitique : tension par pays (24 h)", ""], ["gpr", "Risque géopolitique GPR (44 pays, mensuel)", ""]];
   function loadMap() {
     var urls = AUTO_URLS.map(function (u) { return u.replace("macro.json", "world-map.json"); }), p = Promise.reject(new Error("start"));
     urls.forEach(function (u) { p = p.catch(function () { return getJson(u).then(function (j) { if (!j || !j.c) throw new Error("format"); return j; }); }); });
@@ -2803,7 +2803,7 @@
   var CAMEO = { "14": "manifestations", "15": "démonstration de force", "16": "sanctions, rupture", "17": "coercition", "18": "attaque", "19": "combats", "20": "violence de masse" };
   var ADV_LAB = ["", "1 · précautions normales", "2 · vigilance accrue", "3 · reconsidérer le voyage", "4 · ne pas voyager"];
   var GEO_PAL = ["#2b3a2e", "#6b5a1e", "#a8521f", "#c4382e"];
-  var geoPt = -1, geoLay = { hot: true, quake: true, ship: true };
+  var geoPt = -1, geoLay = { hot: false, quake: false, ship: true };
   function geoData() { return (AUTO && AUTO.geo) || {}; }
   function ctyName(a3) { var c = WMAP && WMAP.c.filter(function (k) { return k[0] === a3; })[0]; return c ? c[1] : (a3 === "PSE" ? "Palestine" : a3); }
   function tensLab(l) { return l >= 90 ? "très élevée" : l >= 70 ? "élevée" : l >= 40 ? "modérée" : "faible"; }
@@ -2841,7 +2841,7 @@
     var labs = key === "geo" ? ["faible", "modérée", "élevée", "très élevée"] : key === "gpr" ? ["sous le 40e percentile", "40e à 70e", "70e à 90e", "90e et plus"] : ["1 · normal", "2 · vigilance", "3 · reconsidérer", "4 · ne pas voyager"];
     $("mapLeg").innerHTML = GEO_PAL.map(function (p, i) { return '<span><i style="background:' + p + '"></i> ' + labs[i] + "</span>"; }).join("") + '<span><i style="background:#1a1a1d"></i> pas de donnée</span>' +
       (key === "geo" ? '<span><i style="background:none;border:1.5px solid #ff5c4f"></i> escalade (2 écarts-types ou plus)</span>' : "") +
-      '<div class="geolay"><label><input type="checkbox" data-lay="hot"' + (geoLay.hot ? " checked" : "") + '> <b style="color:#ff5c4f">●</b> points chauds</label> <label><input type="checkbox" data-lay="quake"' + (geoLay.quake ? " checked" : "") + '> <b style="color:#b48cff">○</b> séismes</label> <label><input type="checkbox" data-lay="ship"' + (geoLay.ship ? " checked" : "") + '> <b style="color:#5fb4ff">◇</b> détroits en baisse</label></div>';
+      '<div class="geolay"><label><input type="checkbox" data-lay="ship"' + (geoLay.ship ? " checked" : "") + '> <b style="color:#5fb4ff">◇</b> détroits en baisse</label></div>';
     var src = key === "geo" ? (G.asof ? "GDELT au " + shortD(G.asof.slice(0, 10)) + " " + G.asof.slice(11, 16) + " UTC " + badge(ageDays(G.asof.slice(0, 10)) <= 1 ? "ok" : "old") : "GDELT : robot en attente") : key === "gpr" ? (G.gpr && G.gpr.month ? "indice GPR pays, mois de " + G.gpr.month + " " + badge(ageDays(G.gpr.month + "-28") <= 45 ? "ok" : "old") : "indice GPR : robot en attente") : (G.adv ? Object.keys(G.adv).length + " pays · Département d'État américain" : "avis : robot en attente");
     $("mapMeta").innerHTML = src;
     if (geoPt >= 0 && G.hot && G.hot[geoPt]) showGeoHot(G.hot[geoPt]); else if (mapSel && mapSel !== "EZ") showGeoCountry(mapSel); else $("mapInfo").innerHTML = '<p class="hint">Touchez un pays pour voir sa tension, ses escalades, son avis de voyage et les événements du jour ; touchez un point pour lire l\'article. Le panneau « Géopolitique : moniteur de risque » donne la vue d\'ensemble et la note proposée pour ta feuille.</p>';
@@ -2868,29 +2868,7 @@
     if (news.length) h += '<div class="pair-name" style="margin:8px 0 4px">Titres du jour</div><ul class="geo-news">' + news.map(function (n) { return '<li><a href="' + esc(n.l) + '" target="_blank" rel="noopener">' + esc(n.t) + "</a></li>"; }).join("") + "</ul>";
     $("mapInfo").innerHTML = h;
   }
-  function renderGeo() {
-    var box = $("geoNote"); if (!box) return;
-    var G = geoData(), n = G.note, gp = G.gpr;
-    var sgn = function (v) { return v > 0 ? "+" + v : v < 0 ? "−" + Math.abs(v) : "0"; };
-    box.innerHTML = n ? '<small>Note proposée · pilier « Risque et refuge »</small><b class="geo-big ' + (n.v > 0 ? "up" : n.v < 0 ? "down" : "") + '">' + sgn(n.v) + '</b><ul class="geo-why">' + n.why.map(function (w) { return "<li>" + esc(w) + "</li>"; }).join("") + '</ul><p class="hint">Proposition automatique selon la grille de l\'étape 4 de ta feuille (+ = favorable à l\'or). Valide-la avec les news du jour avant de l\'écrire.</p>' : '<p class="hint">Note proposée : en attente du robot.</p>';
-    if (gp && gp.d && gp.d.length) {
-      var L = gp.d[gp.d.length - 1];
-      $("geoGpr").innerHTML = '<small>Indice de risque géopolitique mondial (GPR)</small><b class="geo-big">' + fmt(L[1], 0) + '</b><div class="kv"><span>Moyenne 7 jours</span><b>' + fmt(L[2], 0) + "</b><span>Moyenne 30 jours</span><b>" + fmt(L[3], 0) + "</b><span>Actes / menaces</span><b>" + fmt(L[4], 0) + " / " + fmt(L[5], 0) + "</b><span>Rang de la moyenne 7 j sur 3 ans</span><b>" + gp.pct3y + "e percentile</b><span>Dernier jour publié</span><b>" + shortD(gp.asof) + " " + badge(ageDays(gp.asof) <= 10 ? "ok" : "old") + "</b></div>" +
-        '<div class="pair-name" style="margin:8px 0 2px">Moyenne 7 jours, 12 derniers mois</div>' + spark(gp.d.slice(-365).map(function (x) { return { v: x[2] }; })).replace('class="spark"', 'class="spark" style="width:100%;height:56px"') + '<p class="hint">100 = moyenne 1985-2019. Au-dessus de 150, le monde est en tension forte (guerres, attentats majeurs).</p>';
-    } else $("geoGpr").innerHTML = '<p class="hint">Indice GPR : en attente du robot.</p>';
-    var C = G.c || {}, row = function (a3, t) { return "<td><a href=\"#\" data-gc=\"" + a3 + "\">" + esc(ctyName(a3)) + "</a></td>"; };
-    var es = (G.esc || []).filter(function (a3) { return C[a3] && GEO_REL[a3] && C[a3][3] >= 15; });
-    $("geoEsc").innerHTML = es.length ? '<thead><tr><th>Pays</th><th class="r">Écart</th><th class="r">Conflits 24 h</th><th>Canal pour l\'or</th></tr></thead><tbody>' + es.map(function (a3) { var t = C[a3]; return "<tr>" + row(a3) + '<td class="r num ' + (t[1] >= 2 ? "down" : "") + '">' + fmt(t[1], 1) + '</td><td class="r num">' + t[3] + "</td><td>" + esc(GEO_CANAL[a3] || "–") + "</td></tr>"; }).join("") + "</tbody>" : '<tbody><tr><td class="hint">' + (G.days !== undefined && G.days < 5 ? "Historique en cours de constitution (" + G.days + " jours sur 30) : les escalades s'afficheront après 5 jours." : "Aucune escalade inhabituelle en ce moment.") + "</td></tr></tbody>";
-    var top = Object.keys(C).sort(function (a, b) { return C[b][3] - C[a][3]; }).slice(0, 12);
-    $("geoTop").innerHTML = top.length ? '<thead><tr><th>Pays</th><th class="r">Niveau</th><th class="r">Conflits</th><th class="r">Part</th><th class="r" title="Conflits du jour comparés à la moyenne des 30 derniers jours, en écarts-types (σ) : 2 ou plus = inhabituel">Écart à la normale (σ)</th></tr></thead><tbody>' + top.map(function (a3) { var t = C[a3]; return "<tr>" + row(a3) + '<td class="r num">' + t[0] + '</td><td class="r num">' + t[3] + '</td><td class="r num">' + fmt(t[5], 1) + ' %</td><td class="r num">' + (t[1] === null ? "–" : fmt(t[1], 1)) + "</td></tr>"; }).join("") + "</tbody>" : '<tbody><tr><td class="hint">En attente du robot.</td></tr></tbody>';
-    var hot = (G.hot || []).slice(0, 15);
-    $("geoHot").innerHTML = hot.length ? '<thead><tr><th>Lieu</th><th>Pays</th><th>Type</th><th class="r">Mentions</th><th>Source</th></tr></thead><tbody>' + hot.map(function (h) { return "<tr><td>" + esc(h[6]) + "</td>" + row(h[2]) + "<td>" + esc(CAMEO[h[3]] || "–") + '</td><td class="r num">' + h[4] + "</td><td>" + (h[7] ? '<a href="' + esc(h[7]) + '" target="_blank" rel="noopener">article ↗</a>' : "–") + "</td></tr>"; }).join("") + "</tbody>" : '<tbody><tr><td class="hint">En attente du robot.</td></tr></tbody>';
-    $("geoNews").innerHTML = (G.news || []).slice(0, 10).map(function (n) { return '<li><a href="' + esc(n.l) + '" target="_blank" rel="noopener">' + esc(n.t) + "</a>" + (n.d ? " <small>" + esc(String(n.d).slice(11, 16)) + "</small>" : "") + "</li>"; }).join("") || '<li class="hint">En attente du robot.</li>';
-    var adv = G.adv ? Object.keys(G.adv).filter(function (k) { return ageDays(G.adv[k][1]) <= 14; }).sort(function (a, b) { return G.adv[b][1] < G.adv[a][1] ? -1 : 1; }).slice(0, 12) : [];
-    $("geoAdv").innerHTML = adv.length ? '<thead><tr><th>Pays</th><th>Niveau</th><th>Date</th></tr></thead><tbody>' + adv.map(function (k) { var a = G.adv[k]; return "<tr>" + row(k) + '<td class="' + (a[0] >= 3 ? "down" : "") + '">' + ADV_LAB[a[0]] + "</td><td>" + shortD(a[1]) + "</td></tr>"; }).join("") + "</tbody>" : '<tbody><tr><td class="hint">' + (G.adv ? "Aucun avis modifié ces 14 derniers jours." : "En attente du robot.") + "</td></tr></tbody>";
-    $("geoQuake").innerHTML = (G.quakes || []).length ? '<tbody>' + G.quakes.slice(0, 6).map(function (q) { return '<tr><td class="num">M' + fmt(q[2], 1) + "</td><td>" + esc(q[3]) + "</td><td>" + shortD(q[4].slice(0, 10)) + "</td></tr>"; }).join("") + "</tbody>" : '<tbody><tr><td class="hint">Aucun séisme de magnitude 5,5 ou plus.</td></tr></tbody>';
-    $("geoMeta").innerHTML = G.asof ? "GDELT " + shortD(G.asof.slice(0, 10)) + " " + G.asof.slice(11, 16) + " UTC " + badge(ageDays(G.asof.slice(0, 10)) <= 1 ? "ok" : "old") + (gp ? " · GPR " + shortD(gp.asof) : "") : "robot : en attente";
-  }
+  function renderGeo() { /* ancienne page Géopolitique retirée le 30 nov. 2026 (remplacée par #geox) */ }
   function initGeo() {
     var p = $("geopol"); if (!p) return;
     p.addEventListener("click", function (e) { var a = e.target.closest && e.target.closest("[data-gc]"); if (!a) return; e.preventDefault(); var k = a.getAttribute("data-gc"); mapSel = k; geoPt = -1; $("mapCty").value = k; $("mapInd").value = String(MAPIND.map(function (m) { return m[0]; }).indexOf("geo")); drawMap(); $("monde").scrollIntoView({ behavior: "smooth", block: "start" }); });
@@ -2913,58 +2891,12 @@
   }
   function kwHit(txt, kw) { txt = String(txt || "").toLowerCase(); return kw.some(function (k) { return txt.indexOf(k) >= 0; }); }
   function sgnP(v, d) { return v === null || v === undefined ? "–" : '<span class="' + (v >= 0 ? "up" : "down") + '">' + (v >= 0 ? "+" : "−") + fmt(Math.abs(v), d === undefined ? 1 : d) + "</span>"; }
-  function renderGeo2() {
-    var G = geoData(); if (!$("geoCrises")) return;
-    var C = G.c || {}, TS = G.ts || {}, mk = G.mkt || {};
-    /* Alertes */
-    var al = geoAlerts(G);
+  function renderGeo2() { /* réduit au 30 nov. 2026 : seule la carte « Géopolitique » de la page Marchés reste */
+    var G = geoData(); if (!$("mtGeo")) return;
+    var al = geoAlerts(G).filter(function (a) { return a[0] !== "adv"; });
     var alHtml = al.length ? al.map(function (a) { var txt = a[2]; if (a[0] === "esc" || a[0] === "adv") txt = txt.replace(a[1], ctyName(a[1])); return '<div class="galert ' + a[0] + '">⚠ ' + esc(txt) + "</div>"; }).join("") : '<div class="galert ok">Aucune alerte géopolitique ce matin.</div>';
-    $("geoAlerts").innerHTML = alHtml;
     if ($("mtGeo")) $("mtGeo").innerHTML = '<h3>Géopolitique</h3>' + (G.note ? '<div class="m">Note proposée du pilier Risque : <b class="' + (G.note.v > 0 ? "up" : G.note.v < 0 ? "down" : "") + '">' + (G.note.v > 0 ? "+" : G.note.v < 0 ? "−" : "") + Math.abs(G.note.v) + "</b>" + (G.react && G.react.d1 ? " · réaction d'hier : <b>" + esc(G.react.d1.code || "mixte") + "</b> (" + esc(G.react.d1.lecture) + ")" : "") + ' · <a href="#/geo">ouvrir la page Géopolitique</a></div>' : "") + alHtml;
-    /* Grandes crises */
-    $("geoCrises").innerHTML = CRISES.map(function (k) {
-      var cs = k.c.filter(function (a) { return C[a]; }), lv = cs.map(function (a) { return C[a][0]; }), mxA = cs.slice().sort(function (a, b) { return C[b][0] - C[a][0]; })[0];
-      var zs = cs.map(function (a) { return C[a][1]; }).filter(function (z) { return z !== null; }), zmx = zs.length ? Math.max.apply(null, zs) : null;
-      var conf = cs.reduce(function (s, a) { return s + C[a][3]; }, 0);
-      var ser = null; k.c.forEach(function (a) { if (TS[a]) { if (!ser) ser = TS[a].slice(); else TS[a].forEach(function (v, i) { ser[i] += v; }); } });
-      var hot = (G.hot || []).filter(function (h) { return k.c.indexOf(h[2]) >= 0; }).length;
-      var ships = k.st.map(function (n) { var x = AUTO && AUTO.shipping ? straitStats(n) : null; return x && x.ch !== null ? shipName(n).fr + " " + pct(x.ch) : null; }).filter(Boolean);
-      var drop = k.st.some(function (n) { var x = AUTO && AUTO.shipping ? straitStats(n) : null; return x && x.ch !== null && x.ch <= -15; });
-      var e = k.nrj && mk[k.nrj];
-      var pms = (G.pm || []).filter(function (p) { return (p.p >= 0.03 || p.q === p.ev) && pmUseful(p) && kwHit(p.ev + " " + p.q, k.kw); }).slice(0, 2);
-      var nws = (G.news || []).filter(function (n) { return kwHit(n.t, k.kw); }).slice(0, 2);
-      var hotState = (zmx !== null && zmx >= 2) || drop ? "active" : lv.some(function (l) { return l >= 90; }) ? "tendue" : "calme";
-      var lect = hotState === "active" ? "Crise qui s'aggrave : canal « " + k.canal + " ». Soutien possible pour l'or si le marché confirme (code R1 ou R4)." : hotState === "tendue" ? "Tension élevée mais stable : la prime de risque est en partie dans le prix." : "Pas de signal particulier aujourd'hui.";
-      return '<div class="gcrise ' + hotState + '"><div class="gch"><b>' + esc(k.t) + '</b><span class="gst">' + hotState.toUpperCase() + "</span></div>" +
-        '<div class="kv"><span>Pays le plus tendu</span><b>' + (mxA ? esc(ctyName(mxA)) + " " + C[mxA][0] + "/100" : "–") + "</b><span>Conflits recensés (24 h)</span><b>" + conf + "</b><span title=\"Nombre de conflits du jour comparé à la moyenne des 30 derniers jours, en écarts-types (σ) : 2 ou plus = inhabituel\">Écart à la normale (30 j)</span><b class=\"" + (zmx !== null && zmx >= 2 ? "down" : "") + "\">" + zTxt(zmx) + "</b><span>Points chauds</span><b>" + hot + "</b>" +
-        (ships.length ? "<span>Détroits (7 j)</span><b>" + esc(ships.join(" · ")) + "</b>" : "") + (e ? "<span>" + esc(e.n) + " (5 j)</span><b>" + sgnP(e.c5) + " %</b>" : "") + "</div>" +
-        (ser ? '<div class="m">Conflits par jour, 30 jours</div>' + geoSpark(ser, 220, 34) : "") +
-        (pms.length ? '<div class="m">Marchés de prédiction</div><ul class="geo-news">' + pms.map(function (p) { return '<li><a href="https://polymarket.com/event/' + esc(p.slug) + '" target="_blank" rel="noopener">' + esc(pmLabel(p)) + "</a> <b>" + Math.round(p.p * 100) + " %</b>" + (p.dp ? " <small>(" + sgnP(p.dp * 100, 0) + " pts)</small>" : "") + "</li>"; }).join("") + "</ul>" : "") +
-        (nws.length ? '<div class="m">Titres</div><ul class="geo-news">' + nws.map(function (n) { return '<li><a href="' + esc(n.l) + '" target="_blank" rel="noopener">' + esc(n.t) + "</a></li>"; }).join("") + "</ul>" : "") +
-        '<p class="hint">' + esc(lect) + "</p></div>";
-    }).join("");
-    /* Réaction du marché */
-    var R = G.react, rr = function (x, lab) { if (!x) return "<p class=\"hint\">" + lab + " : données insuffisantes.</p>"; return '<div class="kv"><span>' + lab + "</span><b>" + (x.code ? '<span class="pill">' + x.code + "</span> " : "") + esc(x.lecture) + "</b><span>Or · dollar · taux 10 ans</span><b>" + sgnP(x.or, 2) + " % · " + sgnP(x.dollar, 2) + " % · " + sgnP(x.taux, 0) + " pb</b></div>"; };
-    $("geoReact").innerHTML = R ? rr(R.d1, "Dernière séance") + rr(R.d5, "5 dernières séances") + '<p class="hint">R1 refuge classique · R2 défiance envers les actifs US · R3 liquidation ou Fed ferme · R4 refuge avec choc d\'inflation. Cours de clôture Yahoo du ' + shortD(R.asof) + ".</p>" : '<p class="hint">En attente du robot.</p>';
-    /* Calendrier */
-    var cal = geoCalUniq(G.cal || []).filter(function (x) { return x[1] >= new Date().toISOString().slice(0, 10); });
-    $("geoCal").innerHTML = cal.length ? '<thead><tr><th>Date</th><th>Événement</th><th>Canal</th></tr></thead><tbody>' + cal.map(function (x) { var dd = Math.ceil((Date.parse(x[0] + "T00:00:00Z") - Date.now()) / 864e5); return "<tr><td>" + shortD(x[0]) + (x[1] !== x[0] ? " → " + shortD(x[1]) : "") + ' <small class="hint">' + (dd > 0 ? "J−" + dd : "en cours") + '</small></td><td><a href="' + esc(x[4]) + '" target="_blank" rel="noopener">' + esc(x[2]) + "</a>" + (x[5] && x[5] !== "vérifié" ? ' <small class="hint">· ' + esc(x[5]) + "</small>" : "") + "</td><td>" + esc(x[3]) + "</td></tr>"; }).join("") + "</tbody>" : '<tbody><tr><td class="hint">Aucun événement à venir enregistré.</td></tr></tbody>';
-    /* Énergie et défense */
-    var order = ["BZ=F", "CL=F", "TTF=F", "ITA", "LMT", "RHM.DE", "BA.L", "^GSPC"], grpL = { energie: "Énergie", defense: "Défense" };
-    var rows = order.filter(function (s) { return mk[s]; });
-    $("geoMkt").innerHTML = rows.length ? '<thead><tr><th>Actif</th><th class="r">Dernier</th><th class="r">1 j</th><th class="r">5 j</th><th class="r">20 j</th><th>3 mois</th></tr></thead><tbody>' + rows.map(function (s) { var x = mk[s]; return "<tr><td>" + esc(x.n) + ' <small class="hint">' + (s === "^GSPC" ? "référence" : grpL[x.g]) + '</small></td><td class="r num">' + fmt(x.c, x.c > 100 ? 1 : 2) + '</td><td class="r num">' + sgnP(x.c1) + '</td><td class="r num">' + sgnP(x.c5) + '</td><td class="r num">' + sgnP(x.c20) + "</td><td>" + geoSpark(x.sp, 120, 24) + "</td></tr>"; }).join("") + "</tbody>" : '<tbody><tr><td class="hint">En attente du robot.</td></tr></tbody>';
-    var def = ["ITA", "LMT", "RHM.DE", "BA.L"].filter(function (s) { return mk[s] && mk[s].c20 !== null; }), sp = mk["^GSPC"];
-    if (def.length && sp && sp.c20 !== null) { var avg = def.reduce(function (s, k) { return s + mk[k].c20; }, 0) / def.length, gap = avg - sp.c20; $("geoMkt").innerHTML += '<tbody><tr><td colspan="6" class="hint">Thermomètre défense : les valeurs de l\'armement font ' + sgnP(gap) + " point(s) " + (gap >= 0 ? "de mieux" : "de moins") + " que le S&P 500 sur 20 séances. " + (gap >= 5 ? "Le marché paie un risque de conflit durable." : gap <= -5 ? "Le marché parie sur une détente." : "Pas de pari net du marché.") + "</td></tr></tbody>"; }
-    /* Marchés de prédiction */
-    var pm = (G.pm || []).filter(function (p) { return (p.p >= 0.03 || p.q === p.ev) && pmUseful(p); }).slice(0, 15);
-    $("geoPm").innerHTML = pm.length ? '<thead><tr><th>Question</th><th class="r">Oui</th><th class="r">Variation</th><th class="r">Volume</th><th>Échéance</th></tr></thead><tbody>' + pm.map(function (p) { return '<tr><td><a href="https://polymarket.com/event/' + esc(p.slug) + '" target="_blank" rel="noopener">' + esc(pmLabel(p)) + '</a></td><td class="r num"><b>' + Math.round(p.p * 100) + ' %</b></td><td class="r num">' + (p.dp === undefined ? "–" : sgnP(p.dp * 100, 0) + " pts") + '</td><td class="r num">' + (p.vol >= 1e6 ? fmt(p.vol / 1e6, 1) + " M$" : Math.round(p.vol / 1e3) + " k$") + "</td><td>" + (p.end ? shortD(p.end) : "–") + "</td></tr>"; }).join("") + '</tbody><tbody><tr><td colspan="5" class="hint">Polymarket (questions en anglais, probabilité = prix du « oui »). Variation depuis le passage précédent du robot. Ce sont des paris, pas des prévisions officielles.</td></tr></tbody>' : '<tbody><tr><td class="hint">En attente du robot.</td></tr></tbody>';
-    /* Sanctions */
-    if ($("geoSanc")) { var sc = G.sanc; $("geoSanc").innerHTML = sc && sc.it ? sc.it.slice(0, 8).map(function (n) { return '<li><a href="' + esc(n.l) + '" target="_blank" rel="noopener">' + esc(n.t) + "</a> <small>" + esc(String(n.d || "").slice(0, 10)) + "</small></li>"; }).join("") + '<li class="hint">Source : ' + esc(sc.src) + "</li>" : '<li class="hint">En attente du robot.</li>'; }
-    /* Estimation du jour de l'indice GPR */
-    var gp = G.gpr;
-    if (gp && gp.now && gp.now.length && $("geoGpr")) { var ln = gp.now[gp.now.length - 1], blend = gp.d.map(function (x) { return [x[0], x[1]]; }).concat(gp.now).slice(-7), b7 = blend.reduce(function (a, x) { return a + x[1]; }, 0) / blend.length; $("geoGpr").insertAdjacentHTML("beforeend", '<div class="kv" style="margin-top:6px"><span>Estimation, moyenne 7 jours <small>(officiel + GDELT étalonné, ' + gp.pairs + " jours communs)</small></span><b>" + fmt(b7, 0) + " <small>au " + shortD(ln[0]) + "</small></b><span>Estimation du seul jour <small>(dernier jour terminé, plus variable)</small></span><b>" + fmt(ln[1], 0) + '</b></div><p class="hint">L\'indice officiel est publié avec quelques jours de retard (dernier jour : ' + shortD(gp.asof) + "). L'estimation couvre les jours manquants et sera remplacée par le chiffre officiel dès sa parution.</p>"); }
   }
-  /* ---------- Mini-fenêtre détaillée au clic sur la carte (31 oct. 2026) ---------- */
   var EN_KW = { USA: ["u.s.", "united states", "trump", "american"], IRN: ["iran", "khamenei", "tehran"], ISR: ["israel", "netanyahu"], PSE: ["gaza", "palestin", "hamas"], LBN: ["lebanon", "hezbollah"], SYR: ["syria"], YEM: ["yemen", "houthi"], RUS: ["russia", "putin", "kremlin"], UKR: ["ukraine", "zelensky", "kyiv"], BLR: ["belarus", "lukashenko"], CHN: ["china", "xi jinping", "beijing"], TWN: ["taiwan"], PRK: ["north korea", "kim jong"], KOR: ["south korea"], JPN: ["japan"], IND: ["india", "modi"], PAK: ["pakistan"], VEN: ["venezuela", "maduro"], CUB: ["cuba"], GRL: ["greenland"], DNK: ["greenland", "denmark"], TUR: ["turkey", "erdogan"], SAU: ["saudi"], EGY: ["egypt"], IRQ: ["iraq"], FRA: ["france", "macron"], DEU: ["germany"], GBR: ["britain", "u.k."], MEX: ["mexico"], CAN: ["canada"], COL: ["colombia"], GUY: ["guyana"], PAN: ["panama"] };
   var POP_MACRO = [["inf", "Inflation", " %"], ["gdp", "Croissance du PIB", " %"], ["unemp", "Chômage", " %"], ["ca", "Compte courant", " % du PIB"], ["res", "Réserves de change", " Md $"], ["resg", "Part de l'or dans les réserves", " %"]];
   function popOpen(html, e) {
@@ -4938,7 +4870,7 @@
       L.slice(0, 120).map(function (a) { var c = gxC(a), st = S[a], eu = (TR.eu || []).filter(function (r) { return r.c === c.a2; }).length, inf = gxInfIn(a).length, sp = gxStratOf(a);
         return '<tr><td><button type="button" class="gxlink" data-gxcty="' + a + '">' + c.f + " " + esc(c.n) + "</button></td><td>" + esc(c.sr || c.r) + '</td><td><span style="color:' + GX_RL[st ? st.lv : "calme"][1] + '">● ' + GX_RL[st ? st.lv : "calme"][0] + '</span></td><td class="r num">' + (st ? st.n72 : 0) + "</td><td>" + (st && st.dos.length ? st.dos.map(function (d) { return esc(d.t.split(",")[0]); }).join(", ") : "–") + '</td><td class="r num">' + (eu || "–") + '</td><td class="r num">' + (inf || "–") + "</td><td>" + (sp.length ? sp.map(function (n) { return esc(shipName(n).fr.replace(/^Détroit (de |d')/, "")); }).join(", ") : "–") + "</td></tr>"; }).join("") +
       "</tbody></table></div>" + (L.length > 120 ? '<p class="hint">' + (L.length - 120) + " autres pays : utilisez la recherche.</p>" : "") +
-      '<p class="hint">Activité = titres pro et officiels qui citent le pays (72 h), points chauds GDELT et dossiers majeurs : un calcul du terminal, pas une note de risque officielle. Touchez un pays pour sa fiche complète.</p>';
+      '<p class="hint">Activité = titres pro et officiels qui citent le pays (72 h) et dossiers majeurs : un calcul du terminal, pas une note de risque officielle. Touchez un pays pour sa fiche complète.</p>';
   }
   document.addEventListener("input", function (e) { var t = e.target; if (!t.dataset || !t.dataset.gxcq) return; GXF.q = t.value; clearTimeout(GX.qt); GX.qt = setTimeout(function () { renderGeoX(); var i = document.querySelector("[data-gxcq]"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 300); });
   /* Rubrique Énergie : pipelines, terminaux, raffineries, ports, stockage */
@@ -4962,7 +4894,7 @@
     var en = '<section class="gxsec"><h3>Énergie, défense et marchés</h3><div class="tbl"><table class="gxt"><thead><tr><th>Actif</th><th class="r">Dernier</th><th class="r">1 j</th><th class="r">5 j</th><th class="r">20 j</th><th>Clôture</th></tr></thead><tbody>' + ord.map(function (k) { var m = mk[k], bp = k === "^TNX"; return "<tr><td>" + esc(m.n) + '</td><td class="r num">' + fmt(m.c, m.c > 100 ? 1 : 2) + '</td><td class="r num">' + gxSign(m.c1) + (bp ? " pb" : " %") + '</td><td class="r num">' + gxSign(m.c5) + (bp ? " pb" : " %") + '</td><td class="r num">' + gxSign(m.c20) + (bp ? " pb" : " %") + "</td><td>" + shortD(m.d) + "</td></tr>"; }).join("") + '</tbody></table></div><p class="hint">Clôtures quotidiennes (Yahoo Finance, non officiel). Pas de lecture minute par minute.</p></section>';
     var pm = (G.pm || []).filter(function (p) { return (p.p >= 0.03 || p.q === p.ev) && pmUseful(p); }).slice(0, 15);
     var pmH = '<section class="gxsec"><h3>Marchés de prédiction (Polymarket)</h3>' + (pm.length ? '<div class="tbl"><table class="gxt"><thead><tr><th>Question</th><th class="r">Oui</th><th class="r">Volume</th></tr></thead><tbody>' + pm.map(function (p) { return '<tr><td><a href="https://polymarket.com/event/' + esc(p.slug) + '" target="_blank" rel="noopener">' + esc(pmLabel(p)) + '</a></td><td class="r num">' + Math.round(p.p * 100) + ' %</td><td class="r num">' + (p.vol ? fmtN(p.vol / 1e6, 1) + " M$" : "–") + "</td></tr>"; }).join("") + "</tbody></table></div>" : '<p class="hint">Aucune question pertinente ouverte.</p>') + '<p class="hint">Ce que paient des parieurs : un complément, jamais une confirmation d\'un fait.</p></section>';
-    var adv = G.adv ? Object.keys(G.adv).filter(function (k) { return ageDays(G.adv[k][1]) <= 21 && G.adv[k][0] >= 3; }).sort(function (a, b) { return G.adv[b][1] < G.adv[a][1] ? -1 : 1; }).slice(0, 10) : [];
+    var adv = false ? Object.keys(G.adv).filter(function (k) { return ageDays(G.adv[k][1]) <= 21 && G.adv[k][0] >= 3; }).sort(function (a, b) { return G.adv[b][1] < G.adv[a][1] ? -1 : 1; }).slice(0, 10) : [];
     var ot = '<section class="gxsec"><h3>Autres signaux</h3><p><b>Avis de voyage américains relevés à 3 ou 4 sur 4 (21 derniers jours)</b> : ' + (adv.length ? adv.map(function (k) { return esc(ctyName(k)) + " (" + G.adv[k][0] + ", " + shortD(G.adv[k][1]) + ")"; }).join(", ") : "aucun") + '.</p><p><b>Séismes de magnitude 5,5 et plus (7 jours)</b> : ' + ((G.quakes || []).length ? G.quakes.slice(0, 5).map(function (q) { return "M" + fmt(q[2], 1) + " " + esc(q[3]) + " (" + shortD(q[4].slice(0, 10)) + ")"; }).join(" · ") : "aucun") + '.</p><p class="hint">Département d\'État américain ; USGS.</p></section>';
     if (L) setTimeout(function () { anaChart($("gxGpr"), [{ main: true, label: "GPR 7 j", color: "#f2b01e", width: 2, pts: gp.d.slice(-365).map(function (x) { return [x[0], x[2]]; }) }], { h: 200, dec: 0, tags: true }); }, 60);
     return gpr + gd + en + pmH + ot;
@@ -5071,7 +5003,7 @@
     return GLB.p;
   }
   function gxGlobeHtml() {
-    var lay = [["st", "Détroits"], ["lanes", "Routes maritimes"], ["inf", "Pipelines et terminaux"], ["ais", "Navires (AIS)"], ["names", "Noms et capitales"], ["risk", "Activité par pays"], ["inc", "Faits signalés"], ["off", "Incidents officiels"], ["hot", "Points chauds (GDELT)"], ["eq", "Séismes"]], sh = AUTO.shipping || {};
+    var lay = [["st", "Détroits"], ["lanes", "Routes maritimes"], ["inf", "Pipelines et terminaux"], ["ais", "Navires (AIS)"], ["names", "Noms et capitales"], ["risk", "Activité par pays"], ["inc", "Faits signalés"], ["off", "Incidents officiels"]], sh = AUTO.shipping || {};
     return '<section class="gxsec gxmap">' +
       '<p class="hint" hidden>Données FMI PortWatch au ' + shortD(sh.asof || "") + ' (comptage par satellite publié chaque semaine, avec environ une semaine de retard : ce n\'est pas du temps réel). Normale = moyenne 2025' + (sh.base ? "" : " (pas encore reçue : comparaison provisoire aux 60 jours précédents)") + '. Seuils : moins de 15 % de la normale = quasi bloqué, moins de 50 % = fortement réduit, moins de 80 % = réduit. Titres = journal des sources pro et officielles. Touchez un passage pour le voir sur le globe.</p>' +
       '<div class="gxcfw">' + gxCtyFiltersHtml() + '</div><div class="gxglay">' + lay.map(function (l) { return '<label><input type="checkbox" data-gxlay="' + l[0] + '"' + (GLB.lay[l[0]] ? " checked" : "") + "> " + l[1] + "</label>"; }).join("") +
@@ -5079,7 +5011,7 @@
       '<p class="hint" id="gxMode">' + gxModeTxt() + "</p>" + '<div class="gxgwrap"><canvas id="gxGlobe" aria-label="Globe des passages maritimes et des points chauds"></canvas><div class="gxgtip" id="gxGtip" hidden></div></div>' +
       '<div class="gxgleg" id="gxLeg">' + gxLegend() + '</div>' +
       '<div id="gxGsel" class="gxgsel"><p class="hint">Touchez un passage ou un point chaud pour son détail. Faites glisser pour tourner le globe.</p></div>' +
-      '<p class="hint">Taille d\'un passage = navires par jour (moyenne 7 j, FMI PortWatch, semaine au ' + shortD(AUTO.shipping ? AUTO.shipping.asof : "") + "). Navires : positions réelles émises par les navires (AIS, aisstream.io), relevées par le robot " + (AIS ? (gxAisAge() < 2 ? "à l'instant" : "il y a " + gxAisAge() + " min") + " dans les zones encadrées" : "— pas encore branché (clé à créer)") + " ; une flèche indique le cap, un rond creux un navire à l'arrêt. Points chauds = lieux d'événements de conflit dans la presse mondiale (GDELT, relevé du " + (geoData().asof ? gxWhen(Date.parse(geoData().asof.replace("Z", ":00Z"))) : "–") + "). Fond de carte Natural Earth.</p></section>";
+      '<p class="hint">Taille d\'un passage = navires par jour (moyenne 7 j, FMI PortWatch, semaine au ' + shortD(AUTO.shipping ? AUTO.shipping.asof : "") + "). Navires : positions réelles émises par les navires (AIS, aisstream.io), relevées par le robot " + (AIS ? (gxAisAge() < 2 ? "à l'instant" : "il y a " + gxAisAge() + " min") + " dans les zones encadrées" : "— pas encore branché (clé à créer)") + " ; une flèche indique le cap, un rond creux un navire à l'arrêt. Fond de carte Natural Earth.</p></section>";
   }
   function gxLegend() {
     var L = [], a = function (k, h) { if (GLB.lay[k]) L.push(h); };
@@ -5088,7 +5020,6 @@
     a("inf", '<span><i class="ol"></i>oléoduc</span><span><i class="gz"></i>gazoduc</span><span><i class="sq"></i>terminal, raffinerie, port</span><span><i class="ev"></i>touché (72 h)</span>');
     a("ais", '<span><i class="tk"></i>pétrolier</span><span><i class="ct"></i>cargo</span><span><i class="ot"></i>autre navire</span>');
     a("risk", '<span><i class="rk"></i>pays très cité (72 h)</span>'); a("inc", '<span><b class="gxtri">▲</b>titre en 72 h</span>'); a("off", '<span><b class="gxtri" style="color:#c77dff">◆</b>incident officiel</span>');
-    a("hot", '<span><i class="hot"></i>point chaud</span>'); a("eq", '<span><i class="eq"></i>séisme</span>');
     return L.join("");
   }
   function gxModeTxt() { return GLB.mode === "plan" ? "Carte plane à surfaces réelles (projection Equal Earth) : chaque pays garde sa vraie superficie, les formes près des pôles sont un peu étirées. Faites glisser pour déplacer, + et − pour zoomer." : "Globe : les pays proches du bord paraissent écrasés (effet de perspective). Pour comparer les vraies surfaces, passez en « Carte plane (surfaces réelles) »."; }
@@ -5123,8 +5054,6 @@
     if (GLB.lay.lanes) { ctx.lineWidth = 1.2; ctx.globalAlpha = 0.55; GX_LANES.forEach(function (l) { ctx.beginPath(); path({ type: "LineString", coordinates: l.p }); ctx.strokeStyle = l.c; ctx.stroke(); }); ctx.globalAlpha = 1; }
     GLB.lbl = [];
     var G = geoData(), hit = [];
-    if (GLB.lay.eq) (G.quakes || []).forEach(function (q, i) { if (!vis(q[1], q[0])) return; var p = pr([q[1], q[0]]); ctx.beginPath(); ctx.arc(p[0], p[1], 2 + (q[2] - 5) * 2.2, 0, 7); ctx.strokeStyle = "rgba(246,241,230,.8)"; ctx.lineWidth = 1.2; ctx.stroke(); hit.push({ x: p[0], y: p[1], r: 8, k: "eq", i: i }); });
-    if (GLB.lay.hot) (G.hot || []).forEach(function (h, i) { if (!vis(h[1], h[0])) return; var p = pr([h[1], h[0]]), r = 2.2 + Math.min(5, Math.sqrt(h[4] || 1) * 0.9); ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.fillStyle = "rgba(242,140,30,.75)"; ctx.fill(); hit.push({ x: p[0], y: p[1], r: r + 4, k: "hot", i: i }); });
     var P = (WMAP && WMAP.pts) || {}, CC = gxCache(), T = performance.now() / 1000, rad = function (v) { return 3 + Math.min(11, Math.sqrt(Math.max(0, v || 0)) * 0.75); };
     if (GLB.lay.ais || GLB.lay.st) { ctx.setLineDash([2, 3]); ctx.strokeStyle = "rgba(242,176,30,.35)"; ctx.lineWidth = 1;
       GX_ZONES.forEach(function (z) { var b = z[2]; if (!vis((b[0][1] + b[1][1]) / 2, (b[0][0] + b[1][0]) / 2)) return; ctx.beginPath(); path({ type: "LineString", coordinates: [[b[0][1], b[0][0]], [b[1][1], b[0][0]], [b[1][1], b[1][0]], [b[0][1], b[1][0]], [b[0][1], b[0][0]]] }); ctx.stroke(); }); ctx.setLineDash([]); }
@@ -5169,10 +5098,8 @@
     if (h.k === "cty") { gxCtyOpen(h.a3); GLB.selC = h.a3; var cc = gxC(h.a3), ss = gxCtyStats()[h.a3]; box.innerHTML = "<b>" + cc.f + " " + esc(cc.n) + "</b> · " + esc(cc.sr || cc.r) + (cc.cap ? " · capitale " + esc(cc.cap) : "") + (cc.km2 ? " · " + fmtN(cc.km2, 0) + " km²" : "") + (ss ? ' · <span style="color:' + GX_RL[ss.lv][1] + '">' + GX_RL[ss.lv][0] + "</span> (" + ss.n72 + " titres en 72 h)" : "") + ' · <button type="button" class="gxlink" data-gxcty="' + h.a3 + '">fiche du pays ›</button>'; gxGlobeDraw(); return; }
     if (h.k === "inf") { var ii = REF.inf.it.filter(function (x) { return x.id === h.id; })[0], ev = gxInfLive()[h.id]; box.innerHTML = "<b>" + esc(ii.n) + "</b> · " + esc(ii.ty) + " · " + (GX_IMP[ii.imp] || "") + (ev ? ' · <span class="gxbdi">⚠ ' + esc(ev[0].ity) + " (72 h) : " + esc(ev[0].title) + "</span>" : "") + ' · <button type="button" class="gxlink" data-gxinf="' + h.id + '">fiche ›</button>'; return; }
     if (h.k === "st") { var x = gxStrait(h.n); box.innerHTML = "<b>" + esc(x.fr) + "</b> <small>· données au " + shortD(x.last) + " (FMI PortWatch, publiées chaque semaine)</small>" + gxNormHtml(h.n) + gxAisHtml(h.n) + gxIncHtml(h.n, 7, 4) + '<p><button type="button" class="gxlink" data-gxst="' + esc(h.n) + '">fiche complète et courbe 60 jours ›</button></p>'; }
-    else if (h.k === "hot") { var p = (G.hot || [])[h.i]; box.innerHTML = p ? "<b>" + esc(p[6]) + "</b> · " + esc(ctyName(p[2])) + " · " + esc((typeof CAMEO !== "undefined" && CAMEO[p[3]]) || "événement de conflit") + " · " + p[4] + " mentions dans la presse" + (p[7] ? ' · <a href="' + esc(p[7]) + '" target="_blank" rel="noopener">article source</a>' : "") + ' <small>(GDELT : codage automatique, à vérifier)</small>' : ""; }
     else if (h.k === "v") { var v = AIS.v[h.i], kk = GX_AKC[gxAk(v[5])], zn = AIS.zones[v[8]]; box.innerHTML = v ? "<b>" + esc(v[6] || "Navire sans nom") + '</b> <span style="color:' + kk[1] + '">● ' + kk[0] + "</span> · " + (typeof v[3] === "number" ? fmt(v[3], 1) + " nœuds" + (v[3] < 0.5 ? " (à l'arrêt)" : "") : "vitesse inconnue") + (typeof v[4] === "number" && v[4] < 360 ? " · cap " + Math.round(v[4]) + "°" : "") + (v[10] ? " · destination annoncée : " + esc(v[10]) : "") + " · vu le " + gxWhen(Date.parse(v[7])) + (zn ? " · zone : " + esc(zn.fr) : "") + " · MMSI " + esc(String(v[0])) + ' <small>(position réelle émise par le navire, AIS via aisstream.io)</small>' : ""; }
     else if (h.k === "asam") { var a = gxNav().asam[h.i]; box.innerHTML = a ? "<b>" + esc(a.h || "Acte hostile") + "</b> · " + shortD(a.d) + (a.v ? " · " + esc(a.v) : "") + "<br>" + esc(a.t) + ' <small>(source officielle : NGA, ASAM ' + esc(a.ref) + ")</small>" : ""; }
-    else { var q = (G.quakes || [])[h.i]; box.innerHTML = q ? "<b>Séisme M" + fmt(q[2], 1) + "</b> · " + esc(q[3]) + " · " + shortD(q[4].slice(0, 10)) + (q[5] ? ' · <a href="' + esc(q[5]) + '" target="_blank" rel="noopener">USGS</a>' : "") : ""; }
     gxGlobeDraw();
   }
   /* Zones de surveillance (mêmes cadres que le robot AIS) : toujours dessinées et touchables, même sans navires reçus */
@@ -5335,7 +5262,6 @@
     var ch = gxChanges(D); if (ch.length) h = h.replace('</section>', '</section><section class="gxsec"><h3>Ce qui a changé depuis ta dernière visite</h3><ul class="gxalerts">' + ch.map(function (a) { return "<li>" + a + "</li>"; }).join("") + "</ul></section>");
     var cal = geoCalUniq(((G || geoData()).cal || []).concat((G || geoData()).cal_auto_items || [])).filter(function (c) { return c[1] >= iso(new Date()) && c[0] <= iso(new Date(Date.now() + 21 * 864e5)); }).sort(function (a, b) { return a[0] < b[0] ? -1 : 1; }).slice(0, 6);
     if (cal.length) h += '<section class="gxsec"><h3>À surveiller (3 semaines)</h3><ul class="gxlist">' + cal.map(function (c) { return "<li><b>" + shortD(c[0]) + (c[1] !== c[0] ? " – " + shortD(c[1]) : "") + "</b> · " + esc(c[2]) + ' <small>(' + esc(c[3]) + ")</small></li>"; }).join("") + "</ul></section>";
-    h += '<section class="gxsec"><h3>Toutes les informations des 24 h (' + C.length + ")</h3>" + (C.length ? '<ul class="gxtl">' + C.slice(0, 40).map(li).join("") + "</ul>" : "") + "</section>";
     return h;
   }
   /* ---------- Résumé du jour (bas de page) : phrases construites uniquement à partir des données affichées ---------- */
@@ -5382,7 +5308,6 @@
   function gxCtyStats() {
     var k = (GJ ? GJ.generated : "") + "|" + (REF.c ? 1 : 0); if (GX.cst && GX.cst.k === k) return GX.cst.v;
     var v = {}, now = Date.now(), L = gxItems().filter(function (x) { return now - Date.parse(x.ts) < 7 * 864e5; }), hot = {};
-    ((geoData().hot) || []).forEach(function (h) { hot[h[2]] = (hot[h[2]] || 0) + 1; });
     if (REF.c) Object.keys(REF.c.c).forEach(function (a3) {
       var rx = gxCtyRx(a3); if (!rx) return; var n72 = 0, n7 = 0, off = 0;
       L.forEach(function (x) { if (!rx.test(x.t)) return; n7++; if (now - Date.parse(x.ts) < 72 * 36e5) n72++; if (x.o) off++; });
@@ -5463,7 +5388,7 @@
       var h = '<div class="stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px">' +
         [["Capitale", esc(c.cap || "–")], ["Région", esc(c.sr || c.r || "–")], ["Superficie", c.km2 ? fmtN(c.km2, 0) + " km²" : "indisponible"], ["Activité dans l'actualité", s ? '<span style="color:' + GX_RL[s.lv][1] + '">' + GX_RL[s.lv][0] + "</span>" : GX_RL.calme[0]], ["Titres (72 h / 7 j)", s ? s.n72 + " / " + s.n7 : "0 / 0"]]
           .map(function (t) { return '<div class="stat"><small>' + t[0] + "</small><b>" + t[1] + "</b></div>"; }).join("") + "</div>" +
-        '<p class="hint">« Activité » = nombre de titres pro et officiels qui citent le pays, points chauds GDELT et dossiers majeurs (calcul du terminal, pas une note de risque officielle).</p>';
+        '<p class="hint">« Activité » = nombre de titres pro et officiels qui citent le pays et dossiers majeurs (calcul du terminal, pas une note de risque officielle).</p>';
       h += "<h3>Crises et dossiers suivis</h3>" + (dos.length ? "<p>" + dos.map(function (d) { return '<button type="button" class="gxlink" data-gxdos="' + d.id + '">' + esc(d.t) + "</button> <small>(" + esc(d.cat) + ")</small>"; }).join(" · ") + "</p>" : '<p class="hint">Aucun dossier du terminal ne vise ce pays.</p>');
       h += "<h3>Derniers faits confirmés (14 jours)</h3>" + (conf.length ? '<ul class="gxlist">' + conf.slice(0, 5).map(li).join("") + "</ul>" : '<p class="hint">Aucun fait confirmé (source officielle ou plusieurs médias).</p>') +
         (C.length > conf.length ? "<details><summary>" + (C.length - conf.length) + " titre(s) d'une seule source, à confirmer</summary><ul class=\"gxlist\">" + C.filter(function (x) { return x.st === "one"; }).slice(0, 8).map(li).join("") + "</ul></details>" : "");

@@ -3118,7 +3118,7 @@ GEO_OFFICIAL = [("ONU", "https://news.un.org/feed/subscribe/en/news/topic/peace-
                 ("Conseil de l'UE", "https://www.consilium.europa.eu/en/rss/pressreleases.ashx"),
                 ("Commission européenne", "https://ec.europa.eu/commission/presscorner/api/rss?language=en"),
                 ("Affaires étrangères (Royaume-Uni)", "https://www.gov.uk/search/news-and-communications.atom?organisations%5B%5D=foreign-commonwealth-development-office")]
-GEO_MAR = [("gCaptain", "https://gcaptain.com/feed/"), ("Splash247", "https://splash247.com/feed/"),
+GEO_MAR = [("gCaptain", "https://gcaptain.com/feed/"),
            ("Maritime Executive", "https://maritime-executive.com/articles.rss"), ("Hellenic Shipping News", "https://www.hellenicshippingnews.com/feed/")]
 GEO_MRX = re.compile(r"\b(attack\w*|strikes?|struck|seiz\w*|detain\w*|board(ed|ing)|houthis?|hormuz|red sea|bab.el.mandeb|suez|black sea|baltic|sanction\w*|shadow fleet|dark fleet|"
                      r"navy|naval|warships?|pira\w*|hijack\w*|drones?|missiles?|mines?|blockade|jamming|spoofing|gps interference|gnss|ukmto|jmic|escort\w*|convoy\w*|war.risk|"
@@ -3179,7 +3179,8 @@ def do_geo_journal(data):
 
     # Sites officiels qui refusent les serveurs de GitHub (CENTCOM, MARAD) et UKMTO : lus par Google Actualités (lien vers la page d'origine).
     def gnews(feed):
-        name, q, off = feed
+        name, q, off = feed[:3]
+        keep = len(feed) > 3  # presse maritime lue par Google Actualités : garder son propre nom
         url = "https://news.google.com/rss/search?q=" + urllib.parse.quote(q) + "&hl=en-US&gl=US&ceid=US:en"
         try:
             its = parse_feed(http("geogn_%s.xml" % re.sub(r"\W+", "_", name)[:20], url, tries=2, timeout=25))
@@ -3194,13 +3195,13 @@ def do_geo_journal(data):
                 if not off and not GEO_MRX.search(title):
                     continue
                 with LOCK:
-                    new.append({"t": title, "l": it.get("l") or "", "src": name if off else (outlet or "presse") + " (cite " + name + ")", "ts": it["ts"], "gn": 1,
+                    new.append({"t": title, "l": it.get("l") or "", "src": name if (off or keep) else (outlet or "presse") + " (cite " + name + ")", "ts": it["ts"], "gn": 0 if keep else 1,
                                 ("o" if off else "m"): 1, "x": (it.get("x") or "")[:200]})
                 n += 1
             note("geogn." + re.sub(r"\W+", "_", name)[:20], "Via Google Actualités : " + name, "daily", True, TODAY, url=url)
         except Exception as e:
             note("geogn." + re.sub(r"\W+", "_", name)[:20], "Via Google Actualités : " + name, "daily", False, err=e, url=url)
-    for f in (("CENTCOM (armée américaine)", "site:centcom.mil", True), ("MARAD (États-Unis)", "site:maritime.dot.gov", True), ("UKMTO", "UKMTO incident vessel", False)):
+    for f in (("CENTCOM (armée américaine)", "site:centcom.mil", True), ("MARAD (États-Unis)", "site:maritime.dot.gov", True), ("UKMTO", "UKMTO incident vessel", False), ("Splash247", "site:splash247.com", False, True)):
         gnews(f)
         time.sleep(1.5)
     for it in (data.get("flash") or []):  # titres des agences et médias pro relevés par le bloc « flash »
@@ -5327,14 +5328,13 @@ def do_geo(data):
         g["ts"] = {cc: [round(days[k]["c"].get(cc, [0, 0])[1] / days[k]["n"] * 96, 1) for k in dk] for cc in keep_c}
         g["world"] = [[k, round(sum(v[1] for v in days[k]["c"].values()) / days[k]["n"] * 96)] for k in dk]
         g.update({"asof": newest.strftime("%Y-%m-%dT%H:%MZ"), "n24": n24, "days": len(past), "c": C,
-                  "hot": [[x["lat"], x["lon"], x["iso"], x["r"], x["m"], x["nb"], x["loc"], x["u"], x["t"]] for x in hotl],
                   "esc": [cc for cc, v in sorted(C.items(), key=lambda kv: -(kv[1][1] or -99)) if v[1] is not None and v[1] >= 1.5][:15]})
         DIAG["geo"] = {"fichiers_lus": len(got), "fichiers_24h": n24, "jours_historique": len(past), "pays": len(C)}
         note("geo.gdelt", "Géopolitique : tension par pays et points chauds (GDELT, calcul maison)", "daily", True, newest.strftime("%Y-%m-%d"), url="https://www.gdeltproject.org/")
     except Exception as e:
         prev = (PREVIOUS.get("geo") or {})
         if prev.get("c") and prev.get("asof") and ageDaysPy(prev["asof"][:10]) <= 2:
-            for k in ("asof", "n24", "days", "c", "hot", "esc"):
+            for k in ("asof", "n24", "days", "c", "esc"):
                 g[k] = prev.get(k)
             note("geo.gdelt", "Géopolitique GDELT — dernières données valides conservées", "daily", True, prev["asof"][:10], url="https://www.gdeltproject.org/")
         else:
@@ -5410,56 +5410,7 @@ def do_geo(data):
             note("geo.gpr", "Indice de risque géopolitique — dernières données valides conservées", "daily", True, prev["asof"], url="https://www.matteoiacoviello.com/gpr.htm")
         else:
             note("geo.gpr", "Indice de risque géopolitique (Caldara et Iacoviello)", "daily", False, err=e, url="https://www.matteoiacoviello.com/gpr.htm")
-    # ---------- 3. Avis de voyage officiels des États-Unis ----------
-    try:
-        j = json.loads(http("travel_us.json", "https://cadataapi.state.gov/api/TravelAdvisories", timeout=40))
-        # Codes pays : on choisit le système (ISO ou FIPS) qui fait correspondre le plus de noms
-        def score(tab):
-            return sum(1 for a in j for c in (a.get("Category") or [])[:1] if tab.get(c))
-        tab = ISO23 if score(ISO23) >= score(FIPS3) else FIPS3
-        adv, newest = {}, ""
-        for a in j:
-            t = a.get("Title") or ""
-            mm = re.search(r"Level\s*(\d)", t)
-            cs = a.get("Category") or []
-            if not mm or not cs:
-                continue
-            iso = tab.get(cs[0])
-            if not iso:
-                continue
-            summ = (a.get("Summary") or "").lower()
-            why = []
-            for k_, v_ in ADV_FR.items():
-                if k_ in summ and v_ not in why:
-                    why.append(v_)
-            up = (a.get("Updated") or a.get("Published") or "")[:10]
-            newest = max(newest, up)
-            adv[iso] = [int(mm.group(1)), up, why[:5], a.get("Link") or ""]
-        if len(adv) < 100:
-            raise ValueError("seulement %d pays lus" % len(adv))
-        g["adv"] = adv
-        g["adv_codes"] = "ISO" if tab is ISO23 else "FIPS"
-        note("geo.adv", "Avis de voyage officiels (Département d'État américain)", "weekly", True, newest, url="https://travel.state.gov/")
-    except Exception as e:
-        prev = (PREVIOUS.get("geo") or {}).get("adv")
-        if prev:
-            g["adv"] = prev
-            note("geo.adv", "Avis de voyage officiels — dernières données valides conservées", "weekly", True, max(v[1] for v in prev.values()), url="https://travel.state.gov/")
-        else:
-            note("geo.adv", "Avis de voyage officiels (Département d'État américain)", "weekly", False, err=e, url="https://travel.state.gov/")
-    # ---------- 4. Séismes importants (USGS) ----------
-    try:
-        j = json.loads(http("usgs.json", "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_week.geojson", timeout=30))
-        q = []
-        for f in j.get("features") or []:
-            p, gm = f.get("properties") or {}, (f.get("geometry") or {}).get("coordinates") or []
-            if (p.get("mag") or 0) >= 5.5 and len(gm) >= 2:
-                q.append([round(gm[1], 2), round(gm[0], 2), p.get("mag"), (p.get("place") or "")[:80], datetime.fromtimestamp((p.get("time") or 0) / 1000, timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), p.get("url") or ""])
-        q.sort(key=lambda x: -x[2])
-        g["quakes"] = q[:15]
-        note("geo.usgs", "Séismes de magnitude 5,5 et plus (USGS, 7 jours)", "daily", True, TODAY, url="https://earthquake.usgs.gov/")
-    except Exception as e:
-        note("geo.usgs", "Séismes (USGS)", "daily", False, err=e, url="https://earthquake.usgs.gov/")
+    # (30 nov. 2026) avis de voyage et séismes retirés à la demande de l'utilisateur : sans intérêt pour le trading
     # ---------- 5. Titres géopolitiques du jour ----------
     try:
         qq = urllib.parse.quote('(guerre OR frappe OR missile OR sanctions OR "cessez-le-feu" OR attaque OR blocus OR Ormuz OR Taïwan) when:1d')
@@ -6727,7 +6678,7 @@ def main():
         DIAG["acces"] = fr_err(e)[:120]
     data = {"fred": {}, "derived": {}, "oecd": {}, "national": {}, "cot": {}, "news": []}
     steps = [("fred", do_fred), ("oecd", do_oecd), ("national", do_national), ("cot", do_cot), ("fng", do_fng),
-             ("rss", do_rss), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("ais", do_ais), ("navwarn", do_navwarn), ("maroff", do_mar_official), ("tradereg", do_trade_reg), ("entsog", do_entsog), ("comtrade", do_comtrade), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
+             ("rss", do_rss), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("ais", do_ais), ("navwarn", do_navwarn), ("tradereg", do_trade_reg), ("entsog", do_entsog), ("comtrade", do_comtrade), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
              ("wgcproj", lambda d: (do_wgc(d), do_wgc_figures(d))), ("ecbproj", lambda d: (do_projections(d), do_ecb_proj_table(d))), ("geo", do_geo), ("euro", do_euro), ("deficits", do_deficits), ("move", do_move), ("ism", do_ism), ("blsinfl", do_bls_infl), ("bankcot", do_bank_cot), ("euguide", do_euro_guide), ("guideauto", do_guide_auto)]
     # Widget Dukascopy : testé le 30 oct. 2026, le site refuse les serveurs de GitHub (403) ; non affiché faute de vérification.
     def run(step):
