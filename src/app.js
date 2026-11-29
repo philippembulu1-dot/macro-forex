@@ -5504,13 +5504,13 @@
   }
   /* Carte officielle MarineTraffic intégrée (version « embed » prévue pour les sites ; leurs données, leur affichage, satellite compris).
      Le terminal n'extrait aucune donnée de MarineTraffic : la carte s'affiche telle quelle dans un cadre. */
-  var GX_MT = [["Ormuz et golfe d'Oman", 26.0, 56.5, 7], ["Bab el-Mandeb et mer Rouge", 14.5, 42.5, 6], ["Canal de Suez", 30.3, 32.4, 8], ["Mer Noire et Bosphore", 43.2, 33.5, 6],
+  var GX_MTZ = [["Ormuz et golfe d'Oman", 26.0, 56.5, 7], ["Bab el-Mandeb et mer Rouge", 14.5, 42.5, 6], ["Canal de Suez", 30.3, 32.4, 8], ["Mer Noire et Bosphore", 43.2, 33.5, 6],
     ["Détroit de Taïwan", 24.2, 119.8, 7], ["Malacca et Singapour", 2.8, 101.5, 7], ["Canal de Panama", 9.1, -79.7, 9], ["Baltique", 58.5, 22, 6], ["Monde", 20, 30, 2]];
   function gxMTUrl(lat, lon, z) { return "https://www.marinetraffic.com/en/ais/embed/zoom:" + z + "/centery:" + lat + "/centerx:" + lon + "/maptype:4/shownames:false/mmsi:0/shipid:0/fleet:/fleet_id:/vtypes:/showmenu:/remember:false"; }
   function gxMTFrame(lat, lon, z, h) { return '<div class="gxmt"><iframe title="Carte MarineTraffic en direct" src="' + gxMTUrl(lat, lon, z) + '" loading="lazy" referrerpolicy="no-referrer-when-downgrade" style="height:' + (h || 460) + 'px"></iframe></div><p class="hint">Carte en direct de MarineTraffic (service extérieur intégré : positions AIS terrestres et satellite, couleurs MarineTraffic : vert = cargo, rouge = pétrolier, bleu = passagers). Touchez un navire dans la carte pour son nom. Le terminal n\'enregistre ni ne recalcule ces données.</p>'; }
   function gxMTSec() {
-    var i = Math.max(0, Math.min(GX_MT.length - 1, GX.mt || 0)), m = GX_MT[i];
-    return '<section class="gxsec"><h3>Navires en direct (carte MarineTraffic)</h3><div class="gxcl">' + GX_MT.map(function (x, k) { return '<button type="button" class="chip" data-gxmt="' + k + '" aria-pressed="' + (k === i) + '">' + esc(x[0]) + "</button>"; }).join("") + "</div>" + gxMTFrame(m[1], m[2], m[3]) + "</section>";
+    var i = Math.max(0, Math.min(GX_MTZ.length - 1, GX.mt || 0)), m = GX_MTZ[i];
+    return '<section class="gxsec"><h3>Navires en direct (carte MarineTraffic)</h3><div class="gxcl">' + GX_MTZ.map(function (x, k) { return '<button type="button" class="chip" data-gxmt="' + k + '" aria-pressed="' + (k === i) + '">' + esc(x[0]) + "</button>"; }).join("") + "</div>" + gxMTFrame(m[1], m[2], m[3]) + "</section>";
   }
   document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-gxmt],[data-gxmtst]"); if (!t) return; e.preventDefault();
     if (t.dataset.gxmt) { GX.mt = +t.dataset.gxmt; renderGeoX(); var f = document.querySelector(".gxmt"); if (f) f.scrollIntoView({ block: "center" }); return; }
