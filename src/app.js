@@ -5934,7 +5934,7 @@
       (o.chart ? '<h3>Historique</h3><svg id="dchart" class="chart" viewBox="0 0 520 210" role="img" aria-label="Historique"></svg>' : "") +
       (o.extra || "") +
       (o.now ? '<h3>Ce que ça dit maintenant</h3><div class="now">' + o.now + "</div>" : "") +
-      (o.what ? "<h3>De quoi s'agit-il ?</h3><p>" + o.what + "</p>" : "") + (o.how ? "<h3>Comment le lire</h3><p>" + o.how + "</p>" : "") +
+      (o.what ? "<h3>De quoi s'agit-il ?</h3><p>" + o.what + "</p>" : "") + (o.how ? "<h3>Comment le lire</h3><p>" + o.how + "</p>" : "") + (o.tail || "") +
       (o.src ? '<h3>Source</h3><p><a href="' + esc(o.src) + '" target="_blank" rel="noopener">' + esc(o.src.replace(/^https?:\/\//, "").split("/")[0]) + "</a>" + (o.srcTxt ? " · " + o.srcTxt : "") + "</p>" : "") +
       '<p class="fine" style="padding:12px 0 0">Lecture automatique et éducative, pas un conseil d\'investissement.</p>';
     if (o.chart) lineChart($("dchart"), 520, 210, [{ pts: o.chart.map(function (p, i) { return [i, p[1]]; }), c: "#f2b01e" }], { n: o.chart.length, zero: o.zero, xl: o.chart.map(function (p, i) { return i === 0 || i === o.chart.length - 1 || i === Math.floor(o.chart.length / 2) ? (/^\d{4}-\d{2}/.test(p[0]) ? shortD(String(p[0]).slice(0, 10)) : String(p[0])) : ""; }), lab: o.chart.map(function (p) { return /^\d{4}-\d{2}-\d{2}/.test(p[0]) ? longD(String(p[0]).slice(0, 10)) : String(p[0]); }) });
@@ -6533,10 +6533,102 @@
     return '<h3>Attentes du marché (Kalshi)</h3><ul class="advice" style="padding-top:0">' + L.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul>" + h +
       '<p class="hint" style="max-width:none">Marché de prédiction réglementé (contrats « au-dessus de X »), relevé le ' + esc(String(k.r.asof || "").replace("T", " à ").replace("Z", " UTC")) + ". Ce n'est pas une prévision de banque : c'est ce que les participants paient pour chaque issue.</p>";
   }
+  /* ---------- Bande des prévisions et composantes détaillées (29 nov. 2026) ----------
+     Econoday (robot do_econoday → calendar.json « eco » et macro.json « econoday ») : pour chaque publication américaine,
+     consensus (médiane des prévisionnistes), fourchette (prévision la plus basse → bande basse, la plus haute → bande haute),
+     réel et révision de chaque composante, analyse après publication (« Highlights ») et perspectives. */
+  function ECO() { return (CALF && CALF.eco) || (AUTO && AUTO.econoday && AUTO.econoday.ev) || {}; }
+  function ecoVal(x) { /* "62,000" "200K" "7.425M" "$-133.0B" "0.3%" → nombre dans une unité commune */
+    var s = String(x === null || x === undefined ? "" : x).replace(/−/g, "-"), m = /-?\d[\d,]*(?:\.\d+)?/.exec(s.replace(/\$/g, "")); if (!m) return null;
+    var v = parseFloat(m[0].replace(/,/g, "")); if (/\d\s*K\b/i.test(s)) v *= 1e3; else if (/\d\s*M\b/.test(s)) v *= 1e6; else if (/\d\s*B\b/i.test(s)) v *= 1e9; else if (/\d\s*T\b/.test(s)) v *= 1e12; return v;
+  }
+  function ecoSame(a, b) { return a !== null && b !== null && (Math.abs(a - b) <= Math.max(Math.abs(a), Math.abs(b)) * 0.015 + 1e-9); }
+  function ecoFor(e) {
+    if (e.c !== "USD") return null; var t = Date.parse(e.d), E = ECO(), best = null;
+    Object.keys(E).forEach(function (k) { var x = E[k]; if (x && x.d && Math.abs(Date.parse(x.d) - t) <= 3 * 60e3 && (x.rows || []).length) {
+      var f = ecoVal(e.f), p = ecoVal(e.p), a = ecoVal(e.a), mm = /m\/m|MoM/i.test(e.t), yy = /y\/y|YoY/i.test(e.t), core = /Core|ex[ -]/i.test(e.t);
+      x.rows.forEach(function (r) {
+        var sc = 0; if (ecoSame(ecoVal(r.cs), f)) sc += 3; if (ecoSame(ecoVal(r.pr), p) || ecoSame(ecoVal(r.rv), p)) sc += 2; if (a !== null && ecoSame(ecoVal(r.a), a)) sc += 2;
+        if (mm && /M\/M/i.test(r.n)) sc++; if (yy && /Y\/Y/i.test(r.n)) sc++; if (core === /Core|Ex |Less /i.test(r.n)) sc += 0.5;
+        var w = e.t.toLowerCase().split(/[^a-z]+/).filter(function (z) { return z.length > 3; }); w.forEach(function (z) { if ((x.n + " " + r.n).toLowerCase().indexOf(z) >= 0) sc += 0.5; });
+        if (!best || sc > best.sc) best = { sc: sc, ev: x, row: r };
+      }); } });
+    return best && best.sc >= 2 ? best : null;
+  }
+  function ecoPos(v, lo, hi) { return v === null || lo === null || hi === null ? null : v > hi + 1e-12 ? "au-dessus de la bande haute" : v < lo - 1e-12 ? "sous la bande basse" : "dans la fourchette"; }
+  function bandBar(lo, hi, cs, a, pr, km) { /* barre : fourchette des économistes, consensus, précédent, réel, marché */
+    var pts = [lo, hi, cs, a, pr, km].filter(function (v) { return v !== null && v !== undefined && isFinite(v); }); if (pts.length < 2) return "";
+    var mn = Math.min.apply(null, pts), mx = Math.max.apply(null, pts), pad = (mx - mn || Math.abs(mx) || 1) * 0.18; mn -= pad; mx += pad;
+    var x = function (v) { return ((v - mn) / (mx - mn) * 100).toFixed(1); };
+    var h = '<div class="bandbar">' + (lo !== null && hi !== null ? '<span class="bb-zone" style="left:' + x(lo) + "%;width:" + Math.max(0.8, x(hi) - x(lo)) + '%"></span>' : "");
+    if (pr !== null) h += '<span class="bb-mk pr" style="left:' + x(pr) + '%" title="Précédent"></span>';
+    if (cs !== null) h += '<span class="bb-mk cs" style="left:' + x(cs) + '%" title="Consensus (médiane)"></span>';
+    if (km !== null && km !== undefined) h += '<span class="bb-mk km" style="left:' + x(km) + '%" title="Médiane du marché (Kalshi)"></span>';
+    if (a !== null) h += '<span class="bb-mk a ' + (hi !== null && a > hi ? "up" : lo !== null && a < lo ? "down" : "in") + '" style="left:' + x(a) + '%" title="Réel"></span>';
+    return h + "</div>";
+  }
+  function evBand(e) {
+    var m = ecoFor(e), dec = function (s) { return esc(String(s === null || s === undefined ? "–" : s).replace(/(\d)\.(\d)/g, "$1,$2")); };
+    if (m) {
+      var r = m.row, lo = ecoVal(r.lo), hi = ecoVal(r.hi), cs = ecoVal(r.cs), a = ecoVal(r.a) !== null ? ecoVal(r.a) : ecoVal(e.a), pr = ecoVal(r.rv || r.pr), k = kxFor(e), km = null;
+      if (k) { var md = kxMed(k.r.st); km = md === null ? null : k.u === "K" ? md * 1e3 : md; }
+      var L = [];
+      if (lo !== null && hi !== null) {
+        L.push("Bande basse <b>" + dec(r.lo) + "</b> · médiane (consensus) <b>" + dec(r.cs) + "</b> · bande haute <b>" + dec(r.hi) + "</b>" + (pr !== null ? " · précédent " + dec(r.rv || r.pr) : "") + ".");
+        L.push("Un chiffre <b class=\"up\">au-dessus de " + dec(r.hi) + "</b> dépasse la prévision la plus haute : vraie <b>surprise à la hausse</b>. Un chiffre <b class=\"down\">sous " + dec(r.lo) + "</b> est sous la plus basse : vraie <b>surprise à la baisse</b>. Entre les deux, le marché réagit surtout à l'écart avec la médiane.");
+        if (hi - lo <= Math.abs(cs || 1) * 0.02 + 1e-9) L.push("Fourchette très étroite : les prévisionnistes sont d'accord, le moindre écart surprendra.");
+        else if (cs !== null && hi - cs > (cs - lo) * 1.8) L.push("Fourchette tirée vers le haut : une partie des prévisionnistes voit plus haut que la médiane.");
+        else if (cs !== null && cs - lo > (hi - cs) * 1.8) L.push("Fourchette tirée vers le bas : une partie des prévisionnistes voit plus bas que la médiane.");
+      } else if (cs !== null) L.push("Consensus " + dec(r.cs) + " (fourchette non publiée pour cette composante).");
+      if (km !== null && lo !== null && hi !== null) L.push("Médiane du marché (Kalshi) : " + (km > hi ? "<b>au-dessus de la bande haute</b> : le marché parie plus haut que tous les économistes." : km < lo ? "<b>sous la bande basse</b> : le marché parie plus bas que tous les économistes." : "dans la fourchette des économistes."));
+      if (a !== null && lo !== null && hi !== null) { var ps = ecoPos(a, lo, hi); L.push("Publié : <b class=\"" + (a > hi ? "up" : a < lo ? "down" : "") + "\">" + dec(r.a || e.a) + "</b>, " + ps + (ps === "dans la fourchette" ? " (" + (cs !== null ? (a > cs ? "au-dessus" : a < cs ? "en dessous" : "au niveau") + " de la médiane" : "") + ")." : " : " + (a > hi ? "plus haut" : "plus bas") + " que la prévision la plus " + (a > hi ? "haute" : "basse") + " des économistes.")); }
+      if (r.rv && r.pr && r.rv !== r.pr) L.push("Le précédent a été révisé de " + dec(r.pr) + " à <b>" + dec(r.rv) + "</b>.");
+      return '<h3>Bande des prévisions (économistes)</h3>' + bandBar(lo, hi, cs, a, pr, km) + '<div class="bandleg"><span><i class="z"></i>fourchette des économistes</span><span><i class="cs"></i>médiane</span><span><i class="pr"></i>précédent</span>' + (km !== null ? '<span><i class="km"></i>marché (Kalshi)</span>' : "") + '<span><i class="a"></i>réel</span></div><ul class="advice" style="padding-top:0">' + L.map(function (x) { return "<li>" + x + "</li>"; }).join("") + '</ul><p class="hint" style="max-width:none">Sondage Econoday auprès des économistes des banques et instituts (« ' + esc(m.ev.n) + " »" + (m.ev.per ? ", " + esc(m.ev.per) : "") + "). Les noms des banques et leurs prévisions individuelles ne sont pas publiés gratuitement.</p>";
+    }
+    /* Hors États-Unis : bande habituelle calculée sur les surprises passées (pas un sondage) */
+    var H = evHist(e).filter(function (x) { return x.a !== null && x.f !== null && x.d < String(e.d).slice(0, 10); }), f = numOf(e.f);
+    if (f === null || H.length < 5) return "";
+    var sur = H.map(function (x) { return x.a - x.f; }), sd = Math.sqrt(sur.reduce(function (s, x) { return s + x * x; }, 0) / sur.length); if (!sd) return "";
+    var a2 = numOf(e.a), u = (String(e.f).match(/[%KMBT]$/i) || [""])[0], nd = (String(e.f).split(/[.,]/)[1] || "").replace(/\D/g, "").length;
+    var fv = function (v) { return fmt(v, Math.min(3, nd)) + u; }, lo2 = f - sd, hi2 = f + sd;
+    return '<h3>Bande habituelle des surprises</h3>' + bandBar(lo2, hi2, f, a2, numOf(e.p), null) +
+      '<ul class="advice" style="padding-top:0"><li>Bande basse <b>' + fv(lo2) + "</b> · prévision <b>" + esc(e.f) + "</b> · bande haute <b>" + fv(hi2) + "</b> (± l'écart habituel des " + H.length + " dernières publications).</li><li>Au-dessus de la bande haute : <b>surprise à la hausse</b> ; en dessous de la bande basse : <b>surprise à la baisse</b>.</li>" +
+      (a2 !== null ? "<li>Publié : <b class=\"" + (a2 > hi2 ? "up" : a2 < lo2 ? "down" : "") + "\">" + esc(e.a) + "</b>, " + ecoPos(a2, lo2, hi2).replace("au-dessus de la bande haute", "au-dessus de la bande haute (vraie surprise)").replace("sous la bande basse", "sous la bande basse (vraie surprise)") + ".</li>" : "") +
+      '</ul><p class="hint" style="max-width:none">Calcul maison à partir des écarts passés entre chiffre et prévision : la fourchette des économistes n\'est publiée gratuitement que pour les États-Unis (Econoday).</p>';
+  }
+  /* Composantes détaillées : toutes les lignes du communiqué (Econoday), avec la bande de chaque composante */
+  function evComps(e) {
+    var m = ecoFor(e); if (!m || m.ev.rows.length < 2) return "";
+    var dec = function (s) { return esc(String(s === null || s === undefined || s === "" ? "–" : s).replace(/(\d)\.(\d)/g, "$1,$2")); };
+    var nUp = 0, nDn = 0, nIn = 0;
+    var rows = m.ev.rows.map(function (r) {
+      var lo = ecoVal(r.lo), hi = ecoVal(r.hi), a = ecoVal(r.a), cs = ecoVal(r.cs), ps = ecoPos(a, lo, hi);
+      if (ps === "au-dessus de la bande haute") nUp++; else if (ps === "sous la bande basse") nDn++; else if (ps) nIn++;
+      var tag = ps ? '<span class="' + (ps.indexOf("dessus") >= 0 ? "up" : ps.indexOf("sous") >= 0 ? "down" : "") + '">' + (ps === "dans la fourchette" ? (cs !== null && a !== null ? (a > cs ? "dans la bande, au-dessus de la médiane" : a < cs ? "dans la bande, sous la médiane" : "sur la médiane") : ps) : ps) + "</span>" : a !== null && cs !== null ? (a > cs ? "au-dessus du consensus" : a < cs ? "sous le consensus" : "conforme") : "–";
+      return "<tr" + (r === m.row ? ' class="on"' : "") + "><td>" + esc(r.n) + '</td><td class="r num">' + dec(r.pr) + (r.rv && r.rv !== r.pr ? '<br><small>révisé ' + dec(r.rv) + "</small>" : "") + '</td><td class="r num">' + dec(r.cs) + '</td><td class="r num">' + (r.lo ? dec(r.lo) + " à " + dec(r.hi) : "–") + '</td><td class="r num"><b>' + dec(r.a) + "</b></td><td>" + tag + "</td></tr>";
+    }).join("");
+    var tot = nUp + nDn + nIn, read = tot ? "Sur " + tot + " composantes : <b class=\"up\">" + nUp + " au-dessus de la bande haute</b>, <b class=\"down\">" + nDn + " sous la bande basse</b>, " + nIn + " dans la fourchette." : "Chiffres réels pas encore publiés : comparez chaque composante à sa fourchette au moment de la publication.";
+    return '<h3>Composantes détaillées (' + m.ev.rows.length + ")</h3><p class=\"hint\" style=\"max-width:none\">" + read + '</p><div class="tbl"><table class="evbund"><thead><tr><th>Composante</th><th class="r">Précédent</th><th class="r">Consensus</th><th class="r">Bande basse à haute</th><th class="r">Réel</th><th>Lecture</th></tr></thead><tbody>' + rows + "</tbody></table></div>";
+  }
+  /* Analyse des institutions : Econoday (après publication et perspectives) puis articles des analystes */
+  function evInst(e) {
+    var m = ecoFor(e), h = "";
+    if (m && (m.ev.hl || m.ev.out)) {
+      var url = "https://fidelityfiplus.econoday.com/byevent?fid=" + m.ev.fid + "&year=" + String(m.ev.d).slice(0, 4) + "&lid=0";
+      h += '<h3>Analyse Econoday</h3>' + (m.ev.hl ? '<div class="instbox"><small>Après la publication</small><p>' + esc(m.ev.hl) + "</p></div>" : "") + (m.ev.out ? '<div class="instbox"><small>Ce qu\'attendent les prévisionnistes</small><p>' + esc(m.ev.out) + "</p></div>" : "") +
+        '<p class="hint" style="max-width:none">Texte original en anglais. <a href="https://translate.google.com/translate?sl=en&tl=fr&u=' + encodeURIComponent(url) + '" target="_blank" rel="noopener">Lire en français ›</a> · <a href="' + esc(url) + '" target="_blank" rel="noopener">fiche Econoday ›</a></p>';
+    }
+    return h + evNews(e);
+  }
   /* Publications du même pays à la même minute : l'analyse se fait sur le paquet (ex. IPC global, sous-jacent, sur 1 mois et sur 1 an) */
   function evBundle(e) {
     var c = CAL(); if (!c) return ""; var t = Date.parse(e.d);
     var B = c.events.filter(function (x) { return x.c === e.c && Math.abs(Date.parse(x.d) - t) <= 60e3 && !/holiday/i.test(x.t) && (x.f || x.p || x.a); });
+    if (B.length < 2) return "";
+    var FAM = [/PPI|Producer|Output|Input|Factory Gate/i, /CPI|Inflation|HICP|RPI|Consumer Price/i, /Employment|Payroll|Unemployment|Earnings|Wage|Jobless|Claims|Participation|Labou?r/i, /GDP|Growth Rate/i, /PMI|ISM/i,
+      /Retail|Spending|Sales/i, /Housing|Home|Building|Permit|Mortgage/i, /Trade|Export|Import|Balance|Current Account/i, /Confidence|Sentiment/i, /Production|Manufacturing|Orders/i];
+    var famOf = function (x) { for (var i = 0; i < FAM.length; i++) if (FAM[i].test(x.t)) return i; return -1; }, fe = famOf(e), others = 0;
+    if (fe >= 0) { var Bf = B.filter(function (x) { return famOf(x) === fe; }); if (Bf.length >= 2) { others = B.length - Bf.length; B = Bf; } }
     if (B.length < 2) return "";
     var rk = function (x) { return x === e ? 0 : x.f ? (calImpOf(x) === "High" ? 1 : 2) : 3; };
     B.sort(function (x, y) { return rk(x) - rk(y); });
@@ -6550,6 +6642,7 @@
     }).join("");
     var n = good + bad + same, read = n ? "Lecture d'ensemble : " + good + " composante" + (good > 1 ? "s" : "") + " meilleure" + (good > 1 ? "s" : "") + " que prévu, " + bad + " moins bonne" + (bad > 1 ? "s" : "") + (same ? ", " + same + " conforme" + (same > 1 ? "s" : "") : "") + " → " + (good > bad ? "plutôt <b class=\"up\">favorable</b> au " + esc(e.c) : bad > good ? "plutôt <b class=\"down\">défavorable</b> au " + esc(e.c) : "<b>sans signal net</b>") + ". Les marchés regardent surtout la composante sous-jacente (hors énergie et alimentation) et les révisions." :
       "Ces " + B.length + " chiffres sortent à la même minute : la réaction dépend de l'ensemble, pas d'un seul chiffre.";
+    if (others) read += " (" + others + " autre" + (others > 1 ? "s" : "") + " publication" + (others > 1 ? "s" : "") + " d'un autre sujet à la même minute, non comptée" + (others > 1 ? "s" : "") + ".)";
     return '<h3>Publié en même temps (' + B.length + ")</h3><p class=\"hint\" style=\"max-width:none\">" + read + '</p><div class="tbl"><table class="evbund"><thead><tr><th>Composante</th><th class="r">Réel</th><th class="r">Prévu</th><th class="r">Précédent</th><th>Lecture</th></tr></thead><tbody>' + rows + "</tbody></table></div>";
   }
   /* Lien vers la vue d'analyse de l'indicateur (historique, consensus, composantes officielles) */
@@ -6621,7 +6714,7 @@
     var gold = isUSD ? [dir > 0 ? "or plutôt en baisse (taux et dollar plus hauts)" : "or plutôt en hausse", dir > 0 ? "or plutôt en hausse" : "or plutôt en baisse"] : ["", ""];
     var dec = function (x) { return esc(String(x || "").replace(/(\d)\.(\d)/g, "$1,$2")); };
     var extra = '<h3>Chiffres</h3><div class="stats"><div class="stat"><small>Prévu</small><b>' + (dec(e.f) || "–") + '</b></div><div class="stat"><small>Précédent</small><b>' + (dec(e.p) || "–") + '</b></div><div class="stat"><small>Réel</small><b>' + (dec(e.a) || (past ? "voir la source" : "à venir")) + '</b></div><div class="stat"><small>Impact attendu</small><b>' + ({ High: "fort", Medium: "moyen", Low: "faible", Holiday: "férié" }[e.i] || esc(e.i)) + "</b></div></div>";
-    extra += evDataAnalysis(e) + evBundle(e) + evKalshi(e) + evAnaLink(e);
+    extra += evBand(e) + evDataAnalysis(e) + (evComps(e) || evBundle(e)) + evKalshi(e) + evAnaLink(e);
     if (fv !== null && pv !== null) extra += '<p class="hint" style="max-width:none;margin-top:8px">Le consensus attend ' + (fv > pv ? "une <b>hausse</b>" : fv < pv ? "une <b>baisse</b>" : "un chiffre <b>stable</b>") + " par rapport au précédent (" + dec(e.p) + " → " + dec(e.f) + ").</p>";
     /* Historique officiel et taille d'une vraie surprise */
     var C = AUTO && AUTO.cycle_src, hist = null, unit = "", note_ = "";
@@ -6655,11 +6748,11 @@
     var kOf = function (k) { k = String(k).split("|")[1] || ""; return k === "nfp" ? /Non ?Farm|Employment Change/i : k === "unemp" ? /Unemployment Rate/i : k === "core" ? /Core/i : k === "cpi" ? /^(?!.*Core).*(CPI|Inflation Rate)/i : /^$/; };
     var rr = SURP && SURP.results ? SURP.results.filter(function (x) { return x.c === cur && x.d === iso(t) && kOf(x.k).test(e.t); })[0] : null;
     if (rr) extra += '<p class="hint" style="max-width:none">Registre des surprises : réel ' + fmt(rr.a, 2) + rr.u + " contre " + fmt(rr.f, 2) + rr.u + ' prévu, <b class="' + (rr.good ? "up" : "down") + '">surprise ' + (rr.s >= 0 ? "+" : "−") + fmt(Math.abs(rr.s), 2) + rr.u + "</b>.</p>";
-    extra += evNews(e);
+    var evTail = evInst(e);
     return openDetail({ t: frEvent(e.t).t + " · " + cur, val: t.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) + " " + t.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }), sub: pb[1] + " · titre original : " + esc(e.t),
       chart: hist && hist.length > 3 ? hist.slice(-24).map(function (p) { return [MOIS[parseInt(String(p[0]).slice(5, 7), 10) - 1] + " " + String(p[0]).slice(2, 4), p[1]]; }) : (function () { var H = evHist(e).filter(function (x) { return x.a !== null; }); return H.length > 3 ? H.slice(-24).map(function (x) { return [x.d, x.a]; }) : null; })(), zero: hist && /Non-Farm|Employment Change/i.test(e.t), extra: extra + (note_ ? '<h3>Taille d\'une vraie surprise</h3><p>' + note_ + "</p>" : "") + react +
         '<h3>Scénarios</h3><div class="tbl"><table><thead><tr><th>Si le chiffre est…</th><th>Réaction habituelle</th></tr></thead><tbody><tr><td><b>au-dessus</b> de la prévision</td><td>' + up + (gold[0] ? " ; " + gold[0] : "") + (isUSD && dir > 0 ? " ; taux à 2 ans en hausse" : "") + "</td></tr><tr><td><b>en dessous</b> de la prévision</td><td>" + dn + (gold[1] ? " ; " + gold[1] : "") + (isUSD && dir > 0 ? " ; taux à 2 ans en baisse" : "") + "</td></tr><tr><td><b>proche</b> de la prévision</td><td>réaction limitée ; le marché regarde les détails et les révisions</td></tr></tbody></table></div>",
-      now: pb[2], how: "Méthode des desks : 1) connaître la prévision et la fourchette des économistes avant ; 2) mesurer l'écart au moment de la publication ; 3) lire les détails (sous-jacent, révisions) ; 4) vérifier si le marché confirme (taux à 2 ans, dollar) avant d'agir. Réduisez la taille des positions juste avant les publications à fort impact.", src: "https://www.forexfactory.com/calendar", srcTxt: "calendrier Forex Factory, chiffres officiels BLS" });
+      tail: evTail, now: pb[2], how: "Méthode des desks : 1) connaître la prévision et la fourchette des économistes avant ; 2) mesurer l'écart au moment de la publication ; 3) lire les détails (sous-jacent, révisions) ; 4) vérifier si le marché confirme (taux à 2 ans, dollar) avant d'agir. Réduisez la taille des positions juste avant les publications à fort impact.", src: "https://www.forexfactory.com/calendar", srcTxt: "calendrier Forex Factory, chiffres officiels BLS" });
   }
 
 

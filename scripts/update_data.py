@@ -2905,6 +2905,129 @@ def do_markets(data):
     data["markets"] = out
 
 
+# ---------------------------------------------------------------- Econoday : fourchette des prévisionnistes et composantes
+# 29 nov. 2026 (demande de l'utilisateur : « bande haute / bande basse » des prévisions, composantes, analyses des
+# institutions). Econoday sonde les économistes des banques et publie pour chaque publication américaine : précédent,
+# consensus (médiane), fourchette (prévision la plus basse à la plus haute), réel, révision, puis « Highlights »
+# (analyse après publication) et « Consensus Outlook ». Pages publiques en marque blanche (fidelityfiplus.econoday.com) ;
+# CME Group affiche les mêmes fiches mais refuse les programmes (403). Les noms des banques ne sont pas publiés.
+ECO_BASE = "https://fidelityfiplus.econoday.com/"
+ECO_KEEP = re.compile(r"GDP|Employment Situation|^CPI|Consumer Price|^PPI|Producer Price|Personal Income|Retail Sales|^ISM|PMI|Jobless Claims|JOLTS|"
+                      r"Consumer Confidence|Consumer Sentiment|Durable Goods|Housing Starts|New Home Sales|Existing Home Sales|Pending Home|"
+                      r"Industrial Production|International Trade|Import and Export|Employment Cost|Productivity|ADP|Empire State|Philadelphia Fed|"
+                      r"Factory Orders|Construction Spending|Chicago PMI|Business Inventories|Richmond Fed|Kansas City Fed|Dallas Fed|Case-Shiller|"
+                      r"Treasury Budget|Current Account|Wholesale|Consumer Credit|Real Earnings|Business Optimism|Leading Indicators", re.I)
+ECO_SKIP = re.compile(r"Auction|Announcement|Speaks|Market Reflections|Market Focus|Balance Sheet|Money Supply|Reserve Settlement|Rig Count|EIA |API Weekly|MBA ", re.I)
+
+
+def eco_txt(x):
+    return _html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", x or ""))).strip()
+
+
+def eco_num(x):
+    m = re.search(r"-?\d[\d,]*(?:\.\d+)?", (x or "").replace("−", "-"))
+    if not m:
+        return None
+    v = float(m.group(0).replace(",", ""))
+    if re.search(r"\d\s*K\b", x):
+        v *= 1000
+    elif re.search(r"\d\s*M\b", x):
+        v *= 1e6
+    elif re.search(r"\d\s*B\b", x):
+        v *= 1e9
+    return v
+
+
+def eco_page(fid):
+    h = http("eco_%s.html" % fid, ECO_BASE + "byevent?fid=%s&year=%s&lid=0" % (fid, NOW.year), tries=2, timeout=20)
+    name = eco_txt((re.search(r'class="econo-reportname"[^>]*>(.*?)<span', h, re.S) or [None, ""])[1])
+    rel = re.search(r"Released On (\d+)/(\d+)/(\d{4}) (\d+):(\d+):\d+ (AM|PM)(?: For ([^<\n]+))?", h)
+    d = None
+    if rel:
+        mo, dy, yr, hh, mi, ap = int(rel.group(1)), int(rel.group(2)), int(rel.group(3)), int(rel.group(4)), int(rel.group(5)), rel.group(6)
+        hh = hh % 12 + (12 if ap == "PM" else 0)
+        try:
+            from zoneinfo import ZoneInfo
+            d = datetime(yr, mo, dy, hh, mi, tzinfo=ZoneInfo("America/New_York")).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+        except Exception:
+            d = datetime(yr, mo, dy, hh, mi, tzinfo=timezone(timedelta(hours=-5))).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+    rows = []
+    tb = re.search(r'class="actual_consensus_box event_values">(.*?)</table>', h, re.S)
+    if tb:
+        trs = re.findall(r"<tr[^>]*>(.*?)</tr>", tb.group(1), re.S)
+        head = [eco_txt(c).lower() for c in re.findall(r"<td[^>]*>(.*?)</td>", trs[0], re.S)] if trs else []
+        for tr in trs[1:]:
+            cells = [eco_txt(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)]
+            if not cells or not cells[0]:
+                continue
+            r = {"n": cells[0][:80]}
+            for i, hd in enumerate(head):
+                if i == 0 or i >= len(cells):
+                    continue
+                v = cells[i]
+                key = {"prior": "pr", "previous": "pr", "consensus": "cs", "consensus range": "rg", "actual": "a", "revised": "rv"}.get(hd)
+                if not key or not v:
+                    continue
+                if key == "rg":
+                    m = re.match(r"(.+?)\s+to\s+(.+)", v)
+                    if m:
+                        r["lo"], r["hi"] = m.group(1).strip(), m.group(2).strip()
+                else:
+                    r[key] = v
+            rows.append(r)
+    def sec(title):
+        m = re.search(r'econo-sectiontitle">\s*' + title + r'\s*</span>(.*?)</div>', h, re.S)
+        return eco_txt(m.group(1))[:1800] if m else ""
+    return {"fid": fid, "n": name[:80], "d": d, "per": (rel.group(7).strip() if rel and rel.group(7) else "")[:30], "rows": rows,
+            "hl": sec("Highlights"), "out": sec("Consensus Outlook"), "fetched": NOW.strftime("%Y-%m-%dT%H:%MZ")}
+
+
+def do_econoday(data):
+    prev = dict(((PREVIOUS.get("econoday") or {}).get("ev")) or {})
+    fids = {}
+    mon = (NOW - timedelta(days=NOW.weekday())).date()
+    for wk in (mon - timedelta(days=7), mon, mon + timedelta(days=7)):
+        try:
+            h = http("eco_week_%s.html" % wk, ECO_BASE + "byweek?day=%d&month=%d&year=%d&lid=0" % (wk.day, wk.month, wk.year), tries=2, timeout=20)
+            for m in re.finditer(r"data-country='US'[^>]*><a href='byevent\?fid=(\d+)[^']*'>([^<]+)<", h):
+                nm = _html.unescape(m.group(2)).strip()
+                if ECO_KEEP.search(nm) and not ECO_SKIP.search(nm):
+                    fids[m.group(1)] = nm
+        except Exception as e:
+            DIAG["econoday_week_%s" % wk] = fr_err(e)[:120]
+    if not fids:
+        raise ValueError("aucune publication relevée dans les semaines Econoday")
+    def need(fid):
+        old = prev.get(fid)
+        if not old or not old.get("d"):
+            return True
+        age = (NOW - datetime.strptime(old["fetched"], "%Y-%m-%dT%H:%MZ").replace(tzinfo=timezone.utc)).total_seconds() / 3600
+        t = datetime.strptime(old["d"], "%Y-%m-%dT%H:%MZ").replace(tzinfo=timezone.utc)
+        if t > NOW:
+            return age > 6
+        since = (NOW - t).total_seconds() / 3600
+        if since < 72 and (not old.get("hl") or not any(r.get("a") for r in old.get("rows") or [])):
+            return (NOW - t).total_seconds() > 60
+        return since < 6 and age > 1
+    todo = [f for f in fids if need(f)][:30]
+    errs = []
+    def one(fid):
+        try:
+            x = eco_page(fid)
+            if x.get("rows") or x.get("hl"):
+                prev[fid] = x
+        except Exception as e:
+            errs.append(fr_err(e)[:80])
+    with ThreadPoolExecutor(4) as ex:
+        list(ex.map(one, todo))
+    lim = (NOW - timedelta(days=10)).strftime("%Y-%m-%d")
+    ev = dict((k, v) for k, v in prev.items() if v.get("d") and v["d"][:10] >= lim)
+    data["econoday"] = {"ev": ev, "src": "Econoday (sondage des économistes : consensus et fourchette)", "fetched": NOW.strftime("%Y-%m-%dT%H:%MZ")}
+    n_rg = sum(1 for v in ev.values() for r in v.get("rows") or [] if r.get("lo"))
+    note("eco.day", "Fourchette des prévisions et composantes (Econoday, %d publications, %d fourchettes)" % (len(ev), n_rg), "daily", bool(ev) and not (todo and len(errs) == len(todo)),
+         TODAY if ev else None, err="; ".join(errs[:3]) or None, url="https://fidelityfiplus.econoday.com/byweek")
+
+
 # ---------------------------------------------------------------- Banque mondiale + FMI (tous les pays)
 WB_IND = [("FP.CPI.TOTL.ZG", "inf", "Inflation annuelle (Banque mondiale)"), ("NY.GDP.MKTP.KD.ZG", "gdp", "Croissance du PIB (Banque mondiale)"),
           ("SL.UEM.TOTL.ZS", "unemp", "Chômage, estimation OIT (Banque mondiale)"), ("BN.CAB.XOKA.GD.ZS", "ca", "Compte courant, % PIB (Banque mondiale)"),
@@ -5409,7 +5532,7 @@ def do_move(data):
 
 # Fréquence de chaque bloc (8 nov. 2026) : l'utile au jour le jour à chaque passage, le lent moins souvent.
 # Minutes minimales entre deux mises à jour d'un bloc (0 = à chaque passage). Le week-end, tout ce qui n'est pas 0 est espacé ×3.
-PERIOD = {"calendar": 0, "flash": 0, "markets": 0, "fng": 25, "rss": 25, "retail": 25, "intraday": 25, "geo": 25,
+PERIOD = {"calendar": 0, "flash": 0, "markets": 0, "econoday": 0, "fng": 25, "rss": 25, "retail": 25, "intraday": 25, "geo": 25,
           "crosses": 55, "daily": 55, "zq": 55, "curves": 55, "fred": 55, "move": 55, "euro": 55, "analyses": 55, "cbnews": 55,
           "videos": 115, "national": 175, "cot": 175, "cot2": 175, "fredapi": 175, "fredx": 175, "consensus": 175, "cbgold": 1435, "cbwatch": 175, "fedspeak": 115, "cbtools": 355,
           "policy": 355, "shipping": 355, "goldetf": 355, "ism": 355, "euguide": 355, "ofr": 355,
@@ -5879,7 +6002,7 @@ def main():
         DIAG["acces"] = fr_err(e)[:120]
     data = {"fred": {}, "derived": {}, "oecd": {}, "national": {}, "cot": {}, "news": []}
     steps = [("fred", do_fred), ("oecd", do_oecd), ("national", do_national), ("cot", do_cot), ("fng", do_fng),
-             ("rss", do_rss), ("calendar", do_calendar), ("markets", do_markets), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
+             ("rss", do_rss), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
              ("wgcproj", lambda d: (do_wgc(d), do_wgc_figures(d))), ("ecbproj", lambda d: (do_projections(d), do_ecb_proj_table(d))), ("geo", do_geo), ("euro", do_euro), ("deficits", do_deficits), ("move", do_move), ("ism", do_ism), ("blsinfl", do_bls_infl), ("bankcot", do_bank_cot), ("euguide", do_euro_guide), ("guideauto", do_guide_auto)]
     # Widget Dukascopy : testé le 30 oct. 2026, le site refuse les serveurs de GitHub (403) ; non affiché faute de vérification.
     def run(step):
@@ -5995,7 +6118,8 @@ def main():
     # 29 nov. 2026 : petit fichier du calendrier (quelques dizaines de Ko), chargé en premier par le site et relu
     # chaque minute autour des publications ; contient aussi les attentes Kalshi.
     mk = out.get("markets") or {}
-    cal = {"generated": out["generated"], "calendar": out.get("calendar"), "kx": mk.get("eco") or [], "kx_last": mk.get("eco_last") or {}}
+    cal = {"generated": out["generated"], "calendar": out.get("calendar"), "kx": mk.get("eco") or [], "kx_last": mk.get("eco_last") or {},
+           "eco": (out.get("econoday") or {}).get("ev") or {}}
     with open(os.path.join(os.path.dirname(os.path.abspath(OUT)), "calendar.json"), "w", encoding="utf-8") as f:
         f.write(json.dumps(cal, ensure_ascii=False, separators=(",", ":")))
 
