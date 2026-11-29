@@ -4636,7 +4636,8 @@
     var drop = R.st.map(function (n) { var x = AUTO && AUTO.shipping ? straitStats(n) : null; return x && x.ch !== null ? [shipName(n).fr, x.ch] : null; }).filter(Boolean);
     var flows = drop.filter(function (d) { return d[1] <= -15; });
     var HOT = /attaque|frappe|missile|guerre|war|strike|attack|military|armée|drone|tué|killed|bombard|invasion|offensive|ceasefire|cessez-le-feu|sanction|blocus|blockade|détroit|strait/i;
-    var news = allNews().concat(G.news || []).filter(function (n) { return kwHit(n.t, R.kw) && !(R.n === "Amériques" && GC_REG.some(function (o) { return o !== R && kwHit(n.t, o.kw); })) && Date.now() - (flashTime(n) || Date.parse((n.d || "") + "T12:00:00Z")) < 3 * 864e5; })
+    var GEO_NEWS = /attaque|frappe|missile|guerre|war|strike|attack|military|militaire|armée|army|drone|tué|killed|bombard|invasion|invade|offensive|ceasefire|cessez|sanction|blocus|blockade|détroit|strait|tarif|douane|tariff|coup d|protest|manifest|émeute|riot|élection|election|nuclear|nucléaire|troops|troupes|border|frontière|tension|crise|crisis|conflict|conflit|navy|marine|naval|militia|milice|rebel|rebelle|terror|hostage|otage|mines?|warship|patrol|patrouille|annex|embargo|seiz|saisi/i;
+    var news = allNews().concat(G.news || []).filter(function (n) { return kwHit(n.t, R.kw) && GEO_NEWS.test(n.t) && !(R.n === "Amériques" && GC_REG.some(function (o) { return o !== R && kwHit(n.t, o.kw); })) && Date.now() - (flashTime(n) || Date.parse((n.d || "") + "T12:00:00Z")) < 3 * 864e5; })
       .sort(function (a, b) { return ((HOT.test(b.t) ? 2 : 0) + (b.u ? 1 : 0)) - ((HOT.test(a.t) ? 2 : 0) + (a.u ? 1 : 0)) || (flashTime(b) || 0) - (flashTime(a) || 0); });
     var mx = lv.length ? Math.max.apply(null, lv) : 0, zmx = z.length ? Math.max.apply(null, z) : null;
     /* intensité : escalade statistique, flux physiques coupés, hausse des incidents, news chaudes (le rang des pays seul ne suffit pas : il y a toujours un premier) */
