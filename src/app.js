@@ -5093,9 +5093,10 @@
     if (GLB.lay.eq) (G.quakes || []).forEach(function (q, i) { if (!vis(q[1], q[0])) return; var p = pr([q[1], q[0]]); ctx.beginPath(); ctx.arc(p[0], p[1], 2 + (q[2] - 5) * 2.2, 0, 7); ctx.strokeStyle = "rgba(246,241,230,.8)"; ctx.lineWidth = 1.2; ctx.stroke(); hit.push({ x: p[0], y: p[1], r: 8, k: "eq", i: i }); });
     if (GLB.lay.hot) (G.hot || []).forEach(function (h, i) { if (!vis(h[1], h[0])) return; var p = pr([h[1], h[0]]), r = 2.2 + Math.min(5, Math.sqrt(h[4] || 1) * 0.9); ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.fillStyle = "rgba(242,140,30,.75)"; ctx.fill(); hit.push({ x: p[0], y: p[1], r: r + 4, k: "hot", i: i }); });
     var P = (WMAP && WMAP.pts) || {}, CC = gxCache(), T = performance.now() / 1000, rad = function (v) { return 3 + Math.min(11, Math.sqrt(Math.max(0, v || 0)) * 0.75); };
+    if (GLB.lay.ais || GLB.lay.st) { ctx.setLineDash([2, 3]); ctx.strokeStyle = "rgba(242,176,30,.35)"; ctx.lineWidth = 1;
+      GX_ZONES.forEach(function (z) { var b = z[2]; if (!vis((b[0][1] + b[1][1]) / 2, (b[0][0] + b[1][0]) / 2)) return; ctx.beginPath(); path({ type: "LineString", coordinates: [[b[0][1], b[0][0]], [b[1][1], b[0][0]], [b[1][1], b[1][0]], [b[0][1], b[1][0]], [b[0][1], b[0][0]]] }); ctx.stroke(); }); ctx.setLineDash([]); }
     if (GLB.lay.ais && AIS && AIS.zones && !GLB.fast) {
-      ctx.strokeStyle = "rgba(242,176,30,.28)"; ctx.lineWidth = 1;
-      Object.keys(AIS.zones).forEach(function (k) { var b = AIS.zones[k].b; if (!vis((b[0][1] + b[1][1]) / 2, (b[0][0] + b[1][0]) / 2)) return; ctx.beginPath(); path({ type: "LineString", coordinates: [[b[0][1], b[0][0]], [b[1][1], b[0][0]], [b[1][1], b[1][0]], [b[0][1], b[1][0]], [b[0][1], b[0][0]]] }); ctx.stroke(); });
+      Object.keys({}).forEach(function (k) { var b = AIS.zones[k].b; if (!vis((b[0][1] + b[1][1]) / 2, (b[0][0] + b[1][0]) / 2)) return; ctx.beginPath(); path({ type: "LineString", coordinates: [[b[0][1], b[0][0]], [b[1][1], b[0][0]], [b[1][1], b[1][0]], [b[0][1], b[1][0]], [b[0][1], b[0][0]]] }); ctx.stroke(); });
       var zz = 1.2 + 0.45 * Math.min(4, GLB.zoom);
       (AIS.v || []).forEach(function (v, i) {
         if (!vis(v[2], v[1])) return; var p = pr([v[2], v[1]]), col = GX_AKC[gxAk(v[5])][1], st = typeof v[3] === "number" && v[3] < 0.5;
@@ -5123,14 +5124,16 @@
     gxDrawLabels(ctx, pr, vis);
     GLB.hit = hit;
   }
-  function gxGlobePick(cv, ev) {
+  function gxGlobePick(cv, ev, extra) {
     var b = cv.getBoundingClientRect(), x = ev.clientX - b.left, y = ev.clientY - b.top, best = null, bd = 1e9;
-    GLB.hit.forEach(function (h) { var d = Math.hypot(h.x - x, h.y - y); if (d < h.r && d < bd) { bd = d; best = h; } }); return best;
+    GLB.hit.forEach(function (h) { var d = Math.hypot(h.x - x, h.y - y); if (d < h.r + (extra || 0) && d < bd) { bd = d; best = h; } }); return best;
   }
   function gxGlobeSel(h) {
     var box = $("gxGsel"), G = geoData(); if (!box) return; GLB.sel = h;
-    if (!h) { GLB.selC = null; box.innerHTML = '<p class="hint">Touchez un pays, un détroit, un pipeline ou un terminal pour sa fiche.</p>'; return; }
-    if (h.k === "cty") { GLB.selC = h.a3; var cc = gxC(h.a3), ss = gxCtyStats()[h.a3]; box.innerHTML = "<b>" + cc.f + " " + esc(cc.n) + "</b> · " + esc(cc.sr || cc.r) + (cc.cap ? " · capitale " + esc(cc.cap) : "") + (cc.km2 ? " · " + fmtN(cc.km2, 0) + " km²" : "") + (ss ? ' · <span style="color:' + GX_RL[ss.lv][1] + '">' + GX_RL[ss.lv][0] + "</span> (" + ss.n72 + " titres en 72 h)" : "") + ' · <button type="button" class="gxlink" data-gxcty="' + h.a3 + '">fiche du pays ›</button>'; gxGlobeDraw(); return; }
+    if (!h) { GLB.selC = null; box.innerHTML = '<p class="hint">Touchez un pays, un détroit, une route, un pipeline, un terminal ou une zone encadrée pour sa fiche. Pincez à deux doigts (ou molette, double-clic, + et −) pour zoomer.</p>'; return; }
+    if (h.k === "lane") { box.innerHTML = "<b>" + esc(h.l.n) + "</b> · " + esc(GX_LANE_D[h.l.n] || ""); gxLaneOpen(h.l); return; }
+    if (h.k === "zone") { box.innerHTML = "<b>" + esc(h.z[1]) + "</b> · zone de surveillance"; gxZoneOpen(h.z); return; }
+    if (h.k === "cty") { gxCtyOpen(h.a3); GLB.selC = h.a3; var cc = gxC(h.a3), ss = gxCtyStats()[h.a3]; box.innerHTML = "<b>" + cc.f + " " + esc(cc.n) + "</b> · " + esc(cc.sr || cc.r) + (cc.cap ? " · capitale " + esc(cc.cap) : "") + (cc.km2 ? " · " + fmtN(cc.km2, 0) + " km²" : "") + (ss ? ' · <span style="color:' + GX_RL[ss.lv][1] + '">' + GX_RL[ss.lv][0] + "</span> (" + ss.n72 + " titres en 72 h)" : "") + ' · <button type="button" class="gxlink" data-gxcty="' + h.a3 + '">fiche du pays ›</button>'; gxGlobeDraw(); return; }
     if (h.k === "inf") { var ii = REF.inf.it.filter(function (x) { return x.id === h.id; })[0], ev = gxInfLive()[h.id]; box.innerHTML = "<b>" + esc(ii.n) + "</b> · " + esc(ii.ty) + " · " + (GX_IMP[ii.imp] || "") + (ev ? ' · <span class="gxbdi">⚠ ' + esc(ev[0].ity) + " (72 h) : " + esc(ev[0].title) + "</span>" : "") + ' · <button type="button" class="gxlink" data-gxinf="' + h.id + '">fiche ›</button>'; return; }
     if (h.k === "st") { var x = gxStrait(h.n); box.innerHTML = "<b>" + esc(x.fr) + "</b> <small>· données au " + shortD(x.last) + " (FMI PortWatch, publiées chaque semaine)</small>" + gxNormHtml(h.n) + gxAisHtml(h.n) + gxIncHtml(h.n, 7, 4) + '<p><button type="button" class="gxlink" data-gxst="' + esc(h.n) + '">fiche complète et courbe 60 jours ›</button></p>'; }
     else if (h.k === "hot") { var p = (G.hot || [])[h.i]; box.innerHTML = p ? "<b>" + esc(p[6]) + "</b> · " + esc(ctyName(p[2])) + " · " + esc((typeof CAMEO !== "undefined" && CAMEO[p[3]]) || "événement de conflit") + " · " + p[4] + " mentions dans la presse" + (p[7] ? ' · <a href="' + esc(p[7]) + '" target="_blank" rel="noopener">article source</a>' : "") + ' <small>(GDELT : codage automatique, à vérifier)</small>' : ""; }
@@ -5139,22 +5142,80 @@
     else { var q = (G.quakes || [])[h.i]; box.innerHTML = q ? "<b>Séisme M" + fmt(q[2], 1) + "</b> · " + esc(q[3]) + " · " + shortD(q[4].slice(0, 10)) + (q[5] ? ' · <a href="' + esc(q[5]) + '" target="_blank" rel="noopener">USGS</a>' : "") : ""; }
     gxGlobeDraw();
   }
+  /* Zones de surveillance (mêmes cadres que le robot AIS) : toujours dessinées et touchables, même sans navires reçus */
+  var GX_ZONES = [["hormuz", "Détroit d'Ormuz", [[25.2, 55.4], [27.2, 57.6]], "Strait of Hormuz"], ["fujairah", "Golfe d'Oman (Fujaïrah, attente)", [[24.0, 56.2], [25.4, 58.0]], "Strait of Hormuz"],
+    ["bab", "Bab el-Mandeb", [[11.8, 42.6], [13.4, 44.0]], "Bab el-Mandeb Strait"], ["suez", "Canal de Suez", [[29.8, 32.2], [31.4, 32.7]], "Suez Canal"], ["malacca", "Détroit de Singapour (Malacca)", [[1.0, 103.4], [1.6, 104.5]], "Malacca Strait"],
+    ["taiwan", "Détroit de Taïwan", [[23.0, 118.8], [25.3, 120.6]], "Taiwan Strait"], ["bosph", "Bosphore", [[40.95, 28.9], [41.25, 29.15]], "Bosporus Strait"], ["darda", "Dardanelles", [[40.0, 26.15], [40.45, 26.75]], "Bosporus Strait"],
+    ["novo", "Mer Noire : Novorossiisk", [[44.5, 37.6], [44.8, 38.0]], "Kerch Strait"], ["odesa", "Mer Noire : Odessa", [[46.2, 30.6], [46.65, 31.1]], "Bosporus Strait"], ["kerch", "Détroit de Kertch", [[44.95, 36.35], [45.45, 36.8]], "Kerch Strait"],
+    ["gib", "Détroit de Gibraltar", [[35.8, -5.9], [36.2, -5.2]], "Gibraltar Strait"], ["panama", "Canal de Panama", [[8.85, -79.95], [9.45, -79.5]], "Panama Canal"], ["dover", "Pas de Calais", [[50.85, 1.2], [51.2, 1.75]], "Dover Strait"],
+    ["primorsk", "Baltique : golfe de Finlande (Primorsk, Oust-Louga)", [[59.5, 27.8], [60.5, 29.2]], "Oresund Strait"], ["danish", "Baltique : Grand Belt et Øresund", [[54.9, 10.7], [56.2, 12.8]], "Oresund Strait"],
+    ["murmansk", "Arctique : Mourmansk", [[68.8, 32.8], [69.4, 33.8]], "Bering Strait"], ["bering", "Arctique : détroit de Béring", [[64.8, -170.5], [66.6, -167.5]], "Bering Strait"], ["cape", "Cap de Bonne-Espérance", [[-35.2, 17.6], [-33.6, 20.2]], "Cape of Good Hope"]];
+  var GX_LANE_D = { "Asie – Europe par Suez": "Conteneurs et produits manufacturés entre la Chine et l'Europe ; passe par Malacca, Bab el-Mandeb, Suez et Gibraltar.",
+    "Golfe Persique – mer d'Arabie": "Pétrole brut et GNL du Golfe (Arabie saoudite, Irak, Koweït, Émirats, Qatar, Iran) ; tout passe par le détroit d'Ormuz.",
+    "Route du cap de Bonne-Espérance": "Détour par l'Afrique quand la mer Rouge est dangereuse : 10 à 14 jours de plus, fret et assurances plus chers.",
+    "Golfe – Cap (pétroliers)": "Pétroliers du Golfe vers l'Europe et les Amériques sans passer par Suez.", "Transpacifique": "Conteneurs entre l'Asie et la côte ouest des États-Unis.",
+    "Asie – Amériques par Panama": "Conteneurs et GNL entre l'Asie et la côte est américaine ; dépend du niveau d'eau du canal de Panama.", "Golfe du Mexique – Panama": "Pétrole, GNL et céréales américains vers l'Asie.",
+    "Atlantique Nord": "Échanges entre l'Europe et l'Amérique du Nord.", "Mer Noire – Méditerranée": "Céréales ukrainiennes et russes, pétrole russe et kazakh ; passe par le Bosphore et les Dardanelles.",
+    "Baltique – mer du Nord": "Pétrole russe des ports de Primorsk et d'Oust-Louga ; zone de la « flotte fantôme » sous sanctions.", "Corée et Japon – Chine": "Commerce régional en Asie du Nord-Est.",
+    "Australie – Asie par Lombok": "Minerai de fer, charbon et GNL australiens vers l'Asie ; passe par les détroits indonésiens et de Luçon." };
+  function gxLaneOpen(l) {
+    var P = (WMAP && WMAP.pts) || {}, near = Object.keys(P).filter(function (n) { var q = P[n]; return l.p.some(function (a) { return Math.abs(a[0] - q[3]) < 2.2 && Math.abs(a[1] - q[2]) < 2.2; }); });
+    var inf = ((REF.inf && REF.inf.it) || []).filter(function (i) { return i.pt && l.p.some(function (a) { return Math.abs(a[0] - i.pt[0]) < 2.5 && Math.abs(a[1] - i.pt[1]) < 2.5; }); }), live = gxInfLive();
+    var h = "<p>" + esc(GX_LANE_D[l.n] || "") + "</p><h3>Passages sur cette route</h3>" + (near.length ? '<ul class="gxlist">' + near.map(function (n) { var lv = gxLvl(n); return '<li><button type="button" class="gxlink" data-gxst="' + esc(n) + '">' + esc(shipName(n).fr) + "</button>" + (lv ? ' <span style="color:' + lv.c + '">● ' + lv.t + "</span> · " + fmt(lv.x.a, 0) + " navires/j" + (lv.r !== null ? " (" + gxPct(lv.r) + " vs " + (lv.src === "2025" ? "2025" : "60 j") + ")" : "") : "") + (gxInc(n, 3).length ? ' <span class="gxbdi">⚠ ' + gxInc(n, 3).length + " titre(s) en 72 h</span>" : "") + "</li>"; }).join("") + "</ul>" : '<p class="hint">Aucun passage suivi sur ce tracé.</p>') +
+      (inf.length ? "<h3>Ports et terminaux sur la route</h3><p>" + inf.map(function (i) { return '<button type="button" class="gxlink" data-gxinf="' + i.id + '">' + esc(i.n) + "</button>" + (live[i.id] ? " ⚠" : ""); }).join(" · ") + "</p>" : "") +
+      '<p class="hint">Tracé simplifié pour situer la route (pas une trajectoire réelle). État des passages : FMI PortWatch (semaine au ' + shortD(AUTO.shipping ? AUTO.shipping.asof : "") + ") et titres pro et officiels.</p>";
+    openDetail({ t: l.n, val: "Route maritime", sub: near.map(function (n) { return shipName(n).fr; }).slice(0, 4).join(" · "), extra: h, src: "Géopolitique" });
+  }
+  function gxZoneOpen(z) {
+    var n = z[3], lv = gxLvl(n), inc = gxInc(n, 7);
+    var h = (AIS && AIS.zones && AIS.zones[z[0]] ? gxAisZoneHtml(z[0]) : '<p class="hint">Navires en direct (AIS) : pas encore reçus (clé aisstream à ranger dans le dépôt macro-forex).</p>') +
+      (lv ? '<h3>Passage le plus proche : ' + esc(lv.x.fr) + "</h3>" + gxNormHtml(n) : "") + gxIncHtml(n, 7, 6) + (lv ? '<p><button type="button" class="chip" data-gxst="' + esc(n) + '">Fiche du passage et courbe 60 jours</button></p>' : "");
+    openDetail({ t: z[1], val: "Zone de surveillance", sub: lv ? lv.t : "", extra: h, src: "Géopolitique" });
+  }
+  function gxXY(cv, e) { var b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; }
+  function gxPickLane(x, y, tol) {
+    if (!GLB.lay.lanes || !GLB.pr) return null; var best = null, bd = tol || 6;
+    GX_LANES.forEach(function (l) { var P2 = l.p.map(function (q) { return GLB.pr(q); }); for (var k = 1; k < P2.length; k++) { var A = P2[k - 1], B = P2[k]; if (!A || !B || Math.abs(A[0] - B[0]) > 300) continue; if (GLB.mode !== "plan" && !(window.d3.geoDistance(l.p[k], [-GLB.rot[0], -GLB.rot[1]]) < Math.PI / 2)) continue; var dx = B[0] - A[0], dy = B[1] - A[1], l2 = dx * dx + dy * dy, tt = l2 ? Math.max(0, Math.min(1, ((x - A[0]) * dx + (y - A[1]) * dy) / l2)) : 0, d = Math.hypot(x - A[0] - tt * dx, y - A[1] - tt * dy); if (d < bd) { bd = d; best = l; } } });
+    return best ? { k: "lane", l: best } : null;
+  }
+  function gxPickZone(cv, e) {
+    if (!GLB.pr) return null; var ll = GLB.pr.invert(gxXY(cv, e)); if (!ll || isNaN(ll[0])) return null;
+    var z = GX_ZONES.filter(function (z) { var b = z[2]; return ll[1] >= b[0][0] && ll[1] <= b[1][0] && ll[0] >= b[0][1] && ll[0] <= b[1][1]; })[0];
+    return z ? { k: "zone", z: z } : null;
+  }
+  /* Ce qu'il y a sous le doigt : point (détroit, terminal, navire…), puis pipeline, route, zone, pays */
+  function gxPickAll(cv, e, touch) {
+    var xy = gxXY(cv, e), h = gxGlobePick(cv, e, touch ? 10 : 0);
+    return h || gxPickLine(xy[0], xy[1], touch ? 14 : 7) || gxPickLane(xy[0], xy[1], touch ? 12 : 6) || gxPickZone(cv, e) || gxPickCty(cv, e);
+  }
   function gxGlobeBind(cv) {
-    if (cv._b) return; cv._b = 1; var drag = null;
-    cv.addEventListener("pointerdown", function (e) { drag = { x: e.clientX, y: e.clientY, r: GLB.rot.slice(), m: 0 }; GLB.auto = false; cancelAnimationFrame(GLB.raf); try { cv.setPointerCapture(e.pointerId); } catch (x) { /* facultatif */ } });
-    var hovT = 0;
-    cv.addEventListener("pointermove", function (e) {
-      if (!drag) { var nt = Date.now(); if (nt - hovT < 60) return; hovT = nt; }
-      if (drag) { var dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.m = Math.max(drag.m, Math.abs(dx) + Math.abs(dy)); var k = 0.35 / GLB.zoom; GLB.rot = [drag.r[0] + dx * k, Math.max(-80, Math.min(80, drag.r[1] - dy * k))]; gxReq(1); return; }
-      var h = gxGlobePick(cv, e), tip = $("gxGtip"); cv.style.cursor = h ? "pointer" : "grab";
-      if (!h && tip && !drag && GLB.lay.lanes && GLB.pr) { var bl = cv.getBoundingClientRect(), mx = e.clientX - bl.left, my = e.clientY - bl.top, ln = null;
-        GX_LANES.forEach(function (l) { var P2 = l.p.map(function (q) { return GLB.pr(q); }); for (var k = 1; k < P2.length; k++) { var A = P2[k - 1], B = P2[k]; if (!A || !B || Math.abs(A[0] - B[0]) > 200) continue; var dx = B[0] - A[0], dy = B[1] - A[1], l2 = dx * dx + dy * dy, tt = l2 ? Math.max(0, Math.min(1, ((mx - A[0]) * dx + (my - A[1]) * dy) / l2)) : 0; if (Math.hypot(mx - A[0] - tt * dx, my - A[1] - tt * dy) < 4) { ln = l; break; } } });
-        if (ln) { tip.hidden = false; tip.textContent = ln.n + " (tracé simplifié)"; tip.style.left = (mx + 12) + "px"; tip.style.top = (my + 8) + "px"; return; } }
-      if (!h && tip && !drag) { var hc = gxPickCty(cv, e); if (hc) { var cc = gxC(hc.a3); tip.hidden = false; tip.textContent = cc.f + " " + cc.n + (cc.km2 ? " · " + fmtN(cc.km2, 0) + " km²" : ""); var bb = cv.getBoundingClientRect(); tip.style.left = (e.clientX - bb.left + 12) + "px"; tip.style.top = (e.clientY - bb.top + 8) + "px"; cv.style.cursor = "pointer"; return; } }
-      if (tip) { if (h && h.k === "st") { var x = gxStrait(h.n), lv = gxLvl(h.n); tip.hidden = false; tip.textContent = x.fr + " : " + fmt(x.a, 0) + " navires/j · " + (lv ? lv.t : ""); var b = cv.getBoundingClientRect(); tip.style.left = (e.clientX - b.left + 12) + "px"; tip.style.top = (e.clientY - b.top + 8) + "px"; } else tip.hidden = true; }
+    if (cv._b) return; cv._b = 1; var drag = null, pts = {}, pinch = null, hovT = 0;
+    var npts = function () { return Object.keys(pts).length; };
+    cv.addEventListener("pointerdown", function (e) {
+      pts[e.pointerId] = [e.clientX, e.clientY]; GLB.auto = false; cancelAnimationFrame(GLB.raf); try { cv.setPointerCapture(e.pointerId); } catch (x) { /* facultatif */ }
+      if (npts() === 2) { var a = Object.keys(pts).map(function (k) { return pts[k]; }); pinch = { d: Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]) || 1, z: GLB.zoom }; drag = null; return; }
+      drag = { x: e.clientX, y: e.clientY, r: GLB.rot.slice(), m: 0, touch: e.pointerType === "touch" };
     });
-    cv.addEventListener("pointerup", function (e) { var moved = drag && drag.m > 4; drag = null; if (!moved) { var hh = gxGlobePick(cv, e); if (!hh) { var bb = cv.getBoundingClientRect(); hh = gxPickLine(e.clientX - bb.left, e.clientY - bb.top) || gxPickCty(cv, e); } gxGlobeSel(hh); } gxGlobeLoop(); });
-    cv.addEventListener("wheel", function (e) { e.preventDefault(); GLB.zoom = Math.max(0.8, Math.min(6, GLB.zoom * (e.deltaY < 0 ? 1.12 : 0.89))); gxReq(1); }, { passive: false });
+    cv.addEventListener("pointermove", function (e) {
+      if (pts[e.pointerId]) pts[e.pointerId] = [e.clientX, e.clientY];
+      if (pinch && npts() === 2) { var a = Object.keys(pts).map(function (k) { return pts[k]; }), d = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]); GLB.zoom = Math.max(0.8, Math.min(24, pinch.z * d / pinch.d)); gxReq(1); return; }
+      if (drag) { var dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.m = Math.max(drag.m, Math.abs(dx) + Math.abs(dy)); if (drag.touch && drag.m < 10) return; var k = 0.35 / GLB.zoom; GLB.rot = [drag.r[0] + dx * k, Math.max(-85, Math.min(85, drag.r[1] - dy * k))]; gxReq(1); return; }
+      if (e.pointerType === "touch") return; var nt = Date.now(); if (nt - hovT < 60) return; hovT = nt;
+      var h = gxPickAll(cv, e), tip = $("gxGtip"); cv.style.cursor = h ? "pointer" : "grab"; if (!tip) return;
+      var txt = !h ? "" : h.k === "st" ? (function () { var x = gxStrait(h.n), lv = gxLvl(h.n); return x.fr + " : " + fmt(x.a, 0) + " navires/j · " + (lv ? lv.t : ""); })() : h.k === "cty" ? (function () { var c = gxC(h.a3); return c.f + " " + c.n + (c.km2 ? " · " + fmtN(c.km2, 0) + " km²" : "") + " · toucher pour la fiche"; })()
+        : h.k === "lane" ? h.l.n + " · toucher pour le détail" : h.k === "zone" ? h.z[1] + " · zone de surveillance" : h.k === "inf" ? ((REF.inf.it.filter(function (x) { return x.id === h.id; })[0] || {}).n || "") : "";
+      if (txt) { var xy = gxXY(cv, e); tip.hidden = false; tip.textContent = txt; tip.style.left = (xy[0] + 12) + "px"; tip.style.top = (xy[1] + 8) + "px"; } else tip.hidden = true;
+    });
+    var end = function (e) {
+      var wasPinch = !!pinch; delete pts[e.pointerId]; if (npts() < 2) pinch = null;
+      if (wasPinch) { drag = null; gxReq(1); return; }
+      var tap = drag && drag.m <= (drag.touch ? 10 : 4); drag = null;
+      if (tap && e.type === "pointerup") gxGlobeSel(gxPickAll(cv, e, e.pointerType === "touch"));
+      gxGlobeLoop();
+    };
+    cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+    cv.addEventListener("dblclick", function (e) { var ll = GLB.pr && GLB.pr.invert(gxXY(cv, e)); if (ll && !isNaN(ll[0])) { GLB.rot = [-ll[0], Math.max(-85, Math.min(85, -ll[1]))]; GLB.zoom = Math.min(24, GLB.zoom * 2); gxReq(1); } });
+    cv.addEventListener("wheel", function (e) { e.preventDefault(); GLB.zoom = Math.max(0.8, Math.min(24, GLB.zoom * (e.deltaY < 0 ? 1.15 : 0.87))); gxReq(1); }, { passive: false });
     if (window.ResizeObserver) new ResizeObserver(function () { gxGlobeDraw(); }).observe(cv);
   }
   document.addEventListener("click", function (e) {
@@ -5162,7 +5223,7 @@
     if (t.dataset.gxgoz) { e.preventDefault(); if (GX.tab !== "routes") { GX.tab = "routes"; renderGeoX(); setTimeout(function () { gxGoZ(t.dataset.gxgoz); }, 900); } else gxGoZ(t.dataset.gxgoz); return; }
     if (t.dataset.gxgo) { e.preventDefault(); gxGo(t.dataset.gxgo); gxGlobeLoop(); return; }
     if (t.dataset.gxst) { e.preventDefault(); gxStraitOpen(t.dataset.gxst); return; }
-    var a = t.dataset.gxglb; if (a === "in") GLB.zoom = Math.min(4, GLB.zoom * 1.25); else if (a === "out") GLB.zoom = Math.max(0.8, GLB.zoom / 1.25);
+    var a = t.dataset.gxglb; if (a === "in") GLB.zoom = Math.min(24, GLB.zoom * 1.5); else if (a === "out") GLB.zoom = Math.max(0.8, GLB.zoom / 1.5);
     else if (a === "mode") { GLB.mode = GLB.mode === "plan" ? "globe" : "plan"; GLB.zoom = 1; if (GLB.mode === "plan") { GLB.auto = false; GLB.rot = [-15, 0]; } t.textContent = GLB.mode === "plan" ? "Voir le globe" : "Carte plane (surfaces réelles)"; var sp = document.querySelector('[data-gxglb="spin"]'); if (sp) sp.textContent = GLB.auto ? "Arrêter la rotation" : "Faire tourner"; var hn = $("gxMode"); if (hn) hn.innerHTML = gxModeTxt(); gxGlobeLoop(); }
     else { GLB.auto = !GLB.auto; t.textContent = GLB.auto ? "Arrêter la rotation" : "Faire tourner"; gxGlobeLoop(); }
     gxGlobeDraw();
@@ -5430,15 +5491,15 @@
     if (GLB.zoom >= 2.6) (REF.c.cities || []).forEach(function (v) { if (!vis(v[2], v[1])) return; var p = pr([v[2], v[1]]); ctx.beginPath(); ctx.arc(p[0], p[1], 1.6, 0, 7); ctx.fillStyle = "rgba(246,241,230,.6)"; ctx.fill(); gxLabel(ctx, v[0], p[0] + 3, p[1] - 2, "9px IBM Plex Sans, sans-serif", "rgba(246,241,230,.6)"); });
     if (GLB.zoom >= 2.2) Object.keys(REF.c.c).forEach(function (a3) { var c = REF.c.c[a3]; if (!c.cll || !vis(c.cll[1], c.cll[0])) return; var p = pr([c.cll[1], c.cll[0]]); ctx.beginPath(); ctx.arc(p[0], p[1], 2.2, 0, 7); ctx.fillStyle = "#f6f1e6"; ctx.fill(); ctx.strokeStyle = "#0b1420"; ctx.stroke(); gxLabel(ctx, c.cap, p[0] + 4, p[1] - 3, "10px IBM Plex Sans, sans-serif", "rgba(246,241,230,.8)"); });
   }
-  function gxPickLine(x, y) {
-    var best = null, bd = 7;
+  function gxPickLine(x, y, tol) {
+    var best = null, bd = tol || 7;
     (GLB.lines || []).forEach(function (L) { for (var i = 1; i < L.pts.length; i++) { var a = L.pts[i - 1], b = L.pts[i], dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l2)) : 0, d = Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy); if (d < bd) { bd = d; best = L.id; } } });
     return best ? { k: "inf", id: best } : null;
   }
   function gxPickCty(cv, ev) {
     if (!GLB.pr || !GLB.cty || !REF.c) return null; var b = cv.getBoundingClientRect(), ll = GLB.pr.invert([ev.clientX - b.left, ev.clientY - b.top]); if (!ll || isNaN(ll[0])) return null;
     if (GLB.mode !== "plan" && window.d3.geoDistance(ll, [-GLB.rot[0], -GLB.rot[1]]) > Math.PI / 2) return null;
-    var f = GLB.cty.features.filter(function (f) { return window.d3.geoContains(f, ll); })[0], a3 = f && REF.byNum[String(+f.id)];
+    var f = (GLB.zoom >= 2.6 && GLB.cty50 ? GLB.cty50 : GLB.cty).features.filter(function (f) { return window.d3.geoContains(f, ll); })[0], a3 = f && REF.byNum[String(+f.id)];
     return a3 ? { k: "cty", a3: a3 } : null;
   }
   function gxLoad50() {
