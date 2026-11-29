@@ -8062,7 +8062,7 @@
       rows.push("<tr><td><b>" + L[0] + '</b></td><td class="r num">' + fmtN(s.last[1], L[1]) + L[2] + '</td><td class="r num">' + f(ch) + '</td><td class="r num col-core">' + f(nt) + "</td></tr>");
     });
     $("mtYday").innerHTML = rows.length ? '<thead><tr><th>Actif</th><th class="r">Clôture</th><th class="r">Séance</th><th class="r col-core">' + (nLive ? "Maintenant" : "Depuis") + '</th></tr></thead><tbody>' + rows.join("") + "</tbody>" : '<tbody><tr><td>Clôtures pas encore publiées par le robot (prochain passage dans moins de 30 min).</td></tr></tbody>';
-    $("mtYmeta").innerHTML = lastD ? "séance du " + longD(lastD) + " " + badge(ageDays(lastD) <= 4 ? "ok" : "old") + " · dernière colonne : variation depuis cette clôture" + (nLive ? ", cotations en direct (CNBC, 60 s)" : ", dernier passage du robot") : "";
+    $("mtYmeta").innerHTML = lastD ? "séance du " + longD(lastD) + " " + badge(ageDays(lastD) <= 4 ? "ok" : "old") + " · dernière colonne : variation depuis cette clôture" + (nLive ? ", cotations en direct (Yahoo via le relais, 60 s)" : ", dernier passage du robot") : "";
     /* Aujourd'hui */
     var today = kinDay(), cal = (AUTO && AUTO.calendar && AUTO.calendar.events) || [];
     var td = cal.map(function (e, i) { return [e, i]; }).filter(function (x) { var d = new Date(x[0].d); return !isNaN(d) && kinDay(d) === today && (x[0].i === "High" || x[0].i === "Medium"); });
@@ -9043,7 +9043,7 @@
   /* ===== Couche « direct » : cotations CNBC lues par le navigateur toutes les 60 s (CORS ouvert, vérifié le 31 oct. 2026) ===== */
   var LIVE = { q: {}, at: 0, err: "" };
   var LIVE_SYM = [
-    ["XAU=", "Or spot", 2, "$"], ["@GC.1", "Or COMEX", 1, "$"], ["@SI.1", "Argent", 2, "$"], [".DXY", "DXY", 2, ""], ["EUR=", "EUR/USD", 4, ""], ["JPY=", "USD/JPY", 2, ""], ["GBP=", "GBP/USD", 4, ""],
+    ["XAU=", "Or", 2, "$"], ["@GC.1", "Or COMEX", 1, "$"], ["@SI.1", "Argent", 2, "$"], [".DXY", "DXY", 2, ""], ["EUR=", "EUR/USD", 4, ""], ["JPY=", "USD/JPY", 2, ""], ["GBP=", "GBP/USD", 4, ""],
     ["CHF=", "USD/CHF", 4, ""], ["AUD=", "AUD/USD", 4, ""], ["CAD=", "USD/CAD", 4, ""], ["NZD=", "NZD/USD", 4, ""],
     ["US2Y", "US 2 ans", 3, "%"], ["US5Y", "US 5 ans", 3, "%"], ["US10Y", "US 10 ans", 3, "%"], ["US30Y", "US 30 ans", 3, "%"], ["DE10Y-DE", "Bund 10 ans", 3, "%"], ["DE2Y-DE", "Schatz 2 ans", 3, "%"],
     ["FR10Y-FR", "OAT 10 ans", 3, "%"], ["IT10Y-IT", "BTP 10 ans", 3, "%"], ["ES10Y-ES", "Bonos 10 ans", 3, "%"], ["GB10Y-GB", "Gilt 10 ans", 3, "%"],
@@ -9055,9 +9055,20 @@
   var LIVE_BAR = ["XAU=", "US10Y", "US2Y", ".DXY", "EUR=", ".VIX", ".MOVE", "~FRDE", "@LCO.1", "@ND.1"];
   function liveNum(s) { if (s === undefined || s === null || s === "UNCH") return s === "UNCH" ? 0 : null; var v = parseFloat(String(s).replace(/[%,\s]/g, "")); return isNaN(v) ? null : v; }
   function liveTime(s) { if (!s) return null; var t = String(s).replace(/([+-]\d{2})(\d{2})$/, "$1:$2"); var d = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(t) ? t + "T21:00:00Z" : t); return isNaN(d) ? null : d; }
+  var LIVE_RELAY = "https://macro-agent.philippembulu1.workers.dev/q";
   function pollLive() {
     if (document.hidden) return;
     var syms = LIVE_SYM.map(function (x) { return x[0]; }), chunks = [];
+    var ctl0 = typeof AbortController === "function" ? new AbortController() : null, tm0 = setTimeout(function () { if (ctl0) ctl0.abort(); }, 12000);
+    fetch(LIVE_RELAY + "?s=" + syms.map(encodeURIComponent).join(","), ctl0 ? { signal: ctl0.signal, cache: "no-store" } : { cache: "no-store" }).then(function (r) { clearTimeout(tm0); if (!r.ok) throw new Error("relais http " + r.status); return r.json(); }).then(function (j) {
+      var n = 0; Object.keys(j.q || {}).forEach(function (k) { var q = j.q[k]; if (typeof q.v !== "number") return; var prev = LIVE.q[k];
+        LIVE.q[k] = { v: q.v, c: q.p !== null ? q.v - q.p : null, p: q.p, t: q.t, st: "", name: q.n, dl: q.dl, src: "Yahoo" }; if (k === "XAU=") LIVE.q[k].name = "Or (contrat COMEX)"; n++; });
+      if (!n) throw new Error("aucune cotation");
+      LIVE.at = Date.now(); LIVE.err = ""; LIVE.src = "Yahoo Finance via le relais du terminal";
+      renderLive(); renderDashBlock("wlive"); renderDashBlock("recap"); renderDashBlock("ta"); MINI_BOXES.forEach(function (b) { if (b.offsetParent) drawMini(b); });
+    }).catch(function () { clearTimeout(tm0); pollLiveCnbc(syms, chunks); });
+  }
+  function pollLiveCnbc(syms, chunks) {
     for (var i = 0; i < syms.length; i += 12) chunks.push(syms.slice(i, i + 12));
     Promise.all(chunks.map(function (ch) {
       var u = "https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=" + ch.map(encodeURIComponent).join("%7C") + "&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json";

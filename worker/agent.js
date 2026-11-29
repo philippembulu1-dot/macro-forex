@@ -59,8 +59,32 @@ async function gemini(env, ctx, history, question) {
   }
   const err = new Error(last); err.quota = last === "quota"; throw err;
 }
+// Passerelle de cotations (29 nov. 2026) : CNBC refuse désormais les navigateurs ; le relais lit Yahoo Finance côté serveur
+// (gratuit, sans clé) et renvoie prix, clôture précédente, heure de cotation et retard annoncé par la bourse. Rien n'est stocké.
+const YQ = { "XAU=": "GC=F", "@GC.1": "GC=F", "@SI.1": "SI=F", ".DXY": "DX-Y.NYB", "EUR=": "EURUSD=X", "JPY=": "JPY=X", "GBP=": "GBPUSD=X", "CHF=": "CHF=X", "AUD=": "AUDUSD=X",
+  "CAD=": "CAD=X", "NZD=": "NZDUSD=X", "US2Y": "2YY=F", "US5Y": "^FVX", "US10Y": "^TNX", "US30Y": "^TYX", ".VIX": "^VIX", ".MOVE": "^MOVE", ".GVZ": "^GVZ", "@LCO.1": "BZ=F",
+  "@CL.1": "CL=F", "@NG.1": "NG=F", ".SPX": "^GSPC", "@SP.1": "ES=F", ".NDX": "^NDX", "@ND.1": "NQ=F", "BTC.CM=": "BTC-USD", "AUDJPY=": "AUDJPY=X", ".GDAXI": "^GDAXI",
+  ".FTSE": "^FTSE", ".N225": "^N225", ".SSMI": "^SSMI", ".AXJO": "^AXJO", ".GSPTSE": "^GSPTSE", ".NZ50": "^NZ50" };
+async function quotes(req) {
+  const ip = req.headers.get("CF-Connecting-IP") || "?";
+  const h = { "Access-Control-Allow-Origin": ORIGIN, "Vary": "Origin", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "max-age=15" };
+  if (!count("q:" + ip, 3600e3, 900)) return new Response(JSON.stringify({ error: "trop de demandes" }), { status: 429, headers: h });
+  const syms = (new URL(req.url).searchParams.get("s") || "").split(",").filter(x => YQ[x]).slice(0, 45), out = {};
+  await Promise.all(syms.map(async x => {
+    try {
+      const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(YQ[x]) + "?interval=1m&range=1d", { headers: { "User-Agent": "Mozilla/5.0" }, cf: { cacheTtl: 15, cacheEverything: true } });
+      if (!r.ok) return;
+      const j = await r.json(), m = j && j.chart && j.chart.result && j.chart.result[0] && j.chart.result[0].meta;
+      if (!m || typeof m.regularMarketPrice !== "number") return;
+      out[x] = { v: m.regularMarketPrice, p: typeof m.chartPreviousClose === "number" ? m.chartPreviousClose : (typeof m.previousClose === "number" ? m.previousClose : null),
+        t: m.regularMarketTime ? m.regularMarketTime * 1000 : null, y: YQ[x], dl: m.exchangeDataDelayedBy || 0, n: m.shortName || "" };
+    } catch (e) { /* une cotation en panne n'arrête pas les autres */ }
+  }));
+  return new Response(JSON.stringify({ at: Date.now(), src: "Yahoo Finance (via le relais)", q: out }), { headers: h });
+}
 export default {
   async fetch(req, env) {
+    if (req.method === "GET" && new URL(req.url).pathname === "/q") return quotes(req);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors() });
     if (req.method !== "POST") return reply({ error: "Méthode non autorisée." }, 405);
     if (req.headers.get("Origin") !== ORIGIN) return reply({ error: "Origine refusée." }, 403);
