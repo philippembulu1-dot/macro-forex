@@ -25,15 +25,15 @@ pipe("druzhba", "Oléoduc Droujba", "oléoduc", ["RUS", "BLR", "UKR", "POL", "DE
 pipe("cpc", "Oléoduc CPC (Caspian Pipeline Consortium)", "oléoduc", ["KAZ", "RUS"], "Kazakhstan (Tengiz)", "Terminal de Novorossiisk (mer Noire)", "Russie",
      [[[53.4, 46.15], [51.9, 47.1], [47.5, 46.5], [40.1, 45.85], [37.75, 44.7]]], r"\bcpc\b|caspian pipeline|tengiz", "mondial", "Principale sortie du pétrole kazakh : une coupure retire des barils du marché mondial.")
 pipe("btc", "Oléoduc BTC (Bakou–Tbilissi–Ceyhan)", "oléoduc", ["AZE", "GEO", "TUR"], "Azerbaïdjan (Bakou)", "Terminal de Ceyhan (Méditerranée)", "Géorgie",
-     [[[49.9, 40.4], [44.8, 41.7], [41.3, 39.9], [35.8, 36.9]]], r"baku.tbilisi.ceyhan|\bbtc pipeline", "régional", "Pétrole de la Caspienne vers la Méditerranée sans passer par la Russie.")
+     [[[49.9, 40.4], [47.0, 40.9], [44.8, 41.7], [42.9, 41.4], [41.3, 39.9], [38.5, 38.3], [35.8, 36.9]]], r"baku.tbilisi.ceyhan|\bbtc pipeline", "régional", "Pétrole de la Caspienne vers la Méditerranée sans passer par la Russie.")
 pipe("kirkuk", "Oléoduc Kirkouk–Ceyhan", "oléoduc", ["IRQ", "TUR"], "Irak (Kirkouk, Kurdistan)", "Terminal de Ceyhan", "Turquie",
-     [[[44.4, 35.47], [42.4, 37.1], [35.8, 36.9]]], r"kirkuk|kurdistan (oil|pipeline)|iraq.turkey pipeline", "régional", "Exportations du Kurdistan irakien : leur reprise ou leur arrêt change l'offre de l'OPEP+.")
+     [[[44.4, 35.47], [43.1, 36.3], [42.4, 37.1], [40.2, 37.6], [37.4, 37.1], [35.8, 36.9]]], r"kirkuk|kurdistan (oil|pipeline)|iraq.turkey pipeline", "régional", "Exportations du Kurdistan irakien : leur reprise ou leur arrêt change l'offre de l'OPEP+.")
 pipe("petroline", "Oléoduc Est-Ouest saoudien (Petroline)", "oléoduc", ["SAU"], "Abqaiq (golfe Persique)", "Yanbu (mer Rouge)", "",
      [[[49.67, 25.94], [46.7, 24.7], [38.06, 24.09]]], r"east.west pipeline|petroline|yanbu", "mondial", "Permet à l'Arabie saoudite d'exporter en évitant le détroit d'Ormuz.")
 pipe("adcop", "Oléoduc Habshan–Fujaïrah (ADCOP)", "oléoduc", ["ARE"], "Habshan (Abou Dhabi)", "Fujaïrah (golfe d'Oman)", "",
      [[[53.7, 23.8], [56.35, 25.12]]], r"habshan|adcop|fujairah pipeline", "mondial", "Permet aux Émirats d'exporter en évitant le détroit d'Ormuz.")
 pipe("sumed", "Oléoduc SUMED", "oléoduc", ["EGY"], "Aïn Soukhna (golfe de Suez)", "Sidi Kerir (Méditerranée)", "",
-     [[[32.35, 29.6], [29.7, 31.1]]], r"sumed", "régional", "Alternative au canal de Suez pour les pétroliers trop gros.")
+     [[[32.35, 29.6], [31.4, 30.3], [30.4, 30.8], [29.7, 31.1]]], r"sumed", "régional", "Alternative au canal de Suez pour les pétroliers trop gros.")
 pipe("espo", "Oléoduc ESPO (Sibérie orientale – Pacifique)", "oléoduc", ["RUS", "CHN"], "Taïchet (Sibérie)", "Port de Kozmino et Daqing (Chine)", "",
      [[[98.0, 55.9], [123.9, 54.0], [132.9, 42.75]], [[123.9, 54.0], [125.0, 46.6]]], r"\bespo\b|kozmino", "régional", "Pétrole russe vers la Chine et l'Asie.")
 pipe("bps", "Système d'oléoducs de la Baltique (BPS)", "oléoduc", ["RUS"], "Russie centrale", "Ports de Primorsk et d'Oust-Louga", "",
@@ -46,12 +46,12 @@ pipe("taps", "Oléoduc trans-Alaska (TAPS)", "oléoduc", ["USA"], "Prudhoe Bay",
      [[[-148.3, 70.25], [-146.35, 61.13]]], r"trans.alaska|prudhoe", "local", "Production de l'Alaska.")
 # ---- Gazoducs
 pipe("nordstream", "Gazoducs Nord Stream 1 et 2", "gazoduc", ["RUS", "DEU"], "Russie (Vyborg, Oust-Louga)", "Allemagne (Lubmin)", "mer Baltique",
-     [[[28.0, 60.6], [20.0, 57.5], [15.5, 55.2], [13.65, 54.15]]], r"nord stream", "régional", "Ancienne route principale du gaz russe vers l'Allemagne.",
+     [[[28.7, 60.55], [26.5, 60.0], [24.0, 59.75], [22.0, 59.35], [20.4, 58.3], [19.6, 57.2], [18.4, 56.2], [16.8, 55.6], [15.6, 55.35], [14.6, 54.9], [13.65, 54.15]]], r"nord stream", "régional", "Ancienne route principale du gaz russe vers l'Allemagne.",
      "Endommagés par des explosions le 26 sept. 2022 (fait établi) ; pas de flux depuis. État actuel : voir les titres.")
 pipe("turkstream", "Gazoduc TurkStream", "gazoduc", ["RUS", "TUR", "BGR", "SRB", "HUN"], "Russie (Anapa)", "Turquie, puis Bulgarie, Serbie, Hongrie", "mer Noire",
-     [[[37.3, 44.9], [33.0, 43.0], [28.1, 41.6], [27.35, 41.4], [23.3, 42.7], [20.5, 44.8], [19.0, 47.5]]], r"turkstream|turk stream", "régional", "Dernière route du gaz russe par gazoduc vers l'Union européenne.")
+     [[[37.3, 44.9], [35.0, 44.0], [32.0, 43.0], [29.5, 42.0], [28.1, 41.63], [27.35, 41.4], [26.5, 42.1], [25.0, 42.6], [23.0, 43.4], [21.0, 44.6], [19.9, 46.1], [19.0, 47.5]]], r"turkstream|turk stream", "régional", "Dernière route du gaz russe par gazoduc vers l'Union européenne.")
 pipe("bluestream", "Gazoduc Blue Stream", "gazoduc", ["RUS", "TUR"], "Russie (Djoubga)", "Turquie (Samsun, Ankara)", "mer Noire",
-     [[[38.7, 44.3], [36.3, 41.3], [32.85, 39.9]]], r"blue stream", "local", "Gaz russe pour la Turquie.")
+     [[[38.7, 44.3], [37.9, 43.0], [36.9, 42.0], [36.3, 41.3], [34.5, 40.6], [32.85, 39.9]]], r"blue stream", "local", "Gaz russe pour la Turquie.")
 pipe("yamal", "Gazoduc Yamal–Europe", "gazoduc", ["RUS", "BLR", "POL", "DEU"], "Russie (Torjok)", "Allemagne (Francfort-sur-l'Oder)", "Biélorussie, Pologne",
      [[[34.95, 57.05], [27.6, 53.9], [19.05, 52.65], [14.55, 52.35]]], r"yamal.europe", "régional", "Gaz russe vers l'Europe par la Pologne.",
      "Flux vers l'Ouest arrêtés en 2022 (fait établi). État actuel : voir les titres.")
@@ -65,13 +65,13 @@ pipe("cac", "Gazoduc Asie centrale – Chine", "gazoduc", ["TKM", "UZB", "KAZ", 
 pipe("sgc", "Corridor gazier sud (TANAP et TAP)", "gazoduc", ["AZE", "GEO", "TUR", "GRC", "ALB", "ITA"], "Azerbaïdjan (Shah Deniz)", "Italie (Pouilles)", "Géorgie, Turquie, Grèce, Albanie",
      [[[49.9, 40.4], [44.8, 41.7], [41.3, 39.9], [30.5, 39.8], [26.3, 40.95], [19.55, 40.7], [18.33, 40.27]]], r"\btanap\b|trans.adriatic|\btap pipeline|southern gas corridor|shah deniz", "régional", "Gaz non russe vers l'Europe du Sud.")
 pipe("transmed", "Gazoduc Transmed", "gazoduc", ["DZA", "TUN", "ITA"], "Algérie (Hassi R'Mel)", "Italie (Mazara del Vallo)", "Tunisie",
-     [[[3.2, 32.9], [8.5, 35.5], [10.9, 37.0], [12.6, 37.65]]], r"transmed|enrico mattei pipeline", "régional", "Gaz algérien vers l'Italie.")
+     [[[3.2, 32.9], [6.0, 34.5], [8.5, 35.5], [10.3, 36.5], [11.0, 37.0], [12.6, 37.65]]], r"transmed|enrico mattei pipeline", "régional", "Gaz algérien vers l'Italie.")
 pipe("medgaz", "Gazoduc Medgaz", "gazoduc", ["DZA", "ESP"], "Algérie (Beni Saf)", "Espagne (Almería)", "",
      [[[-1.38, 35.3], [-2.46, 36.84]]], r"medgaz", "régional", "Gaz algérien vers l'Espagne.")
 pipe("greenstream", "Gazoduc Greenstream", "gazoduc", ["LBY", "ITA"], "Libye (Mellitah)", "Italie (Gela)", "",
      [[[12.2, 32.85], [14.25, 37.07]]], r"greenstream|mellitah", "local", "Gaz libyen vers l'Italie.")
 pipe("balticpipe", "Gazoduc Baltic Pipe", "gazoduc", ["NOR", "DNK", "POL"], "Norvège (mer du Nord)", "Pologne", "Danemark",
-     [[[4.0, 58.5], [8.2, 56.0], [9.5, 55.6], [12.2, 55.2], [15.06, 54.1]]], r"baltic pipe\b", "régional", "Gaz norvégien vers la Pologne.")
+     [[[3.0, 57.5], [6.5, 56.6], [8.2, 55.9], [9.5, 55.6], [11.2, 55.4], [12.2, 55.2], [13.6, 54.7], [15.06, 54.1]]], r"baltic pipe\b", "régional", "Gaz norvégien vers la Pologne.")
 pipe("arabgas", "Gazoduc arabe", "gazoduc", ["EGY", "JOR", "SYR", "LBN"], "Égypte (El-Arich)", "Jordanie, Syrie, Liban", "",
      [[[33.8, 31.13], [35.0, 29.53], [35.9, 31.95], [36.7, 34.7]]], r"arab gas pipeline", "local", "Gaz régional du Levant.")
 pipe("emg", "Gazoduc Israël–Égypte (EMG)", "gazoduc", ["ISR", "EGY"], "Israël (Ashkelon)", "Égypte (El-Arich)", "",
