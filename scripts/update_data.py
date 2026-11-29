@@ -3228,7 +3228,7 @@ def do_geo_journal(data):
 # (détroits, mer Noire, Baltique, Arctique). La clé (secret GitHub AISSTREAM_API_KEY) reste côté robot : jamais sur le site.
 # Positions RÉELLES (émises par les navires, captées par des stations à terre) ; la couverture dépend des stations :
 # une zone sans station peut sembler vide. Publié à part dans data/ais.json.
-# Clé ajoutée par l'utilisateur le 29 nov. 2026 (secret GitHub, relu le 29 nov. au soir).
+# Clé ajoutée par l'utilisateur le 29 nov. 2026 (secret GitHub, rangé dans macro-forex le 29 nov. au soir).
 AIS_ZONES = [
     ("hormuz", "Détroit d'Ormuz", [[25.2, 55.4], [27.2, 57.6]]),
     ("fujairah", "Golfe d'Oman (Fujaïrah, attente)", [[24.0, 56.2], [25.4, 58.0]]),
