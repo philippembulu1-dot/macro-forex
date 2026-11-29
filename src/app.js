@@ -2491,7 +2491,7 @@
     $("calWk").addEventListener("click", function (e) { var b = e.target.closest("[data-calwk]"); if (!b) return; CAL_WK = +b.getAttribute("data-calwk"); [].forEach.call(this.querySelectorAll("[data-calwk]"), function (x) { x.setAttribute("aria-pressed", String(x === b)); }); renderCal(); });
     $("calQ").addEventListener("input", renderCal);
     $("calCur").addEventListener("change", function (e) { var c = e.target.getAttribute("data-c"); if (c) { calCur[c] = e.target.checked; renderCal(); } });
-    $("calTV").addEventListener("click", function () {
+    if ($("calTV")) $("calTV").addEventListener("click", function () {
       tvEmbed($("calTVBox"), "embed-widget-events.js", { colorTheme: "dark", isTransparent: true, width: "100%", height: 520, locale: "fr", importanceFilter: "0,1", countryFilter: "us,eu" }, "Calendrier TradingView");
       this.disabled = true;
     });
