@@ -1307,3 +1307,21 @@ button, .btn, input[type="text"], input[type="number"], select { border-radius: 
 .bnav .secsel { border-radius: 10px; font-family: var(--font-body); }
 .bnav .bgsep { font: 500 12px var(--font-body); letter-spacing: 0; }
 .copybtn, .foldbtn { border-radius: 6px; }
+
+/* Charte (suite) : fiches de détail, tableaux et tuiles de toutes les branches */
+.drawer { background: linear-gradient(180deg, #121110, #0b0a09); border-left: 1px solid #26231e; border-radius: 20px 0 0 20px; padding: 22px 22px 40px; box-shadow: -30px 0 60px -20px rgba(0,0,0,.8); }
+.drawer h2 { font: 600 18px/1.3 var(--font-body); letter-spacing: 0; color: #f6f1e6; }
+.drawer .x { border-radius: 6px; border-color: #3a372f; font-family: var(--font-body); }
+.drawer .dval { color: #fff; }
+.drawer .dsub { font-family: var(--font-body); font-size: 12.5px; }
+.drawer h3 { font: 600 14px var(--font-body); letter-spacing: 0; text-transform: none; color: #f6f1e6; margin-top: 22px; }
+.drawer .now { border-radius: 10px; }
+.dchartw { margin: 4px 0 6px; }
+.dper { margin-bottom: 8px; width: max-content; max-width: 100%; }
+.dbox { min-height: 120px; }
+th { font: 500 12px var(--font-body); letter-spacing: 0; text-transform: none; color: #8d877a; }
+.ph .meta { font-family: var(--font-body); }
+.tile small, .stat small { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .06em; }
+.tile b, .stat b { color: #f6f1e6; }
+table.ind .cell .lvl { text-transform: none; letter-spacing: 0; font-size: 10.5px; }
+@media (max-width: 600px) { .drawer { border-radius: 0; padding: 16px 14px 40px; } }

@@ -5384,6 +5384,10 @@ RELEASE_TRIGGERS = {
     "national": (NON_US, r"CPI|Inflation|Unemployment|GDP"),
     "policy": ("USD|" + NON_US, CB_RX), "cbnews": (NON_US, CB_RX), "cbwatch": ("USD|" + NON_US, r"CPI|Inflation|Non[- ]?Farm|Payrolls|Unemployment Rate|GDP|" + CB_RX),  # publications qui font bouger les probabilités
     "fedspeak": ("USD", r"FOMC|Fed |Powell|Warsh|Speech|Speaks|Testimony"), "cbtools": ("USD|GBP|JPY", CB_RX + r"|Minutes|MPC"),
+    # 29 nov. 2026 : blocs macro et banques centrales qui n'avaient pas de déclencheur (jusqu'à 24 h d'attente)
+    "oecdsdmx": (NON_US, r"CPI|Inflation"), "g8": ("USD|" + NON_US, r"CPI|Inflation|Unemployment|GDP"),
+    "fomc": ("USD", r"FOMC|Federal Funds|Economic Projections|Fed Interest Rate"), "ecbproj": ("EUR", r"Deposit Facility|Main Refinancing|ECB Interest Rate|Monetary Policy Statement"),
+    "zq": ("USD", r"CPI|Inflation Rate|Non[- ]?Farm|PCE|FOMC|Federal Funds"), "consensus": ("USD|" + NON_US, CB_RX),
 }
 TRIGGERED = set()
 

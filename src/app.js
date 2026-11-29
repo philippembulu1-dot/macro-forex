@@ -5762,20 +5762,27 @@
     });
     return UPL;
   }
+  /* Courbe des fiches de détail (toutes les branches) : même rendu que la vue d'analyse (charte docs/DESIGN.md) :
+     étiquette de valeur en bout de courbe, info-bulle, choix de période. Repli : la courbe SVG reste si uPlot est injoignable. */
   function dateChart(svg, pts) {
     if (!svg || !pts || pts.length < 3 || !pts.every(function (p) { return /^\d{4}-\d{2}/.test(String(p[0])); })) return;
-    loadUplot().then(function (uPlot) {
+    var arr = pts.map(function (p) { var d = String(p[0]); return [d.length === 7 ? d + "-01" : d.slice(0, 10), p[1]]; }).filter(function (p) { return p[1] !== null && p[1] !== undefined && !isNaN(Date.parse(p[0])); });
+    if (arr.length < 3) return;
+    var span = (Date.parse(arr[arr.length - 1][0]) - Date.parse(arr[0][0])) / 864e5;
+    var PER = [["3m", "3 mois", 92], ["6m", "6 mois", 183], ["1a", "1 an", 366], ["2a", "2 ans", 731], ["5a", "5 ans", 1827], ["max", "Tout", 0]].filter(function (x) { return !x[2] || x[2] < span * 0.95; });
+    var cur = span > 420 ? "1a" : "max";
+    loadUplot().then(function () {
       if (!document.body.contains(svg)) return; /* fiche refermée entre-temps */
-      var xs = [], ys = [];
-      pts.forEach(function (p) { var d = String(p[0]), t = Date.parse((d.length === 7 ? d + "-01" : d.slice(0, 10)) + "T00:00:00Z"); if (!isNaN(t) && p[1] !== null && p[1] !== undefined) { xs.push(t / 1000); ys.push(p[1]); } });
-      if (xs.length < 3) return;
-      var box = document.createElement("div"); box.className = "uchart"; svg.parentNode.replaceChild(box, svg);
-      var ax = { stroke: "#9a9486", grid: { stroke: "rgba(255,255,255,.06)" }, ticks: { stroke: "rgba(255,255,255,.12)" }, font: "11px IBM Plex Mono, monospace" };
-      new uPlot({ width: Math.max(260, box.clientWidth || 480), height: 220, fmtDate: function (tpl) { return uPlot.fmtDate(tpl, UFR); }, tzDate: function (ts) { return uPlot.tzDate(new Date(ts * 1e3), "UTC"); },
-        cursor: { drag: { x: true, y: false } },
-        series: [{ label: "Date", value: function (u, v) { return v == null ? "–" : new Date(v * 1e3).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }); } },
-          { label: "Valeur", stroke: "#f2b01e", width: 1.6, points: { show: false }, value: function (u, v) { return v == null ? "–" : fmtN(v, Math.abs(v) >= 100 ? 1 : 2); } }],
-        axes: [Object.assign({}, ax), Object.assign({ size: 54 }, ax)], scales: { x: { time: true } } }, [xs, ys], box);
+      var wrap = document.createElement("div"); wrap.className = "dchartw";
+      wrap.innerHTML = (PER.length > 1 ? '<div class="anachips anaseg dper">' + PER.map(function (x) { return '<button type="button" class="anachip' + (x[0] === cur ? " on" : "") + '" data-dper="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div>" : "") + '<div class="anachart dbox"></div>';
+      svg.parentNode.replaceChild(wrap, svg);
+      var draw = function () {
+        var x = PER.filter(function (q) { return q[0] === cur; })[0], lim = x && x[2] ? new Date(Date.parse(arr[arr.length - 1][0]) - x[2] * 864e5).toISOString().slice(0, 10) : "";
+        var v = arr.filter(function (p) { return p[0] >= lim; }), last = arr[arr.length - 1][1];
+        anaChart(wrap.querySelector(".dbox"), [{ main: true, label: "Dernier", color: "#f2b01e", width: 2, fill: "rgba(242,176,30,.08)", pts: v }], { h: 240, tags: true, dec: Math.abs(last) >= 1000 ? 0 : Math.abs(last) >= 100 ? 1 : 2 });
+      };
+      wrap.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-dper]"); if (!b) return; cur = b.getAttribute("data-dper"); [].forEach.call(wrap.querySelectorAll("[data-dper]"), function (y) { y.classList.toggle("on", y === b); }); draw(); });
+      draw();
     }).catch(function () { /* hors connexion ou CDN injoignable : la courbe SVG reste affichée */ });
   }
   /* Graphique uPlot à plusieurs courbes (29 nov. 2026) : séries datées [{ label, color, pts: [[« AAAA-MM-JJ » ou « AAAA-MM », valeur]], dash, bars }].
