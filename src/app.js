@@ -5281,6 +5281,7 @@
   function gxAisFresh() { var a = gxAisAge(); return a === null ? null : a <= 45; }
   function gxAisZoneHtml(zid, short) {
     var z = AIS && AIS.zones && AIS.zones[zid]; if (!z) return "";
+    if (!z.n && !z.day_n) return short ? '<span class="gxais old">AIS : zone non couverte par les stations gratuites</span>' : '<p class="gxaisp old"><b>En direct (AIS)</b> · ' + esc(z.fr) + " : aucune station AIS gratuite ne capte cette zone pour l'instant. Ce n'est pas un comptage : le passage n'est pas forcément vide. Voir l'état FMI PortWatch et les titres ci-dessous.</p>";
     var a = gxAisAge(), old = a > 45, t = "<b>" + z.n + "</b> navire" + (z.n > 1 ? "s" : "") + " vu" + (z.n > 1 ? "s" : "") + (z.tk ? ", dont " + z.tk + " pétrolier" + (z.tk > 1 ? "s" : "") + (z.tkstop ? " (" + z.tkstop + " à l'arrêt)" : "") : "") + (z.cg ? ", " + z.cg + " cargo" + (z.cg > 1 ? "s" : "") : "") + (z.mil ? ", " + z.mil + " militaire" + (z.mil > 1 ? "s" : "") : "") + (z.stop ? " · " + z.stop + " à l'arrêt au total" : "");
     var dy = typeof z.day_n === "number" ? " · aujourd'hui : " + z.day_n + " navires distincts" + (z.day_tk ? " (dont " + z.day_tk + " pétroliers)" : "") + (z.yday ? " ; hier : " + z.yday[0] + (z.yday[1] ? " (" + z.yday[1] + " pétroliers)" : "") : "") : "";
     t += dy;
