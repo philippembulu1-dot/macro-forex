@@ -1402,3 +1402,5 @@ li.anTheme .btn { margin-left: 8px; }
 .instbox details.trorig p { color: #a8a191; font-size: 12.5px; margin-top: 4px; }
 .caltbl tr.calhol td { background: #14120f; color: #ddd7c9; }
 .caltbl tr.calhol td.calev small { color: #8d877a; }
+/* Géopolitique en reconstruction (29 nov. 2026) : contenu de la page caché, données toujours relevées par le robot */
+#br-geo > .panel, #br-geo > .brblk, #br-geo > .bgrp, [data-popgo="geopol"] { display: none !important; }
