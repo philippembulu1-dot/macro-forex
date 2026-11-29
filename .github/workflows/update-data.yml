@@ -19,11 +19,12 @@ on:
 permissions:
   contents: write
   actions: write   # relais : relancer le passage suivant
-concurrency:
-  group: update-data
-  cancel-in-progress: false
 jobs:
   update:
+    # 29 nov. 2026 : le verrou porte sur la mise à jour seule ; avant, le relais (qui attend jusqu'à 20 min) bloquait tous les passages suivants.
+    concurrency:
+      group: update-data-job
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -78,6 +79,9 @@ jobs:
   relais:
     needs: update
     if: always()
+    concurrency:   # un seul relais à la fois : le plus récent remplace l'ancien (pas de chaînes en double)
+      group: update-relay
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
