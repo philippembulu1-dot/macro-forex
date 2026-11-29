@@ -18,6 +18,7 @@ on:
       - ".github/workflows/update-data.yml"
 permissions:
   contents: write
+  actions: write   # relais : relancer le passage suivant
 concurrency:
   group: update-data
   cancel-in-progress: false
@@ -70,3 +71,20 @@ jobs:
             sleep 5
           done
           echo "Instantané impossible aujourd'hui (non bloquant)"; exit 0
+  # Relais de secours (29 nov. 2026) : le cron de GitHub saute souvent des passages (1 seul en 10 h le 29 nov.).
+  # Après chaque passage, on attend 10 min (semaine) ou 40 min (week-end), puis on relance le robot si aucun passage
+  # n'attend déjà. Le cron reste en place : si la chaîne casse, il la relance au passage suivant.
+  relais:
+    needs: update
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: Demander le passage suivant
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(date -u +%u)" -ge 6 ]; then sleep 2400; else sleep 600; fi
+          n=$(gh run list -R "$GITHUB_REPOSITORY" -w update-data.yml -s queued --json databaseId --jq length 2>/dev/null || echo 0)
+          if [ "${n:-0}" -gt 0 ]; then echo "Un passage attend déjà : pas de relais"; exit 0; fi
+          gh workflow run update-data.yml -R "$GITHUB_REPOSITORY" --ref main && echo "Passage suivant demandé" || echo "Relais impossible (le cron prendra le relais)"

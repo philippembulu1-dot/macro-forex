@@ -644,7 +644,7 @@
     { k: "shelter", nt: 1, l: "Logement (shelter) a/a", h: "Composante lente du CPI", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
     { k: "ppi", nt: 1, l: "PPI (prix à la production) a/a", h: "Pression en amont", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
     { k: "impp", nt: 1, l: "Prix à l'importation a/a", h: "Choc d'énergie et effet du dollar", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
-    { k: "retail", l: "Ventes au détail m/m (CH : a/a)", u: " %", d: 1, dir: 1, v: { USD: [0.8, 1.3, "sept."], EUR: [0.1, -0.6, "août"], GBP: [-0.4, 0.7, "sept."], JPY: [-1.2, 2.1, "août"], CHF: [3.2, 2.6, "août"], AUD: null, CAD: [0.7, 1.2, "sept."], NZD: [-0.5, 1.0, "juin"] } },
+    { k: "retail", l: "Ventes au détail m/m (CH : a/a ; AU : dépenses des ménages)", u: " %", d: 1, dir: 1, v: { USD: [0.8, 1.3, "sept."], EUR: [0.1, -0.6, "août"], GBP: [-0.4, 0.7, "sept."], JPY: [-1.2, 2.1, "août"], CHF: [3.2, 2.6, "août"], AUD: null, CAD: [0.7, 1.2, "sept."], NZD: [-0.5, 1.0, "juin"] } },
     { g: "Fin de mois (du 21 au 31)", gh: "Confiance et anticipations des ménages (Michigan final), PIB (estimation du trimestre), coût de l'emploi (fin de trimestre), inflation PCE (dernier vendredi)." },
     { k: "conf", l: "Confiance des consommateurs", u: "", d: 1, dir: 1, v: { USD: [48.0, 48.1, "oct."], EUR: [-17.9, -16.8, "oct."], GBP: [-24, -13, "oct."], JPY: [35.4, 35.5, "sept."], CHF: [-36, -33, "sept."], AUD: [80.4, 84.4, "oct."], CAD: [47.3, 48.2, "sept."], NZD: [89.5, 80.4, "sept."] } },
     { k: "mich1", nt: 1, l: "Anticipations Michigan à 1 an", h: "Désancrage si hausse durable", u: " %", d: 1, dir: 1, v: { USD: null, EUR: null, GBP: null, JPY: null, CHF: null, AUD: null, CAD: null, NZD: null } },
@@ -826,8 +826,12 @@
     var M = AUTO.ffmem || {}, ff = function (rx) {
       /* 28 nov. 2026 : la zone euro ne prend plus le PMI français ou allemand (« French Flash Manufacturing PMI »),
          et l'indice LSEG/Ipsos n'est pas la confiance des consommateurs suivie (GfK, Westpac, Michigan…). */
-      var best = null; Object.keys(M).forEach(function (key) { var p = key.split("|"), tt = p.slice(1).join("|"); if (p[0] === c && !/^\[/.test(tt) && !/^(French|German|Italian|Spanish) /.test(tt) && !/LSEG|Ipsos/.test(tt) && rx.test(tt) && (!best || M[key].d > best.d)) best = { d: M[key].d, p: M[key].p, t: tt }; });
-      if (!best || ageDays(best.d) > 75) return null; var v = numOf(best.p); if (v === null) return null;
+      var best = null; Object.keys(M).forEach(function (key) { var p = key.split("|"), tt = p.slice(1).join("|"); if (p[0] === c && !/^\[/.test(tt) && !/^(French|German|Italian|Spanish) /.test(tt) && !/LSEG|Ipsos/.test(tt) && rx.test(tt) && (!best || M[key].d > best.d)) best = { d: M[key].d, p: M[key].p, a: M[key].a, t: tt }; });
+      if (!best || ageDays(best.d) > 75) return null;
+      /* 29 nov. 2026 : chiffre réel publié ce jour-là quand le calendrier l'a relevé (a), sinon dernier chiffre avant la date (p) */
+      var va = best.a !== undefined && best.a !== "" ? numOf(best.a) : null;
+      if (va !== null) { var vp = numOf(best.p); return { v: va, p: vp === null ? va : vp, per: shortD(best.d), src: "chiffre publié le " + best.d + " (« " + best.t + " », calendrier Forex Factory)" }; }
+      var v = numOf(best.p); if (v === null) return null;
       return { v: v, p: v, per: "avant le " + shortD(best.d), src: "dernier chiffre publié avant le " + best.d + " (« " + best.t + " », calendrier Forex Factory)" };
     };
     var fresh_ = function (o, days) { return o && (!o.t || ageDays(String(o.t).replace(/-Q(\d)$/, function (a, q) { return "-" + String(q * 3).padStart(2, "0"); }).slice(0, 7) + "-01") <= days) ? o : null; };
@@ -841,6 +845,8 @@
       var wf = c === "GBP" ? ff(/^Average Earnings incl\. Bonus \(3Mo\/Yr\)$/) : c === "JPY" ? ff(/^Average Cash Earnings (y\/y|YoY)$/) : null;
       return wf || fresh_(kei("H_EARN", "GY", ["M", "Q"]), 200);
     }
+    /* Australie : l'ABS a remplacé l'enquête mensuelle sur le commerce de détail par l'indicateur des dépenses des ménages (2025) */
+    if (k === "retail" && c === "AUD") return ff(/^Household Spending (m\/m|MoM)$/);
     if (k === "retail") return ff(/^(Core )?Retail Sales [my]\/[my]$/) || fresh_(kei("TOVM", "G1", ["M"]), 120) || fresh_(kei("TOVM", "G1", ["Q"]), 220);
     if (k === "pmim" && c === "USD") return ff(/^(S&P Global Manufacturing PMI( Final)?|Final Manufacturing PMI|Flash Manufacturing PMI)$/);
     if (k === "pmis" && c === "USD") return ff(/^(S&P Global Services PMI( Final)?|Final Services PMI|Flash Services PMI)$/);
@@ -2075,7 +2081,7 @@
           var o = r.o, a = o && o.d ? ageDays(o.d) : null;
           return '<tr data-det="eg:' + r.id + '"><td class="lab"><b>' + r.l + ' <span class="more">›</span></b><small>' + r.r + '</small></td><td class="r num"' + (o && o.text !== undefined ? ' style="white-space:normal;text-align:left" colspan="3"' : "") + ">" + (o ? gtVal(o) : '<span class="pill">non disponible gratuitement</span>') + "</td>" +
             (o && o.text !== undefined ? "" : '<td class="r num">' + (o && o.prev !== null && o.prev !== undefined ? fmtN(o.prev, o.dec) + o.unit : "–") + '</td><td class="r num">' + (o && o.f !== null && o.f !== undefined ? fmtN(o.f, o.dec) + o.unit + (o.v !== undefined ? ' <small class="' + (o.v - o.f > 0 ? "up" : o.v - o.f < 0 ? "down" : "") + '">(' + (o.v - o.f >= 0 ? "+" : "−") + fmt(Math.abs(o.v - o.f), o.dec) + ")</small>" : "") : "–") + "</td>") +
-            "<td>" + (o && o.d ? shortD(o.d) + " " + (a <= 45 ? badge("ok") : badge("old", "ancien")) : o && o.fromPrev ? "<small>dernier publié</small>" : "–") + "</td><td><small>" + (o ? (o.read || "") + (o.next ? (o.read ? " · " : "") + "prochain : " + new Date(o.next.d).toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + (o.next.f !== null && o.next.f !== undefined ? ", prévu " + fmt(o.next.f, o.dec) : "") : "") : r.id === "sentix" ? 'Pas de source gratuite automatisable. <a href="https://www.sentix.de/index.php/en/" target="_blank" rel="noopener">sentix.de</a>' : "Source pas encore relevée par le robot.") + "</small></td></tr>";
+            "<td>" + (o && o.d ? shortD(o.d) + " " + (a <= (/trimestriel/.test(o.src || "") ? 140 : 45) ? badge("ok") : badge("old", "ancien")) /* trimestriel : le dernier trimestre publié reste à jour environ 4 mois */ : o && o.fromPrev ? "<small>dernier publié</small>" : "–") + "</td><td><small>" + (o ? (o.read || "") + (o.next ? (o.read ? " · " : "") + "prochain : " + new Date(o.next.d).toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + (o.next.f !== null && o.next.f !== undefined ? ", prévu " + fmt(o.next.f, o.dec) : "") : "") : r.id === "sentix" ? 'Pas de source gratuite automatisable. <a href="https://www.sentix.de/index.php/en/" target="_blank" rel="noopener">sentix.de</a>' : "Source pas encore relevée par le robot.") + "</small></td></tr>";
         }).join("") + "</tbody></table></div>";
     });
     B.innerHTML = h;
