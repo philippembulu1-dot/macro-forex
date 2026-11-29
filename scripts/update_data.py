@@ -3255,13 +3255,13 @@ AIS_ZONES = [
 def ws_listen(host, path, first_msg, seconds):
     """Petit client WebSocket (bibliothèque standard) : envoie un message puis lit pendant `seconds` secondes."""
     import base64, socket, ssl, struct
-    raw = socket.create_connection((host, 443), timeout=20)
+    raw = socket.create_connection((host, 443), timeout=30)
     ctx = ssl.create_default_context()
     ctx.set_alpn_protocols(["http/1.1"])  # sans cela le serveur d'aisstream ne répond pas à la poignée de main
     sk = ctx.wrap_socket(raw, server_hostname=host)
     key = base64.b64encode(os.urandom(16)).decode()
     sk.sendall(("GET %s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: %s\r\n"
-                "Sec-WebSocket-Version: 13\r\nUser-Agent: macro-forex-robot\r\n\r\n" % (path, host, key)).encode())
+                "Sec-WebSocket-Version: 13\r\nOrigin: https://aisstream.io\r\nUser-Agent: Mozilla/5.0 (compatible; macro-forex-robot)\r\n\r\n" % (path, host, key)).encode())
     buf = b""
     while b"\r\n\r\n" not in buf:
         c = sk.recv(4096)
@@ -3358,7 +3358,16 @@ def do_ais(data):
         sub = json.dumps({"APIKey": key, "BoundingBoxes": [z[2] for z in AIS_ZONES],
                           "FilterMessageTypes": ["PositionReport", "StandardClassBPositionReport", "ShipStaticData"]})
         t0 = time.time()
-        msgs = ws_listen("stream.aisstream.io", "/v0/stream", sub, int(os.environ.get("MF_AIS_SECONDS", "75")))
+        msgs, last = None, None
+        for essai in range(3):  # le serveur d'aisstream répond de façon irrégulière : jusqu'à trois tentatives
+            try:
+                msgs = ws_listen("stream.aisstream.io", "/v0/stream", sub, int(os.environ.get("MF_AIS_SECONDS", "75")))
+                break
+            except Exception as e:
+                last = e
+                time.sleep(3)
+        if msgs is None:
+            raise last
         win = round(time.time() - t0)
         ty = dict((old.get("ty") or {}))
         pos, err = {}, None
