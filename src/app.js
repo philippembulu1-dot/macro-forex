@@ -2399,8 +2399,10 @@
   /* ---------- Calendrier économique ---------- */
   var CAL_TYPES = [["", "Tous"], ["CPI|PCE|PPI|Inflation|HICP", "Inflation"], ["Non-Farm|Employment|Unemployment|Claims|Payroll|Jobless|Earnings", "Emploi"], ["GDP", "PIB"],
     ["Rate|FOMC|Monetary|Cash Rate|Press Conference|Minutes|Statement|Speaks", "Banques centrales"], ["PMI|ISM", "PMI"], ["Retail Sales", "Ventes au détail"], ["Confidence|Sentiment", "Confiance"]];
-  var CAL_CUR = ["USD", "EUR", "GBP", "JPY", "CHF", "AUD", "CAD", "NZD", "CNY"], calCur = {};
-  CAL_CUR.forEach(function (c) { calCur[c] = c !== "CNY"; });
+  /* 29 nov. 2026 (demande de l'utilisateur) : calendrier limité aux États-Unis et à la zone euro pour l'instant */
+  var CAL_CUR = ["USD", "EUR"], calCur = {};
+  CAL_CUR.forEach(function (c) { calCur[c] = true; });
+  function calOk(e) { return e.c === "USD" || e.c === "EUR"; }
   function numOf(s) { var m = /-?\d+(\.\d+)?/.exec(String(s || "").replace(",", ".")); return m ? parseFloat(m[0]) : null; }
   function initCal() {
     $("calType").innerHTML = CAL_TYPES.map(function (t, i) { return '<option value="' + i + '">' + t[1] + "</option>"; }).join("");
@@ -2410,7 +2412,7 @@
     $("calQ").addEventListener("input", renderCal);
     $("calCur").addEventListener("change", function (e) { var c = e.target.getAttribute("data-c"); if (c) { calCur[c] = e.target.checked; renderCal(); } });
     $("calTV").addEventListener("click", function () {
-      tvEmbed($("calTVBox"), "embed-widget-events.js", { colorTheme: "dark", isTransparent: true, width: "100%", height: 520, locale: "fr", importanceFilter: "0,1", countryFilter: "us,eu,gb,jp,ch,au,ca,nz,cn" }, "Calendrier TradingView");
+      tvEmbed($("calTVBox"), "embed-widget-events.js", { colorTheme: "dark", isTransparent: true, width: "100%", height: 520, locale: "fr", importanceFilter: "0,1", countryFilter: "us,eu" }, "Calendrier TradingView");
       this.disabled = true;
     });
   }
@@ -2473,13 +2475,14 @@
           '<td class="calev" title="' + esc(e.t) + '">' + esc(frEvent(e.t).t) + (kxFor(e) ? ' <span class="pill kxpill" title="Attentes du marché disponibles (Kalshi) : ouvrez la fiche">marché</span>' : "") + '<span class="calmob">' + (e.a ? 'Réel <b class="' + (g > 0 ? "up" : g < 0 ? "down" : "") + '">' + dec(e.a) + "</b> · " : "") + (e.f ? "Prévu " + dec(e.f) + " · " : "") + (e.p ? "Préc. " + dec(e.p) + rev : "") + "</span></td>" +
           '<td class="r num calA ' + (g > 0 ? "up" : g < 0 ? "down" : "") + '">' + (e.a ? dec(e.a) + (e.ao ? ' <small title="Chiffre officiel relevé par le robot">off.</small>' : "") : "") + "</td>" +
           '<td class="r num">' + dec(e.f) + "</td>" +
+          (function () { var m = ecoFor(e), r = m && m.row; if (!r || !r.lo) return '<td class="r num calband"></td><td class="r num calband"></td>'; var av = ecoVal(r.a) !== null ? ecoVal(r.a) : ecoVal(e.a), lo = ecoVal(r.lo), hi = ecoVal(r.hi); return '<td class="r num calband' + (av !== null && av < lo ? " hit down" : "") + '" title="Prévision la plus basse des économistes (Econoday) : en dessous = surprise à la baisse">' + dec(r.lo) + '</td><td class="r num calband' + (av !== null && av > hi ? " hit up" : "") + '" title="Prévision la plus haute des économistes (Econoday) : au-dessus = surprise à la hausse">' + dec(r.hi) + "</td>"; })() +
           '<td class="r num">' + dec(e.p) + rev + "</td>" +
           '<td class="c calic"><button type="button" class="calbtn" data-calx="spec:' + c.events.indexOf(e) + '" aria-expanded="false" title="Détails de l\'indicateur" aria-label="Détails de l\'indicateur">📁</button><button type="button" class="calbtn" data-calx="graph:' + c.events.indexOf(e) + '" aria-expanded="false" title="Graphique : réel contre prévu" aria-label="Graphique">📊</button></td></tr>';
       }).join("");
     }).join("");
     tb.className = "caltbl";
-    tb.innerHTML = '<thead><tr><th>Date</th><th>Heure</th><th>Dev.</th><th class="c">Impact</th><th>Événement</th><th class="r">Réel</th><th class="r">Prévu</th><th class="r">Précédent</th><th class="c">Détails</th></tr></thead><tbody>' +
-      (body || '<tr><td colspan="9">Aucun événement cette semaine avec ces filtres.</td></tr>') + "</tbody>";
+    tb.innerHTML = '<thead><tr><th>Date</th><th>Heure</th><th>Dev.</th><th class="c">Impact</th><th>Événement</th><th class="r">Réel</th><th class="r">Prévu</th><th class="r" title="Prévision la plus basse des économistes">Bande basse</th><th class="r" title="Prévision la plus haute des économistes">Bande haute</th><th class="r">Précédent</th><th class="c">Détails</th></tr></thead><tbody>' +
+      (body || '<tr><td colspan="11">Aucun événement cette semaine avec ces filtres.</td></tr>') + "</tbody>";
     var fa = ageDays(c.fetched.slice(0, 10)), st = fa <= 1 ? "ok" : fa <= 8 ? "old" : "ko";
     $("calMeta").innerHTML = "relevé " + shortD(c.fetched.slice(0, 10)) + " " + badge(st);
     renderSurprise(c.events);
@@ -3564,8 +3567,8 @@
 
   /* ---------- Prochaines annonces avec compte à rebours ---------- */
   function nextEvents(n) {
-    var E = (AUTO && AUTO.calendar && AUTO.calendar.events) || [], now = Date.now();
-    return E.filter(function (e) { var x = Date.parse(e.d); return (e.i === "High" || e.i === "Medium") && x > now - 5 * 6e4; }).sort(function (a, b) { return Date.parse(a.d) - Date.parse(b.d); }).slice(0, n);
+    var E = (CAL() && CAL().events) || [], now = Date.now();
+    return E.filter(function (e) { var x = Date.parse(e.d); return calOk(e) && (e.i === "High" || e.i === "Medium") && x > now - 5 * 6e4; }).sort(function (a, b) { return Date.parse(a.d) - Date.parse(b.d); }).slice(0, n);
   }
   function cd(ms) { if (ms <= 0) return "en cours"; var s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60, p = function (v) { return String(v).padStart(2, "0"); }; return (h >= 24 ? Math.floor(h / 24) + " j " + (h % 24) + " h" : p(h) + ":" + p(m) + ":" + p(x)); }
   function nextHtml() {
@@ -5352,8 +5355,8 @@
   /* ---------- Dernière publication majeure (chiffre réel contre prévision) ---------- */
   var INV_RX = /Unemployment|Jobless|Claims|U6/i;
   function lastRelease() {
-    var E = (AUTO && AUTO.calendar && AUTO.calendar.events) || [], now = Date.now();
-    var done = E.filter(function (e) { return e.a && Date.parse(e.d) <= now && (e.i === "High" || e.i === "Medium"); }).sort(function (a, b) { return Date.parse(b.d) - Date.parse(a.d) || (b.i === "High") - (a.i === "High"); });
+    var E = (CAL() && CAL().events) || [], now = Date.now();
+    var done = E.filter(function (e) { return calOk(e) && e.a && Date.parse(e.d) <= now && (e.i === "High" || e.i === "Medium"); }).sort(function (a, b) { return Date.parse(b.d) - Date.parse(a.d) || (b.i === "High") - (a.i === "High"); });
     return done.slice(0, 6);
   }
   function relHtml() {
@@ -5737,12 +5740,14 @@
   var anF = "all";
   function renderAnalyses() {
     var a = (AUTO && AUTO.analyses) || [], q = ($("anQ").value || "").trim().toLowerCase();
+    if (anTheme) { var seen_ = {}; a = [].concat(AUTO && AUTO.analyses || [], AUTO && AUTO.flash || [], AUTO && AUTO.news || []).filter(function (x) { var tx = (x.t || "") + " " + (x.x || ""); if (!x.t || seen_[x.l] || !anTheme.kw.test(tx) || (anTheme.cty && !anTheme.cty.test(tx))) return false; seen_[x.l] = 1; return true; }).sort(function (x, y) { return String(y.ts || y.d).localeCompare(String(x.ts || x.d)); }); }
     var L = a.filter(function (x) { return (anF === "all" || (anF === "usd" && x.usd) || (anF === "eur" && x.eur) || (anF === "bank" && x.bank)) && (!q || (x.t + " " + (x.bank || "") + " " + x.src).toLowerCase().indexOf(q) >= 0); });
     $("anList").innerHTML = L.length ? L.slice(0, 40).map(function (x) {
       var ok = /^https?:\/\//.test(x.l || "");
       return '<li><span class="d mono" style="font-size:11px;color:var(--muted)">' + (x.d ? shortD(x.d) : "–") + "</span><span>" + (ok ? '<a href="' + esc(x.l) + '" target="_blank" rel="noopener">' + esc(x.t) + "</a>" : esc(x.t)) + (x.x ? '<p class="fx">' + esc(x.x.length > 240 ? x.x.slice(0, 237).replace(/\s+\S*$/, "") + "…" : x.x) + "</p>" : "") +
         '<span class="tags"><span class="pill">' + esc(x.src) + "</span>" + (x.bank ? '<span class="pill t-bank">' + esc(x.bank) + "</span>" : "") + (x.usd ? '<span class="pill t-usd">USD</span>' : "") + (x.eur ? '<span class="pill t-eur">EUR</span>' : "") + (x.rate ? '<span class="pill">taux</span>' : "") + "</span></span></li>";
-    }).join("") : '<li><span></span><span>' + (a.length ? "Aucun article avec ce filtre." : "Pas encore d'articles du robot. Voir la branche « Données ».") + "</span></li>";
+    }).join("") : '<li><span></span><span>' + (a.length || anTheme ? "Aucun article avec ce filtre." : "Pas encore d'articles du robot. Voir la branche « Données ».") + "</span></li>";
+    if (anTheme) $("anList").innerHTML = '<li class="anTheme"><span></span><span>Analyses sur : <b>' + esc(anTheme.l) + "</b> (" + L.length + ' article' + (L.length > 1 ? "s" : "") + ') <button type="button" class="btn" data-anclear>Tout afficher</button></span></li>' + $("anList").innerHTML;
     var srcs = AUTO && AUTO.sources ? AUTO.sources.filter(function (s) { return /^an\./.test(s.id); }) : [], okS = srcs.filter(function (s) { return s.ok; });
     $("anMeta").innerHTML = srcs.length ? okS.length + "/" + srcs.length + " sources · " + a.length + " articles " + (okS.length ? badge("ok") : badge("ko")) : "robot : en attente";
   }
@@ -6533,6 +6538,74 @@
     return '<h3>Attentes du marché (Kalshi)</h3><ul class="advice" style="padding-top:0">' + L.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul>" + h +
       '<p class="hint" style="max-width:none">Marché de prédiction réglementé (contrats « au-dessus de X »), relevé le ' + esc(String(k.r.asof || "").replace("T", " à ").replace("Z", " UTC")) + ". Ce n'est pas une prévision de banque : c'est ce que les participants paient pour chaque issue.</p>";
   }
+  /* ---------- D'où vient l'inflation (29 nov. 2026) ----------
+     Zone euro : contributions officielles d'Eurostat (en points) de chaque poste à l'inflation annuelle (AUTO.hicp_ez).
+     États-Unis : taux sur 1 an et sur 1 mois de chaque composante de l'IPC (BLS, AUTO.infl_us.s.cpi_*) ; l'API gratuite
+     du BLS ne donne pas les poids, donc pas de contribution calculée : on compare chaque poste à l'inflation globale. */
+  var HZ_LAB = { TOTAL: "Inflation globale", NRG: "Énergie", ELC_GAS: "Électricité et gaz", FUEL: "Carburants", FOOD: "Alimentation, alcool, tabac", FOOD_P: "Alimentation transformée", FOOD_NP: "Alimentation non transformée",
+    IGD_NNRG: "Biens industriels hors énergie", SERV: "Services", SERV_HOUS: "Services du logement", SERV_TRA: "Services de transport", SERV_REC: "Loisirs et services personnels", SERV_COM: "Communication", SERV_MSC: "Autres services",
+    TOT_X_NRG_FOOD: "Sous-jacente (hors énergie et alimentation)", CP01: "Alimentation et boissons", CP02: "Alcool et tabac", CP03: "Habillement et chaussures", CP04: "Logement, eau, électricité, gaz", CP05: "Ameublement et entretien",
+    CP06: "Santé", CP07: "Transport", CP08: "Information et communication", CP09: "Loisirs, sport et culture", CP10: "Éducation", CP11: "Restaurants et hébergement", CP12: "Assurances et services financiers", CP13: "Soins personnels et divers" };
+  var HZ_COL = { NRG: "#e5586c", SERV: "#5aa9e6", IGD_NNRG: "#c084fc", FOOD: "#3fbf86", TOTAL: "#f2b01e" };
+  function inflEvent(e) { return /CPI|Inflation|HICP|PCE|Consumer Price/i.test(e.t) && !/PPI|Producer|Import|Export|Expectation|Wholesale|Bavaria|Brandenburg|Hesse|Saxony|Westphalia|Wuerttemberg|Tobacco|Index$/i.test(e.t); }
+  function lastOf(a) { return a && a.length ? a[a.length - 1] : null; }
+  function evInflEZ() {
+    var H = AUTO && AUTO.hicp_ez; if (!H || !H.ctr) return "";
+    var C = H.ctr, R = H.rate || {}, tot = lastOf(R.TOTAL), core = lastOf(R.TOT_X_NRG_FOOD), per = H.asof;
+    var mo = function (ym) { return MOIS[parseInt(String(ym).slice(5, 7), 10) - 1] + " " + String(ym).slice(0, 4); };
+    var main = ["NRG", "SERV", "IGD_NNRG", "FOOD"].filter(function (k) { return C[k]; }), sum = main.reduce(function (s, k) { return s + lastOf(C[k])[1]; }, 0);
+    var mx = Math.max.apply(null, main.map(function (k) { return Math.abs(lastOf(C[k])[1]); }).concat([0.01]));
+    var rows = main.map(function (k) {
+      var c = C[k], v = lastOf(c)[1], pv = c.length > 1 ? c[c.length - 2][1] : null, r = lastOf(R[k]), d = pv === null ? null : v - pv;
+      return '<tr><td><i class="hzdot" style="background:' + HZ_COL[k] + '"></i>' + HZ_LAB[k] + '</td><td class="r num"><b>' + (v >= 0 ? "+" : "−") + fmt(Math.abs(v), 2) + ' pt</b></td><td class="hzbar"><i style="width:' + (Math.abs(v) / mx * 100).toFixed(0) + "%;background:" + HZ_COL[k] + '"></i></td><td class="r num">' + (sum ? fmt(v / sum * 100, 0) + " %" : "–") + '</td><td class="r num">' + (r ? fmt(r[1], 1) + " %" : "–") + '</td><td class="r num ' + (d === null || Math.abs(d) < 0.005 ? "" : d > 0 ? "up" : "down") + '">' + (d === null ? "–" : (d >= 0 ? "+" : "−") + fmt(Math.abs(d), 2)) + "</td></tr>";
+    }).join("");
+    var moves = main.map(function (k) { var c = C[k]; return { k: k, d: c.length > 1 ? lastOf(c)[1] - c[c.length - 2][1] : 0 }; }).sort(function (a, b) { return Math.abs(b.d) - Math.abs(a.d); });
+    var top = main.slice().sort(function (a, b) { return lastOf(C[b])[1] - lastOf(C[a])[1]; });
+    var txt = "En " + mo(per) + ", l'inflation de la zone euro est de <b>" + (tot ? fmt(tot[1], 1) + " %" : "–") + "</b>" + (core ? " (sous-jacente " + fmt(core[1], 1) + " %)" : "") + ". Elle vient d'abord de <b>" + HZ_LAB[top[0]].toLowerCase() + "</b> (" + fmt(lastOf(C[top[0]])[1], 2) + " pt, " + (sum ? fmt(lastOf(C[top[0]])[1] / sum * 100, 0) + " %" : "") + "), puis de " + HZ_LAB[top[1]].toLowerCase() + " (" + fmt(lastOf(C[top[1]])[1], 2) + " pt)." +
+      (moves[0] && Math.abs(moves[0].d) >= 0.02 ? " Sur un mois, c'est <b>" + HZ_LAB[moves[0].k].toLowerCase() + "</b> qui a le plus bougé (" + (moves[0].d > 0 ? "+" : "−") + fmt(Math.abs(moves[0].d), 2) + " pt)." : "");
+    var div = Object.keys(C).filter(function (k) { return /^CP\d\d$/.test(k); }).map(function (k) { return { k: k, v: lastOf(C[k])[1], r: lastOf(R[k]) }; }).sort(function (a, b) { return b.v - a.v; });
+    var dmx = Math.max.apply(null, div.map(function (x) { return Math.abs(x.v); }).concat([0.01]));
+    var sub = ["ELC_GAS", "FUEL", "FOOD_P", "FOOD_NP", "SERV_HOUS", "SERV_TRA", "SERV_REC", "SERV_COM", "SERV_MSC"].filter(function (k) { return R[k]; });
+    var id = "hzc" + Math.floor(Math.random() * 1e6);
+    var h = '<h3>D\'où vient l\'inflation (zone euro)</h3><p class="hint" style="max-width:none">' + txt + '</p>' +
+      '<div class="tbl"><table class="evbund"><thead><tr><th>Grand poste</th><th class="r">Contribution</th><th></th><th class="r">Part</th><th class="r">Sur 1 an</th><th class="r">Contrib. sur 1 mois</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
+      '<div class="uchart" id="' + id + '" style="margin-top:6px"></div>' +
+      '<h3>Détail par poste de dépense</h3><div class="hzdiv">' + div.map(function (x) { return '<div><span>' + HZ_LAB[x.k] + '</span><i style="width:' + (Math.abs(x.v) / dmx * 100).toFixed(0) + "%;background:" + (x.v >= 0 ? "#f2b01e" : "#3fbf86") + '"></i><b>' + (x.v >= 0 ? "+" : "−") + fmt(Math.abs(x.v), 2) + " pt</b><small>" + (x.r ? fmt(x.r[1], 1) + " % sur 1 an" : "") + "</small></div>"; }).join("") + "</div>" +
+      (sub.length ? '<h3>Sous-postes à surveiller (sur 1 an)</h3><div class="tbl"><table class="evbund"><tbody>' + sub.map(function (k) { var r = R[k], v = lastOf(r), p = r.length > 1 ? r[r.length - 2][1] : null; return "<tr><td>" + HZ_LAB[k] + '</td><td class="r num"><b>' + fmt(v[1], 1) + ' %</b></td><td class="r num ' + (p === null ? "" : v[1] > p ? "up" : v[1] < p ? "down" : "") + '">' + (p === null ? "" : (v[1] - p >= 0 ? "+" : "−") + fmt(Math.abs(v[1] - p), 1) + " pt sur 1 mois") + "</td></tr>"; }).join("") + "</tbody></table></div>" : "") +
+      '<p class="hint" style="max-width:none">Eurostat, contributions officielles à l\'inflation annuelle de la zone euro (nomenclature ECOICOP 2018), dernier mois définitif : ' + mo(per) + ". L'estimation flash du début de mois ne donne que les grands postes : elle est dans « Composantes détaillées » quand Econoday la publie.</p>";
+    setTimeout(function () { anaChart($(id), ["NRG", "SERV", "IGD_NNRG", "FOOD"].filter(function (k) { return C[k]; }).map(function (k) { return { label: HZ_LAB[k].split(",")[0], color: HZ_COL[k], width: 1.8, pts: C[k].map(function (p) { return [p[0] + "-01", p[1]]; }) }; }).concat(R.TOTAL ? [{ main: true, label: "Inflation", color: "#f6f1e6", width: 2.2, dots: true, pts: R.TOTAL.map(function (p) { return [p[0] + "-01", p[1]]; }) }] : []), { h: 230, dec: 2, unit: " pt", tags: true }); }, 60);
+    return h;
+  }
+  var US_CPI = [["cpi_all", "IPC global"], ["cpi_core", "Sous-jacent (hors énergie et alimentation)"], ["cpi_energy", "Énergie"], ["cpi_food", "Alimentation"], ["cpi_goods", "Biens hors alimentation et énergie"],
+    ["cpi_serv", "Services hors énergie"], ["shelter", "Logement (shelter)"], ["cpi_oer", "Loyer imputé des propriétaires"], ["cpi_rent", "Loyers"], ["supercore", "Services hors logement (supercore)"],
+    ["cpi_usedcars", "Voitures d'occasion"], ["cpi_transp", "Services de transport"], ["cpi_medsrv", "Services médicaux"]];
+  function evInflUS() {
+    var S = AUTO && AUTO.infl_us && AUTO.infl_us.s; if (!S || !S.cpi_all) return "";
+    var all = S.cpi_all, rows = US_CPI.filter(function (x) { return S[x[0]]; }).map(function (x) {
+      var s = S[x[0]], d = s.v - all.v, mm = s.mm;
+      return "<tr" + (x[0] === "cpi_all" ? ' class="on"' : "") + "><td>" + x[1] + '</td><td class="r num"><b>' + fmt(s.v, 1) + ' %</b></td><td class="r num">' + (mm === undefined || mm === null ? "–" : (mm >= 0 ? "+" : "−") + fmt(Math.abs(mm), 1) + " %") + '</td><td class="r num">' + (s.mm_prev === undefined || s.mm_prev === null ? "–" : (s.mm_prev >= 0 ? "+" : "−") + fmt(Math.abs(s.mm_prev), 1) + " %") + "</td><td>" + (x[0] === "cpi_all" ? "référence" : Math.abs(d) < 0.25 ? "comme la moyenne" : d > 0 ? '<span class="up">pousse vers le haut</span>' : '<span class="down">freine</span>') + "</td></tr>";
+    }).join("");
+    var mmL = US_CPI.slice(2).filter(function (x) { return S[x[0]] && typeof S[x[0]].mm === "number"; }).map(function (x) { return { n: x[1], v: S[x[0]].mm }; }).sort(function (a, b) { return b.v - a.v; });
+    var mo = MOIS[parseInt(String(all.mm_asof || all.asof).slice(5, 7), 10) - 1] + " " + String(all.mm_asof || all.asof).slice(0, 4);
+    var txt = "IPC de " + mo + " : <b>" + fmt(all.v, 1) + " %</b> sur 1 an" + (typeof all.mm === "number" ? ", " + (all.mm >= 0 ? "+" : "−") + fmt(Math.abs(all.mm), 1) + " % sur 1 mois" : "") + (S.cpi_core ? " ; sous-jacent " + fmt(S.cpi_core.v, 1) + " %" : "") + "." +
+      (mmL.length >= 2 ? " Ce mois-ci, la plus forte hausse vient de <b>" + mmL[0].n.toLowerCase() + "</b> (" + (mmL[0].v >= 0 ? "+" : "−") + fmt(Math.abs(mmL[0].v), 1) + " %), le plus gros frein de <b>" + mmL[mmL.length - 1].n.toLowerCase() + "</b> (" + (mmL[mmL.length - 1].v >= 0 ? "+" : "−") + fmt(Math.abs(mmL[mmL.length - 1].v), 1) + " %)." : "") +
+      (S.shelter && S.supercore ? " Le logement (" + fmt(S.shelter.v, 1) + " %) et les services hors logement (" + fmt(S.supercore.v, 1) + " %) disent si l'inflation est installée : ce sont les deux chiffres que la Fed regarde." : "");
+    var id = "usc" + Math.floor(Math.random() * 1e6);
+    setTimeout(function () { anaChart($(id), [["cpi_energy", "Énergie", "#e5586c"], ["cpi_food", "Alimentation", "#3fbf86"], ["cpi_goods", "Biens", "#c084fc"], ["cpi_serv", "Services", "#5aa9e6"], ["cpi_all", "IPC", "#f6f1e6"]].filter(function (x) { return S[x[0]] && S[x[0]].hist; }).map(function (x) { return { label: x[1], color: x[2], width: x[0] === "cpi_all" ? 2.2 : 1.6, main: x[0] === "cpi_all", pts: S[x[0]].hist }; }), { h: 230, dec: 1, unit: " %", tags: true }); }, 60);
+    return '<h3>D\'où vient l\'inflation (États-Unis)</h3><p class="hint" style="max-width:none">' + txt + '</p><div class="tbl"><table class="evbund"><thead><tr><th>Composante</th><th class="r">Sur 1 an</th><th class="r">Sur 1 mois</th><th class="r">Mois d\'avant</th><th>Par rapport à l\'IPC global</th></tr></thead><tbody>' + rows + '</tbody></table></div><div class="uchart" id="' + id + '" style="margin-top:6px"></div>' +
+      '<p class="hint" style="max-width:none">BLS, indices corrigés des variations saisonnières (dernier mois : ' + mo + "). Le BLS ne publie pas le poids de chaque poste dans son API gratuite : on compare chaque composante à l'inflation globale au lieu de calculer sa contribution.</p>";
+  }
+  function evInfl(e) { if (!inflEvent(e)) return ""; return e.c === "EUR" ? evInflEZ() : e.c === "USD" && !/PCE/i.test(e.t) ? evInflUS() : ""; }
+  /* Toutes les analyses d'une donnée, dans le panneau « Analyses » du terminal (pas de site extérieur) */
+  var anTheme = null;
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest && ev.target.closest("[data-evnews],[data-anclear]"); if (!b) return;
+    if (b.hasAttribute("data-anclear")) { anTheme = null; renderAnalyses(); return; }
+    var e = CAL() && CAL().events[+b.getAttribute("data-evnews")]; if (!e) return;
+    var kw = EV_KW.filter(function (x) { return x[0].test(e.t); })[0];
+    anTheme = { l: frEvent(e.t).t + " (" + e.c + ")", kw: kw ? kw[1] : new RegExp(e.t.split(/\s+/)[0], "i"), cty: EV_CTY[e.c] };
+    closeDetail(); setTimeout(function () { openPanel("analyses"); renderAnalyses(); }, 60);
+  });
   /* ---------- Bande des prévisions et composantes détaillées (29 nov. 2026) ----------
      Econoday (robot do_econoday → calendar.json « eco » et macro.json « econoday ») : pour chaque publication américaine,
      consensus (médiane des prévisionnistes), fourchette (prévision la plus basse → bande basse, la plus haute → bande haute),
@@ -6544,8 +6617,8 @@
   }
   function ecoSame(a, b) { return a !== null && b !== null && (Math.abs(a - b) <= Math.max(Math.abs(a), Math.abs(b)) * 0.015 + 1e-9); }
   function ecoFor(e) {
-    if (e.c !== "USD") return null; var t = Date.parse(e.d), E = ECO(), best = null;
-    Object.keys(E).forEach(function (k) { var x = E[k]; if (x && x.d && Math.abs(Date.parse(x.d) - t) <= 3 * 60e3 && (x.rows || []).length) {
+    if (e.c !== "USD" && e.c !== "EUR") return null; var t = Date.parse(e.d), E = ECO(), best = null;
+    Object.keys(E).forEach(function (k) { var x = E[k]; if (x && x.d && (x.c || "USD") === e.c && Math.abs(Date.parse(x.d) - t) <= 3 * 60e3 && (x.rows || []).length) {
       var f = ecoVal(e.f), p = ecoVal(e.p), a = ecoVal(e.a), mm = /m\/m|MoM/i.test(e.t), yy = /y\/y|YoY/i.test(e.t), core = /Core|ex[ -]/i.test(e.t);
       x.rows.forEach(function (r) {
         var sc = 0; if (ecoSame(ecoVal(r.cs), f)) sc += 3; if (ecoSame(ecoVal(r.pr), p) || ecoSame(ecoVal(r.rv), p)) sc += 2; if (a !== null && ecoSame(ecoVal(r.a), a)) sc += 2;
@@ -6594,7 +6667,7 @@
     return '<h3>Bande habituelle des surprises</h3>' + bandBar(lo2, hi2, f, a2, numOf(e.p), null) +
       '<ul class="advice" style="padding-top:0"><li>Bande basse <b>' + fv(lo2) + "</b> · prévision <b>" + esc(String(e.f).replace(/(\d)\.(\d)/g, "$1,$2")) + "</b> · bande haute <b>" + fv(hi2) + "</b> (± l'écart habituel des " + H.length + " dernières publications).</li><li>Au-dessus de la bande haute : <b>surprise à la hausse</b> ; en dessous de la bande basse : <b>surprise à la baisse</b>.</li>" +
       (a2 !== null ? "<li>Publié : <b class=\"" + (a2 > hi2 ? "up" : a2 < lo2 ? "down" : "") + "\">" + esc(String(e.a).replace(/(\d)\.(\d)/g, "$1,$2")) + "</b>, " + ecoPos(a2, lo2, hi2).replace("au-dessus de la bande haute", "au-dessus de la bande haute (vraie surprise)").replace("sous la bande basse", "sous la bande basse (vraie surprise)") + ".</li>" : "") +
-      '</ul><p class="hint" style="max-width:none">Calcul maison à partir des écarts passés entre chiffre et prévision : la fourchette des économistes n\'est publiée gratuitement que pour les États-Unis (Econoday).</p>';
+      '</ul><p class="hint" style="max-width:none">Calcul maison à partir des écarts passés entre chiffre et prévision : Econoday ne publie pas de fourchette des économistes pour cette publication.</p>';
   }
   /* Composantes détaillées : toutes les lignes du communiqué (Econoday), avec la bande de chaque composante */
   function evComps(e) {
@@ -6618,7 +6691,8 @@
       h += '<h3>Analyse Econoday</h3>' + (m.ev.hl ? '<div class="instbox"><small>Après la publication</small><p>' + esc(m.ev.hl) + "</p></div>" : "") + (m.ev.out ? '<div class="instbox"><small>Ce qu\'attendent les prévisionnistes</small><p>' + esc(m.ev.out) + "</p></div>" : "") +
         '<p class="hint" style="max-width:none">Texte original en anglais. <a href="https://translate.google.com/translate?sl=en&tl=fr&u=' + encodeURIComponent(url) + '" target="_blank" rel="noopener">Lire en français ›</a> · <a href="' + esc(url) + '" target="_blank" rel="noopener">fiche Econoday ›</a></p>';
     }
-    return h + evNews(e);
+    var ix = CAL() ? CAL().events.indexOf(e) : -1;
+    return h + evNews(e) + (ix >= 0 ? '<div class="evana"><button type="button" class="btn" data-evnews="' + ix + '">Toutes les analyses de cette donnée dans le terminal ›</button><small>notes des banques, analyses et fil d\'actualités du terminal, filtrés sur cette publication</small></div>' : "");
   }
   /* Publications du même pays à la même minute : l'analyse se fait sur le paquet (ex. IPC global, sous-jacent, sur 1 mois et sur 1 an) */
   function evBundle(e) {
@@ -6714,7 +6788,7 @@
     var gold = isUSD ? [dir > 0 ? "or plutôt en baisse (taux et dollar plus hauts)" : "or plutôt en hausse", dir > 0 ? "or plutôt en hausse" : "or plutôt en baisse"] : ["", ""];
     var dec = function (x) { return esc(String(x || "").replace(/(\d)\.(\d)/g, "$1,$2")); };
     var extra = '<h3>Chiffres</h3><div class="stats"><div class="stat"><small>Prévu</small><b>' + (dec(e.f) || "–") + '</b></div><div class="stat"><small>Précédent</small><b>' + (dec(e.p) || "–") + '</b></div><div class="stat"><small>Réel</small><b>' + (dec(e.a) || (past ? "voir la source" : "à venir")) + '</b></div><div class="stat"><small>Impact attendu</small><b>' + ({ High: "fort", Medium: "moyen", Low: "faible", Holiday: "férié" }[e.i] || esc(e.i)) + "</b></div></div>";
-    extra += evBand(e) + evDataAnalysis(e) + (evComps(e) || evBundle(e)) + evKalshi(e) + evAnaLink(e);
+    extra += evBand(e) + evDataAnalysis(e) + (evComps(e) || evBundle(e)) + evInfl(e) + evKalshi(e) + evAnaLink(e);
     if (fv !== null && pv !== null) extra += '<p class="hint" style="max-width:none;margin-top:8px">Le consensus attend ' + (fv > pv ? "une <b>hausse</b>" : fv < pv ? "une <b>baisse</b>" : "un chiffre <b>stable</b>") + " par rapport au précédent (" + dec(e.p) + " → " + dec(e.f) + ").</p>";
     /* Historique officiel et taille d'une vraie surprise */
     var C = AUTO && AUTO.cycle_src, hist = null, unit = "", note_ = "";
