@@ -1923,7 +1923,7 @@ def do_bls_infl(data):
     logement (shelter), services hors loyers du logement (supercore), prix à la production (demande finale),
     salaire horaire moyen, coût de l'emploi (ECI), prix à l'importation. Variations sur 1 an calculées ici."""
     old = PREVIOUS.get("infl_us") or {}
-    if old.get("day") == TODAY and old.get("s") and "blsinfl" not in TRIGGERED:  # relu aussi juste après une publication
+    if old.get("day") == TODAY and old.get("s") and "cpi_all" in old["s"] and "blsinfl" not in TRIGGERED:  # relu aussi juste après une publication
         data["infl_us"] = old
         return
     ids = {"CUSR0000SAH1": "shelter", "CUSR0000SASL2RS": "supercore", "WPSFD4": "ppi", "WPSFD49116": "ppi_core",
@@ -5660,6 +5660,8 @@ def due(name):
         return True
     # bloc dont les données attendues manquent encore (nouvelle série ajoutée au robot) : on le relance tout de suite
     if name == "ism" and not any("jobless" in k.lower() for k in ((PREVIOUS.get("ism") or {}).get("series") or {})):
+        return True
+    if name == "blsinfl" and "cpi_all" not in ((PREVIOUS.get("infl_us") or {}).get("s") or {}):  # composantes de l'IPC (29 nov. 2026)
         return True
     per = PERIOD[name]
     wd, h = NOW.weekday(), NOW.hour
