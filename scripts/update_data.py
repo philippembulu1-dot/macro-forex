@@ -3602,6 +3602,111 @@ def do_trade_reg(data):
         data["trade_reg"] = reg
 
 
+# ---------------------------------------------------------------- Flux réels des gazoducs (ENTSOG, plateforme officielle européenne) — 30 nov. 2026
+# Flux physique quotidien mesuré au point d'entrée dans l'Union européenne (kWh/j, converti en GWh/j). Gratuit, sans clé.
+ENTSOG_PTS = [("turkstream", "ITP-00549", "bulgartransgaz", "Strandzha 2 (Bulgarie, entrée de TurkStream)"),
+              ("ukrtransit", "ITP-00117", "eustream", "Velké Kapušany (Slovaquie, sortie d'Ukraine)"),
+              ("yamal", "ITP-00096", "gascade", "Mallnow (Allemagne, frontière polonaise)"),
+              ("nordstream", "ITP-00120", "", "Greifswald (Allemagne, arrivée de Nord Stream)"),
+              ("transmed", "ITP-00093", "snam", "Mazara del Vallo (Italie, arrivée du Transmed)"),
+              ("greenstream", "ITP-00074", "snam", "Gela (Italie, arrivée de Greenstream)"),
+              ("medgaz", "ITP-00048", "", "Almería (Espagne, arrivée de Medgaz)"),
+              ("sgc", "ITP-00008", "snam", "Melendugno (Italie, arrivée du TAP)"),
+              ("balticpipe", "ITP-10009", "gaz-system", "Faxe (Danemark, Baltic Pipe vers la Pologne)")]
+
+
+def do_entsog(data):
+    lab = "Flux réels des gazoducs vers l'Europe (ENTSOG)"
+    out, errs = {}, []
+    d0, d1 = (NOW - timedelta(days=45)).strftime("%Y-%m-%d"), NOW.strftime("%Y-%m-%d")
+    for gid, pk, op, label in ENTSOG_PTS:
+        try:
+            url = ("https://transparency.entsog.eu/api/v1/operationalData?pointKey=%s&indicator=Physical%%20Flow&periodType=day&from=%s&to=%s&timezone=CET&limit=-1" % (pk, d0, d1))
+            j = json.loads(http("entsog_%s.json" % gid, url, timeout=40, tries=2))
+            rows = j.get("operationalData") or j.get("operationaldata") or []
+            day = {}
+            for r in rows:
+                if (r.get("directionKey") or "") != "entry" or (op and op not in (r.get("operatorLabel") or "").lower()):
+                    continue
+                v = num(r.get("value"))
+                if v is None:
+                    continue
+                k = str(r.get("periodFrom") or "")[:10]
+                day[k] = day.get(k, 0) + v / 1e6
+            ser = sorted([k, round(v, 1)] for k, v in day.items())
+            out[gid] = {"pt": label, "s": ser}  # série vide = le point ne publie rien (gazoduc hors service ou données absentes)
+        except Exception as e:
+            errs.append(gid)
+    if not out:
+        note("entsog", lab, "daily", False, err="aucun point lu", url="https://transparency.entsog.eu/")
+        return
+    last = max([v["s"][-1][0] for v in out.values() if v["s"]] or [None])
+    data["gasflow"] = {"asof": last, "src": "ENTSOG, plateforme de transparence (flux physique quotidien)", "p": out}
+    note("entsog", lab + (" — en échec : " + ", ".join(errs) if errs else ""), "daily", True, last, url="https://transparency.entsog.eu/")
+
+
+# ---------------------------------------------------------------- Partenaires commerciaux par pays (ONU Comtrade, aperçu public sans clé) — 30 nov. 2026
+# Commerce total et combustibles (chapitre SH 27) par partenaire, dernière année disponible. 20 pays par passage, chacun relu tous les 30 jours.
+M49_FIX = {"FRA": 251, "NOR": 579, "CHE": 757, "IND": 699, "USA": 842}  # 490 = « autres pays d'Asie non précisés » : jamais converti en Taïwan
+CT_PRIO = ["USA", "CHN", "RUS", "UKR", "IRN", "ISR", "SAU", "ARE", "QAT", "IRQ", "TUR", "EGY", "DEU", "FRA", "GBR", "ITA", "ESP", "NLD", "JPN", "KOR", "IND", "TWN", "BRA", "MEX", "CAN", "AUS",
+           "NOR", "KAZ", "AZE", "DZA", "LBY", "NGA", "AGO", "VEN", "COD", "ZAF", "SGP", "MYS", "IDN", "VNM", "THA", "PHL", "PAK", "KWT", "OMN", "YEM", "SYR", "LBN", "JOR", "POL", "HUN", "SVK", "CZE", "BLR", "GEO", "ARM", "CHE", "SWE", "BEL", "AUT"]
+
+
+def do_comtrade(data):
+    lab = "Partenaires commerciaux par pays (ONU Comtrade)"
+    path = os.path.join(os.path.dirname(os.path.abspath(OUT)), "comtrade.json")
+    old = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            old = json.load(f) or {}
+    except Exception:
+        old = {}
+    cc = dict(old.get("c") or {})
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ref", "countries.json"), encoding="utf-8") as f:
+            ref = json.load(f)["c"]
+    except Exception as e:
+        note("comtrade", lab, "weekly", False, err="référence des pays illisible : %s" % fr_err(e))
+        return
+    num2a3 = {}
+    for a3, c in ref.items():
+        if c.get("num"):
+            num2a3[int(c["num"])] = a3
+    for a3, m in M49_FIX.items():
+        num2a3[m] = a3
+    order = CT_PRIO + sorted(k for k in ref if k not in CT_PRIO and ref[k].get("num"))
+    lim = (NOW - timedelta(days=30)).strftime("%Y-%m-%d")
+    todo = [a for a in order if (cc.get(a) or {}).get("at", "") < lim][:20]
+    done, errs = 0, []
+    for a3 in todo:
+        code = M49_FIX.get(a3) or int(ref[a3]["num"])
+        rec = {"at": TODAY}
+        try:
+            for fl in ("X", "M"):
+                for cmd, key in (("TOTAL", "t"), ("27", "e")):
+                    rows = []
+                    for yr in (NOW.year - 2, NOW.year - 3):
+                        j = json.loads(http("ct_%s_%s_%s.json" % (a3, fl, cmd), "https://comtradeapi.un.org/public/v1/preview/C/A/HS?reporterCode=%d&period=%d&cmdCode=%s&flowCode=%s" % (code, yr, cmd, fl), timeout=30, tries=2))
+                        rows = [r for r in (j.get("data") or []) if r.get("partnerCode") and (r.get("partner2Code") in (0, None)) and r.get("motCode") in (0, None) and r.get("customsCode") in ("C00", None)]
+                        if rows:
+                            rec["y"] = yr
+                            break
+                        time.sleep(0.6)
+                    tot = sum(num(r.get("primaryValue")) or 0 for r in rows)
+                    top = sorted(rows, key=lambda r: -(num(r.get("primaryValue")) or 0))[:8]
+                    rec[key + fl.lower()] = {"tot": round(tot), "top": [[num2a3.get(int(r["partnerCode"]), str(r["partnerCode"])), round(num(r.get("primaryValue")) or 0)] for r in top]}
+                    time.sleep(0.6)
+            cc[a3] = rec
+            done += 1
+        except Exception as e:
+            errs.append(a3)
+            if len(errs) >= 3:
+                break
+    data["comtrade_file"] = {"generated": NOW.strftime("%Y-%m-%dT%H:%MZ"), "src": "ONU Comtrade (déclarations douanières, aperçu public)", "c": cc}
+    note("comtrade", lab + " : %d pays relevés (%d à ce passage)" % (len(cc), done), "weekly", bool(cc), TODAY if cc else None,
+         err=("en échec : " + ", ".join(errs)) if errs and not done else None, url="https://comtradeplus.un.org/")
+
+
 # ---------------------------------------------------------------- Banque mondiale + FMI (tous les pays)
 WB_IND = [("FP.CPI.TOTL.ZG", "inf", "Inflation annuelle (Banque mondiale)"), ("NY.GDP.MKTP.KD.ZG", "gdp", "Croissance du PIB (Banque mondiale)"),
           ("SL.UEM.TOTL.ZS", "unemp", "Chômage, estimation OIT (Banque mondiale)"), ("BN.CAB.XOKA.GD.ZS", "ca", "Compte courant, % PIB (Banque mondiale)"),
@@ -6143,7 +6248,7 @@ def do_move(data):
 
 # Fréquence de chaque bloc (8 nov. 2026) : l'utile au jour le jour à chaque passage, le lent moins souvent.
 # Minutes minimales entre deux mises à jour d'un bloc (0 = à chaque passage). Le week-end, tout ce qui n'est pas 0 est espacé ×3.
-PERIOD = {"calendar": 0, "flash": 0, "markets": 0, "econoday": 0, "ais": 0, "navwarn": 55, "maroff": 55, "tradereg": 115, "fng": 25, "rss": 25, "retail": 25, "intraday": 25, "geo": 25,
+PERIOD = {"calendar": 0, "flash": 0, "markets": 0, "econoday": 0, "ais": 0, "navwarn": 55, "maroff": 55, "tradereg": 115, "entsog": 175, "comtrade": 355, "fng": 25, "rss": 25, "retail": 25, "intraday": 25, "geo": 25,
           "crosses": 55, "daily": 55, "zq": 55, "curves": 55, "fred": 55, "move": 55, "euro": 55, "analyses": 55, "cbnews": 55,
           "videos": 115, "national": 175, "cot": 175, "cot2": 175, "fredapi": 175, "fredx": 175, "consensus": 175, "cbgold": 1435, "cbwatch": 175, "fedspeak": 115, "cbtools": 355, "hicpez": 355,
           "policy": 355, "shipping": 355, "goldetf": 355, "ism": 355, "euguide": 355, "ofr": 355,
@@ -6620,7 +6725,7 @@ def main():
         DIAG["acces"] = fr_err(e)[:120]
     data = {"fred": {}, "derived": {}, "oecd": {}, "national": {}, "cot": {}, "news": []}
     steps = [("fred", do_fred), ("oecd", do_oecd), ("national", do_national), ("cot", do_cot), ("fng", do_fng),
-             ("rss", do_rss), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("ais", do_ais), ("navwarn", do_navwarn), ("maroff", do_mar_official), ("tradereg", do_trade_reg), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
+             ("rss", do_rss), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("ais", do_ais), ("navwarn", do_navwarn), ("maroff", do_mar_official), ("tradereg", do_trade_reg), ("entsog", do_entsog), ("comtrade", do_comtrade), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
              ("wgcproj", lambda d: (do_wgc(d), do_wgc_figures(d))), ("ecbproj", lambda d: (do_projections(d), do_ecb_proj_table(d))), ("geo", do_geo), ("euro", do_euro), ("deficits", do_deficits), ("move", do_move), ("ism", do_ism), ("blsinfl", do_bls_infl), ("bankcot", do_bank_cot), ("euguide", do_euro_guide), ("guideauto", do_guide_auto)]
     # Widget Dukascopy : testé le 30 oct. 2026, le site refuse les serveurs de GitHub (403) ; non affiché faute de vérification.
     def run(step):
@@ -6730,6 +6835,7 @@ def main():
         cache = {k: out.pop(k, None) or (PREVIOUS.get(k) or {}) for k in CACHE_KEYS}  # sortis de macro.json (allègement du site)
         gj = out.pop("geo_journal", None)
         aisf = out.pop("ais_file", None)
+        ctf = out.pop("comtrade_file", None)
         ta = {"generated": out["generated"], "crosses": out.pop("crosses", None) or (PREVIOUS.get("crosses") or {})}
         ttxt = json.dumps(ta, ensure_ascii=False, separators=(",", ":"))
         txt = json.dumps(out, ensure_ascii=False, separators=(",", ":"))
@@ -6740,6 +6846,9 @@ def main():
         f.write(ttxt)
     with open(OUT, "w", encoding="utf-8") as f:
         f.write(txt)
+    if ctf:  # partenaires commerciaux : fichier à part, chargé par la fiche pays
+        with open(os.path.join(os.path.dirname(os.path.abspath(OUT)), "comtrade.json"), "w", encoding="utf-8") as f:
+            f.write(json.dumps(ctf, ensure_ascii=False, separators=(",", ":")))
     if aisf:  # navires en direct : fichier à part, chargé seulement par la page Géopolitique
         with open(os.path.join(os.path.dirname(os.path.abspath(OUT)), "ais.json"), "w", encoding="utf-8") as f:
             f.write(json.dumps(aisf, ensure_ascii=False, separators=(",", ":")))

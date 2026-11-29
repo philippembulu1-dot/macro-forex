@@ -4948,9 +4948,9 @@
     REF.inf.it.forEach(function (i) { (G[i.ty] = G[i.ty] || []).push(i); });
     var alert = REF.inf.it.filter(function (i) { return live[i.id]; });
     return '<section class="gxsec"><h3>Infrastructures touchées (72 h)</h3>' + (alert.length ? '<ul class="gxlist">' + alert.map(function (i) { var c = live[i.id][0]; return '<li><button type="button" class="gxlink" data-gxinf="' + i.id + '">' + esc(i.n) + "</button> <b>" + esc(c.ity) + "</b> " + gxPill(c) + " <small>" + gxWhen(c.t1) + " · " + (GX_IMP[i.imp] || "") + '</small><br><a href="' + esc(c.l) + '" target="_blank" rel="noopener">' + esc(c.title) + "</a></li>"; }).join("") + "</ul>" : '<p class="hint">Aucune infrastructure du registre citée avec un incident dans les titres des 72 dernières heures.</p>') + "</section>" +
-      ORD.filter(function (t) { return G[t]; }).map(function (t) { return '<section class="gxsec"><h3>' + ({ "oléoduc": "Oléoducs", "gazoduc": "Gazoducs", "terminal pétrolier": "Terminaux pétroliers", "terminal GNL": "Terminaux GNL", "traitement": "Usines de traitement", "raffinerie": "Raffineries", "stockage": "Stockage", "port": "Ports" })[t] + " (" + G[t].length + ')</h3><div class="tbl"><table class="gxt"><thead><tr><th>Nom</th><th>Pays</th><th>Trajet ou rôle</th><th>Portée</th><th>État (titres 72 h)</th></tr></thead><tbody>' +
+      ORD.filter(function (t) { return G[t]; }).map(function (t) { return '<section class="gxsec"><h3>' + ({ "oléoduc": "Oléoducs", "gazoduc": "Gazoducs", "terminal pétrolier": "Terminaux pétroliers", "terminal GNL": "Terminaux GNL", "traitement": "Usines de traitement", "raffinerie": "Raffineries", "stockage": "Stockage", "port": "Ports" })[t] + " (" + G[t].length + ')</h3><div class="tbl"><table class="gxt"><thead><tr><th>Nom</th><th>Pays</th><th>Trajet ou rôle</th><th>Portée</th><th>État (flux mesuré, titres 72 h)</th></tr></thead><tbody>' +
         G[t].sort(function (a, b) { return (a.imp === "mondial" ? 0 : a.imp === "régional" ? 1 : 2) - (b.imp === "mondial" ? 0 : b.imp === "régional" ? 1 : 2); }).map(function (i) { var ev = live[i.id];
-          return '<tr><td><button type="button" class="gxlink" data-gxinf="' + i.id + '">' + esc(i.n) + "</button></td><td>" + i.cty.map(function (a) { var c = gxC(a); return c ? c.f : a; }).join(" ") + "</td><td>" + esc(i.from ? i.from + " → " + i.to : i.why) + "</td><td>" + esc((GX_IMP[i.imp] || "").replace("impact potentiel ", "")) + "</td><td>" + (ev ? '<span class="gxbdi">⚠ ' + esc(ev[0].ity) + "</span>" : '<span class="muted">aucun titre</span>') + (i.ref ? ' <span class="gxpill cont">référence à vérifier</span>' : "") + "</td></tr>"; }).join("") + "</tbody></table></div></section>"; }).join("") +
+          return '<tr><td><button type="button" class="gxlink" data-gxinf="' + i.id + '">' + esc(i.n) + "</button></td><td>" + i.cty.map(function (a) { var c = gxC(a); return c ? c.f : a; }).join(" ") + "</td><td>" + esc(i.from ? i.from + " → " + i.to : i.why) + "</td><td>" + esc((GX_IMP[i.imp] || "").replace("impact potentiel ", "")) + "</td><td>" + (function () { var gs = gxGasStat(i.id); return gs && !gs.none ? '<span class="num">' + fmt(gs.v, 0) + " GWh/j</span> " + (gs.dev !== null ? "<small>(" + gxSign(gs.dev, 0) + " % vs 30 j)</small> " : gs.zero ? "<small>(nul)</small> " : "") : gs && gs.none ? "<small>aucun flux publié</small> " : ""; })() + (ev ? '<span class="gxbdi">⚠ ' + esc(ev[0].ity) + "</span>" : '<span class="muted">aucun titre</span>') + (i.ref ? ' <span class="gxpill cont">référence à vérifier</span>' : "") + "</td></tr>"; }).join("") + "</tbody></table></div></section>"; }).join("") +
       '<p class="hint">Registre de ' + REF.inf.it.length + " sites d'importance régionale ou mondiale, saisi à la main (" + esc(REF.inf.asof) + ", tracés simplifiés, aucune capacité chiffrée). « État » = titres pro et officiels qui citent le site : aucune source gratuite ne publie l'état des flux en direct. Touchez un nom pour sa fiche (pays, origine, destination, incidents, marchés concernés).</p>";
   }
   function gxTabDonnees(G) {
@@ -5426,7 +5426,9 @@
   }
   function gxInfLive() {
     var k = (GJ ? GJ.generated : "") + "|" + (REF.inf ? 1 : 0); if (GX.ilv && GX.ilv.k === k) return GX.ilv.v; var v = {};
-    ((REF.inf && REF.inf.it) || []).forEach(function (i) { var C = gxInfEv(i, 3).filter(function (c) { return c.ity !== "mention"; }); if (C.length) v[i.id] = C; });
+    ((REF.inf && REF.inf.it) || []).forEach(function (i) { var C = gxInfEv(i, 3).filter(function (c) { return c.ity !== "mention"; }); var gs = gxGasStat(i.id);
+      if (gs && gs.stop) C.unshift({ ity: "flux tombé à zéro (mesure ENTSOG)", st: "off", src: ["ENTSOG"], title: "Flux mesuré nul le " + shortD(gs.d) + " (moyenne 30 j : " + fmt(gs.av, 0) + " GWh/j)", l: "https://transparency.entsog.eu/", t1: Date.parse(gs.d), it: [], key: "entsog|" + i.id });
+      if (C.length) v[i.id] = C; });
     GX.ilv = { k: k, v: v }; return v;
   }
   var GX_IMP = { mondial: "impact potentiel mondial", "régional": "impact potentiel régional", local: "impact potentiel local" };
@@ -5439,14 +5441,17 @@
       "<p><b>Pourquoi c'est important :</b> " + esc(i.why) + "</p>" +
       (i.ref ? '<p><b>Situation de référence :</b> ' + esc(i.ref) + ' <span class="gxpill cont">à vérifier</span></p>' : "") +
       "<h3>Événements récents (sources pro et officielles, 30 jours)</h3>" + (C.length ? '<ul class="gxlist">' + C.slice(0, 8).map(function (c) { return "<li><b>" + esc(c.ity) + "</b> " + gxPill(c) + " <small>" + gxWhen(c.t1) + " · " + esc(c.src.slice(0, 3).join(", ")) + '</small><br><a href="' + esc(c.l) + '" target="_blank" rel="noopener">' + esc(c.title) + "</a></li>"; }).join("") + "</ul>" : '<p class="hint">Aucun titre sur cette infrastructure en 30 jours. Cela ne prouve pas qu\'elle fonctionne normalement : aucune source gratuite ne publie l\'état des flux en direct.</p>') +
+      gxGasHtml(i.id) +
       "<h3>Conséquences possibles</h3><p>Une interruption confirmée réduit l'offre de " + esc(i.fl) + " (" + (GX_IMP[i.imp] || "") + "). Marchés à surveiller : " + esc(i.mk.join(", ")) + ".</p>" +
       '<p class="hint">À confirmer par : un communiqué de l\'opérateur ou d\'un gouvernement, plusieurs médias professionnels, une réaction des prix (' + esc(i.mk[0]) + ') le même jour. À l\'inverse, une reprise annoncée ou l\'absence de réaction des prix affaiblit la lecture.</p>' +
       '<p class="hint">Fiche de référence saisie à la main (' + esc(REF.inf.asof) + ", tracé simplifié). État en direct : titres du journal du robot. Ce n'est pas un conseil d'investissement.</p>" +
       (i.pt || i.routes ? '<p><button type="button" class="chip" data-gxinfgo="' + esc(i.id) + '">Voir sur le globe</button></p>' : "");
     openDetail({ t: i.n, val: i.ty, sub: (gxInfLive()[i.id] ? "⚠ événement en 72 h · " : "") + (GX_IMP[i.imp] || ""), extra: h, src: "Registre du terminal ; journal géopolitique" });
+    var gs = gxGasStat(i.id); if (gs && !gs.none) setTimeout(function () { var el = $("gxGasCh"); if (el) anaChart(el, [{ main: true, label: "Flux (GWh/j)", color: "#4fb3bf", width: 2, pts: gs.g.s.map(function (r) { return [r[0], r[1]]; }) }], { h: 200, dec: 0, tags: true }); }, 80);
   }
   /* Fiche pays */
   function gxCtyOpen(a3, tries) {
+    if (!CT && !(tries || 0)) { gxCT().then(function () { gxCtyOpen(a3, 1); }); return; }
     if (!GJ && (tries || 0) < 6) { loadGJ(); setTimeout(function () { gxCtyOpen(a3, (tries || 0) + 1); }, 700); return; }
     gxRef().then(function () {
       var c = gxC(a3); if (!c) return; var s = gxCtyStats()[a3], rx = gxCtyRx(a3), now = Date.now();
@@ -5471,7 +5476,7 @@
       h += "<h3>Infrastructures stratégiques</h3>" + (inf.length ? '<ul class="gxlist">' + inf.map(function (i) { return '<li><button type="button" class="gxlink" data-gxinf="' + i.id + '">' + esc(i.n) + "</button> <small>" + esc(i.ty) + " · " + (GX_IMP[i.imp] || "") + "</small>" + (live[i.id] ? ' <span class="gxpill cont">⚠ ' + esc(live[i.id][0].ity) + " (72 h)</span>" : "") + "</li>"; }).join("") + "</ul>" : '<p class="hint">Aucune infrastructure de ce pays dans le registre du terminal (registre limité aux sites d\'importance régionale ou mondiale).</p>');
       h += "<h3>Routes maritimes</h3>" + (st.length ? "<p>" + st.map(function (n) { var l = gxLvl(n); return '<button type="button" class="gxlink" data-gxst="' + esc(n) + '">' + esc(shipName(n).fr) + "</button>" + (l ? ' <span style="color:' + l.c + '">● ' + l.t + "</span>" : ""); }).join(" · ") + "</p>" : '<p class="hint">Aucun passage suivi n\'est riverain de ce pays.</p>') +
         (c.b.length ? "<p><b>Pays voisins :</b> " + c.b.map(function (b) { var v = gxC(b); return v ? '<button type="button" class="gxlink" data-gxcty="' + b + '">' + v.f + " " + esc(v.n) + "</button>" : ""; }).join(", ") + "</p>" : "<p><b>Pays voisins :</b> aucun (pays insulaire)</p>");
-      h += "<h3>Principaux partenaires commerciaux et énergétiques</h3><p class=\"hint\">Indisponible : la base officielle (ONU, Comtrade) demande une clé ; elle n'est pas encore branchée.</p>";
+      h += "<h3>Principaux partenaires commerciaux et énergétiques</h3>" + gxCTHtml(a3);
       var mk = {}; dos.forEach(function (d) { d.as.forEach(function (a) { var x = gxAsset(a); if (x) mk[x.n] = x; }); }); inf.forEach(function (i) { i.mk.forEach(function (m) { mk[m] = mk[m] || null; }); });
       h += "<h3>Conséquences économiques et financières possibles</h3>" + (dos.length ? '<ul class="gxlist">' + dos.slice(0, 2).map(function (d) { return d.tr.slice(0, 3).map(function (t) { return "<li><b>" + esc(t[0]) + "</b> : " + esc(t[1]) + " <small>À vérifier : " + esc(t[2]) + "</small></li>"; }).join(""); }).join("") + "</ul>" : "") +
         (Object.keys(mk).length ? "<p><b>Marchés à surveiller :</b> " + Object.keys(mk).map(function (k) { var x = mk[k]; return esc(k) + (x && x.c1 !== null && x.c1 !== undefined ? " (" + gxSign(x.c1, 2) + (x.bp ? " pb" : " %") + " sur 1 j)" : ""); }).join(", ") + "</p>" : '<p class="hint">Pas de mécanisme de marché identifié par le terminal pour ce pays.</p>');
@@ -5544,6 +5549,33 @@
   function gxLoad50() {
     if (GLB.l50) return; GLB.l50 = 1;
     fetch("https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json").then(function (r) { return r.json(); }).then(function (w) { GLB.cty50 = window.topojson.feature(w, w.objects.countries); GLB.bor50 = window.topojson.mesh(w, w.objects.countries, function (a, b) { return a !== b; }); gxGlobeDraw(); }).catch(function () { GLB.l50 = 0; });
+  }
+  /* Partenaires commerciaux (ONU Comtrade, fichier comtrade.json du robot) et flux réels des gazoducs (ENTSOG, dans macro.json) */
+  var CT = null, CT_P = null;
+  function gxCT() {
+    if (CT_P) return CT_P; var p = Promise.reject(new Error("start"));
+    AUTO_URLS.forEach(function (u) { p = p.catch(function () { return fetch(u.replace("macro.json", "comtrade.json") + "?t=" + Math.floor(Date.now() / 36e5), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); }); }); });
+    CT_P = p.then(function (j) { CT = j; return j; }).catch(function () { CT_P = null; return null; }); return CT_P;
+  }
+  var CT_NES = { "490": "Autres pays d'Asie (non précisés)", "899": "Zones non précisées", "839": "Zones franches", "837": "Soutage (navires)", "838": "Zones franches", "0": "Monde" };
+  function gxCTName(k) { var c = gxC(k); return c ? c.f + " " + c.n : (CT_NES[k] || "code ONU " + k); }
+  function gxBn(v) { return v >= 1e9 ? fmt(v / 1e9, 1) + " Md$" : fmt(v / 1e6, 0) + " M$"; }
+  function gxCTHtml(a3) {
+    var r = CT && CT.c && CT.c[a3]; if (!r) return '<p class="hint">' + (CT ? "Pas encore relevé pour ce pays : le robot lit 20 pays par passage (tous les pays en quelques jours)." : "Données ONU Comtrade pas encore reçues.") + "</p>";
+    var blk = function (o, t) { if (!o || !o.tot) return ""; return "<div><b>" + t + "</b> <small>(" + gxBn(o.tot) + ")</small><ol class=\"gxct\">" + o.top.slice(0, 6).map(function (x) { return "<li>" + (gxC(x[0]) ? '<button type="button" class="gxlink" data-gxcty="' + x[0] + '">' + esc(gxCTName(x[0])) + "</button>" : esc(gxCTName(x[0]))) + ' <span class="num">' + fmt(x[1] / o.tot * 100, 0) + " %</span></li>"; }).join("") + "</ol></div>"; };
+    return '<div class="gxctg">' + blk(r.tx, "Exporte vers") + blk(r.tm, "Importe de") + blk(r.ex, "Énergie : exporte vers") + blk(r.em, "Énergie : importe de") + "</div>" +
+      '<p class="hint">ONU Comtrade (déclarations douanières du pays), année ' + (r.y || "–") + ", relevé du " + shortD(r.at) + ". « Énergie » = combustibles minéraux, pétrole, gaz (chapitre 27). Les données ont 1 à 2 ans de retard ; « non précisés » = partenaire caché par le pays déclarant.</p>";
+  }
+  function gxGas(id) { var g = AUTO && AUTO.gasflow && AUTO.gasflow.p && AUTO.gasflow.p[id]; return g || null; }
+  function gxGasStat(id) {
+    var g = gxGas(id); if (!g) return null; if (!g.s || !g.s.length) return { g: g, none: 1 };
+    var L = g.s, last = L[L.length - 1], av = L.slice(-31, -1).reduce(function (a, x) { return a + x[1]; }, 0) / Math.max(1, L.slice(-31, -1).length);
+    return { g: g, d: last[0], v: last[1], av: av, dev: av > 1 ? (last[1] / av - 1) * 100 : null, zero: last[1] < 1, stop: last[1] < 1 && av > 20 };
+  }
+  function gxGasHtml(id) {
+    var st = gxGasStat(id); if (!st) return "";
+    if (st.none) return "<h3>Flux réel mesuré</h3><p>Aucune donnée de flux publiée au point « " + esc(st.g.pt) + " » (ENTSOG) : gazoduc à l'arrêt ou point non publié.</p>";
+    return "<h3>Flux réel mesuré (ENTSOG)</h3><p><b>" + fmt(st.v, 0) + " GWh/jour</b> le " + shortD(st.d) + " à " + esc(st.g.pt) + (st.av > 1 ? " · moyenne 30 jours " + fmt(st.av, 0) + " GWh/j (" + gxSign(st.dev, 0) + " %)" : "") + (st.stop ? ' · <span class="gxbdi">flux tombé à zéro</span>' : st.zero ? " · flux nul (déjà nul sur 30 jours)" : "") + '</p><div class="uchart" id="gxGasCh"></div><p class="hint">Flux physique quotidien mesuré par les gestionnaires de réseau, publié sur la plateforme officielle ENTSOG (données de la veille).</p>';
   }
   /* ---------- Fiche d'un dossier ---------- */
   function gxOpen(id) {

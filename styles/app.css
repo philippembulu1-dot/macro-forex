@@ -1492,3 +1492,7 @@ body.rdon .drawer, body.rdon .dback { visibility: hidden; }
 .gxgleg i.sq { border-radius: 2px; border: 0; background: #d4a017; width: 8px; height: 8px; } .gxgleg i.ev { border: 0; background: #ff3b3b; border-radius: 2px; width: 8px; height: 8px; }
 .gxgleg i.rk { border: 0; border-radius: 2px; background: rgba(255,92,79,.45); }
 .gxcf { margin-bottom: 6px; } .gxcl { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+
+/* Fiche pays : partenaires commerciaux (30 nov. 2026) */
+.gxctg { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.gxct { margin: 4px 0 0; padding-left: 18px; font-size: 13px; } .gxct .num { color: #bdb6a6; font-family: "IBM Plex Mono", monospace; font-size: 12px; }
