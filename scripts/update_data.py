@@ -3176,6 +3176,33 @@ def do_geo_journal(data):
             note("geom." + re.sub(r"\W+", "_", name)[:24], "Presse maritime : " + name, "daily", False, err=e, url=url)
     with ThreadPoolExecutor(4) as ex:
         list(ex.map(mar, GEO_MAR))
+
+    # Sites officiels qui refusent les serveurs de GitHub (CENTCOM, MARAD) et UKMTO : lus par Google Actualités (lien vers la page d'origine).
+    def gnews(feed):
+        name, q, off = feed
+        url = "https://news.google.com/rss/search?q=" + urllib.parse.quote(q) + "&hl=en-US&gl=US&ceid=US:en"
+        try:
+            its = parse_feed(http("geogn_%s.xml" % re.sub(r"\W+", "_", name)[:20], url, tries=2, timeout=25))
+            lim = (NOW - timedelta(days=21)).strftime("%Y-%m-%dT%H:%MZ")
+            n = 0
+            for it in its:
+                t = it.get("t") or ""
+                m = re.match(r"^(.*) - ([^-]{2,60})$", t)
+                title, outlet = (m.group(1).strip(), m.group(2).strip()) if m else (t, "")
+                if not it.get("ts") or it["ts"] < lim or re.match(r"^(PUBLIC RELEASES|Press Releases?|News)", title, re.I):
+                    continue
+                if not off and not GEO_MRX.search(title):
+                    continue
+                with LOCK:
+                    new.append({"t": title, "l": it.get("l") or "", "src": name if off else (outlet or "presse") + " (cite " + name + ")", "ts": it["ts"], "gn": 1,
+                                ("o" if off else "m"): 1, "x": (it.get("x") or "")[:200]})
+                n += 1
+            note("geogn." + re.sub(r"\W+", "_", name)[:20], "Via Google Actualités : " + name, "daily", True, TODAY, url=url)
+        except Exception as e:
+            note("geogn." + re.sub(r"\W+", "_", name)[:20], "Via Google Actualités : " + name, "daily", False, err=e, url=url)
+    for f in (("CENTCOM (armée américaine)", "site:centcom.mil", True), ("MARAD (États-Unis)", "site:maritime.dot.gov", True), ("UKMTO", "UKMTO incident vessel", False)):
+        gnews(f)
+        time.sleep(1.5)
     for it in (data.get("flash") or []):  # titres des agences et médias pro relevés par le bloc « flash »
         src = it.get("src") or ""
         if GEO_PRO.search(src) and it.get("ts") and GEO_RX.search((it.get("t") or "") + " " + (it.get("x") or "")):
