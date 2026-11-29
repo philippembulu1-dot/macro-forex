@@ -3636,7 +3636,9 @@ def do_entsog(data):
             ser = sorted([k, round(v, 1)] for k, v in day.items())
             out[gid] = {"pt": label, "s": ser}  # série vide = le point ne publie rien (gazoduc hors service ou données absentes)
         except Exception as e:
-            errs.append(gid)
+            out[gid] = {"pt": label, "s": []}  # le point ne publie rien (ex. Nord Stream à l'arrêt) : affiché « aucune donnée publiée »
+            if gid != "nordstream":
+                errs.append(gid)
     if not out:
         note("entsog", lab, "daily", False, err="aucun point lu", url="https://transparency.entsog.eu/")
         return
