@@ -51,7 +51,7 @@ jobs:
         run: |
           git config user.name "macro-forex-robot"
           git config user.email "actions@users.noreply.github.com"
-          bash scripts/publish_data.sh "Données mises à jour" macro.json seasonal.json macro-ta.json macro-history.json surprises.json reactions.json gold-etf.json geo-history.json acces.json robot-cache.json
+          bash scripts/publish_data.sh "Données mises à jour" macro.json calendar.json seasonal.json macro-ta.json macro-history.json surprises.json reactions.json gold-etf.json geo-history.json acces.json robot-cache.json
       - name: Instantané quotidien sur main (secours)
         run: |
           git config user.name "macro-forex-robot"
@@ -84,7 +84,28 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "$(date -u +%u)" -ge 6 ]; then sleep 2400; else sleep 600; fi
+          # Attente normale : 10 min (semaine) ou 40 min (week-end). Si une publication d'impact moyen ou fort tombe avant,
+          # on se cale 90 s après elle : le chiffre réel arrive sur le site 2 à 3 min après sa publication.
+          python3 - > /tmp/wait <<'PY'
+          import datetime as dt, json, os, sys, urllib.request
+          now = dt.datetime.now(dt.timezone.utc)
+          w = 2400 if now.isoweekday() >= 6 else 600
+          try:
+              u = "https://raw.githubusercontent.com/%s/data/data/calendar.json" % os.environ["GITHUB_REPOSITORY"]
+              cal = json.load(urllib.request.urlopen(u, timeout=20))
+              for e in (cal.get("calendar") or {}).get("events") or []:
+                  if e.get("i") not in ("High", "Medium") or e.get("a"):
+                      continue
+                  t = dt.datetime.fromisoformat(e["d"].replace("Z", "+00:00")).astimezone(dt.timezone.utc)
+                  s = (t - now).total_seconds() + 90
+                  if 30 < s < w:
+                      w = s
+                      print("Calé sur :", e.get("c"), e.get("t"), e["d"], file=sys.stderr)
+          except Exception as x:
+              print("Calendrier illisible :", x, file=sys.stderr)
+          print(int(max(60, w)))
+          PY
+          w=$(cat /tmp/wait); echo "Attente : $w s"; sleep "$w"
           n=0
           for st in queued pending waiting requested; do
             k=$(gh run list -R "$GITHUB_REPOSITORY" -w update-data.yml -s $st --json databaseId --jq length 2>/dev/null || echo 0)

@@ -2863,6 +2863,45 @@ def do_markets(data):
         note("pm.poly", "Probabilités Fed (Polymarket)", "daily", True, TODAY, url="https://polymarket.com/")
     except Exception as e:
         note("pm.poly", "Probabilités Fed (Polymarket)", "daily", False, err=e, url="https://polymarket.com/")
+    # 29 nov. 2026 : attentes du marché sur les grandes publications américaines (Kalshi, marchés « au-dessus de X »).
+    # Chaque seuil donne la probabilité que le chiffre publié le dépasse ; le site en tire la médiane attendue.
+    # La dernière photo avant la clôture est gardée 45 jours (eco_last) pour comparer après la publication.
+    # sc : facteur pour revenir à l'unité du calendrier (emplois et inscriptions en milliers).
+    eco, prev_last = [], dict(((PREVIOUS.get("markets") or {}).get("eco_last") or {}))
+    for series, sc in (("KXCPI", 1), ("KXCPICORE", 1), ("KXCPIYOY", 1), ("KXPAYROLLS", 0.001), ("KXU3", 1), ("KXGDP", 1),
+                       ("KXJOBLESSCLAIMS", 0.001), ("KXPCECORE", 1), ("KXISMPMI", 1)):
+        try:
+            url = "https://api.elections.kalshi.com/trade-api/v2/events?" + urllib.parse.urlencode(
+                {"series_ticker": series, "status": "open", "with_nested_markets": "true", "limit": "3"})
+            j = json.loads(http("kalshi_eco_%s.json" % series, url, tries=2))
+            n = 0
+            for ev in j.get("events") or []:
+                st, close = [], ""
+                for m in ev.get("markets") or []:
+                    k = num(m.get("floor_strike"))
+                    if m.get("strike_type") not in ("greater", "greater_or_equal") or k is None:
+                        continue
+                    yb, ya, lp = kalshi_price(m, "yes_bid"), kalshi_price(m, "yes_ask"), kalshi_price(m, "last_price")
+                    mid = (yb + ya) / 2 if (yb is not None and ya is not None and ya > 0) else lp
+                    if mid is None:
+                        continue
+                    st.append([round(k * sc, 4), round(mid, 3)])
+                    close = close or (m.get("close_time") or "")
+                if len(st) < 3:
+                    continue
+                st.sort()
+                row = {"s": series, "ev": ev.get("event_ticker"), "t": ev.get("title"), "per": ev.get("strike_period") or ev.get("sub_title") or "",
+                       "close": close[:16], "st": st, "asof": NOW.strftime("%Y-%m-%dT%H:%MZ")}
+                eco.append(row)
+                prev_last[row["ev"]] = row
+                n += 1
+            note("pm.kalshi.eco." + series, "Attentes du marché (Kalshi, " + series + ")", "daily", n > 0, TODAY if n else None,
+                 err=None if n else "aucun événement ouvert", url="https://kalshi.com/category/economics")
+        except Exception as e:
+            note("pm.kalshi.eco." + series, "Attentes du marché (Kalshi, " + series + ")", "daily", False, err=e, url="https://kalshi.com/category/economics")
+    lim = (NOW - timedelta(days=45)).strftime("%Y-%m-%d")
+    out["eco"] = eco
+    out["eco_last"] = dict((k, v) for k, v in prev_last.items() if (v.get("close") or "9") >= lim)
     data["markets"] = out
 
 
@@ -5953,6 +5992,12 @@ def main():
         f.write(ttxt)
     with open(OUT, "w", encoding="utf-8") as f:
         f.write(txt)
+    # 29 nov. 2026 : petit fichier du calendrier (quelques dizaines de Ko), chargé en premier par le site et relu
+    # chaque minute autour des publications ; contient aussi les attentes Kalshi.
+    mk = out.get("markets") or {}
+    cal = {"generated": out["generated"], "calendar": out.get("calendar"), "kx": mk.get("eco") or [], "kx_last": mk.get("eco_last") or {}}
+    with open(os.path.join(os.path.dirname(os.path.abspath(OUT)), "calendar.json"), "w", encoding="utf-8") as f:
+        f.write(json.dumps(cal, ensure_ascii=False, separators=(",", ":")))
 
 
 if __name__ == "__main__":
