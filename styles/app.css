@@ -1274,3 +1274,36 @@ html.anaopen { overflow: hidden; }
 @media (max-width: 600px) { .anap { padding: 16px 14px 12px; border-radius: 16px; } }
 .anachip[data-anacmp].on { background: color-mix(in srgb, var(--cc) 30%, #121110); border: 1px solid var(--cc); color: #fff; }
 .anachips:not(.anaseg) { flex-wrap: wrap; overflow: visible; }
+
+/* ================= Charte du terminal (29 nov. 2026, docs/DESIGN.md) : même aspect que la vue d'analyse, appliqué à tout le site ================= */
+body { background: radial-gradient(1400px 520px at 50% -220px, rgba(242,140,30,.10), transparent 70%), #050505; background-attachment: fixed; }
+body::before { display: none; }
+.panel, .tape, .pcard { background: linear-gradient(180deg, #121110, #0b0a09); border: 1px solid #26231e; border-radius: 20px; box-shadow: 0 1px 0 rgba(255,255,255,.03) inset, 0 20px 40px -20px rgba(0,0,0,.8); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.panel > .ph { background: transparent; padding: 16px 20px 10px; border-bottom: 1px solid #1d1b17; }
+.panel > .ph::after { display: none; }
+.ph h2 { font: 600 16px/1.3 var(--font-body); letter-spacing: 0; text-transform: none; color: #f6f1e6; text-shadow: none; }
+.ph .meta { font-size: 12px; }
+.seg { gap: 2px; padding: 3px; border: 1px solid #26231e; border-radius: 12px; background: #161512; }
+.seg button { border-radius: 9px; padding: 4px 11px; font-size: 12px; color: #a8a191; }
+.seg button:hover { color: #fff; }
+.seg button[aria-pressed="true"] { background: #f6f1e6; color: #0b0a09; box-shadow: 0 1px 2px rgba(0,0,0,.4); }
+.tile, .stat { border-radius: 14px; background: #0d0c0b; border: 1px solid #1f1d19; }
+.stat.big { background: radial-gradient(120% 140% at 100% 0%, rgba(242,120,30,.20), transparent 55%), #0d0c0b; border-color: #26231e; }
+.stat.big b { color: #fff; }
+.tilecard { border-radius: 20px; background: linear-gradient(180deg, #121110, #0b0a09); border-color: #26231e; }
+.tilecard::after { background: radial-gradient(circle, rgba(242,120,30,.16), transparent 70%); }
+.tilecard:hover, .tilecard:focus-visible { transform: translateY(-2px); border-color: #57534a; box-shadow: 0 16px 34px -18px rgba(0,0,0,.9); }
+.tilecard .tk { letter-spacing: .08em; }
+.badge { border-radius: 6px; }
+th { letter-spacing: .06em; }
+td, th { border-color: #1b1a17; }
+button, .btn, input[type="text"], input[type="number"], select { border-radius: 6px; }
+@media (max-width: 600px) { .panel, .tape, .pcard, .tilecard { border-radius: 16px; } .panel > .ph { padding: 14px 14px 9px; } }
+.bgrp { font: 600 18px/1.3 var(--font-body); letter-spacing: 0; text-transform: none; color: #f6f1e6; margin-top: 18px; }
+.bgrp::after { background: #1d1b17; }
+.bnav a { font: 500 13px var(--font-body); letter-spacing: 0; border-radius: 999px; padding: 7px 14px; background: #121110; border-color: #26231e; color: #b4ad9e; }
+.bnav a:hover { border-color: #57534a; color: #fff; }
+.bnav a[aria-current="page"] { background: #f6f1e6; border-color: #f6f1e6; color: #0b0a09; box-shadow: none; }
+.bnav .secsel { border-radius: 10px; font-family: var(--font-body); }
+.bnav .bgsep { font: 500 12px var(--font-body); letter-spacing: 0; }
+.copybtn, .foldbtn { border-radius: 6px; }
