@@ -3013,7 +3013,7 @@ def do_econoday(data):
     prev = dict(((PREVIOUS.get("econoday") or {}).get("ev")) or {})
     fids = {}
     mon = (NOW - timedelta(days=NOW.weekday())).date()
-    for wk in (mon - timedelta(days=7), mon, mon + timedelta(days=7)):
+    for wk in (mon, mon + timedelta(days=7), mon - timedelta(days=7)):  # à venir d'abord (limite de fiches par passage)
         try:
             h = http("eco_week_%s.html" % wk, ECO_BASE + "byweek?day=%d&month=%d&year=%d&lid=0" % (wk.day, wk.month, wk.year), tries=2, timeout=20)
             for m in re.finditer(r"data-country='(US|EZ|DE|FR|IT)'[^>]*>(?:\s*<img[^>]*>[^<]*)?<a href='byevent\?fid=(\d+)[^']*'>([^<]+)<", h):
@@ -3036,7 +3036,7 @@ def do_econoday(data):
         if since < 72 and (not old.get("hl") or not any(r.get("a") for r in old.get("rows") or [])):
             return (NOW - t).total_seconds() > 60
         return since < 6 and age > 1
-    todo = [f for f in fids if need(f)][:40]
+    todo = [f for f in fids if need(f)][:60]
     errs = []
     def one(fid):
         try:
