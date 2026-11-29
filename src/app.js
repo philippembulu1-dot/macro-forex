@@ -852,7 +852,24 @@
       box.innerHTML = "";
       var dec = opt.dec, unit = opt.unit || "", fv = function (v) { return anaNum(v, dec) + unit; };
       var tip = document.createElement("div"); tip.className = "anatip";
+      var pr = uPlot.pxRatio || 1;
       var plug = { hooks: {
+        draw: function (u) {
+          if (!opt.tags) return;
+          var ctx = u.ctx, bb = u.bbox, tags = [];
+          for (var s = 1; s < u.series.length; s++) { if (series[s - 1].noTag) continue; var col = u.data[s], j = col.length - 1; while (j >= 0 && (col[j] === null || col[j] === undefined)) j--; if (j < 0) continue;
+            tags.push({ y: u.valToPos(col[j], "y", true), x: u.valToPos(u.data[0][j], "x", true), c: series[s - 1].color, t: series[s - 1].label + "  " + fv(col[j]), main: !!series[s - 1].main }); }
+          ctx.save();
+          tags.forEach(function (g) { if (!g.main) return; ctx.strokeStyle = g.c; ctx.globalAlpha = .55; ctx.lineWidth = pr; ctx.setLineDash([3 * pr, 4 * pr]); ctx.beginPath(); ctx.moveTo(g.x, g.y); ctx.lineTo(bb.left + bb.width, g.y); ctx.stroke(); });
+          ctx.globalAlpha = 1; ctx.setLineDash([]);
+          tags.sort(function (a, b) { return a.y - b.y; });
+          var hT = 20 * pr; for (var i = 1; i < tags.length; i++) if (tags[i].y - tags[i - 1].y < hT + 2 * pr) tags[i].y = tags[i - 1].y + hT + 2 * pr;
+          ctx.font = "600 " + (12 * pr) + "px IBM Plex Mono, monospace"; ctx.textBaseline = "middle"; ctx.textAlign = "left";
+          tags.forEach(function (g) { var w = ctx.measureText(g.t).width + 14 * pr, x = bb.left + bb.width + 6 * pr, y = g.y - hT / 2;
+            ctx.fillStyle = g.c; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, hT, 6 * pr); else ctx.rect(x, y, w, hT); ctx.fill();
+            ctx.fillStyle = "#0b0a09"; ctx.fillText(g.t, x + 7 * pr, g.y + .5 * pr); });
+          ctx.restore();
+        },
         init: function (u) { u.over.appendChild(tip); },
         setCursor: function (u) {
           var i = u.cursor.idx; if (i === null || i === undefined) { tip.style.display = "none"; return; }
@@ -865,7 +882,7 @@
           tip.style.left = (L + 14 + tw > W ? Math.max(0, L - tw - 14) : L + 14) + "px"; tip.style.top = Math.max(0, (u.cursor.top || 0) - 10) + "px";
         } } };
       var ax = { stroke: "#8f897b", grid: { stroke: "rgba(255,255,255,.055)", width: 1 }, ticks: { show: false }, font: "12px IBM Plex Sans, system-ui, sans-serif" };
-      var u = new uPlot({ width: Math.max(200, box.clientWidth), height: opt.h || 300, plugins: [plug], legend: { show: false },
+      var u = new uPlot({ width: Math.max(200, box.clientWidth), height: opt.h || 300, plugins: [plug], legend: { show: false }, padding: [14, opt.tags ? (box.clientWidth < 500 ? 96 : 124) : 12, 0, 0],
         fmtDate: function (tpl) { return uPlot.fmtDate(tpl, UFR); }, tzDate: function (ts) { return uPlot.tzDate(new Date(ts * 1e3), "UTC"); },
         cursor: { drag: { x: false, y: false }, points: { size: 7 }, y: false }, scales: { x: { time: true } },
         series: [{}].concat(series.map(function (s) {
@@ -901,12 +918,12 @@
     if (have.indexOf(anaCur.c) < 0) anaCur.c = have[0] || "USD";
     anaCur.cmp = anaCur.cmp.filter(function (cc) { return cc !== anaCur.c && have.indexOf(cc) >= 0; });
     var sel = ST[anaCur.c], how = HOW.filter(function (x) { return row.l.toLowerCase().indexOf(x[0].toLowerCase().split(" ")[0]) >= 0; })[0];
-    var chip = function (cc, attr, on, dis) { return '<button type="button" class="anachip' + (on ? " on" : "") + '" ' + attr + '="' + cc + '" style="--cc:' + ANA_COL[cc] + '"' + (dis ? " disabled" : "") + ' aria-pressed="' + (on ? "true" : "false") + '">' + cc + "</button>"; };
+    var chip = function (cc, attr, on, dis) { var s = ST[cc]; return '<button type="button" class="anachip' + (on ? " on" : "") + '" ' + attr + '="' + cc + '" style="--cc:' + ANA_COL[cc] + '"' + (dis ? " disabled" : "") + ' aria-pressed="' + (on ? "true" : "false") + '">' + (attr === "data-anacmp" ? '<i class="anadot"></i>' : "") + cc + (attr === "data-anacmp" && s ? " <b>" + f(s.last.a) + "</b>" : "") + "</button>"; };
     var tools = '<div class="anatools">' +
-      '<div class="anagrp"><span>Pays analysé</span><div class="anachips">' + IND_C.map(function (cc) { return chip(cc, "data-anac", cc === anaCur.c, have.indexOf(cc) < 0); }).join("") + "</div></div>" +
+      '<div class="anagrp"><span>Pays analysé</span><div class="anachips anaseg">' + IND_C.map(function (cc) { return chip(cc, "data-anac", cc === anaCur.c, have.indexOf(cc) < 0); }).join("") + "</div></div>" +
       '<div class="anagrp"><span>Comparer avec</span><div class="anachips">' + IND_C.filter(function (cc) { return cc !== anaCur.c; }).map(function (cc) { return chip(cc, "data-anacmp", anaCur.cmp.indexOf(cc) >= 0, have.indexOf(cc) < 0); }).join("") +
         (have.length > 2 ? '<button type="button" class="anachip anaall" data-anacmp="*">' + (anaCur.cmp.length >= have.length - 1 ? "Aucun" : "Tous") + "</button>" : "") + "</div></div>" +
-      '<div class="anagrp"><span>Période</span><div class="anachips">' + ANA_PER.map(function (p) { return '<button type="button" class="anachip anaper' + (p[0] === anaCur.per ? " on" : "") + '" data-anaper="' + p[0] + '" aria-pressed="' + (p[0] === anaCur.per) + '">' + p[1] + "</button>"; }).join("") + "</div></div>" +
+      '<div class="anagrp"><span>Période</span><div class="anachips anaseg">' + ANA_PER.map(function (p) { return '<button type="button" class="anachip anaper' + (p[0] === anaCur.per ? " on" : "") + '" data-anaper="' + p[0] + '" aria-pressed="' + (p[0] === anaCur.per) + '">' + p[1] + "</button>"; }).join("") + "</div></div>" +
       '<label class="anachk"><input type="checkbox" id="anaCons"' + (anaCur.cons ? " checked" : "") + "> Consensus</label></div>";
     var kpi = function (lab, val, sub) { return '<div class="anakpi"><span>' + lab + "</span><b>" + val + "</b>" + (sub ? "<small>" + sub + "</small>" : "") + "</div>"; };
     var kpis = sel ? '<div class="anakpis" style="--cc:' + ANA_COL[anaCur.c] + '">' +
@@ -931,7 +948,6 @@
       tools + kpis +
       (sel ? '<p class="anaread">' + anaRead(sel, row, f) + "</p>" : "") +
       '<section class="anap"><header><h2>' + (shown.length > 1 ? "Comparaison : " + shown.join(", ") : "Évolution " + anaCur.c) + "</h2><em>" + (anaCur.cons ? "tirets : consensus de " + anaCur.c + ". " : "") + "Survolez la courbe pour lire les valeurs.</em></header>" +
-        '<div class="analeg">' + shown.map(function (cc) { var s = ST[cc]; return '<span><i style="background:' + ANA_COL[cc] + '"></i>' + cc + " <b>" + (s ? f(s.last.a) : "–") + "</b></span>"; }).join("") + "</div>" +
         '<div class="anachart" id="anaMain"></div></section>' +
       '<div class="ana2">' +
         '<section class="anap"><header><h2>Surprises de ' + anaCur.c + "</h2><em>Écart entre le chiffre publié et le consensus. Vert : au-dessus ; rouge : en dessous.</em></header><div class=\"anachart\" id=\"anaSur\"></div></section>" +
@@ -946,13 +962,13 @@
     var mainS = [];
     anaCur.cmp.forEach(function (cc) { mainS.push({ label: cc, color: ANA_COL[cc], width: 1.6, pts: anaCut(anaMain(k, cc)).filter(function (e) { return e.a !== null && e.a !== undefined; }).map(function (e) { return [e.d, e.a]; }) }); });
     var rc = anaCut(anaMain(k, anaCur.c));
-    if (anaCur.cons) mainS.push({ label: "Consensus " + anaCur.c, color: "rgba(220,214,200,.55)", dash: [5, 5], width: 1.3, pts: rc.filter(function (e) { return e.f !== null && e.f !== undefined; }).map(function (e) { return [e.d, e.f]; }) });
+    if (anaCur.cons) mainS.push({ noTag: true, label: "Consensus " + anaCur.c, color: "rgba(220,214,200,.55)", dash: [5, 5], width: 1.3, pts: rc.filter(function (e) { return e.f !== null && e.f !== undefined; }).map(function (e) { return [e.d, e.f]; }) });
     var hexA = function (h, a) { var n = parseInt(h.slice(1), 16); return "rgba(" + (n >> 16) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")"; };
-    mainS.push({ label: anaCur.c, color: ANA_COL[anaCur.c], width: 2.4, dots: true, fill: shown.length === 1 ? hexA(ANA_COL[anaCur.c], .08) : null, pts: rc.filter(function (e) { return e.a !== null && e.a !== undefined; }).map(function (e) { return [e.d, e.a]; }) });
-    anaChart($("anaMain"), mainS, { h: H, dec: dec, unit: u });
+    mainS.push({ main: true, label: anaCur.c, color: ANA_COL[anaCur.c], width: 2.4, dots: true, fill: shown.length === 1 ? hexA(ANA_COL[anaCur.c], .08) : null, pts: rc.filter(function (e) { return e.a !== null && e.a !== undefined; }).map(function (e) { return [e.d, e.a]; }) });
+    anaChart($("anaMain"), mainS, { h: H, dec: dec, unit: u, tags: true });
     var surp = rc.filter(function (e) { return e.a !== null && e.a !== undefined && e.f !== null && e.f !== undefined; }).map(function (e) { return [e.d, Math.round((e.a - e.f) * 1000) / 1000]; });
     anaChart($("anaSur"), [{ label: "Au-dessus du consensus", color: "#3fbf86", bars: true, pts: surp.map(function (p) { return [p[0], p[1] >= 0 ? p[1] : null]; }) }, { label: "En dessous du consensus", color: "#e5586c", bars: true, pts: surp.map(function (p) { return [p[0], p[1] < 0 ? p[1] : null]; }) }], { h: Math.round(H * .75), dec: dec, unit: u, exact: true, empty: "Pas de consensus relevé pour " + anaCur.c + " sur cette période." });
-    comps.forEach(function (cp, i) { anaChart($("anaSp" + i), [{ label: cp.l, color: "#f2b01e", width: 1.6, pts: anaCut(cp.rows).map(function (e) { return [e.d, e.a]; }) }], { h: 70, spark: true, empty: "Trop peu de points sur cette période." }); });
+    comps.forEach(function (cp, i) { anaChart($("anaSp" + i), [{ label: cp.l, color: "#f2b01e", width: 1.6, fill: "rgba(242,176,30,.08)", pts: anaCut(cp.rows).map(function (e) { return [e.d, e.a]; }) }], { h: 70, spark: true, empty: "Trop peu de points sur cette période." }); });
     if (!keepScroll) $("anaClose").focus({ preventScroll: true });
     return true;
   }

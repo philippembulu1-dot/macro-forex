@@ -1256,3 +1256,21 @@ html.anaopen { overflow: hidden; }
 .anacmp { border-radius: 10px; background: #0a0908; }
 .anachip[data-anacmp].on { background: color-mix(in srgb, var(--cc) 22%, #121110); border-color: var(--cc); color: #fff; }
 @media (max-width: 1099px) { .anatools { position: static; -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
+/* Finition inspirée de FXOS : contrôle segmenté en piste, pastilles avec valeur, cartes aérées */
+.anaseg { gap: 2px; padding: 3px; border-radius: 12px; background: #161512; border: 1px solid #26231e; }
+.anaseg .anachip { height: 30px; border: 0; border-radius: 9px; background: transparent; color: #a8a191; }
+.anaseg .anachip::before { display: none; }
+.anaseg .anachip:hover:not(:disabled) { color: #fff; }
+.anaseg .anachip.on { background: #f6f1e6; color: #0b0a09; box-shadow: 0 1px 2px rgba(0,0,0,.4); }
+.anachip[data-anacmp] { height: 32px; border-radius: 999px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; }
+.anachip[data-anacmp]::before { display: none; }
+.anachip[data-anacmp] b { font-weight: 500; color: #8d877a; }
+.anachip[data-anacmp].on b { color: #fff; }
+.anadot { width: 8px; height: 8px; border-radius: 50%; background: var(--cc); flex: none; }
+.anap { border-radius: 20px; padding: 20px 22px 16px; }
+.anakpis { border-radius: 20px; }
+.anacmp { border-radius: 14px; }
+@media (max-width: 600px) { .anap { padding: 16px 14px 12px; border-radius: 16px; } }
+.anachip[data-anacmp].on { background: color-mix(in srgb, var(--cc) 30%, #121110); border: 1px solid var(--cc); color: #fff; }
+.anachips:not(.anaseg) { flex-wrap: wrap; overflow: visible; }
