@@ -1500,3 +1500,12 @@ body.rdon .drawer, body.rdon .dback { visibility: hidden; }
 /* Carte MarineTraffic intégrée (30 nov. 2026) */
 .gxmt { border-radius: 14px; overflow: hidden; border: 1px solid #1f1d19; background: #0b1420; margin-top: 8px; }
 .gxmt iframe { display: block; width: 100%; border: 0; }
+
+/* Rubrique Actualité et drivers (30 nov. 2026) */
+.gxdrvh { display: flex; align-items: center; gap: 10px; }
+.gxdrvn { font-family: "IBM Plex Mono", monospace; font-weight: 600; color: #0b0b0c; background: #f2b01e; border-radius: 8px; padding: 1px 8px; }
+.gxdrvt { font-size: 16px; font-weight: 600; }
+.gxdrvs { margin: 6px 0; font-size: 13px; }
+.gxdrvg { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; font-size: 13px; }
+.gxdrvg small, .gxdrvf small { color: #8d877a; text-transform: none; }
+.gxdrv .up { color: #3ddc97; } .gxdrv .down { color: #ff5c4f; }

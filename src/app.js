@@ -4731,9 +4731,9 @@
     var D = gxBuild(), G = geoData();
     try { if (!GX.seenSet) { GX.seenSet = 1; localStorage.setItem("mf-geo-seen", new Date().toISOString()); } } catch (e) { /* facultatif */ }
     if (GX.tab === "vue") GX.tab = "jour"; if (GX.tab === "routes") GX.tab = "carte";
-    var tabs = [["jour", "Jour"], ["carte", "Carte"], ["pays", "Pays"], ["dossiers", "Dossiers"], ["flux", "Flux maritimes"], ["energie", "Énergie"], ["mesures", "Mesures et sanctions"], ["timeline", "Timeline"], ["donnees", "Sources"]];
+    var tabs = [["jour", "Jour"], ["drivers", "Actualité et drivers"], ["carte", "Carte"], ["pays", "Pays"], ["dossiers", "Dossiers"], ["flux", "Flux maritimes"], ["energie", "Énergie"], ["mesures", "Mesures et sanctions"], ["timeline", "Timeline"], ["donnees", "Sources"]];
     var head = '<div class="gxhead"><div class="seg gxtabs" role="group" aria-label="Vue">' + tabs.map(function (t) { return '<button type="button" data-gxtab="' + t[0] + '" aria-pressed="' + (GX.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div>" + gxFresh(G) + "</div>";
-    var T = GX.tab, body = T === "dossiers" ? gxTabDossiers(D) : T === "mesures" ? gxTabMesures() : T === "carte" ? gxGlobeHtml() : T === "flux" ? gxTabRoutes() : T === "pays" ? gxTabPays() : T === "energie" ? gxTabEnergie() : T === "timeline" ? gxTabTimeline(D) : T === "donnees" ? gxTabDonnees(G) : gxTabJour(D, G) + gxSummary(D);
+    var T = GX.tab, body = T === "dossiers" ? gxTabDossiers(D) : T === "mesures" ? gxTabMesures() : T === "carte" ? gxGlobeHtml() : T === "flux" ? gxTabRoutes() : T === "pays" ? gxTabPays() : T === "energie" ? gxTabEnergie() : T === "timeline" ? gxTabTimeline(D) : T === "donnees" ? gxTabDonnees(G) : T === "drivers" ? gxTabDrivers(D) : gxTabJour(D, G) + gxSummary(D);
     if (T === "carte") setTimeout(gxGlobeStart, 30);
     if ((T === "pays" || T === "energie") && !REF.c) gxRef().then(renderGeoX).catch(function () { /* indisponible */ });
     box.innerHTML = head + body + '<p class="gxfoot">Titres pris seulement chez les agences et médias professionnels (Reuters, Bloomberg, AP, BBC, The Guardian, Al Jazeera, DW, France 24, NPR, CNBC) et chez des sources officielles (ONU, Département d\'État, Maison-Blanche, Conseil de l\'UE, Commission européenne, Affaires étrangères britanniques, Trésor américain). Un statut de confirmation décrit les sources, pas la vérité du fait. Ordre des dossiers : nombre de faits récents, confirmation et flux physiques concernés. Le terminal organise l\'information ; l\'analyse et les décisions restent les vôtres.</p>';
@@ -5515,6 +5515,39 @@
   document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-gxmt],[data-gxmtst]"); if (!t) return; e.preventDefault();
     if (t.dataset.gxmt) { GX.mt = +t.dataset.gxmt; renderGeoX(); var f = document.querySelector(".gxmt"); if (f) f.scrollIntoView({ block: "center" }); return; }
     var q = ((WMAP && WMAP.pts) || {})[t.dataset.gxmtst]; if (!q) return; var box = $("gxStMt"); if (box) box.innerHTML = gxMTFrame(q[2], q[3], 8, 380); });
+  /* ---------- Rubrique « Actualité et drivers » : les thèmes géopolitiques qui font bouger les marchés en ce moment ----------
+     Calculé uniquement à partir des titres pro et officiels (rythme, ton escalade / apaisement) et des cours ; aucune prévision. */
+  var GX_ESC = /\b(attack\w*|strikes?|struck|missiles?|drones?|bomb\w*|shell\w*|invad\w*|invasion|troops|offensive|escalat\w*|threat\w*|blockade|seiz\w*|sanction\w*|tariffs?|retaliat\w*|killed|clash\w*|mobiliz\w*|attaqu\w*|frappes?|menace\w*|blocus|escalade|représailles)\b/i;
+  var GX_DESC = /\b(ceasefire|cease-fire|truce|talks|negotiat\w*|deal|agreement|accord|withdraw\w*|de-?escalat\w*|eas(e|es|ed|ing)|lift\w*|reopen\w*|resum\w*|release\w*|peace|diplomac\w*|cessez-le-feu|trêve|négociation\w*|apaisement|levée)\b/i;
+  function gxDrivers(D) {
+    var now = Date.now();
+    return D.map(function (o) {
+      var its = []; o.C.forEach(function (c) { c.it.forEach(function (x) { its.push(x); }); });
+      var n24 = its.filter(function (x) { return now - Date.parse(x.ts) < 864e5; }).length, n7 = its.filter(function (x) { return now - Date.parse(x.ts) < 7 * 864e5; }).length, avg = n7 / 7;
+      var r48 = its.filter(function (x) { return now - Date.parse(x.ts) < 48 * 36e5; }), esc_ = r48.filter(function (x) { return GX_ESC.test(x.t); }).length, des = r48.filter(function (x) { return GX_DESC.test(x.t); }).length;
+      var mom = n24 >= Math.max(3, avg * 1.5) ? ["en accélération", "#ff5c4f"] : n24 === 0 && n7 > 0 ? ["en recul", "#8fb3d9"] : n7 === 0 ? ["calme", "#8d877a"] : ["actif, rythme habituel", "#f2b01e"];
+      var ton = esc_ + des < 2 ? ["ton indéterminé", "#8d877a"] : esc_ >= des * 1.5 ? ["ton d'escalade", "#ff5c4f"] : des >= esc_ * 1.5 ? ["ton d'apaisement", "#3ddc97"] : ["ton partagé", "#f2b01e"];
+      var conf = o.C.filter(function (c) { return c.st !== "one"; })[0], A = o.d.as.map(gxAsset).filter(Boolean);
+      return { o: o, n24: n24, n7: n7, avg: avg, esc: esc_, des: des, mom: mom, ton: ton, conf: conf, A: A, sc: n24 * 2 + n7 / 7 + (o.d.major ? 2 : 0) + (conf && now - conf.t1 < 864e5 ? 3 : 0) };
+    }).filter(function (x) { return x.n7 > 0; }).sort(function (a, b) { return b.sc - a.sc; });
+  }
+  function gxTabDrivers(D) {
+    var L = gxDrivers(D), top = L.slice(0, 6), MK = gxMkRows();
+    var head = '<section class="gxsec"><h3>Les drivers géopolitiques du moment</h3><p class="hint">Classés par importance actuelle : nombre de titres des dernières 24 h contre la moyenne de la semaine, faits confirmés, dossiers majeurs. « Ton » = mots d\'escalade ou d\'apaisement dans les titres des 48 dernières heures (lecture automatique, à vérifier). Ce n\'est pas une prévision.</p></section>';
+    var cards = top.map(function (x, k) { var d = x.o.d, c = x.conf || x.o.C[0];
+      return '<section class="gxsec gxdrv"><div class="gxdrvh"><span class="gxdrvn">' + (k + 1) + '</span><button type="button" class="gxlink gxdrvt" data-gxdos="' + d.id + '">' + esc(d.t) + "</button></div>" +
+        '<p class="gxdrvs"><span style="color:' + x.mom[1] + '">● ' + x.mom[0] + '</span> <small class="num">(' + x.n24 + " titres en 24 h, moyenne " + fmt(x.avg, 1) + '/jour)</small> · <span style="color:' + x.ton[1] + '">' + x.ton[0] + '</span> <small class="num">(' + x.esc + " escalade / " + x.des + " apaisement, 48 h)</small></p>" +
+        (c ? "<p>" + gxPill(c) + " <small>" + gxWhen(c.t1) + " · " + esc(c.src.slice(0, 3).join(", ")) + '</small><br><a href="' + esc(c.l) + '" target="_blank" rel="noopener">' + esc(c.title) + "</a></p>" : "") +
+        '<div class="gxdrvg"><div><small>Pourquoi ça compte pour les marchés</small><ul class="gxlist">' + d.tr.slice(0, 2).map(function (t) { return "<li><b>" + esc(t[0]) + "</b> : " + esc(t[1]) + "</li>"; }).join("") + "</ul></div>" +
+        "<div><small>Ce qui confirmerait la lecture</small><ul class=\"gxlist\">" + d.tr.slice(0, 2).map(function (t) { return "<li>" + esc(t[2]) + "</li>"; }).join("") + "</ul></div>" +
+        "<div><small>Actifs concernés (dernière clôture, 1 jour)</small><p>" + (x.A.length ? x.A.map(function (a) { return esc(a.n) + ' <span class="num ' + (a.c1 > 0 ? "up" : a.c1 < 0 ? "down" : "") + '">' + gxSign(a.c1, 2) + (a.bp ? " pb" : " %") + "</span>"; }).join(" · ") : "cours indisponibles") + "</p></div></div>" +
+        (d.st && d.st.length ? '<p class="gxdrvf"><small>Flux physiques :</small> ' + d.st.map(function (n) { var l = gxLvl(n); return l ? '<button type="button" class="gxlink" data-gxst="' + esc(n) + '">' + esc(l.x.fr) + '</button> <span style="color:' + l.c + '">' + l.t + "</span>" : ""; }).filter(Boolean).join(" · ") + "</p>" : "") + "</section>";
+    }).join("");
+    var rest = L.slice(6);
+    var tbl = rest.length ? '<section class="gxsec"><h3>Autres thèmes suivis</h3><div class="tbl"><table class="gxt"><thead><tr><th>Thème</th><th>Rythme</th><th class="r">Titres 24 h</th><th>Ton (48 h)</th></tr></thead><tbody>' + rest.map(function (x) { return '<tr><td><button type="button" class="gxlink" data-gxdos="' + x.o.d.id + '">' + esc(x.o.d.t) + '</button></td><td><span style="color:' + x.mom[1] + '">' + x.mom[0] + '</span></td><td class="r num">' + x.n24 + '</td><td><span style="color:' + x.ton[1] + '">' + x.ton[0] + "</span></td></tr>"; }).join("") + "</tbody></table></div></section>" : "";
+    var mk = MK.length ? '<section class="gxsec"><h3>Thermomètre des marchés exposés</h3><p>' + MK.map(function (a) { return esc(a.n) + ' <span class="num ' + (a.c1 > 0 ? "up" : a.c1 < 0 ? "down" : "") + '">' + gxSign(a.c1, 2) + (a.bp ? " pb" : " %") + "</span>"; }).join(" · ") + '</p><p class="hint">Clôtures (Yahoo), variation sur 1 jour. Un mouvement peut venir d\'autre chose que la géopolitique (chiffres économiques, banques centrales).</p></section>' : "";
+    return head + (cards || '<p class="hint">Aucun thème actif dans les titres de la semaine.</p>') + mk + tbl;
+  }
   /* ---------- Fiche d'un dossier ---------- */
   function gxOpen(id) {
     var o = gxBuild().filter(function (x) { return x.d.id === id; })[0]; if (!o) return; var d = o.d, G = geoData(), C = o.C, c = C[0];
