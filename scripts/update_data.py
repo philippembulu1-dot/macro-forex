@@ -1500,10 +1500,21 @@ def do_cbwatch(data):
         time.sleep(1)  # délai demandé par le site (robots.txt : Crawl-delay 1)
     # Historique quotidien des probabilités (29 nov. 2026) : une photo par jour et par banque, 120 jours, pour suivre
     # comment les attentes évoluent et mesurer la surprise le jour de la décision.
+    # r6 / r12 : taux attendu dans 6 et 12 mois (dernière réunion avant l'horizon), seulement si le chemin publié
+    # va jusqu'à moins de 75 jours de l'horizon (même règle que le site, outil « Taux attendus à 6 et 12 mois »).
+    def at_horizon(path, days):
+        hz = (NOW + timedelta(days=days)).strftime("%Y-%m-%d")
+        lim = (NOW + timedelta(days=days - 75)).strftime("%Y-%m-%d")
+        pts = [x for x in (path or []) if x.get("d") and x.get("rate") is not None]
+        if not pts or pts[-1]["d"] < lim:
+            return None
+        before = [x for x in pts if x["d"] <= hz]
+        return before[-1]["rate"] if before else None
     hist = dict((PREVIOUS.get("cbprob") or {}).get("hist") or {})
     for cur, v in out.items():
         h = [x for x in hist.get(cur, []) if x.get("d") != TODAY]
-        h.append({"d": TODAY, "meet": v["meet"], "what": v.get("what"), "p": v.get("p"), "rate": (v.get("path") or [{}])[0].get("rate")})
+        h.append({"d": TODAY, "meet": v["meet"], "what": v.get("what"), "p": v.get("p"), "rate": (v.get("path") or [{}])[0].get("rate"),
+                  "r6": at_horizon(v.get("path"), 182), "r12": at_horizon(v.get("path"), 365)})
         hist[cur] = h[-120:]
     if out:
         data["cbprob"] = {"b": out, "hist": hist, "src": "Central Bank Watch (calcul à partir des contrats à terme de taux courts)", "fetched": NOW.strftime("%Y-%m-%dT%H:%MZ")}

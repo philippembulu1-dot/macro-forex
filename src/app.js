@@ -360,7 +360,7 @@
       var nx = nextOf(m.c), nd = nx ? Math.round((parseD(nx.d) - today) / 864e5) : null, nextCell = nx ? parseD(nx.d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) + "<br><small>" + (nd === 0 ? "aujourd'hui" : nd === 1 ? "demain" : "dans " + nd + " j") + (nx.t ? " · provisoire" : "") + "</small>" : "–";
       return '<tr data-det="rate:' + m.c + '"><td><b>' + m.b + "</b> <small>" + m.c + '</small> <span class="more">›</span></td><td class="r num">' + rateCell + "</td><td>" + dec + '</td><td class="r num">' + nextCell + '</td><td class="r num">' + cpiCell + '</td><td class="r num col-core">' + coreCell + '</td><td class="r num">' + realCell + "</td></tr>";
     }).join("");
-    renderCbHist(); renderProbasX(); renderFedSpeak(); renderCbSurp(); renderCbVotes(); renderRstar(); renderMof();
+    renderCbHist(); renderProbasX(); renderCbPath(); renderRdiff(); renderFedSpeak(); renderCbSurp(); renderCbVotes(); renderRstar(); renderMof();
   }
   /* Historique des décisions de taux (28 nov. 2026) : toutes les banques, de la plus récente à la plus ancienne,
      d'après la série quotidienne de la BRI (date d'effet). Robot : bis_rate() → policy[devise].dec */
@@ -409,6 +409,114 @@
     h += '<p class="note">Probabilités implicites calculées et publiées gratuitement chaque jour par <a href="https://centralbank.watch/" target="_blank" rel="noopener">Central Bank Watch</a> (site tiers, non officiel) à partir des contrats à terme de taux courts de chaque devise ; BCE : contrats €STR. Les colonnes « plus haut / inchangé / plus bas » sont cumulées depuis aujourd\'hui : la probabilité d\'une réunion inclut les mouvements attendus avant elle. Pour la Fed, le calcul du terminal sur les contrats fed funds (panneau ci-dessus) reste la référence. Banque du Canada et RBNZ : le site ne publie pas de probabilité, seulement la date de réunion.</p>';
     box.innerHTML = h;
     $("probasxMeta").innerHTML = "Central Bank Watch · " + shortD(AUTO.cbprob.fetched.slice(0, 10));
+  }
+  /* ---------- Taux attendus à 6 et 12 mois, écart de taux contre la paire, Fed contre marché (29 nov. 2026) ----------
+     Sources : chemin réunion par réunion publié chaque jour par Central Bank Watch (robot do_cbwatch → AUTO.cbprob),
+     taux directeurs (policyRate, BRI), clôtures quotidiennes (AUTO.daily), contrats fed funds (AUTO.zq). Rien n'est saisi à la main. */
+  function cbCur(c) { /* taux actuel dans les mêmes termes que le chemin publié (Fed : milieu de fourchette) */
+    var m = MACRO.filter(function (x) { return x.c === c; })[0], pr = m && AUTO ? policyRate(m) : null;
+    if (!pr || !pr.auto) return null; return c === "USD" ? pr.v - 0.125 : pr.v;
+  }
+  function cbHz(path, days) { /* même règle que le robot (at_horizon) : le chemin doit aller jusqu'à moins de 75 j de l'horizon */
+    var now = Date.now(), hz = new Date(now + days * 864e5).toISOString().slice(0, 10), lim = new Date(now + (days - 75) * 864e5).toISOString().slice(0, 10);
+    var pts = (path || []).filter(function (x) { return x.d && x.rate !== null && x.rate !== undefined; });
+    if (!pts.length || pts[pts.length - 1].d < lim) return null;
+    var b = pts.filter(function (x) { return x.d <= hz; }); return b.length ? b[b.length - 1] : null;
+  }
+  function cbBp(v) { return (v >= 0 ? "+" : "−") + fmtN(Math.abs(v) * 100, 0) + " pb"; }
+  function cbPt(v) { return (v >= 0 ? "+" : "−") + fmt(Math.abs(v), 2) + " pt"; }
+  function cbMoves(d) { if (d === null) return "–"; var n = d / 0.25; return Math.abs(d) < 0.08 ? "statu quo" : "≈ " + fmtN(Math.abs(n), 1) + (d > 0 ? " hausse" : " baisse") + (Math.abs(n) >= 1.5 ? "s" : "") + " de 0,25 pt"; }
+  var CB_ORD = ["USD", "EUR", "GBP", "JPY", "CHF", "AUD", "CAD", "NZD"];
+  function renderCbPath() {
+    var box = $("cbpathBody"); if (!box) return;
+    var P = AUTO && AUTO.cbprob && AUTO.cbprob.b;
+    if (!P) { box.innerHTML = '<p class="note pad">Les attentes du marché arrivent au prochain passage du robot.</p>'; return; }
+    var H = AUTO.cbprob.hist || {}, wk = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10), best = null, ser = [], today = new Date().toISOString().slice(0, 10);
+    var rows = CB_ORD.map(function (c) {
+      var x = P[c], cur = cbCur(c), path = (x && x.path) || [], h6 = cbHz(path, 182), h12 = cbHz(path, 365), nx = path[0];
+      var old = (H[c] || []).filter(function (e) { return e.d <= wk && e.r12 !== null && e.r12 !== undefined; }).pop();
+      var d12 = h12 && cur !== null ? h12.rate - cur : null;
+      if (d12 !== null && (!best || Math.abs(d12) > Math.abs(best.d))) best = { c: c, d: d12 };
+      if (path.length >= 2 && cur !== null) ser.push({ label: c, color: ANA_COL[c], width: c === "USD" ? 2.2 : 1.6, main: c === "USD", dots: true, pts: [[today, cur]].concat(path.map(function (p) { return [p.d, p.rate]; })) });
+      var cell = function (h) { return h ? "<b>" + fmt(h.rate, 2) + " %</b>" + (cur !== null ? '<br><small class="' + (Math.abs(h.rate - cur) < 0.005 ? "" : cls(h.rate - cur)) + '">' + cbBp(h.rate - cur) + "</small>" : "") : '<small title="Le chemin publié par la source ne va pas jusqu\'à cet horizon">au-delà du chemin publié</small>'; };
+      var mid = !path.length ? '<td colspan="4"><small>La source ne publie pas de chemin de taux pour cette banque' + (x && x.meet ? " (prochaine réunion le " + shortD(x.meet) + ")" : "") + ".</small></td>" :
+        '<td class="r num">' + (nx ? fmt(nx.rate, 2) + " %<br><small>" + shortD(nx.d) + "</small>" : "–") + '</td><td class="r num">' + cell(h6) + '</td><td class="r num">' + cell(h12) + "</td><td>" + cbMoves(d12) +
+        (old && h12 ? '<br><small class="' + (Math.abs(h12.rate - old.r12) < 0.005 ? "" : cls(h12.rate - old.r12)) + '">' + cbBp(h12.rate - old.r12) + " en 7 j</small>" : "") + "</td>";
+      return "<tr><td><b>" + CBN[c] + "</b> <small>" + c + '</small></td><td class="r num">' + (cur === null ? "–" : fmt(cur, 2) + " %") + "</td>" + mid +
+        "<td><small>" + (x && x.asof ? shortD(x.asof) + " " + badge(ageDays(x.asof) <= 4 ? "ok" : "old") : "–") + "</small></td></tr>";
+    }).join("");
+    var txt = best ? "Sur 12 mois, le marché attend le plus gros mouvement chez <b>" + CBN[best.c] + "</b> : " + cbMoves(best.d) + " (" + cbBp(best.d) + "). Une banque dont le marché attend plus de hausses que les autres soutient en général sa devise." : "";
+    box.innerHTML = (txt ? '<p class="hint" style="max-width:none;padding:10px 14px 0">' + txt + "</p>" : "") +
+      '<div class="tbl"><table><thead><tr><th>Banque</th><th class="r">Taux actuel</th><th class="r">Prochaine réunion</th><th class="r">Dans 6 mois</th><th class="r">Dans 12 mois</th><th>Lecture sur 12 mois</th><th>Calcul du</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
+      '<div class="uchart" id="cbpathChart" style="padding:4px 10px 0"></div>' +
+      '<p class="note">Taux attendu après la dernière réunion avant l\'horizon, recalculé chaque jour à partir des contrats à terme de taux courts par <a href="https://centralbank.watch/" target="_blank" rel="noopener">Central Bank Watch</a> (site tiers, non officiel). Fed : milieu de fourchette ; BCE : taux de dépôt. Écart en points de base (pb) par rapport au taux actuel. « En 7 j » : changement des attentes en une semaine (historique relevé par le robot depuis le 29 nov. 2026, visible à partir du 6 déc.). Courbe : chemin attendu, réunion par réunion.</p>';
+    anaChart($("cbpathChart"), ser, { h: 280, dec: 2, unit: " %", tags: true, empty: "Pas encore de chemin de taux publié." });
+    $("cbpathMeta").innerHTML = "Central Bank Watch · " + shortD(AUTO.cbprob.fetched.slice(0, 10));
+  }
+  /* Écart de taux directeurs entre les deux devises d'une paire, comparé au cours de la paire (1 an) */
+  var RD_PAIRS = [["eur", "EUR/USD", "EUR", "USD"], ["gbp", "GBP/USD", "GBP", "USD"], ["jpy", "USD/JPY", "USD", "JPY"], ["aud", "AUD/USD", "AUD", "USD"], ["nzd", "NZD/USD", "NZD", "USD"], ["cad", "USD/CAD", "USD", "CAD"], ["chf", "USD/CHF", "USD", "CHF"]];
+  var rdPair = "eur"; try { rdPair = localStorage.getItem("mf-rdpair") || "eur"; } catch (e) { /* stockage indisponible */ }
+  function rdRateAt(c, d) { /* taux en vigueur le jour d d'après l'historique des décisions (BRI) */
+    var p = AUTO && AUTO.policy && AUTO.policy[c]; if (!p || !p.dec || !p.dec.length) return null;
+    var r = null; p.dec.forEach(function (x) { if (x[0] <= d) r = x[1]; }); return r;
+  }
+  function renderRdiff() {
+    var box = $("rdiffBody"); if (!box) return;
+    var pr = RD_PAIRS.filter(function (x) { return x[0] === rdPair; })[0] || RD_PAIRS[0], k = pr[0], A = pr[2], B = pr[3];
+    var S = AUTO && AUTO.daily && AUTO.daily[k] && AUTO.daily[k].c;
+    var seg = '<div class="seg" role="group" aria-label="Paire" style="margin:12px 14px 4px;width:max-content;max-width:calc(100% - 28px);overflow-x:auto">' + RD_PAIRS.map(function (x) { return '<button type="button" data-rdp="' + x[0] + '" aria-pressed="' + (x[0] === k) + '">' + x[1] + "</button>"; }).join("") + "</div>";
+    if (!S || S.length < 30 || !AUTO.policy) { box.innerHTML = seg + '<p class="note pad">Cours ou taux pas encore relevés par le robot.</p>'; return; }
+    var lim = new Date(Date.now() - 366 * 864e5).toISOString().slice(0, 10), px = S.filter(function (r) { return r[0] >= lim; });
+    var dif = px.map(function (r) { var a = rdRateAt(A, r[0]), b = rdRateAt(B, r[0]); return [r[0], a === null || b === null ? null : a - b]; });
+    var ca = cbCur(A), cb = cbCur(B), now = ca !== null && cb !== null ? ca - cb : null, today = new Date().toISOString().slice(0, 10);
+    if (now !== null) dif.push([today, now]);
+    var P = (AUTO.cbprob && AUTO.cbprob.b) || {}, fut = [], exp = {};
+    [182, 365].forEach(function (n) { var ha = cbHz(P[A] && P[A].path, n), hb = cbHz(P[B] && P[B].path, n); if (ha && hb) { exp[n] = ha.rate - hb.rate; fut.push([new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), exp[n]]); } });
+    var d0 = dif.filter(function (r) { return r[1] !== null; })[0], p0 = px[0][1], p1 = px[px.length - 1][1], chg = (p1 / p0 - 1) * 100, dd = d0 && now !== null ? now - d0[1] : null;
+    var fav = function (v) { return v > 0 ? A : B; }, t = [];
+    if (now !== null) t.push("Aujourd'hui, le taux " + A + " est " + (Math.abs(now) < 0.005 ? "égal au" : now > 0 ? "au-dessus du" : "en dessous du") + " taux " + B + (Math.abs(now) < 0.005 ? "" : " de <b>" + fmt(Math.abs(now), 2) + " pt</b>") + ".");
+    if (dd !== null) t.push("En 1 an, l'écart a " + (Math.abs(dd) < 0.005 ? "peu bougé" : "bougé de " + cbBp(dd) + " en faveur de " + fav(dd)) + " ; " + pr[1] + " a " + (chg >= 0 ? "monté" : "baissé") + " de <b>" + fmt(Math.abs(chg), 1) + " %</b>.");
+    if (exp[365] !== undefined && now !== null) t.push("D'ici 12 mois, le marché attend un écart de <b>" + cbPt(exp[365]) + "</b> (" + (Math.abs(exp[365] - now) < 0.05 ? "presque inchangé" : cbBp(exp[365] - now) + ", en faveur de " + fav(exp[365] - now)) + ").");
+    else t.push("Écart attendu dans 12 mois : la source ne publie pas le chemin de taux des deux banques.");
+    t.push("En général, la devise dont le taux monte par rapport à l'autre a tendance à s'apprécier, mais ce n'est pas une règle : le risque et la croissance comptent aussi.");
+    var tile = function (l, v) { return '<div class="stat"><small>' + l + "</small><b>" + v + "</b></div>"; };
+    box.innerHTML = seg + '<div style="padding:8px 14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px">' +
+      tile("Écart " + A + " − " + B, now === null ? "–" : cbPt(now)) +
+      tile("Attendu dans 6 mois", exp[182] === undefined ? "–" : cbPt(exp[182])) +
+      tile("Attendu dans 12 mois", exp[365] === undefined ? "–" : cbPt(exp[365])) +
+      tile(pr[1] + " sur 1 an", '<span class="' + cls(chg) + '">' + (chg >= 0 ? "+" : "−") + fmt(Math.abs(chg), 1) + " %</span>") + "</div>" +
+      '<p class="hint" style="max-width:none;padding:0 14px">' + t.join(" ") + "</p>" +
+      '<div class="uchart" id="rdiffChart1" style="padding:4px 10px 0"></div><div class="uchart" id="rdiffChart2" style="padding:4px 10px 0"></div>' +
+      '<p class="note">Écart = taux directeur ' + A + " − taux directeur " + B + " (Fed : milieu de fourchette), d'après l'historique des décisions de la BRI et le taux actuel. Pointillés : écart attendu par le marché dans 6 et 12 mois (Central Bank Watch, site tiers). Cours : clôtures quotidiennes relues par le robot (dernière : " + shortD(p1 === undefined ? today : px[px.length - 1][0]) + ").</p>";
+    anaChart($("rdiffChart1"), [{ main: true, label: "Écart", color: "#f2b01e", width: 2, pts: dif }, { label: "Attendu", color: "#8d877a", dash: [5, 5], dots: true, pts: fut.length && now !== null ? [[today, now]].concat(fut) : [] }], { h: 210, dec: 2, unit: " pt", tags: true });
+    anaChart($("rdiffChart2"), [{ main: true, label: pr[1], color: ANA_COL[A === "USD" ? B : A], width: 1.8, pts: px }], { h: 210, dec: k === "jpy" ? 2 : 4, tags: true });
+    $("rdiffMeta").innerHTML = "robot · BRI, Central Bank Watch, clôtures";
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-rdp]"); if (!t) return;
+    rdPair = t.dataset.rdp; try { localStorage.setItem("mf-rdpair", rdPair); } catch (x) { /* stockage indisponible */ } renderRdiff();
+  });
+  /* Dot plot contre le marché : médiane de la Fed (fin d'année) contre trois mesures de marché */
+  function renderDotMkt() {
+    var box = $("dpMkt"), f = AUTO && AUTO.projections && AUTO.projections.fed; if (!box) return;
+    if (!f || !f.median || !f.median.rows.ffr) { box.innerHTML = ""; return; }
+    var yrs = f.median.years, med = f.median.rows.ffr.v, Z = AUTO.zq || {}, cw = (AUTO.cbprob && AUTO.cbprob.b && AUTO.cbprob.b.USD && AUTO.cbprob.b.USD.path) || [];
+    var kal = {}; (typeof fedPath === "function" ? fedPath() : []).forEach(function (p) { var yr = "20" + p.label.slice(-2); if (!kal[yr] || p.close > kal[yr].close) kal[yr] = p; });
+    var fut = function (y) { var z = Z[(+y + 1) + "-01"]; return z && typeof z.p === "number" ? 100 - z.p : null; };
+    var cbw = function (y) { var r = cw.filter(function (p) { return p.d.slice(0, 4) === y; }); return r.length && r[r.length - 1].d.slice(5, 7) >= "11" ? r[r.length - 1].rate : null; };
+    var cell = function (v) { return v === null || v === undefined ? "<small>pas encore coté</small>" : fmt(v, 2) + " %"; };
+    var gap = [], cols = yrs.filter(function (y) { return /^\d{4}$/.test(y); });
+    var rowsH = [["Médiane de la Fed (dot plot)", function (y, i) { return med[i]; }], ["Contrats à terme fed funds (janvier suivant)", fut], ["Central Bank Watch (dernière réunion de l'année)", cbw], ["Kalshi (dernière réunion de l'année)", function (y) { return kal[y] ? kal[y].exp - 0.125 : null; }]];
+    var h = '<div class="tbl"><table><thead><tr><th>Fin d\'année</th>' + cols.map(function (y) { return '<th class="r">' + y + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      rowsH.map(function (r, j) { return "<tr><td>" + (j ? "" : "<b>") + r[0] + (j ? "" : "</b>") + "</td>" + cols.map(function (y) { return '<td class="r num">' + cell(r[1](y, yrs.indexOf(y))) + "</td>"; }).join("") + "</tr>"; }).join("") +
+      "<tr><td><b>Écart marché − Fed</b></td>" + cols.map(function (y) { var m = fut(y), md = med[yrs.indexOf(y)]; if (m === null) m = cbw(y); if (m === null || md === null || md === undefined) return '<td class="r num">–</td>'; var g = m - md; gap.push([y, g]); return '<td class="r num"><b class="' + (Math.abs(g) < 0.05 ? "" : cls(g)) + '">' + cbBp(g) + "</b></td>"; }).join("") + "</tr></tbody></table></div>";
+    var g0 = gap[0], txt = g0 ? "Fin " + g0[0] + ", le marché voit le taux de la Fed " + (Math.abs(g0[1]) < 0.05 ? "<b>au même niveau</b> que la Fed elle-même" : "<b>" + fmtN(Math.abs(g0[1]) * 100, 0) + " pb " + (g0[1] > 0 ? "au-dessus" : "en dessous") + "</b> de la médiane de la Fed") + "." + (gap[1] ? " Fin " + gap[1][0] + " : " + cbBp(gap[1][1]) + "." : "") + " Un marché plus haut que la Fed signifie qu'il anticipe une Fed plus ferme qu'elle ne l'annonce (plutôt favorable au dollar) ; plus bas, l'inverse." : "";
+    var ser = [{ label: "Fed", color: "#f2b01e", width: 0, dots: true, main: true, pts: cols.map(function (y) { return [y + "-12-31", med[yrs.indexOf(y)]]; }) },
+      { label: "Contrats", color: "#5aa9e6", width: 1.8, pts: Object.keys(Z).sort().map(function (m) { return [m + "-15", typeof Z[m].p === "number" ? 100 - Z[m].p : null]; }) },
+      { label: "CBW", color: "#8d877a", width: 1.4, dash: [4, 4], dots: true, pts: cw.map(function (p) { return [p.d, p.rate]; }) }];
+    var zt = Z["2027-01"] || Z[Object.keys(Z).sort()[0]];
+    box.innerHTML = '<div class="pcard" style="margin-top:12px"><h3>Fed contre marché</h3><p class="hint" style="max-width:none">' + txt + "</p>" + h + '<div class="uchart" id="dpMktChart" style="margin-top:8px"></div><p class="note">Médiane du dot plot : milieu de fourchette en fin d\'année. Contrats à terme fed funds (CME, relus par le robot) : taux effectif moyen attendu sur le mois de janvier suivant (la réunion de janvier tombe en fin de mois). Écart calculé avec les contrats, sinon Central Bank Watch. Courbe : points ambre = Fed, bleu = contrats mois par mois, gris = Central Bank Watch réunion par réunion.' + (zt && zt.t ? " Contrats relevés le " + shortD(String(zt.t).slice(0, 10)) + "." : "") + "</p></div>";
+    anaChart($("dpMktChart"), ser, { h: 250, dec: 2, unit: " %", tags: true });
   }
   /* ---------- Outils des banques centrales (29 nov. 2026) ---------- */
   var CB_FX = { USD: ["dxy", 1, "Dollar (DXY)"], EUR: ["eur", 1, "EUR/USD"], GBP: ["gbp", 1, "GBP/USD"], JPY: ["jpy", -1, "yen (inverse de USD/JPY)"], CHF: ["chf", -1, "franc (inverse de USD/CHF)"], AUD: ["aud", 1, "AUD/USD"], CAD: ["cad", -1, "dollar canadien (inverse de USD/CAD)"], NZD: ["nzd", 1, "NZD/USD"] };
@@ -3156,7 +3264,7 @@
     { id: "geo", grp: "MARCHÉ", t: "Géopolitique", ic: "⚑", d: "Moniteur de risque (crises, alertes, prédictions, énergie), trafic maritime et détroits", blocks: ["geoclair"], p: ["geopol", "maritime"], g: { geopol: "Détails techniques (pour aller plus loin)" } },
     { id: "macro", grp: "MACRO", t: "Données macro", ic: "▤", d: "Indicateurs des 8 économies, cycle américain, déficits et dettes, projections Fed et BCE, indicateurs des desks, guide de lecture", p: ["indicateurs", "desk", "bce34", "cycle", "deficits", "lecture"], g: { indicateurs: "Indicateurs", bce34: "Zone euro (étape 3.4)", cycle: "Cycle et finances publiques", lecture: "Guide" } },
     { id: "carte", grp: "MACRO", t: "Carte du monde", ic: "◍", d: "En direct : devise, bourse, taux à 10 ans, taux directeur, inflation, news et prochaine annonce de chaque pays ; G8 : inflation, taux, croissance, chômage, dette, PMI avec classement et comparaison ; carte mondiale détaillée ; réserves", blocks: ["wlive", "g8"], p: ["monde", "reserves"] },
-    { id: "banques", grp: "MACRO", t: "Banques centrales", ic: "⌂", d: "Taux directeurs, probabilités de taux, prochaines réunions, comités, zone euro", blocks: ["banques"], p: ["banques", "cbhist", "cbsurp", "probas", "probasx", "fedspeak", "cbvotes", "comite", "rstar", "dotplot", "bceproj", "agenda", "fedliq", "mof", "bce"], g: { banques: "Taux et décisions", probas: "Anticipations du marché", fedspeak: "Comités et orientations", rstar: "Repères : taux neutre et projections", agenda: "Réunions", fedliq: "Liquidité, bilans et change", bce: "Zone euro : taux et BCE" } },
+    { id: "banques", grp: "MACRO", t: "Banques centrales", ic: "⌂", d: "Taux directeurs, probabilités de taux, prochaines réunions, comités, zone euro", blocks: ["banques"], p: ["banques", "cbhist", "cbsurp", "probas", "probasx", "cbpath", "rdiff", "fedspeak", "cbvotes", "comite", "rstar", "dotplot", "bceproj", "agenda", "fedliq", "mof", "bce"], g: { banques: "Taux et décisions", probas: "Anticipations du marché", fedspeak: "Comités et orientations", rstar: "Repères : taux neutre et projections", agenda: "Réunions", fedliq: "Liquidité, bilans et change", bce: "Zone euro : taux et BCE" } },
     { id: "taux", grp: "MACRO", t: "Taux et courbes", ic: "%", d: "Pricing de la Fed, règle de Taylor, courbes US et zone euro, taux réels, VIX et dollar, écarts entre pays", p: ["pricing", "taylor", "courbe", "taux", "ezone", "ecarts"], g: { pricing: "Fed : où vont les taux", courbe: "Courbes et taux réels", ezone: "Zone euro et écarts" } },
     { id: "courbes", grp: "MACRO", t: "Courbes", ic: "∿", d: "Toutes les courbes : or, dollar, taux, volatilité, inflation, emploi, devises, positionnement COT (3 mois à maximum)", p: ["courbes"] },
     { id: "saison", grp: "MACRO", t: "Saisonnalité", ic: "◔", d: "Rendement moyen par mois et par semaine sur 20 ans, taux de réussite (or et paires)", p: ["saison"] },
@@ -3195,7 +3303,7 @@
   };
 
   /* Panneaux ouverts d'office dans chaque branche (les autres sont repliés) */
-  var ESS = { matin: ["ia", "matin", "scenarios"], direct: ["marches"], or: ["or", "scorecard"], drivers: ["moteurs", "fstr"], analyse: [], guide: [], calendrier: ["calendrier"], actus: ["analyses"], geo: [], macro: ["indicateurs", "bce34"], carte: ["monde"], banques: ["banques", "probas", "probasx", "fedspeak"], taux: ["pricing", "courbe"], saison: ["saison"], courbes: ["courbes"], cot: ["e19"], dmx: ["sentiment"], correl: ["correl"], conf: [], alertes: [], outils: ["calc", "check"], donnees: ["robot"] };
+  var ESS = { matin: ["ia", "matin", "scenarios"], direct: ["marches"], or: ["or", "scorecard"], drivers: ["moteurs", "fstr"], analyse: [], guide: [], calendrier: ["calendrier"], actus: ["analyses"], geo: [], macro: ["indicateurs", "bce34"], carte: ["monde"], banques: ["banques", "probas", "probasx", "cbpath", "fedspeak"], taux: ["pricing", "courbe"], saison: ["saison"], courbes: ["courbes"], cot: ["e19"], dmx: ["sentiment"], correl: ["correl"], conf: [], alertes: [], outils: ["calc", "check"], donnees: ["robot"] };
   function setFold(el, folded) {
     el.classList.toggle("fold", folded);
     var b = el.querySelector(":scope > .ph > .foldbtn"); if (b) { b.textContent = folded ? "Afficher ▾" : "Replier ▴"; b.setAttribute("aria-expanded", folded ? "false" : "true"); }
@@ -3218,7 +3326,7 @@
     or: ["EN DIRECT", "jeton PAXG (Binance), relu toutes les 30 s ; contrat à terme COMEX différé (robot)"], risque: ["QUOTIDIEN", "calculé à partir des fixings BCE"], rang: ["QUOTIDIEN", "fixings BCE"], force: ["QUOTIDIEN", "fixings BCE ; horizons 1 h et 4 h : cotations différées (robot)"],
     banques: ["QUOTIDIEN", "taux, décisions et inflation relus par le robot (BRI, banques centrales, OCDE, Eurostat, BLS)"], selPanel: ["QUOTIDIEN", "fixings BCE"], agenda: ["OFFICIEL", "Fed : calendrier officiel lu par le robot ; autres banques : calendriers officiels publiés un an à l'avance"],
     semaine: ["HEBDO", "calendrier Forex Factory relu par le robot"], indicateurs: ["MENSUEL", "OCDE, instituts officiels et derniers chiffres publiés (calendrier), relus par le robot ; « auto » sur chaque case"], scorecard: ["CALCUL", "règles fixes sur les données du robot ; non validé statistiquement"],
-    desk: ["QUOTIDIEN", "Trésor US, CBOE, OFR, FRED (robot)"], fedliq: ["HEBDO", "Fed (H.4.1) et FRED, calcul de la liquidité nette (robot)"], cbhist: ["OFFICIEL", "BRI, série quotidienne des taux directeurs (robot)"], probasx: ["QUOTIDIEN", "Central Bank Watch, contrats à terme de taux courts (site tiers)"], cbsurp: ["CALCUL", "BRI, probabilités relevées chaque jour, clôtures quotidiennes"], cbvotes: ["OFFICIEL", "communiqués de la Fed et de la BoE"], rstar: ["TRIMESTRIEL", "Fed de New York (modèle HLW)"], mof: ["OFFICIEL", "ministère des Finances du Japon"], fedspeak: ["CALCUL", "liste officielle de la Fed, discours et presse (robot)"], probasx: ["QUOTIDIEN", "Central Bank Watch, contrats à terme de taux courts (site tiers)"], cbsurp: ["CALCUL", "BRI, probabilités relevées chaque jour, clôtures quotidiennes"], cbvotes: ["OFFICIEL", "communiqués de la Fed et de la BoE"], rstar: ["TRIMESTRIEL", "Fed de New York (modèle HLW)"], mof: ["OFFICIEL", "ministère des Finances du Japon"], fedspeak: ["CALCUL", "liste officielle de la Fed, discours et presse (robot)"], ecarts: ["QUOTIDIEN", "taux directeurs officiels"], saison: ["MENSUEL", "historique 20 ans, recalculé chaque semaine"], calendrier: ["DIFFÉRÉ", "Forex Factory (semaine en cours) et TradingView (semaine suivante) relus à chaque passage du robot ; chiffres réels officiels quand disponibles"],
+    desk: ["QUOTIDIEN", "Trésor US, CBOE, OFR, FRED (robot)"], fedliq: ["HEBDO", "Fed (H.4.1) et FRED, calcul de la liquidité nette (robot)"], cbhist: ["OFFICIEL", "BRI, série quotidienne des taux directeurs (robot)"], probasx: ["QUOTIDIEN", "Central Bank Watch, contrats à terme de taux courts (site tiers)"], cbpath: ["QUOTIDIEN", "Central Bank Watch, chemin des taux réunion par réunion (site tiers)"], rdiff: ["CALCUL", "BRI, Central Bank Watch, clôtures quotidiennes"], cbsurp: ["CALCUL", "BRI, probabilités relevées chaque jour, clôtures quotidiennes"], cbvotes: ["OFFICIEL", "communiqués de la Fed et de la BoE"], rstar: ["TRIMESTRIEL", "Fed de New York (modèle HLW)"], mof: ["OFFICIEL", "ministère des Finances du Japon"], fedspeak: ["CALCUL", "liste officielle de la Fed, discours et presse (robot)"], probasx: ["QUOTIDIEN", "Central Bank Watch, contrats à terme de taux courts (site tiers)"], cbsurp: ["CALCUL", "BRI, probabilités relevées chaque jour, clôtures quotidiennes"], cbvotes: ["OFFICIEL", "communiqués de la Fed et de la BoE"], rstar: ["TRIMESTRIEL", "Fed de New York (modèle HLW)"], mof: ["OFFICIEL", "ministère des Finances du Japon"], fedspeak: ["CALCUL", "liste officielle de la Fed, discours et presse (robot)"], ecarts: ["QUOTIDIEN", "taux directeurs officiels"], saison: ["MENSUEL", "historique 20 ans, recalculé chaque semaine"], calendrier: ["DIFFÉRÉ", "Forex Factory (semaine en cours) et TradingView (semaine suivante) relus à chaque passage du robot ; chiffres réels officiels quand disponibles"],
     heat: ["QUOTIDIEN", "fixings BCE"], correl: ["QUOTIDIEN", "fixings BCE"], vola: ["QUOTIDIEN", "fixings BCE"], monde: ["QUOTIDIEN", "géopolitique : GDELT relu à chaque passage du robot ; macro : Banque mondiale (annuel)"], geopol: ["QUOTIDIEN", "GDELT (toutes les 15 min, relu par le robot), indice GPR (quotidien, quelques jours de retard), avis officiels US"], maritime: ["HEBDO", "FMI PortWatch ; carte des navires en direct (VesselFinder)"],
     consensus: ["DIFFÉRÉ", "relevé automatique des titres de presse (Google Actualités) à chaque passage du robot"], comite: ["CALCUL", "orientation calculée sur la dernière décision, l'inflation sous-jacente et les anticipations de marché"], probas: ["DIFFÉRÉ", "méthode CME FedWatch recalculée sur les contrats à terme fed funds (CBOT, différés) + marchés publics Kalshi et Polymarket"], sentiment: ["DIFFÉRÉ", "Myfxbook via le robot"],
     outils: ["CALCUL", "calculs dans votre navigateur"], pricing: ["DIFFÉRÉ", "Kalshi (robot) et courbes officielles quotidiennes"], analyses: ["DIFFÉRÉ", "flux RSS relus par le robot"], orvol: ["QUOTIDIEN", "GVZ (CBOE) et or"],
@@ -7679,6 +7787,7 @@
     function () { renderOrVol(); },
     function () { fillTaylor(); },
     function () { renderDotPlot(); },
+    function () { renderDotMkt(); },
     function () { renderBceProj(); },
     function () { renderCycle(); },
     function () { renderCycle4(); },
