@@ -5038,12 +5038,13 @@
     return '<section class="gxsec"><h3>Passages stratégiques : état contre la normale d\'avant la crise</h3>' + gxBoard() +
       '<p class="hint">Données FMI PortWatch au ' + shortD(sh.asof || "") + ' (comptage par satellite publié chaque semaine, avec environ une semaine de retard : ce n\'est pas du temps réel). Normale = moyenne 2025' + (sh.base ? "" : " (pas encore reçue : comparaison provisoire aux 60 jours précédents)") + '. Seuils : moins de 15 % de la normale = quasi bloqué, moins de 50 % = fortement réduit, moins de 80 % = réduit. Titres = journal des sources pro et officielles. Touchez un passage pour le voir sur le globe.</p>' +
       '<h3>Globe</h3><div class="gxcfw">' + gxCtyFiltersHtml() + '</div><div class="gxglay">' + lay.map(function (l) { return '<label><input type="checkbox" data-gxlay="' + l[0] + '"' + (GLB.lay[l[0]] ? " checked" : "") + "> " + l[1] + "</label>"; }).join("") +
-      '<span class="gxgbtn"><button type="button" class="btn" data-gxglb="in" aria-label="Zoomer">+</button><button type="button" class="btn" data-gxglb="out" aria-label="Dézoomer">−</button><button type="button" class="btn" data-gxglb="spin">' + (GLB.auto ? "Arrêter la rotation" : "Faire tourner") + '</button></span></div>' +
-      '<div class="gxgwrap"><canvas id="gxGlobe" aria-label="Globe des passages maritimes et des points chauds"></canvas><div class="gxgtip" id="gxGtip" hidden></div></div>' +
+      '<span class="gxgbtn"><button type="button" class="btn" data-gxglb="in" aria-label="Zoomer">+</button><button type="button" class="btn" data-gxglb="out" aria-label="Dézoomer">−</button><button type="button" class="btn" data-gxglb="spin">' + (GLB.auto ? "Arrêter la rotation" : "Faire tourner") + '</button><button type="button" class="btn" data-gxglb="mode">' + (GLB.mode === "plan" ? "Voir le globe" : "Carte plane (surfaces réelles)") + '</button></span></div>' +
+      '<p class="hint" id="gxMode">' + gxModeTxt() + "</p>" + '<div class="gxgwrap"><canvas id="gxGlobe" aria-label="Globe des passages maritimes et des points chauds"></canvas><div class="gxgtip" id="gxGtip" hidden></div></div>' +
       '<div class="gxgleg"><span><i class="bq"></i>quasi bloqué</span><span><i class="fr"></i>fortement réduit</span><span><i class="mid"></i>réduit</span><span><i class="nm"></i>normal</span><span><i class="hi"></i>au-dessus</span><span><i class="ring"></i>taille normale 2025</span><span><i class="tk"></i>pétrolier (AIS)</span><span><i class="ct"></i>cargo (AIS)</span><span><i class="ot"></i>autre navire (AIS)</span><span><i class="ot" style="background:none;border:1px solid #d9d1bf"></i>navire à l\'arrêt</span><span><b class="gxtri" style="color:#c77dff">◆</b>incident officiel (NGA)</span><span><b class="gxtri">▲</b>titre en 72 h</span><span><i class="ol"></i>oléoduc</span><span><i class="gz"></i>gazoduc</span><span><i class="sq"></i>terminal, raffinerie, port</span><span><i class="ev"></i>infrastructure touchée (72 h)</span><span><i class="rk"></i>pays : activité élevée</span><span><i class="hot"></i>point chaud</span><span><i class="eq"></i>séisme</span></div>' +
       '<div id="gxGsel" class="gxgsel"><p class="hint">Touchez un passage ou un point chaud pour son détail. Faites glisser pour tourner le globe.</p></div>' +
       '<p class="hint">Taille d\'un passage = navires par jour (moyenne 7 j, FMI PortWatch, semaine au ' + shortD(AUTO.shipping ? AUTO.shipping.asof : "") + "). Navires : positions réelles émises par les navires (AIS, aisstream.io), relevées par le robot " + (AIS ? (gxAisAge() < 2 ? "à l'instant" : "il y a " + gxAisAge() + " min") + " dans les zones encadrées" : "— pas encore branché (clé à créer)") + " ; une flèche indique le cap, un rond creux un navire à l'arrêt. Points chauds = lieux d'événements de conflit dans la presse mondiale (GDELT, relevé du " + (geoData().asof ? gxWhen(Date.parse(geoData().asof.replace("Z", ":00Z"))) : "–") + "). Fond de carte Natural Earth.</p></section>";
   }
+  function gxModeTxt() { return GLB.mode === "plan" ? "Carte plane à surfaces réelles (projection Equal Earth) : chaque pays garde sa vraie superficie, les formes près des pôles sont un peu étirées. Faites glisser pour déplacer, + et − pour zoomer." : "Globe : les pays proches du bord paraissent écrasés (effet de perspective). Pour comparer les vraies surfaces, passez en « Carte plane (surfaces réelles) »."; }
   function gxGlobeStart() {
     var cv = $("gxGlobe"); if (!cv) return;
     cv.parentNode.classList.add("load");
@@ -5052,16 +5053,19 @@
   }
   function gxGlobeLoop() {
     cancelAnimationFrame(GLB.raf);
-    var step = function () { var cv = $("gxGlobe"); if (!cv || !cv.isConnected) return; if (GLB.auto && !document.hidden) GLB.rot[0] += 0.12; gxGlobeDraw(); if (GLB.auto || GLB.lay.st || GLB.lay.inc) GLB.raf = requestAnimationFrame(step); };
+    var step = function () { var cv = $("gxGlobe"); if (!cv || !cv.isConnected) return; if (GLB.auto && GLB.mode !== "plan" && !document.hidden) GLB.rot[0] += 0.12; gxGlobeDraw(); if (GLB.auto || GLB.lay.st || GLB.lay.inc) GLB.raf = requestAnimationFrame(step); };
     step();
   }
   function gxGlobeDraw() {
     var cv = $("gxGlobe"); if (!cv || !GLB.land || !window.d3) return;
-    var d3 = window.d3, dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth || 600, H = Math.min(W, 560);
+    var d3 = window.d3, dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth || 600, flat = GLB.mode === "plan", H = flat ? Math.min(Math.round(W * 0.56), 620) : Math.min(W, 560);
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + "px"; }
     var ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
-    var R = Math.min(W, H) / 2 - 6, pr = d3.geoOrthographic().scale(R * GLB.zoom).translate([W / 2, H / 2]).rotate(GLB.rot).clipAngle(90), path = d3.geoPath(pr, ctx), ctr = [-GLB.rot[0], -GLB.rot[1]];
-    var vis = function (lon, lat) { return d3.geoDistance([lon, lat], ctr) < Math.PI / 2 - 0.02; };
+    var R = Math.min(W, H) / 2 - 6, pr, ctr = [-GLB.rot[0], -GLB.rot[1]];
+    if (flat) { pr = d3.geoEqualEarth().rotate([GLB.rot[0], 0]); pr.fitSize([W - 8, H - 8], { type: "Sphere" }); pr.scale(pr.scale() * GLB.zoom).translate([W / 2, H / 2]); var p0 = pr([ctr[0], GLB.zoom > 1 ? ctr[1] : 0]); pr.translate([W - p0[0], H - p0[1]]); }
+    else pr = d3.geoOrthographic().scale(R * GLB.zoom).translate([W / 2, H / 2]).rotate(GLB.rot).clipAngle(90);
+    var path = d3.geoPath(pr, ctx);
+    var vis = flat ? function () { return true; } : function (lon, lat) { return d3.geoDistance([lon, lat], ctr) < Math.PI / 2 - 0.02; };
     ctx.beginPath(); path({ type: "Sphere" }); ctx.fillStyle = "#0b1420"; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = "#26231e"; ctx.stroke();
     ctx.beginPath(); path(d3.geoGraticule10()); ctx.strokeStyle = "rgba(255,255,255,.05)"; ctx.lineWidth = 0.6; ctx.stroke();
     ctx.beginPath(); path(GLB.land); ctx.fillStyle = "#2c2924"; ctx.fill(); ctx.strokeStyle = "#57534a"; ctx.lineWidth = 0.7; ctx.stroke();
@@ -5108,7 +5112,7 @@
   function gxGlobeSel(h) {
     var box = $("gxGsel"), G = geoData(); if (!box) return; GLB.sel = h;
     if (!h) { GLB.selC = null; box.innerHTML = '<p class="hint">Touchez un pays, un détroit, un pipeline ou un terminal pour sa fiche.</p>'; return; }
-    if (h.k === "cty") { GLB.selC = h.a3; var cc = gxC(h.a3), ss = gxCtyStats()[h.a3]; box.innerHTML = "<b>" + cc.f + " " + esc(cc.n) + "</b> · " + esc(cc.sr || cc.r) + (ss ? ' · <span style="color:' + GX_RL[ss.lv][1] + '">' + GX_RL[ss.lv][0] + "</span> (" + ss.n72 + " titres en 72 h)" : "") + ' · <button type="button" class="gxlink" data-gxcty="' + h.a3 + '">fiche du pays ›</button>'; gxGlobeDraw(); return; }
+    if (h.k === "cty") { GLB.selC = h.a3; var cc = gxC(h.a3), ss = gxCtyStats()[h.a3]; box.innerHTML = "<b>" + cc.f + " " + esc(cc.n) + "</b> · " + esc(cc.sr || cc.r) + (cc.cap ? " · capitale " + esc(cc.cap) : "") + (cc.km2 ? " · " + fmtN(cc.km2, 0) + " km²" : "") + (ss ? ' · <span style="color:' + GX_RL[ss.lv][1] + '">' + GX_RL[ss.lv][0] + "</span> (" + ss.n72 + " titres en 72 h)" : "") + ' · <button type="button" class="gxlink" data-gxcty="' + h.a3 + '">fiche du pays ›</button>'; gxGlobeDraw(); return; }
     if (h.k === "inf") { var ii = REF.inf.it.filter(function (x) { return x.id === h.id; })[0], ev = gxInfLive()[h.id]; box.innerHTML = "<b>" + esc(ii.n) + "</b> · " + esc(ii.ty) + " · " + (GX_IMP[ii.imp] || "") + (ev ? ' · <span class="gxbdi">⚠ ' + esc(ev[0].ity) + " (72 h) : " + esc(ev[0].title) + "</span>" : "") + ' · <button type="button" class="gxlink" data-gxinf="' + h.id + '">fiche ›</button>'; return; }
     if (h.k === "st") { var x = gxStrait(h.n); box.innerHTML = "<b>" + esc(x.fr) + "</b> <small>· données au " + shortD(x.last) + " (FMI PortWatch, publiées chaque semaine)</small>" + gxNormHtml(h.n) + gxAisHtml(h.n) + gxIncHtml(h.n, 7, 4) + '<p><button type="button" class="gxlink" data-gxst="' + esc(h.n) + '">fiche complète et courbe 60 jours ›</button></p>'; }
     else if (h.k === "hot") { var p = (G.hot || [])[h.i]; box.innerHTML = p ? "<b>" + esc(p[6]) + "</b> · " + esc(ctyName(p[2])) + " · " + esc((typeof CAMEO !== "undefined" && CAMEO[p[3]]) || "événement de conflit") + " · " + p[4] + " mentions dans la presse" + (p[7] ? ' · <a href="' + esc(p[7]) + '" target="_blank" rel="noopener">article source</a>' : "") + ' <small>(GDELT : codage automatique, à vérifier)</small>' : ""; }
@@ -5123,6 +5127,7 @@
     cv.addEventListener("pointermove", function (e) {
       if (drag) { var dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.m = Math.max(drag.m, Math.abs(dx) + Math.abs(dy)); var k = 0.35 / GLB.zoom; GLB.rot = [drag.r[0] + dx * k, Math.max(-80, Math.min(80, drag.r[1] - dy * k))]; gxGlobeDraw(); return; }
       var h = gxGlobePick(cv, e), tip = $("gxGtip"); cv.style.cursor = h ? "pointer" : "grab";
+      if (!h && tip && !drag) { var hc = gxPickCty(cv, e); if (hc) { var cc = gxC(hc.a3); tip.hidden = false; tip.textContent = cc.f + " " + cc.n + (cc.km2 ? " · " + fmtN(cc.km2, 0) + " km²" : ""); var bb = cv.getBoundingClientRect(); tip.style.left = (e.clientX - bb.left + 12) + "px"; tip.style.top = (e.clientY - bb.top + 8) + "px"; cv.style.cursor = "pointer"; return; } }
       if (tip) { if (h && h.k === "st") { var x = gxStrait(h.n), lv = gxLvl(h.n); tip.hidden = false; tip.textContent = x.fr + " : " + fmt(x.a, 0) + " navires/j · " + (lv ? lv.t : ""); var b = cv.getBoundingClientRect(); tip.style.left = (e.clientX - b.left + 12) + "px"; tip.style.top = (e.clientY - b.top + 8) + "px"; } else tip.hidden = true; }
     });
     cv.addEventListener("pointerup", function (e) { var moved = drag && drag.m > 4; drag = null; if (!moved) { var hh = gxGlobePick(cv, e); if (!hh) { var bb = cv.getBoundingClientRect(); hh = gxPickLine(e.clientX - bb.left, e.clientY - bb.top) || gxPickCty(cv, e); } gxGlobeSel(hh); } gxGlobeLoop(); });
@@ -5135,6 +5140,7 @@
     if (t.dataset.gxgo) { e.preventDefault(); gxGo(t.dataset.gxgo); gxGlobeLoop(); return; }
     if (t.dataset.gxst) { e.preventDefault(); gxStraitOpen(t.dataset.gxst); return; }
     var a = t.dataset.gxglb; if (a === "in") GLB.zoom = Math.min(4, GLB.zoom * 1.25); else if (a === "out") GLB.zoom = Math.max(0.8, GLB.zoom / 1.25);
+    else if (a === "mode") { GLB.mode = GLB.mode === "plan" ? "globe" : "plan"; GLB.zoom = 1; if (GLB.mode === "plan") { GLB.auto = false; GLB.rot = [-15, 0]; } t.textContent = GLB.mode === "plan" ? "Voir le globe" : "Carte plane (surfaces réelles)"; var sp = document.querySelector('[data-gxglb="spin"]'); if (sp) sp.textContent = GLB.auto ? "Arrêter la rotation" : "Faire tourner"; var hn = $("gxMode"); if (hn) hn.innerHTML = gxModeTxt(); gxGlobeLoop(); }
     else { GLB.auto = !GLB.auto; t.textContent = GLB.auto ? "Arrêter la rotation" : "Faire tourner"; gxGlobeLoop(); }
     gxGlobeDraw();
   });
@@ -5317,7 +5323,8 @@
     openDetail({ t: i.n, val: i.ty, sub: (gxInfLive()[i.id] ? "⚠ événement en 72 h · " : "") + (GX_IMP[i.imp] || ""), extra: h, src: "Registre du terminal ; journal géopolitique" });
   }
   /* Fiche pays */
-  function gxCtyOpen(a3) {
+  function gxCtyOpen(a3, tries) {
+    if (!GJ && (tries || 0) < 6) { loadGJ(); setTimeout(function () { gxCtyOpen(a3, (tries || 0) + 1); }, 700); return; }
     gxRef().then(function () {
       var c = gxC(a3); if (!c) return; var s = gxCtyStats()[a3], rx = gxCtyRx(a3), now = Date.now();
       var C = rx ? gxClusters(gxItems().filter(function (x) { return now - Date.parse(x.ts) < 14 * 864e5 && rx.test(x.t); })) : [], conf = C.filter(function (x) { return x.st !== "one"; });
@@ -5326,7 +5333,7 @@
       var inf = gxInfIn(a3), live = gxInfLive(), st = gxStratOf(a3), dos = s ? s.dos : GX_D.filter(function (d) { return d.cty.indexOf(a3) >= 0; });
       var li = function (x) { return "<li>" + gxPill(x) + " <small>" + gxWhen(x.t1) + " · " + esc(x.src.slice(0, 3).join(", ")) + '</small><br><a href="' + esc(x.l) + '" target="_blank" rel="noopener">' + esc(x.title) + "</a></li>"; };
       var h = '<div class="stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px">' +
-        [["Capitale", esc(c.cap || "–")], ["Région", esc(c.sr || c.r || "–")], ["Activité dans l'actualité", s ? '<span style="color:' + GX_RL[s.lv][1] + '">' + GX_RL[s.lv][0] + "</span>" : GX_RL.calme[0]], ["Titres (72 h / 7 j)", s ? s.n72 + " / " + s.n7 : "0 / 0"]]
+        [["Capitale", esc(c.cap || "–")], ["Région", esc(c.sr || c.r || "–")], ["Superficie", c.km2 ? fmtN(c.km2, 0) + " km²" : "indisponible"], ["Activité dans l'actualité", s ? '<span style="color:' + GX_RL[s.lv][1] + '">' + GX_RL[s.lv][0] + "</span>" : GX_RL.calme[0]], ["Titres (72 h / 7 j)", s ? s.n72 + " / " + s.n7 : "0 / 0"]]
           .map(function (t) { return '<div class="stat"><small>' + t[0] + "</small><b>" + t[1] + "</b></div>"; }).join("") + "</div>" +
         '<p class="hint">« Activité » = nombre de titres pro et officiels qui citent le pays, points chauds GDELT et dossiers majeurs (calcul du terminal, pas une note de risque officielle).</p>';
       h += "<h3>Crises et dossiers suivis</h3>" + (dos.length ? "<p>" + dos.map(function (d) { return '<button type="button" class="gxlink" data-gxdos="' + d.id + '">' + esc(d.t) + "</button> <small>(" + esc(d.cat) + ")</small>"; }).join(" · ") + "</p>" : '<p class="hint">Aucun dossier du terminal ne vise ce pays.</p>');
@@ -5390,6 +5397,7 @@
     ctx.textAlign = "center"; ctx.font = (GLB.zoom >= 3 ? "11px" : "10px") + " IBM Plex Sans, sans-serif";
     F.features.forEach(function (f) { var a3 = REF.byNum[String(+f.id)], c = a3 && gxC(a3), ce = GLB.cen[f.id]; if (!c || !ce || ce[1] * GLB.zoom < 0.2 || !vis(ce[0][0], ce[0][1])) return; var p = pr(ce[0]); ctx.fillStyle = "rgba(246,241,230,.55)"; ctx.fillText(c.n.toUpperCase(), p[0], p[1]); });
     ctx.textAlign = "left";
+    if (GLB.zoom >= 2.6) (REF.c.cities || []).forEach(function (v) { if (!vis(v[2], v[1])) return; var p = pr([v[2], v[1]]); ctx.beginPath(); ctx.arc(p[0], p[1], 1.6, 0, 7); ctx.fillStyle = "rgba(246,241,230,.6)"; ctx.fill(); ctx.font = "9px IBM Plex Sans, sans-serif"; ctx.fillStyle = "rgba(246,241,230,.6)"; ctx.fillText(v[0], p[0] + 3, p[1] - 2); });
     if (GLB.zoom >= 2.2) Object.keys(REF.c.c).forEach(function (a3) { var c = REF.c.c[a3]; if (!c.cll || !vis(c.cll[1], c.cll[0])) return; var p = pr([c.cll[1], c.cll[0]]); ctx.beginPath(); ctx.arc(p[0], p[1], 2.2, 0, 7); ctx.fillStyle = "#f6f1e6"; ctx.fill(); ctx.strokeStyle = "#0b1420"; ctx.stroke(); ctx.font = "10px IBM Plex Sans, sans-serif"; ctx.fillStyle = "rgba(246,241,230,.8)"; ctx.fillText(c.cap, p[0] + 4, p[1] - 3); });
   }
   function gxPickLine(x, y) {
@@ -5399,7 +5407,7 @@
   }
   function gxPickCty(cv, ev) {
     if (!GLB.pr || !GLB.cty || !REF.c) return null; var b = cv.getBoundingClientRect(), ll = GLB.pr.invert([ev.clientX - b.left, ev.clientY - b.top]); if (!ll || isNaN(ll[0])) return null;
-    if (window.d3.geoDistance(ll, [-GLB.rot[0], -GLB.rot[1]]) > Math.PI / 2) return null;
+    if (GLB.mode !== "plan" && window.d3.geoDistance(ll, [-GLB.rot[0], -GLB.rot[1]]) > Math.PI / 2) return null;
     var f = (GLB.zoom >= 2.2 && GLB.cty50 ? GLB.cty50 : GLB.cty).features.filter(function (f) { return window.d3.geoContains(f, ll); })[0], a3 = f && REF.byNum[String(+f.id)];
     return a3 ? { k: "cty", a3: a3 } : null;
   }
