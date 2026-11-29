@@ -203,3 +203,8 @@ Avant d'ajouter des indicateurs, **rechercher sur le web et citer des sources** 
 - Cours : CNBC refuse (403/CORS) → passerelle GET /q dans worker/agent.js (Yahoo Finance côté serveur, retard annoncé).
 - Workflow : verrou sur le job update seul ; un seul relais à la fois (avant, le relais bloquait 20 min tous les passages).
 - Incidents : CENTCOM, MARAD (officiels) et UKMTO (cité par la presse) via Google Actualités ; accès directs 403.
+
+### 30 nov. 2026 (nuit) — Direct maritime, partenaires, flux des gazoducs
+- AIS gratuit (aisstream) : pas de couverture à Ormuz, mer Rouge, mer Noire, Taïwan (vérifié aussi par le projet public hormuz-ship-tracker). Satellite = payant. → Carte officielle MarineTraffic intégrée (iframe « embed », 9 zones) dans Flux maritimes et dans la fiche de chaque détroit ; aucune donnée extraite de MarineTraffic (conditions + protection du site).
+- `do_comtrade` : ONU Comtrade aperçu public sans clé, 20 pays par passage, relu tous les 30 jours → data/comtrade.json (commerce total et chapitre 27, top 8 partenaires). Code 490 = « autres pays d'Asie non précisés » (jamais Taïwan), 899 = zones non précisées.
+- `do_entsog` : flux physiques quotidiens ENTSOG à 9 points (TurkStream, Ukraine, Yamal, Nord Stream, Transmed, Greenstream, Medgaz, TAP, Baltic Pipe) → `gasflow` ; flux tombé à zéro = incident mesuré.
