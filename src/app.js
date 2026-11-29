@@ -3381,7 +3381,7 @@
     { id: "analyse", grp: "MARCHÉ", t: "Analyse technique", ic: "∿", d: "Graphique de chaque paire, de l'or et des indices avec moyennes mobiles 20/50/100, Bollinger, RSI, MACD ; indices des deux devises ; unités 1 h, 4 h, jour, semaine", blocks: ["ta"], p: [] },
     { id: "calendrier", grp: "MARCHÉ", t: "Calendrier économique", ic: "▦", d: "Prochaines annonces avec compte à rebours, chiffres réels contre prévus, semaine passée, surprises et réactions du marché", blocks: ["next", "rel"], p: ["calendrier", "semaine", "surprises", "reactions"], g: { calendrier: "Calendrier complet", surprises: "Surprises et réactions" } },
     { id: "actus", grp: "MARCHÉ", t: "Actualités et analyses", ic: "✎", d: "Fil d'actualités avec urgences et mots-clés, notes des banques, consensus, communiqués, vidéos", blocks: ["essentiel", "jour", "fj", "flash", "articles"], p: ["analyses", "consensus", "actus", "videos"], g: { analyses: "Recherche des banques", actus: "Communiqués et vidéos" } },
-    { id: "geo", grp: "MARCHÉ", t: "Géopolitique", ic: "⚑", d: "Partie en reconstruction", blocks: ["geoclair"], p: ["geopol", "maritime"], g: { geopol: "Détails techniques (pour aller plus loin)" } },
+    { id: "geo", grp: "MARCHÉ", t: "Géopolitique", ic: "⚑", d: "Veille mondiale : dossiers d'événements, confirmation des faits, flux physiques, mesures et sanctions", blocks: [], p: ["geox", "geopol", "maritime"], g: { geopol: "Détails techniques (pour aller plus loin)" } },
     { id: "macro", grp: "MACRO", t: "Données macro", ic: "▤", d: "Indicateurs des 8 économies, cycle américain, déficits et dettes, projections Fed et BCE, indicateurs des desks, guide de lecture", p: ["indicateurs", "desk", "bce34", "cycle", "deficits", "lecture"], g: { indicateurs: "Indicateurs", bce34: "Zone euro (étape 3.4)", cycle: "Cycle et finances publiques", lecture: "Guide" } },
     { id: "carte", grp: "MACRO", t: "Carte du monde", ic: "◍", d: "En direct : devise, bourse, taux à 10 ans, taux directeur, inflation, news et prochaine annonce de chaque pays ; G8 : inflation, taux, croissance, chômage, dette, PMI avec classement et comparaison ; carte mondiale détaillée ; réserves", blocks: ["wlive", "g8"], p: ["monde", "reserves"] },
     { id: "banques", grp: "MACRO", t: "Banques centrales", ic: "⌂", d: "Taux directeurs, probabilités de taux, prochaines réunions, comités, zone euro", blocks: ["banques"], p: ["banques", "cbhist", "cbsurp", "probas", "probasx", "cbpath", "rdiff", "fedspeak", "cbvotes", "comite", "rstar", "dotplot", "bceproj", "agenda", "fedliq", "mof", "bce"], g: { banques: "Taux et décisions", probas: "Anticipations du marché", fedspeak: "Comités et orientations", rstar: "Repères : taux neutre et projections", agenda: "Réunions", fedliq: "Liquidité, bilans et change", bce: "Zone euro : taux et BCE" } },
@@ -3406,7 +3406,7 @@
     analyse: "le graphique d'une paire avec ses indicateurs (moyennes, RSI, Bollinger, MACD) et lequel des deux devises fait bouger la paire.",
     calendrier: "quand tombent les chiffres et s'ils sont meilleurs ou moins bons que prévu (vert / rouge).",
     actus: "les nouvelles qui comptent, filtrées. Touchez « Urgent » pour l'essentiel.",
-    geo: "cette partie est en cours de réécriture (29 nov. 2026) : les anciens outils ont été retirés de l'affichage, la nouvelle organisation arrive. Le robot continue de relever les données géopolitiques.",
+    geo: "ce qui se passe dans le monde, ce qui a changé, ce qui est confirmé, et par quels mécanismes cela peut toucher l'économie. Le terminal organise ; vous analysez.",
     macro: "l'économie en chiffres. Une case verte aide la devise, une case rouge la pénalise.",
     carte: "comparer les 8 grandes économies : qui a le plus d'inflation, les taux les plus hauts, la croissance la plus forte.",
     banques: "les banques centrales : leurs taux, leurs prochaines réunions et ce que le marché attend.",
@@ -3559,6 +3559,7 @@
       if (id === "or") { initGoldSilver(); renderOrVol(); }
       if (id === "analyse") loadTa();
       if (id === "courbes") renderCourbes();
+      if (id === "geo") { loadGJ(); renderGeoX(); }
       if (id === "matin") loadIA(); /* l'analyse IA n'est téléchargée qu'à l'ouverture de cette branche : zéro coût au démarrage */
       var bb = BR.filter(function (x) { return x.id === id; })[0]; if (bb && bb.blocks) setTimeout(function () { bb.blocks.forEach(renderDashBlock); }, 0);
       if (id === "taux") renderPricing();
@@ -4624,6 +4625,341 @@
     var a = e.target.closest && e.target.closest("a[href^='http']");
     if (a && !a.dataset.ext && !a.closest(".rdpan")) { var h = a.getAttribute("href"); if (!ART.read[h]) { ART.read[h] = 1; artSave(); setTimeout(function () { renderDashBlock("articles"); renderDashBlock("essentiel"); }, 50); } }
   }, true);
+  /* ==================== Géopolitique, nouvelle page (29 nov. 2026) ====================
+     Vue d'ensemble → dossiers → fiche d'un dossier → outils et données. Titres pris seulement chez les agences et médias pro
+     (Reuters, Bloomberg, AP, BBC, Guardian, Al Jazeera, DW, France 24, NPR, CNBC) et chez des sources officielles
+     (journal du robot data/geo-journal.json, 90 jours). Aucun score affiché, aucun signal d'achat ou de vente. */
+  var GJ = null, GJ_LOAD = 0, GX = { tab: "vue", f: { reg: "", cat: "", per: "7", st: "", q: "" }, prevSeen: null };
+  try { GX.prevSeen = localStorage.getItem("mf-geo-seen"); GX.tab = localStorage.getItem("mf-geo-tab") || "vue"; } catch (e) { /* facultatif */ }
+  var GX_PRO = /^(Reuters|Bloomberg|AP |AP$|AP News|AP Monde|BBC|The Guardian|Al Jazeera|DW|France 24|NPR|CNBC|Financial Times|AFP|Associated Press)/;
+  function loadGJ() {
+    if (GJ_LOAD === 1 || (GJ && Date.now() - GJ_LOAD < 10 * 6e4)) return; GJ_LOAD = 1;
+    var p = Promise.reject(new Error("start")), t = Math.floor(Date.now() / 3e5);
+    AUTO_URLS.forEach(function (u) { p = p.catch(function () { return fetch(u.replace("macro.json", "geo-journal.json") + "?t=" + t, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); }).then(function (j) { if (!j || !j.it) throw new Error("format"); return j; }); }); });
+    p.then(function (j) { GJ = j; GJ_LOAD = Date.now(); renderGeoX(); }).catch(function () { GJ_LOAD = Date.now(); renderGeoX(); });
+  }
+  /* Dossiers suivis : régions et catégories demandées. kw = mots du titre ; st = passages PortWatch ; as = actifs concernés */
+  var GX_D = [
+    { id: "iran", t: "Iran, Israël, Golfe et mer Rouge", reg: "Moyen-Orient et Afrique du Nord", cat: "Conflits armés", major: 1,
+      kw: /\b(iran\w*|israel\w*|isra[eé]l\w*|gaza|hezbollah|leban\w*|liban\w*|houthis?|yemen\w*|y[eé]men\w*|red sea|mer rouge|hormuz|ormuz|saudi|saoudi\w*|riyadh|riyad|qatar\w*|syria\w*|syrie\w*|iraq\w*|irak\w*|tehran|t[eé]h[eé]ran|netanyahu|idf|west bank|cisjordanie)\b/i,
+      cty: ["IRN", "ISR", "PSE", "LBN", "YEM", "SAU", "SYR", "IRQ"], st: ["Strait of Hormuz", "Bab el-Mandeb Strait", "Suez Canal"], res: "pétrole, gaz naturel liquéfié, fret entre l'Asie et l'Europe",
+      as: [["BZ=F"], ["TTF=F"], ["GC=F"], ["DX-Y.NYB"], ["^TNX"]],
+      tr: [["Énergie", "Une menace sur Ormuz ou sur les installations du Golfe fait monter la prime de risque du pétrole et du gaz.", "Trafic d'Ormuz en baisse durable, attaque confirmée sur une installation, ou sanctions sur les exportations."],
+        ["Transport maritime", "Les attaques en mer Rouge détournent les navires par le cap de Bonne-Espérance : délais et coût du fret en hausse.", "Baisse du trafic de Bab el-Mandeb et de Suez, hausse au cap de Bonne-Espérance."],
+        ["Inflation", "Un pétrole plus cher se transmet aux prix de l'énergie en quelques semaines.", "Hausse du Brent qui dure plusieurs semaines, pas un pic d'un jour."],
+        ["Politique monétaire", "Un choc pétrolier durable peut retarder les baisses de taux ou justifier des hausses.", "Commentaires des banques centrales sur l'énergie."],
+        ["Actifs refuges", "Une escalade confirmée attire souvent vers l'or et les obligations.", "Or en hausse le même jour sans autre explication (données, Fed)."]],
+      sc: [["Désescalade", "cessez-le-feu annoncé par les parties, reprise du trafic d'Ormuz et de la mer Rouge", "nouvelles frappes, rupture des discussions"],
+        ["Maintien", "incidents limités, trafic stable, pas de nouvelle sanction majeure", "attaque contre des installations pétrolières ou des navires"],
+        ["Escalade", "frappes directes entre États, implication militaire américaine, menaces officielles sur Ormuz", "médiation acceptée, retrait annoncé"],
+        ["Perturbation des flux", "trafic d'Ormuz ou de Bab el-Mandeb en forte baisse plusieurs semaines, assurances maritimes relevées", "trafic revenu à la normale"]],
+      watch: ["Trafic d'Ormuz et de Bab el-Mandeb (données de la semaine)", "Déclarations officielles des États-Unis, d'Israël, de l'Iran et des Houthis", "Décisions de l'OPEP+ et prix du Brent"] },
+    { id: "russie", t: "Russie, Ukraine, OTAN", reg: "Europe et Russie", cat: "Conflits armés", major: 1,
+      kw: /\b(ukrain\w*|russia\w*|russie\w*|russe\w*|kremlin|putin|poutine|zelensk\w*|kyiv|kiev|moscow|moscou|nato|otan|crimea|crim[eé]e|donbas|donetsk|kharkiv|zaporizh\w*|belarus|bi[eé]lorussie)\b/i,
+      cty: ["RUS", "UKR", "BLR"], st: ["Bosporus Strait", "Kerch Strait", "Oresund Strait"], res: "gaz européen, pétrole russe, blé, engrais, métaux",
+      as: [["TTF=F"], ["BZ=F"], ["GC=F"], ["eur", 1], ["^TNX"]],
+      tr: [["Énergie", "Les attaques sur les infrastructures et les sanctions sur le pétrole et le gaz russes pèsent sur l'offre européenne.", "Prix du gaz européen (TTF) en hausse, nouvelles sanctions énergétiques."],
+        ["Commerce", "Blé, engrais et métaux transitent par la mer Noire et la Russie.", "Attaques sur les ports de la mer Noire, restrictions d'exportation."],
+        ["Croissance", "Une énergie plus chère freine l'industrie européenne.", "Indicateurs d'activité européens (PMI) en baisse."],
+        ["Actifs refuges", "Un risque d'extension du conflit à l'OTAN soutient l'or et pèse sur l'euro.", "Mouvement de l'or et de l'euro le jour de l'annonce."]],
+      sc: [["Désescalade", "négociations officielles, cessez-le-feu signé et respecté", "reprise des offensives"],
+        ["Maintien", "front stable, frappes régulières, sanctions inchangées", "percée militaire ou accord"],
+        ["Escalade", "incident avec un pays de l'OTAN, mobilisation, nouvelles armes", "désescalade confirmée par les deux parties"],
+        ["Perturbation des flux", "coupure d'un gazoduc ou d'un port majeur, sanctions sur le transport", "flux rétablis"]],
+      watch: ["Prix du gaz européen", "Déclarations de l'OTAN et du Conseil de l'UE", "Nouvelles sanctions européennes et américaines"] },
+    { id: "chine", t: "Chine, Taïwan, mer de Chine", reg: "Asie de l'Est et Pacifique", cat: "Rivalités entre grandes puissances", major: 1,
+      kw: /\b(china|chinese|beijing|p[eé]kin|chine|chinois\w*|taiwan\w*|ta[iï]wan\w*|south china sea|mer de chine|xi jinping|philippin\w*|scarborough|pla navy|japan.{0,20}china)\b/i,
+      cty: ["CHN", "TWN", "PHL", "JPN"], st: ["Taiwan Strait", "Luzon Strait", "Malacca Strait"], res: "semi-conducteurs, terres rares, commerce asiatique",
+      as: [["GC=F"], ["DX-Y.NYB"], ["^GSPC"], ["nikkei", 1], ["copper", 1]],
+      tr: [["Chaînes d'approvisionnement", "Taïwan produit une grande part des puces avancées : une tension militaire menace l'électronique mondiale.", "Exercices militaires autour de Taïwan, restrictions sur les puces."],
+        ["Commerce", "Le détroit de Taïwan et Malacca portent une grande part du commerce asiatique.", "Baisse du trafic, inspections ou blocus."],
+        ["Actifs refuges", "Une crise sino-américaine pèse sur les actions et soutient l'or.", "Baisse des bourses asiatiques et hausse de l'or le même jour."]],
+      sc: [["Désescalade", "rencontre officielle, accord commercial, baisse des patrouilles", "nouveaux exercices"],
+        ["Maintien", "patrouilles habituelles, déclarations sans mesure", "incident naval ou aérien"],
+        ["Escalade", "exercices de blocus, incident armé, sanctions croisées", "canal diplomatique rouvert"],
+        ["Perturbation des flux", "blocus ou inspection des navires, trafic du détroit en baisse", "trafic normal"]],
+      watch: ["Exercices militaires annoncés autour de Taïwan", "Contrôles américains sur les puces", "Trafic du détroit de Taïwan"] },
+    { id: "commerce", t: "Guerres commerciales et contrôles à l'export", reg: "Monde", cat: "Guerres commerciales", major: 1,
+      kw: /\b(tariffs?|trade war|trade (deal|talks|truce|pact)|export controls?|export (ban|curbs?|restrictions?)|import (ban|curbs?)|duties|anti-dumping|countervailing|droits de douane|guerre commerciale|chips? (export|curbs?|ban)|rare earths?|terres rares|critical minerals?|entity list)\b/i,
+      cty: ["USA", "CHN"], st: [], res: "semi-conducteurs, terres rares, acier, automobile, agriculture",
+      as: [["DX-Y.NYB"], ["^GSPC"], ["GC=F"], ["copper", 1]],
+      tr: [["Commerce", "Des droits de douane renchérissent les importations et réduisent les échanges.", "Mesure adoptée et date d'entrée en vigueur connue."],
+        ["Inflation", "Les droits de douane se répercutent sur les prix à la consommation.", "Hausse des prix à l'importation dans les publications officielles."],
+        ["Croissance", "Moins d'échanges et plus d'incertitude freinent l'investissement.", "Baisse des commandes (PMI) dans les pays visés."],
+        ["Politique monétaire", "Les banques centrales doivent arbitrer entre inflation importée et croissance plus faible.", "Commentaires de la Fed ou de la BCE sur les droits de douane."]],
+      sc: [["Désescalade", "accord signé, suspension des droits de douane", "nouvelle menace"],
+        ["Maintien", "mesures en place, négociations en cours", "nouvelle mesure adoptée"],
+        ["Escalade", "nouveaux droits adoptés, représailles", "trêve annoncée"],
+        ["Perturbation des flux", "interdiction d'exporter un produit stratégique (puces, terres rares)", "licences accordées"]],
+      watch: ["Statut des mesures annoncées : menace, adoptée ou appliquée", "Dates d'entrée en vigueur", "Mesures de rétorsion"] },
+    { id: "energie", t: "OPEP+ et sécurité énergétique", reg: "Monde", cat: "Énergie et ressources", major: 0,
+      kw: /\b(opec\+?|opep\+?|oil (output|production|supply|exports?)|production cuts?|pipelines?|ol[eé]oducs?|gazoducs?|lng|gnl|gas supply|refiner(y|ies) (attack|strike|fire)|energy security)\b/i,
+      cty: [], st: ["Strait of Hormuz", "Suez Canal"], res: "pétrole, gaz", as: [["BZ=F"], ["CL=F"], ["TTF=F"]],
+      tr: [["Énergie", "Une baisse de production ou une coupure d'oléoduc réduit l'offre et fait monter les prix.", "Décision officielle de l'OPEP+, incident confirmé sur une infrastructure."],
+        ["Inflation", "Les prix de l'énergie pèsent directement sur l'inflation globale.", "Hausse durable du Brent et du gaz."]],
+      watch: ["Réunions de l'OPEP+", "Incidents sur les oléoducs et gazoducs"] },
+    { id: "coree", t: "Péninsule coréenne", reg: "Asie de l'Est et Pacifique", cat: "Tensions militaires", major: 0,
+      kw: /\b(north korea\w*|pyongyang|kim jong|cor[eé]e du nord|nord-cor[eé]\w*)\b/i, cty: ["PRK", "KOR"], st: ["Korea Strait", "Tsugaru Strait"], res: "semi-conducteurs (Corée du Sud), commerce asiatique",
+      as: [["GC=F"], ["jpy", 1], ["nikkei", 1]],
+      tr: [["Actifs refuges", "Un essai nucléaire ou un tir de missile soutient souvent le yen et l'or quelques heures.", "Tir confirmé par la Corée du Sud ou le Japon."]], watch: ["Tirs de missiles confirmés", "Déclarations de Séoul et Tokyo"] },
+    { id: "asiesud", t: "Inde, Pakistan, Afghanistan", reg: "Asie du Sud", cat: "Tensions militaires", major: 0,
+      kw: /\b(india|indian (army|military)|pakistan\w*|kashmir|cachemire|afghan\w*|taliban|inde\b|new delhi|islamabad)\b/i, cty: ["IND", "PAK", "AFG"], st: [], res: "commerce, riz, textile",
+      as: [["GC=F"], ["DX-Y.NYB"]], tr: [["Actifs refuges", "Une confrontation entre deux puissances nucléaires attire vers l'or.", "Frappes confirmées par les deux gouvernements."]], watch: ["Incidents au Cachemire", "Déclarations officielles"] },
+    { id: "ameriques", t: "Venezuela, Cuba et Amérique latine", reg: "États-Unis et Amériques", cat: "Crises politiques", major: 0,
+      kw: /\b(venezuela\w*|maduro|caracas|cuba\w*|havana|la havane|colombia\w*|colombie|guyana|essequibo|panama canal|canal de panama|cartels?)\b/i, cty: ["VEN", "CUB", "COL", "MEX", "GUY"], st: ["Panama Canal", "Windward Passage", "Yucatan Channel"], res: "pétrole lourd vénézuélien, canal de Panama",
+      as: [["CL=F"], ["DX-Y.NYB"]], tr: [["Énergie", "Les sanctions sur le pétrole vénézuélien jouent sur l'offre de brut lourd.", "Licences ou sanctions du Trésor américain."]], watch: ["Sanctions américaines (OFAC)", "Trafic du canal de Panama"] },
+    { id: "afrique", t: "Sahel, Soudan, Corne de l'Afrique, Libye", reg: "Afrique subsaharienne", cat: "Conflits armés", major: 0,
+      kw: /\b(sudan\w*|soudan\w*|sahel|mali\b|niger\b|burkina|ethiopia\w*|[eé]thiopie|somali\w*|al-shabaab|libya\w*|libye\w*|congo\w*|rdc|m23|chad|tchad|eritrea\w*|[eé]rythr[eé]e)\b/i, cty: ["SDN", "SSD", "MLI", "NER", "BFA", "ETH", "SOM", "LBY", "COD", "TCD"], st: ["Bab el-Mandeb Strait"], res: "or, cobalt, uranium, pétrole libyen, cacao",
+      as: [["BZ=F"], ["GC=F"]], tr: [["Matières premières", "Les conflits touchent l'or, le cobalt, l'uranium et le pétrole libyen.", "Arrêt confirmé d'une mine ou d'un terminal pétrolier."]], watch: ["Production pétrolière libyenne", "Coups d'État et sanctions"] },
+    { id: "arctique", t: "Arctique et Groenland", reg: "Arctique", cat: "Rivalités entre grandes puissances", major: 0,
+      kw: /\b(arctic|arctique|greenland|groenland|svalbard|northern sea route|route maritime du nord|bering)\b/i, cty: [], st: ["Bering Strait"], res: "routes maritimes du nord, minerais, hydrocarbures",
+      as: [], tr: [["Ressources stratégiques", "Les minerais et routes arctiques deviennent un enjeu entre grandes puissances.", "Accords ou déploiements militaires officiels."]], watch: ["Déclarations sur le Groenland", "Activité militaire dans l'Arctique"] },
+    { id: "asiec", t: "Asie centrale et Caucase", reg: "Asie centrale", cat: "Tensions militaires", major: 0,
+      kw: /\b(kazakh\w*|uzbek\w*|kyrgyz\w*|tajik\w*|turkmen\w*|azerbaijan\w*|azerba[iï]djan|armenia\w*|arm[eé]nie|georgia\b|g[eé]orgie|caucas\w*|nagorno)\b/i, cty: ["KAZ", "AZE", "ARM", "GEO"], st: [], res: "pétrole et gaz de la Caspienne, uranium",
+      as: [["BZ=F"]], tr: [["Énergie", "Les oléoducs de la Caspienne contournent la Russie vers l'Europe.", "Incident sur un oléoduc ou une frontière."]], watch: ["Oléoducs de la Caspienne", "Tensions Arménie-Azerbaïdjan"] },
+    { id: "cyber", t: "Infrastructures critiques et cyberattaques", reg: "Monde", cat: "Infrastructures et technologie", major: 0,
+      kw: /\b(cyber\w*|hack(ed|ers?)?|ransomware|undersea cables?|c[aâ]bles? sous-marins?|sabotage|gps jamming|brouillage|power grid attack)\b/i, cty: [], st: [], res: "câbles sous-marins, réseaux électriques, paiements",
+      as: [["^GSPC"]], tr: [["Infrastructures", "Une coupure de câble ou une cyberattaque majeure peut bloquer paiements, énergie ou transport.", "Attribution officielle et durée de la coupure."]], watch: ["Attributions officielles", "Coupures de câbles sous-marins"] },
+    { id: "politique", t: "Crises politiques et élections", reg: "Monde", cat: "Crises politiques", major: 0,
+      kw: /\b(coup|coup d.[eé]tat|impeach\w*|destitution|snap election|[eé]lections? anticip[eé]es|government collapse|chute du gouvernement|martial law|loi martiale|mass protests?)\b/i, cty: [], st: [], res: "devise et dette du pays concerné",
+      as: [["eur", 1], ["DX-Y.NYB"]], tr: [["Devises", "Une crise politique dans une grande économie pèse sur sa devise et ses taux.", "Écart de taux avec l'Allemagne ou les États-Unis en hausse."]], watch: ["Résultats officiels", "Réaction des taux souverains"] }
+  ];
+  var GX_REG = ["États-Unis et Amériques", "Europe et Russie", "Moyen-Orient et Afrique du Nord", "Afrique subsaharienne", "Asie de l'Est et Pacifique", "Asie du Sud", "Asie centrale", "Arctique", "Monde"];
+  var GX_CAT = ["Conflits armés", "Tensions militaires", "Rivalités entre grandes puissances", "Guerres commerciales", "Énergie et ressources", "Infrastructures et technologie", "Crises politiques"];
+  var GX_DENY = /\b(den(y|ies|ied)|rejects? (claims?|reports?)|dismiss(es|ed)? (claims?|reports?)|d[eé]men\w*|disputed?|contest(e|é|s)|unverified|could not (be )?(independently )?verif\w*|false claims?)\b/i;
+  var GX_STOP = { the: 1, and: 1, for: 1, with: 1, from: 1, that: 1, this: 1, after: 1, over: 1, into: 1, says: 1, said: 1, will: 1, amid: 1, about: 1, what: 1, have: 1, has: 1, are: 1, was: 1, were: 1, des: 1, les: 1, une: 1, dans: 1, pour: 1, avec: 1, sur: 1, aux: 1, par: 1, qui: 1, que: 1, est: 1 };
+  function gxWords(t) { var o = {}; String(t || "").toLowerCase().replace(/[’']/g, " ").split(/[^a-zà-ÿ0-9]+/).forEach(function (w) { if (w.length > 3 && !GX_STOP[w]) o[w] = 1; }); return o; }
+  function gxSim(a, b) { var n = 0, u = 0, k; for (k in a) { u++; if (b[k]) n++; } for (k in b) if (!a[k]) u++; return u ? n / u : 0; }
+  function gxSrc(s) { return String(s || "").replace(/ (Monde|Politique|Économie|Business|Marchés|News)$/, ""); }
+  /* Titres retenus : journal du robot (90 j) sinon fil du jour ; seulement presse pro et sources officielles */
+  function gxItems() {
+    var L = (GJ && GJ.it) || [], seen = {}, out = [];
+    L.concat(((AUTO && AUTO.flash) || []).filter(function (x) { return GX_PRO.test(x.src || ""); })).forEach(function (x) {
+      if (!x || !x.t || !x.ts || seen[x.l || x.t]) return; seen[x.l || x.t] = 1;
+      if (x.o || GX_PRO.test(x.src || "")) out.push(x);
+    });
+    return out.sort(function (a, b) { return a.ts < b.ts ? 1 : -1; });
+  }
+  /* Regroupe les titres d'un même fait (mots communs, 36 h) et lui donne un statut de confirmation */
+  function gxClusters(items) {
+    var C = [];
+    items.slice().sort(function (a, b) { return a.ts < b.ts ? -1 : 1; }).forEach(function (x) {
+      var w = gxWords(x.t), t = Date.parse(x.ts), best = null, bs = 0;
+      C.forEach(function (c) { if (Math.abs(t - c.t1) > 36 * 36e5) return; var s = gxSim(w, c.w); if (s > bs) { bs = s; best = c; } });
+      if (best && bs >= 0.34) { best.it.push(x); best.t1 = Math.max(best.t1, t); for (var k in w) best.w[k] = 1; }
+      else C.push({ it: [x], t0: t, t1: t, w: w });
+    });
+    C.forEach(function (c) {
+      var src = {}; c.it.forEach(function (x) { src[gxSrc(x.src)] = 1; });
+      c.src = Object.keys(src); c.off = c.it.some(function (x) { return x.o; }); c.deny = c.it.some(function (x) { return GX_DENY.test(x.t); });
+      c.st = c.off ? "off" : c.src.length >= 2 ? "multi" : "one";
+      var lead = c.it.filter(function (x) { return x.o; })[0] || c.it.filter(function (x) { return /^(Reuters|AP|Bloomberg)/.test(x.src || ""); })[0] || c.it[0];
+      c.title = lead.t; c.l = lead.l; c.key = gxSrc(lead.src) + "|" + String(lead.t).slice(0, 60);
+    });
+    return C.sort(function (a, b) { return b.t1 - a.t1; });
+  }
+  var GX_ST = { off: ["source officielle", "off"], multi: ["plusieurs sources", "multi"], one: ["une source, à confirmer", "one"] };
+  function gxPill(c) { var s = GX_ST[c.st]; return '<span class="gxpill ' + s[1] + '" title="' + (c.st === "off" ? "Publié par une source officielle" : c.st === "multi" ? c.src.length + " médias professionnels différents rapportent ce fait" : "Un seul média professionnel : à confirmer") + '">' + s[0] + "</span>" + (c.deny ? ' <span class="gxpill cont" title="Le titre parle de démenti ou de contestation">contesté (d\'après le titre)</span>' : ""); }
+  function gxWhen(t) { return new Date(t).toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); }
+  function gxNewSince() { return GX.prevSeen ? Date.parse(GX.prevSeen) : Date.now() - 864e5; }
+  /* Construit tous les dossiers à partir des titres */
+  function gxBuild() {
+    var items = gxItems(), out = GX_D.map(function (d) {
+      var its = items.filter(function (x) { return d.kw.test(x.t + (x.o ? " " + (x.x || "") : "")); }), C = gxClusters(its), now = Date.now();
+      var c72 = C.filter(function (c) { return now - c.t1 < 72 * 36e5; }), nw = C.filter(function (c) { return c.t0 > gxNewSince(); });
+      var flows = d.st.map(function (n) { var x = gxStrait(n); return x ? { n: n, x: x } : null; }).filter(Boolean);
+      /* ordre d'affichage (non affiché) : faits récents, confirmés, flux qui s'écartent de la normale */
+      var w = c72.reduce(function (s, c) { return s + 1 + (c.st === "multi" ? 1 : 0) + (c.st === "off" ? 1.5 : 0); }, 0) + flows.filter(function (f) { return f.x.dev !== null && Math.abs(f.x.dev) >= 25; }).length * 2 + (d.major ? 1 : 0);
+      return { d: d, C: C, c72: c72, nw: nw, flows: flows, w: c72.length ? w : 0 };
+    });
+    return out.sort(function (a, b) { return b.w - a.w; });
+  }
+  /* Trafic d'un passage : dernière semaine contre la normale (moyenne des 60 jours précédents) */
+  function gxStrait(n) {
+    var s = AUTO && AUTO.shipping && AUTO.shipping.c && AUTO.shipping.c[n]; if (!s || s.length < 14) return null;
+    var av = function (a) { a = a.filter(function (x) { return typeof x === "number"; }); return a.length ? a.reduce(function (p, q) { return p + q; }, 0) / a.length : null; };
+    var l7 = av(s.slice(-7).map(function (x) { return x[1]; })), p7 = av(s.slice(-14, -7).map(function (x) { return x[1]; })), base = av(s.slice(-67, -7).map(function (x) { return x[1]; }));
+    return { a: l7, w: p7 && l7 !== null ? (l7 / p7 - 1) * 100 : null, base: base, dev: base && l7 !== null ? (l7 / base - 1) * 100 : null, last: s[s.length - 1][0], fr: shipName(n).fr };
+  }
+  function gxStraitTxt(x) { if (!x || x.dev === null) return "données insuffisantes"; return x.dev <= -40 ? "trafic très inférieur à la normale" : x.dev <= -20 ? "trafic nettement inférieur à la normale" : x.dev >= 25 ? "trafic supérieur à la normale" : "trafic proche de la normale"; }
+  function gxSign(v, d) { return v === null || v === undefined ? "–" : (v >= 0 ? "+" : "−") + fmt(Math.abs(v), d === undefined ? 1 : d); }
+  /* Actif : cours du robot (G.mkt, clôtures Yahoo) ou série quotidienne (AUTO.daily) */
+  var GX_DN = { eur: "EUR/USD", jpy: "USD/JPY", nikkei: "Nikkei 225", copper: "Cuivre", dax: "DAX", gold: "Or" };
+  function gxAsset(a) {
+    var G = geoData(), m;
+    if (!a[1]) { m = (G.mkt || {})[a[0]]; return m ? { n: m.n, c: m.c, d: m.d, c1: m.c1, c5: m.c5, c20: m.c20, bp: a[0] === "^TNX" } : null; }
+    var S = AUTO && AUTO.daily && AUTO.daily[a[0]] && AUTO.daily[a[0]].c; if (!S || S.length < 22) return null;
+    var L = S[S.length - 1], r = function (k) { var p = S[S.length - 1 - k]; return p ? (L[1] / p[1] - 1) * 100 : null; };
+    return { n: GX_DN[a[0]] || a[0], c: L[1], d: L[0], c1: r(1), c5: r(5), c20: r(20) };
+  }
+  /* ---------- Rendu ---------- */
+  function renderGeoX() {
+    var box = $("geox"); if (!box) return;
+    if (!AUTO) { box.innerHTML = '<p class="hint">Chargement des données du robot…</p>'; return; }
+    var D = gxBuild(), G = geoData();
+    try { if (!GX.seenSet) { GX.seenSet = 1; localStorage.setItem("mf-geo-seen", new Date().toISOString()); } } catch (e) { /* facultatif */ }
+    var tabs = [["vue", "Vue d'ensemble"], ["dossiers", "Dossiers"], ["mesures", "Mesures et sanctions"], ["routes", "Routes maritimes"], ["timeline", "Timeline"], ["donnees", "Données"]];
+    var head = '<div class="gxhead"><div class="seg gxtabs" role="group" aria-label="Vue">' + tabs.map(function (t) { return '<button type="button" data-gxtab="' + t[0] + '" aria-pressed="' + (GX.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div>" + gxFresh(G) + "</div>";
+    var body = GX.tab === "dossiers" ? gxTabDossiers(D) : GX.tab === "mesures" ? gxTabMesures() : GX.tab === "routes" ? gxTabRoutes() : GX.tab === "timeline" ? gxTabTimeline(D) : GX.tab === "donnees" ? gxTabDonnees(G) : gxTabVue(D, G);
+    box.innerHTML = head + body + '<p class="gxfoot">Titres pris seulement chez les agences et médias professionnels (Reuters, Bloomberg, AP, BBC, The Guardian, Al Jazeera, DW, France 24, NPR, CNBC) et chez des sources officielles (ONU, Département d\'État, Maison-Blanche, Conseil de l\'UE, Commission européenne, Affaires étrangères britanniques, Trésor américain). Un statut de confirmation décrit les sources, pas la vérité du fait. Ordre des dossiers : nombre de faits récents, confirmation et flux physiques concernés. Le terminal organise l\'information ; l\'analyse et les décisions restent les vôtres.</p>';
+  }
+  function gxFresh(G) {
+    var j = GJ && GJ.generated, sh = AUTO.shipping && AUTO.shipping.asof, mk = G.mkt && G.mkt["BZ=F"] && G.mkt["BZ=F"].d, sc = G.sanc && G.sanc.it && G.sanc.it[0] && G.sanc.it[0].d;
+    var x = function (l, d, lim) { return "<span>" + l + " : <b>" + (d ? esc(d) : "–") + "</b>" + (lim ? " <small>" + lim + "</small>" : "") + "</span>"; };
+    return '<div class="gxfresh">' + x("Titres pro et officiels", j ? gxWhen(Date.parse(j)) : (AUTO.generated ? gxWhen(Date.parse(AUTO.generated)) + " (fil du jour)" : null)) + x("Conflits (presse codée GDELT)", G.asof ? gxWhen(Date.parse(G.asof.replace("Z", ":00Z"))) : null) + x("Trafic maritime", sh ? "semaine au " + shortD(sh) : null, "hebdomadaire") + x("Marchés", mk ? "clôture du " + shortD(mk) : null) + x("Sanctions OFAC", sc ? shortD(sc) : null) + "</div>";
+  }
+  function gxCard(o) {
+    var d = o.d, c = o.C[0], nw = o.nw.length, f = o.flows.filter(function (x) { return x.x.dev !== null; });
+    return '<button type="button" class="gxcard" data-gxdos="' + d.id + '"><span class="gxct"><b>' + esc(d.t) + '</b><small>' + esc(d.reg) + " · " + esc(d.cat) + "</small></span>" +
+      (c ? '<span class="gxlast">' + gxPill(c) + ' <small>' + gxWhen(c.t1) + " · " + esc(c.src.slice(0, 3).join(", ")) + "</small></span><span class=\"gxtt\">" + esc(c.title) + "</span>" : '<span class="gxtt muted">Aucun fait relevé récemment.</span>') +
+      (nw ? '<span class="gxnew">' + nw + " nouvelle" + (nw > 1 ? "s" : "") + " information" + (nw > 1 ? "s" : "") + " depuis ta dernière visite</span>" : "") +
+      '<span class="gxkv"><small>Concerne</small>' + esc(d.res) + (f.length ? " · " + f.map(function (x) { return esc(x.x.fr) + " " + gxSign(x.x.dev, 0) + " % vs normale"; }).join(" · ") : "") + "</span>" +
+      '<span class="gxkv"><small>Mécanisme principal</small>' + esc(d.tr[0][1]) + "</span></button>";
+  }
+  function gxTabVue(D, G) {
+    var act = D.filter(function (o) { return o.w > 0; }), top = act.slice(0, 5), since = gxNewSince(), all = [];
+    D.forEach(function (o) { o.nw.forEach(function (c) { all.push({ c: c, d: o.d }); }); });
+    var seenK = {}; all = all.filter(function (x) { if (seenK[x.c.key]) return false; seenK[x.c.key] = 1; return true; }).sort(function (a, b) { return b.c.t1 - a.c.t1; });
+    var ch = gxChanges(D);
+    var nwH = '<section class="gxsec"><h3>Ce qui a changé ' + (GX.prevSeen ? "depuis ta dernière visite (" + gxWhen(since) + ")" : "ces dernières 24 heures") + "</h3>" +
+      (ch.length ? '<ul class="gxalerts">' + ch.map(function (a) { return "<li>" + a + "</li>"; }).join("") + "</ul>" : "") +
+      (all.length ? '<ul class="gxlist">' + all.slice(0, 6).map(function (x) { return '<li><button type="button" class="gxlink" data-gxdos="' + x.d.id + '">' + esc(x.d.t) + "</button> " + gxPill(x.c) + '<br><a href="' + esc(x.c.l) + '" target="_blank" rel="noopener">' + esc(x.c.title) + "</a> <small>" + gxWhen(x.c.t1) + "</small></li>"; }).join("") + "</ul>" + (all.length > 6 ? '<p class="hint">+ ' + (all.length - 6) + " autres dans l'onglet Timeline.</p>" : "") : '<p class="hint">Aucune information nouvelle chez les sources pro et officielles.</p>') + "</section>";
+    var dos = '<section class="gxsec"><h3>Dossiers prioritaires</h3>' + (top.length ? '<div class="gxcards">' + top.map(gxCard).join("") + "</div>" : '<p class="hint">Aucun dossier actif ces 72 dernières heures.</p>') + (act.length > 5 ? '<p class="hint">' + (act.length - 5) + ' autres dossiers actifs dans l\'onglet Dossiers.</p>' : "") + "</section>";
+    var fl = Object.keys((AUTO.shipping && AUTO.shipping.c) || {}).map(function (n) { var x = gxStrait(n); return x && x.dev !== null && (Math.abs(x.dev) >= 25 || Math.abs(x.w || 0) >= 25) ? { n: n, x: x } : null; }).filter(Boolean).sort(function (a, b) { return Math.abs(b.x.dev) - Math.abs(a.x.dev); }).slice(0, 5);
+    var flH = '<section class="gxsec"><h3>Flux physiques qui s\'écartent de la normale</h3>' + (fl.length ? '<div class="tbl"><table class="gxt"><thead><tr><th>Passage</th><th class="r">Navires par jour (7 j)</th><th class="r">vs normale (60 j)</th><th class="r">vs semaine d\'avant</th><th>Lecture</th></tr></thead><tbody>' + fl.map(function (f) { return "<tr><td><b>" + esc(f.x.fr) + '</b></td><td class="r num">' + fmt(f.x.a, 0) + '</td><td class="r num">' + gxSign(f.x.dev, 0) + ' %</td><td class="r num">' + gxSign(f.x.w, 0) + " %</td><td>" + gxStraitTxt(f.x) + "</td></tr>"; }).join("") + "</tbody></table></div>" : '<p class="hint">Aucun passage suivi ne s\'écarte nettement de sa normale.</p>') +
+      '<p class="hint">FMI PortWatch, semaine au ' + shortD(AUTO.shipping ? AUTO.shipping.asof : "") + ". Une baisse de trafic ne prouve pas à elle seule une perturbation : vérifiez les dossiers et les annonces officielles.</p></section>";
+    var cal = geoCalUniq((G.cal || []).concat(G.cal_auto_items || [])).filter(function (c) { return c[1] >= iso(new Date()) && c[0] <= iso(new Date(Date.now() + 45 * 864e5)); }).sort(function (a, b) { return a[0] < b[0] ? -1 : 1; });
+    var wt = top.slice(0, 3).map(function (o) { return "<li><b>" + esc(o.d.t) + "</b> : " + esc(o.d.watch.slice(0, 2).join(" ; ")) + ".</li>"; }).join("");
+    var wH = '<section class="gxsec"><h3>À surveiller ensuite</h3><ul class="gxlist">' + cal.map(function (c) { return "<li><b>" + shortD(c[0]) + (c[1] !== c[0] ? " – " + shortD(c[1]) : "") + "</b> · " + esc(c[2]) + ' <small>(' + esc(c[3]) + (/automatique/i.test(c[5] || "") ? ", date à vérifier" : "") + ")</small></li>"; }).join("") + wt + "</ul></section>";
+    return nwH + dos + flH + wH;
+  }
+  /* Alertes sur changement réel : statut d'un fait qui progresse, passage qui franchit un seuil (mémoire de cet appareil) */
+  function gxChanges(D) {
+    var mem = {}; try { mem = JSON.parse(localStorage.getItem("mf-geo-st") || "{}") || {}; } catch (e) { mem = {}; }
+    var out = [], next = {}, rank = { one: 0, multi: 1, off: 2 };
+    D.forEach(function (o) { o.C.slice(0, 30).forEach(function (c) { next[c.key] = c.st; if (mem[c.key] !== undefined && rank[c.st] > rank[mem[c.key]]) out.push("<b>" + esc(o.d.t) + "</b> : « " + esc(c.title.slice(0, 90)) + " » passe à <b>" + GX_ST[c.st][0] + "</b>."); }); });
+    Object.keys((AUTO.shipping && AUTO.shipping.c) || {}).forEach(function (n) { var x = gxStrait(n); if (!x || x.dev === null) return; var lv = x.dev <= -20 ? "bas" : "ok"; next["st|" + n] = lv; if (mem["st|" + n] === "ok" && lv === "bas") out.push("<b>" + esc(x.fr) + "</b> : trafic passé nettement sous sa normale (" + gxSign(x.dev, 0) + " %)."); });
+    var sc = (geoData().sanc && geoData().sanc.it) || []; if (sc[0]) { next.ofac = sc[0].d; if (mem.ofac && sc[0].d > mem.ofac) out.push("<b>Sanctions</b> : nouvelle action du Trésor américain le " + shortD(sc[0].d) + " (« " + esc(sc[0].t) + " »)."); }
+    try { localStorage.setItem("mf-geo-st", JSON.stringify(next)); } catch (e) { /* facultatif */ }
+    return out.slice(0, 6);
+  }
+  function gxFilters(withSt) {
+    var f = GX.f, opt = function (v, l, cur) { return '<option value="' + esc(v) + '"' + (v === cur ? " selected" : "") + ">" + esc(l) + "</option>"; };
+    return '<div class="gxfil"><label>Région <select data-gxf="reg">' + opt("", "Toutes", f.reg) + GX_REG.map(function (r) { return opt(r, r, f.reg); }).join("") + "</select></label>" +
+      '<label>Catégorie <select data-gxf="cat">' + opt("", "Toutes", f.cat) + GX_CAT.map(function (r) { return opt(r, r, f.cat); }).join("") + "</select></label>" +
+      '<label>Période <select data-gxf="per">' + [["1", "24 h"], ["3", "3 jours"], ["7", "7 jours"], ["30", "30 jours"], ["90", "90 jours"]].map(function (x) { return opt(x[0], x[1], f.per); }).join("") + "</select></label>" +
+      (withSt ? '<label>Statut <select data-gxf="st">' + opt("", "Tous", f.st) + opt("off", "Source officielle", f.st) + opt("multi", "Plusieurs sources", f.st) + opt("one", "Une source", f.st) + opt("deny", "Contesté", f.st) + "</select></label>" : "") +
+      '<label class="gxq">Recherche <input type="search" data-gxf="q" value="' + esc(f.q) + '" placeholder="ex. Ormuz, tarifs, Taïwan"></label></div>';
+  }
+  function gxPass(o, c) {
+    var f = GX.f, lim = Date.now() - (+f.per || 7) * 864e5;
+    if (f.reg && o.d.reg !== f.reg) return false; if (f.cat && o.d.cat !== f.cat) return false;
+    if (c) { if (c.t1 < lim) return false; if (f.st === "deny" ? !c.deny : f.st && c.st !== f.st) return false; if (f.q && (c.title + " " + c.src.join(" ")).toLowerCase().indexOf(f.q.toLowerCase()) < 0) return false; }
+    return true;
+  }
+  function gxTabDossiers(D) {
+    var L = D.filter(function (o) { return gxPass(o) && (!GX.f.q || o.C.some(function (c) { return gxPass(o, c); }) || o.d.t.toLowerCase().indexOf(GX.f.q.toLowerCase()) >= 0); });
+    return gxFilters(false) + '<div class="gxcards">' + L.map(gxCard).join("") + "</div>" + (L.length ? "" : '<p class="hint">Aucun dossier avec ces filtres.</p>');
+  }
+  function gxTimelineHtml(rows, showDos) {
+    var days = {}, order = [];
+    rows.forEach(function (r) { var k = new Date(r.c.t1).toLocaleDateString("fr-FR", { timeZone: KIN, weekday: "long", day: "numeric", month: "long" }); if (!days[k]) { days[k] = []; order.push(k); } days[k].push(r); });
+    return order.map(function (k) { return '<h4 class="gxday">' + k.replace(/^./, function (x) { return x.toUpperCase(); }) + '</h4><ul class="gxtl">' + days[k].map(function (r) { var c = r.c; return "<li><time>" + new Date(c.t1).toLocaleTimeString("fr-FR", { timeZone: KIN, hour: "2-digit", minute: "2-digit" }) + "</time><div>" + (showDos ? '<button type="button" class="gxlink" data-gxdos="' + r.d.id + '">' + esc(r.d.t) + "</button> " : "") + gxPill(c) + '<br><a href="' + esc(c.l) + '" target="_blank" rel="noopener">' + esc(c.title) + "</a>" + (c.it.length > 1 ? '<small class="gxsrcs">Repris par : ' + c.it.slice(0, 6).map(function (x) { return '<a href="' + esc(x.l) + '" target="_blank" rel="noopener">' + esc(gxSrc(x.src)) + "</a>"; }).join(", ") + "</small>" : '<small class="gxsrcs">' + esc(gxSrc(c.it[0].src)) + "</small>") + "</div></li>"; }).join("") + "</ul>"; }).join("");
+  }
+  function gxTabTimeline(D) {
+    var rows = [], seen = {};
+    D.forEach(function (o) { if (!gxPass(o)) return; o.C.forEach(function (c) { if (!gxPass(o, c) || seen[c.key]) return; seen[c.key] = 1; rows.push({ c: c, d: o.d }); }); });
+    rows.sort(function (a, b) { return b.c.t1 - a.c.t1; });
+    var G = geoData(), cal = geoCalUniq((G.cal || []).concat(G.cal_auto_items || [])).filter(function (c) { return c[1] >= iso(new Date()); }).sort(function (a, b) { return a[0] < b[0] ? -1 : 1; });
+    return gxFilters(true) + (cal.length ? '<h4 class="gxday">À venir</h4><ul class="gxtl">' + cal.map(function (c) { return "<li><time>" + shortD(c[0]) + "</time><div>" + esc(c[2]) + ' <small>(' + esc(c[3]) + (/automatique/i.test(c[5] || "") ? ", date à vérifier" : "") + ')</small> <a href="' + esc(c[4]) + '" target="_blank" rel="noopener">source</a></div></li>'; }).join("") + "</ul>" : "") +
+      (rows.length ? gxTimelineHtml(rows.slice(0, 150), true) : '<p class="hint">Aucun fait avec ces filtres.</p>') + (GJ && GJ.since ? '<p class="hint">Journal disponible depuis le ' + shortD(GJ.since.slice(0, 10)) + " (il s'allonge chaque jour, jusqu'à 90 jours).</p>" : "");
+  }
+  /* Registre des mesures : sanctions du Trésor américain (officielles) + mesures relevées dans les titres (statut d'après le titre) */
+  var GX_MT = [["Accord ou suspension", /\b(suspend\w*|pauses?|truce|tr[eê]ve|deal|accord|agreement|lifts?|eases?|lev[eé]e|waiver|exemption)\b/i], ["Contrôle à l'export", /\b(export controls?|export (ban|curbs?|restrictions?)|entity list|licen[cs]es?)\b/i],
+    ["Restriction à l'importation", /\b(import (ban|curbs?|restrictions?)|embargo|bans? imports?)\b/i], ["Rétorsion", /\b(retaliat\w*|r[eé]torsion|counter-?measures?|contre-mesures?|counter-?sanctions?|contre-sanctions?)\b/i],
+    ["Sanctions", /\b(sanctions?|designat\w*|asset freeze|gel des avoirs|blacklist\w*)\b/i], ["Droits de douane", /\b(tariffs?|duties|droits de douane|anti-dumping|countervailing|levies)\b/i]];
+  var GX_MS = [["appliquée", /\b(takes? effect|took effect|comes? into force|entr\w* en vigueur|effective (from|on|today)|now in effect|begins? (collecting|applying)|in force)\b/i], ["suspendue ou levée", /\b(suspend\w*|pauses?|lifts?|lev[eé]e|scrap\w*|drops?|withdraws?)\b/i],
+    ["adoptée", /\b(imposes?|imposed|approves?|approved|adopts?|adopted|passes|passed|signs?|signed|announces?|announced|unveils?|slaps?|hits .{0,20}with|orders?|designates?|designated)\b/i], ["proposée", /\b(propos\w*|draft\w*|plans? to|consider\w*|weighs?|seeks?|mulls?)\b/i], ["menace", /\b(threat\w*|menace\w*|warns?|could|may|vows?|would)\b/i]];
+  var GX_SEC = [["acier et aluminium", /steel|alumin|acier/i], ["automobile", /\bautos?\b|cars?\b|vehicles?|automobile/i], ["semi-conducteurs", /chips?|semiconductor|semi-conducteur/i], ["terres rares et minerais", /rare earth|critical mineral|terres rares|lithium|cobalt|gallium|germanium/i],
+    ["énergie", /\boil\b|gas\b|lng|pétrole|gaz|energy|énergie/i], ["agriculture", /soy|wheat|grain|corn|beef|agricult|blé|soja/i], ["pharmacie", /pharma|drugs?\b|médicament/i], ["finance", /banks?\b|financial|swift|banque/i], ["technologie", /tech|ai\b|software|cloud|telecom/i], ["navires et ports", /ships?|vessels?|tankers?|ports?\b|navires?/i]];
+  function gxMeasures() {
+    var R = [], G = geoData();
+    ((G.sanc && G.sanc.it) || []).forEach(function (s) { R.push({ d: s.d, t: s.t, l: s.l, ty: "Sanctions", st: "appliquée", off: 1, cty: gxCtys(s.t), sec: gxSecs(s.t), src: "Trésor américain (OFAC)" }); });
+    var M = /\b(tariffs?|duties|droits de douane|anti-dumping|sanctions?|export controls?|export (ban|curbs?)|import ban|embargo|entity list|retaliat\w*|r[eé]torsion|counter-?sanctions?|trade (deal|truce|war))\b/i, seen = {};
+    gxClusters(gxItems().filter(function (x) { return M.test(x.t); })).forEach(function (c) {
+      if (seen[c.key]) return; seen[c.key] = 1;
+      var ty = (GX_MT.filter(function (m) { return m[1].test(c.title); })[0] || ["Autre mesure"])[0], st = (GX_MS.filter(function (m) { return m[1].test(c.title); })[0] || ["annoncée"])[0];
+      R.push({ d: new Date(c.t1).toISOString().slice(0, 10), t: c.title, l: c.l, ty: ty, st: st, off: c.off, cty: gxCtys(c.title), sec: gxSecs(c.title), src: c.src.join(", "), c: c });
+    });
+    return R.sort(function (a, b) { return a.d < b.d ? 1 : -1; });
+  }
+  function gxCtys(t) { return Object.keys(CTY_RX).filter(function (a) { return CTY_RX[a].test(t); }).map(function (a) { return ctyName(a); }).slice(0, 4); }
+  function gxSecs(t) { return GX_SEC.filter(function (s) { return s[1].test(t); }).map(function (s) { return s[0]; }); }
+  function gxTabMesures() {
+    var R = gxMeasures(), f = GX.f, lim = iso(new Date(Date.now() - (+f.per || 7) * 864e5)), q = (f.q || "").toLowerCase();
+    var L = R.filter(function (r) { return r.d >= lim && (!f.mty || r.ty === f.mty) && (!q || (r.t + " " + r.cty.join(" ") + " " + r.sec.join(" ")).toLowerCase().indexOf(q) >= 0); });
+    var types = ["Droits de douane", "Sanctions", "Contrôle à l'export", "Restriction à l'importation", "Rétorsion", "Accord ou suspension", "Autre mesure"];
+    return '<div class="gxfil"><label>Type <select data-gxf="mty"><option value="">Tous</option>' + types.map(function (t) { return '<option value="' + t + '"' + (f.mty === t ? " selected" : "") + ">" + t + "</option>"; }).join("") + '</select></label><label>Période <select data-gxf="per">' + [["7", "7 jours"], ["30", "30 jours"], ["90", "90 jours"]].map(function (x) { return '<option value="' + x[0] + '"' + (f.per === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + '</select></label><label class="gxq">Recherche <input type="search" data-gxf="q" value="' + esc(f.q) + '" placeholder="ex. Chine, acier"></label></div>' +
+      (L.length ? '<div class="tbl"><table class="gxt"><thead><tr><th>Date</th><th>Mesure</th><th>Type</th><th>Pays</th><th>Secteurs</th><th>Statut</th></tr></thead><tbody>' + L.slice(0, 120).map(function (r) {
+        return '<tr><td class="num">' + shortD(r.d) + '</td><td><a href="' + esc(r.l) + '" target="_blank" rel="noopener">' + esc(r.t) + "</a><br><small>" + esc(r.src) + "</small></td><td>" + esc(r.ty) + "</td><td>" + esc(r.cty.join(", ") || "–") + "</td><td>" + esc(r.sec.join(", ") || "–") + "</td><td>" + (r.off ? '<span class="gxpill off">' + esc(r.st) + " (officiel)</span>" : '<span class="gxpill one">' + esc(r.st) + "</span><br><small>d'après le titre, à confirmer</small>") + "</td></tr>";
+      }).join("") + "</tbody></table></div>" : '<p class="hint">Aucune mesure relevée avec ces filtres.</p>') +
+      '<p class="hint">Sanctions : liste officielle du Trésor américain (OFAC), titres en anglais. Les autres mesures viennent des titres des agences et médias pro : type et statut (menace, proposée, adoptée, appliquée, suspendue) sont lus dans le titre et restent à confirmer ; la date d\'entrée en vigueur n\'est indiquée que si elle figure dans le titre.</p>';
+  }
+  function gxTabRoutes() {
+    var S = (AUTO.shipping && AUTO.shipping.c) || {}, L = Object.keys(S).map(function (n) { return { n: n, x: gxStrait(n), o: shipName(n).o }; }).filter(function (r) { return r.x; }).sort(function (a, b) { return a.o - b.o; });
+    return '<div class="tbl"><table class="gxt"><thead><tr><th>Passage</th><th class="r">Navires par jour (7 j)</th><th class="r">Normale (60 j)</th><th class="r">vs normale</th><th class="r">vs semaine d\'avant</th><th>Lecture</th><th>Données</th></tr></thead><tbody>' + L.map(function (r) {
+      var x = r.x, old = ageDays(x.last) > 14;
+      return "<tr><td><b>" + esc(x.fr) + '</b></td><td class="r num">' + fmt(x.a, 0) + '</td><td class="r num">' + (x.base === null ? "–" : fmt(x.base, 0)) + '</td><td class="r num">' + gxSign(x.dev, 0) + ' %</td><td class="r num">' + gxSign(x.w, 0) + " %</td><td>" + gxStraitTxt(x) + "</td><td>" + (old ? '<span class="gxpill cont">trop anciennes</span>' : "jusqu'au " + shortD(x.last)) + "</td></tr>";
+    }).join("") + "</tbody></table></div>" +
+      '<p class="hint">FMI PortWatch (passages de navires comptés par satellite), données quotidiennes publiées chaque semaine. « Normale » = moyenne des 60 jours précédant la dernière semaine. Une baisse de trafic ne prouve pas une perturbation : une menace, une perturbation confirmée ou une fermeture officielle se lisent dans les dossiers et les sources officielles. Non couverts par cette source : Dardanelles, mer Noire, routes arctiques (seul le détroit de Béring l\'est) ; la Baltique n\'est vue que par l\'Øresund.</p>';
+  }
+  function gxTabDonnees(G) {
+    var gp = G.gpr, L = gp && gp.d && gp.d[gp.d.length - 1], mk = G.mkt || {}, C = G.c || {};
+    var gpr = L ? '<section class="gxsec"><h3>Indice de risque géopolitique (GPR)</h3><p>Dernier jour publié : <b>' + shortD(gp.asof) + "</b> · valeur " + fmt(L[1], 0) + " · moyenne 7 jours " + fmt(L[2], 0) + " · moyenne 30 jours " + fmt(L[3], 0) + (gp.pct3y !== undefined ? " · moyenne 7 jours au " + gp.pct3y + "<sup>e</sup> percentile sur 3 ans" : "") + '.</p><div class="uchart" id="gxGpr"></div><p class="hint">Caldara et Iacoviello : comptage d\'articles de presse sur les guerres, menaces et attentats. 100 = moyenne 1985-2019. Publié avec environ 6 jours de retard.</p></section>' : "";
+    var top = Object.keys(C).filter(function (a) { return GEO_REL[a]; }).sort(function (a, b) { return C[b][3] - C[a][3]; }).slice(0, 12);
+    var gd = '<section class="gxsec"><h3>Conflits relevés dans la presse (24 h)</h3><div class="tbl"><table class="gxt"><thead><tr><th>Pays</th><th class="r">Événements de conflit</th><th class="r">Écart à la normale (30 j)</th></tr></thead><tbody>' + top.map(function (a) { return "<tr><td>" + esc(ctyName(a)) + '</td><td class="r num">' + C[a][3] + '</td><td class="r num">' + zTxt(C[a][1]) + "</td></tr>"; }).join("") + '</tbody></table></div><p class="hint">GDELT (presse mondiale codée automatiquement), relevé du ' + (G.asof ? gxWhen(Date.parse(G.asof.replace("Z", ":00Z"))) : "–") + ". C'est un volume de presse, pas un bilan vérifié.</p></section>";
+    var ord = ["BZ=F", "CL=F", "TTF=F", "GC=F", "DX-Y.NYB", "^TNX", "ITA", "LMT", "RHM.DE", "BA.L", "^GSPC"].filter(function (k) { return mk[k]; });
+    var en = '<section class="gxsec"><h3>Énergie, défense et marchés</h3><div class="tbl"><table class="gxt"><thead><tr><th>Actif</th><th class="r">Dernier</th><th class="r">1 j</th><th class="r">5 j</th><th class="r">20 j</th><th>Clôture</th></tr></thead><tbody>' + ord.map(function (k) { var m = mk[k], bp = k === "^TNX"; return "<tr><td>" + esc(m.n) + '</td><td class="r num">' + fmt(m.c, m.c > 100 ? 1 : 2) + '</td><td class="r num">' + gxSign(m.c1) + (bp ? " pb" : " %") + '</td><td class="r num">' + gxSign(m.c5) + (bp ? " pb" : " %") + '</td><td class="r num">' + gxSign(m.c20) + (bp ? " pb" : " %") + "</td><td>" + shortD(m.d) + "</td></tr>"; }).join("") + '</tbody></table></div><p class="hint">Clôtures quotidiennes (Yahoo Finance, non officiel). Pas de lecture minute par minute.</p></section>';
+    var pm = (G.pm || []).filter(function (p) { return (p.p >= 0.03 || p.q === p.ev) && pmUseful(p); }).slice(0, 15);
+    var pmH = '<section class="gxsec"><h3>Marchés de prédiction (Polymarket)</h3>' + (pm.length ? '<div class="tbl"><table class="gxt"><thead><tr><th>Question</th><th class="r">Oui</th><th class="r">Volume</th></tr></thead><tbody>' + pm.map(function (p) { return '<tr><td><a href="https://polymarket.com/event/' + esc(p.slug) + '" target="_blank" rel="noopener">' + esc(pmLabel(p)) + '</a></td><td class="r num">' + Math.round(p.p * 100) + ' %</td><td class="r num">' + (p.vol ? fmtN(p.vol / 1e6, 1) + " M$" : "–") + "</td></tr>"; }).join("") + "</tbody></table></div>" : '<p class="hint">Aucune question pertinente ouverte.</p>') + '<p class="hint">Ce que paient des parieurs : un complément, jamais une confirmation d\'un fait.</p></section>';
+    var adv = G.adv ? Object.keys(G.adv).filter(function (k) { return ageDays(G.adv[k][1]) <= 21 && G.adv[k][0] >= 3; }).sort(function (a, b) { return G.adv[b][1] < G.adv[a][1] ? -1 : 1; }).slice(0, 10) : [];
+    var ot = '<section class="gxsec"><h3>Autres signaux</h3><p><b>Avis de voyage américains relevés à 3 ou 4 sur 4 (21 derniers jours)</b> : ' + (adv.length ? adv.map(function (k) { return esc(ctyName(k)) + " (" + G.adv[k][0] + ", " + shortD(G.adv[k][1]) + ")"; }).join(", ") : "aucun") + '.</p><p><b>Séismes de magnitude 5,5 et plus (7 jours)</b> : ' + ((G.quakes || []).length ? G.quakes.slice(0, 5).map(function (q) { return "M" + fmt(q[2], 1) + " " + esc(q[3]) + " (" + shortD(q[4].slice(0, 10)) + ")"; }).join(" · ") : "aucun") + '.</p><p class="hint">Département d\'État américain ; USGS.</p></section>';
+    if (L) setTimeout(function () { anaChart($("gxGpr"), [{ main: true, label: "GPR 7 j", color: "#f2b01e", width: 2, pts: gp.d.slice(-365).map(function (x) { return [x[0], x[2]]; }) }], { h: 200, dec: 0, tags: true }); }, 60);
+    return gpr + gd + en + pmH + ot;
+  }
+  /* ---------- Fiche d'un dossier ---------- */
+  function gxOpen(id) {
+    var o = gxBuild().filter(function (x) { return x.d.id === id; })[0]; if (!o) return; var d = o.d, G = geoData(), C = o.C, c = C[0];
+    var h = "";
+    h += "<h3>Que s'est-il passé</h3>" + (C.length ? '<ul class="gxlist">' + C.slice(0, 3).map(function (x) { return "<li>" + gxPill(x) + ' <small>' + gxWhen(x.t1) + " · " + esc(x.src.join(", ")) + '</small><br><a href="' + esc(x.l) + '" target="_blank" rel="noopener">' + esc(x.title) + "</a></li>"; }).join("") + "</ul>" : '<p class="hint">Aucun fait relevé chez les sources pro et officielles sur la période du journal.</p>');
+    h += "<h3>Qu'est-ce qui est nouveau</h3>" + (o.nw.length ? '<p>' + o.nw.length + " information" + (o.nw.length > 1 ? "s" : "") + " depuis ta dernière visite, dont " + o.nw.filter(function (x) { return x.st !== "one"; }).length + " confirmée" + (o.nw.length > 1 ? "s" : "") + " par une source officielle ou plusieurs médias.</p>" : '<p class="hint">Rien de nouveau depuis ta dernière visite.</p>');
+    var ctys = d.cty.filter(function (a) { return G.c && G.c[a]; }), TS = G.ts || {}, ser = null;
+    d.cty.forEach(function (a) { if (TS[a]) { if (!ser) ser = TS[a].slice(); else TS[a].forEach(function (v, i) { ser[i] += v; }); } });
+    h += "<h3>Qui ou quoi est concerné</h3><p><b>Pays :</b> " + (ctys.length ? ctys.map(function (a) { return esc(ctyName(a)); }).join(", ") : "–") + "<br><b>Ressources et secteurs :</b> " + esc(d.res) + "</p>" +
+      (o.flows.length ? '<div class="tbl"><table class="gxt"><thead><tr><th>Passage</th><th class="r">vs normale</th><th>Lecture</th></tr></thead><tbody>' + o.flows.map(function (f) { return "<tr><td>" + esc(f.x.fr) + '</td><td class="r num">' + gxSign(f.x.dev, 0) + " %</td><td>" + gxStraitTxt(f.x) + " <small>(semaine au " + shortD(f.x.last) + ")</small></td></tr>"; }).join("") + "</tbody></table></div>" : "") +
+      (ser && G.tsd ? '<div class="uchart" id="gxSer"></div><p class="hint">Événements de conflit relevés par jour dans la presse (GDELT, 30 jours), pays du dossier additionnés : un volume de presse, pas un bilan.</p>' : "");
+    h += '<h3>Mécanismes de transmission possibles</h3><div class="tbl"><table class="gxt"><thead><tr><th>Canal</th><th>Mécanisme</th><th>Ce qui doit être observé</th></tr></thead><tbody>' + d.tr.map(function (t) { return "<tr><td><b>" + esc(t[0]) + "</b></td><td>" + esc(t[1]) + "</td><td>" + esc(t[2]) + "</td></tr>"; }).join("") + '</tbody></table></div><p class="hint">Un mécanisme n\'est pas une prévision : il ne joue que si les conditions de la dernière colonne sont observées.</p>';
+    if (d.sc) h += '<h3>Scénarios</h3><div class="tbl"><table class="gxt"><thead><tr><th>Scénario</th><th>Ce qui le confirmerait</th><th>Ce qui l\'invaliderait</th></tr></thead><tbody>' + d.sc.map(function (s) { return "<tr><td><b>" + esc(s[0]) + "</b></td><td>" + esc(s[1]) + "</td><td>" + esc(s[2]) + "</td></tr>"; }).join("") + '</tbody></table></div><p class="hint">Sans probabilité : aucune méthode fiable ne permet de la chiffrer ici. Incertitudes principales : intentions des acteurs, informations non confirmées, délai avant un effet sur les flux.</p>';
+    var A = d.as.map(gxAsset).filter(Boolean);
+    if (A.length) h += '<h3>Réaction des actifs concernés</h3><div class="tbl"><table class="gxt"><thead><tr><th>Actif</th><th class="r">1 j</th><th class="r">5 j</th><th class="r">20 j</th><th>Clôture</th></tr></thead><tbody>' + A.map(function (a) { var u = a.bp ? " pb" : " %"; return "<tr><td>" + esc(a.n) + '</td><td class="r num">' + gxSign(a.c1) + u + '</td><td class="r num">' + gxSign(a.c5) + u + '</td><td class="r num">' + gxSign(a.c20) + u + "</td><td>" + shortD(a.d) + "</td></tr>"; }).join("") + '</tbody></table></div><p class="hint">Clôtures quotidiennes : un mouvement n\'est pas forcément dû à ce dossier. Autres causes possibles : publications économiques, banques centrales, taux, liquidité, positionnement, autres actualités (voir le calendrier économique).</p>';
+    var M = gxMeasures().filter(function (r) { return d.kw.test(r.t); }).slice(0, 8);
+    if (M.length) h += '<h3>Mesures et sanctions liées</h3><ul class="gxlist">' + M.map(function (r) { return "<li><small>" + shortD(r.d) + " · " + esc(r.ty) + " · " + esc(r.st) + (r.off ? " (officiel)" : " (d'après le titre)") + '</small><br><a href="' + esc(r.l) + '" target="_blank" rel="noopener">' + esc(r.t) + "</a></li>"; }).join("") + "</ul>";
+    var pm = (G.pm || []).filter(function (p) { return pmUseful(p) && d.kw.test(p.ev + " " + (p.q || "")); }).slice(0, 4);
+    if (pm.length) h += '<h3>Ce que parient les marchés de prédiction</h3><ul class="gxlist">' + pm.map(function (p) { return '<li><a href="https://polymarket.com/event/' + esc(p.slug) + '" target="_blank" rel="noopener">' + esc(pmLabel(p)) + "</a> <b>" + Math.round(p.p * 100) + " %</b></li>"; }).join("") + '</ul><p class="hint">Polymarket : un complément sur les anticipations de parieurs, jamais une confirmation.</p>';
+    h += "<h3>À surveiller</h3><ul class=\"gxlist\">" + d.watch.map(function (w) { return "<li>" + esc(w) + "</li>"; }).join("") + "</ul>";
+    h += "<h3>Timeline (" + C.length + " fait" + (C.length > 1 ? "s" : "") + ")</h3>" + (C.length ? gxTimelineHtml(C.slice(0, 60).map(function (x) { return { c: x, d: d }; }), false) : '<p class="hint">Vide.</p>');
+    openDetail({ t: d.t, val: c ? gxPill(c) + " <small>" + gxWhen(c.t1) + "</small>" : "Aucun fait récent", sub: esc(d.reg) + " · " + esc(d.cat) + (GJ && GJ.since ? " · journal depuis le " + shortD(GJ.since.slice(0, 10)) : ""), extra: h,
+      how: "Lisez d'abord le statut de confirmation, puis ce qui est nouveau, puis les conditions qui feraient jouer chaque mécanisme. Un fait rapporté par une seule source reste à confirmer ; une déclaration d'une partie impliquée n'est pas une confirmation indépendante.",
+      src: "Agences et médias pro, sources officielles, GDELT, FMI PortWatch, Yahoo Finance, Polymarket" });
+    if (ser && G.tsd) setTimeout(function () { anaChart($("gxSer"), [{ main: true, label: "Conflits", color: "#f2b01e", width: 1.8, pts: G.tsd.map(function (dd, i) { return [dd, ser[i]]; }) }], { h: 170, dec: 0, tags: true }); }, 80);
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-gxtab],[data-gxdos]"); if (!t || !(t.closest("#geox") || t.closest("#drawer"))) return;
+    if (t.dataset.gxtab) { GX.tab = t.dataset.gxtab; try { localStorage.setItem("mf-geo-tab", GX.tab); } catch (x) { /* facultatif */ } renderGeoX(); return; }
+    if (t.dataset.gxdos) { e.preventDefault(); gxOpen(t.dataset.gxdos); }
+  });
+  document.addEventListener("change", function (e) { var t = e.target; if (!t.closest || !t.closest("#geox") || !t.dataset.gxf) return; GX.f[t.dataset.gxf] = t.value; renderGeoX(); });
+  document.addEventListener("input", function (e) { var t = e.target; if (!t.closest || !t.closest("#geox") || t.dataset.gxf !== "q") return; GX.f.q = t.value; clearTimeout(GX.qt); GX.qt = setTimeout(function () { var pos = t.selectionStart; renderGeoX(); var n = document.querySelector('#geox [data-gxf="q"]'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) { /* facultatif */ } } }, 350); });
   /* ---------- Géopolitique en clair (8 nov. 2026) : étape 1.10 du guide, lisible par un débutant ---------- */
   var GC_REG = [
     { n: "Moyen-Orient", c: ["ISR", "PSE", "LBN", "SYR", "IRN", "IRQ", "YEM", "SAU", "ARE", "QAT", "KWT", "OMN", "JOR", "TUR", "EGY", "BHR"], kw: ["iran", "israël", "israel", "gaza", "liban", "hezbollah", "houthi", "yémen", "yemen", "ormuz", "hormuz", "saoudi", "saudi", "riyad", "riyadh", "syrie", "irak", "mer rouge", "red sea"], imp: { or: [1, "monte souvent (refuge)"], usd: [1, "plutôt soutenu"], eur: [-1, "pénalisé si le pétrole monte"] }, canal: "pétrole et gaz, détroits d'Ormuz et de Bab el-Mandeb", st: ["Strait of Hormuz", "Bab el-Mandeb Strait", "Suez Canal"], nrj: "BZ=F" },
@@ -8302,6 +8638,7 @@
     function () { renderSentWidget(); },
     function () { renderGeo(); },
     function () { renderGeo2(); },
+    function () { if (curBr === "geo") renderGeoX(); },
     function () { if (WMAP && ["geo", "gpr", "adv"].indexOf(MAPIND[+$("mapInd").value][0]) >= 0) drawMap(); },
     function () { renderAnalyses(); },
     function () { renderRetail(); },
