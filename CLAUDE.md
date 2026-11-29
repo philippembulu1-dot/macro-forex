@@ -7,7 +7,7 @@ Historique complet du projet (sources vérifiées, pièges, décisions, détail 
 - Site : https://philippembulu1-dot.github.io/macro-forex/ — dépôt `philippembulu1-dot/macro-forex`, on travaille directement sur **`main`** (pousser soi-même, sans demander ; jamais de force-push).
 - Focus : or (XAU/USD), indices, 8 devises majeures. Budget zéro : tout gratuit, sans carte bancaire.
 - Site : `index.html` (coquille), **`src/app.js`** (programme), **`styles/app.css`** (style), `sw.js` (application installable). Toute modification du site se fait dans `src/app.js` et `styles/app.css`.
-- Robot : `scripts/update_data.py` (Python standard), workflow `.github/workflows/update-data.yml` (toutes les 15 min en semaine, 1 h le week-end). Données publiées sur la branche **`data`** (un seul commit réécrit), instantané quotidien sur `main`. Le robot ne tourne que depuis `main`.
+- Robot : `scripts/update_data.py` (Python standard), workflow `.github/workflows/update-data.yml` (toutes les 15 min en semaine, 1 h le week-end, + job « relais » qui relance le passage suivant car le cron GitHub saute des passages). Données publiées sur la branche **`data`** (un seul commit réécrit), instantané quotidien sur `main`. Le robot ne tourne que depuis `main`.
 - Autres : `ai-analyst.yml` (analyste IA, horaire), `sonde.yml` (tester une adresse depuis GitHub avant de la déclarer utilisable), `site-audit.yml` (audit du vrai site), `desktop/` (application Windows).
 
 ## Règles non négociables
