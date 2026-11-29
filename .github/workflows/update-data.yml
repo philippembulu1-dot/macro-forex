@@ -85,6 +85,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ "$(date -u +%u)" -ge 6 ]; then sleep 2400; else sleep 600; fi
-          n=$(gh run list -R "$GITHUB_REPOSITORY" -w update-data.yml -s queued --json databaseId --jq length 2>/dev/null || echo 0)
-          if [ "${n:-0}" -gt 0 ]; then echo "Un passage attend déjà : pas de relais"; exit 0; fi
+          n=0
+          for st in queued pending waiting requested; do
+            k=$(gh run list -R "$GITHUB_REPOSITORY" -w update-data.yml -s $st --json databaseId --jq length 2>/dev/null || echo 0)
+            n=$((n + ${k:-0}))
+          done
+          if [ "$n" -gt 0 ]; then echo "Un passage attend déjà : pas de relais"; exit 0; fi
           gh workflow run update-data.yml -R "$GITHUB_REPOSITORY" --ref main && echo "Passage suivant demandé" || echo "Relais impossible (le cron prendra le relais)"
