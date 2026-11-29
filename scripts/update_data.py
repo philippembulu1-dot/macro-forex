@@ -5678,6 +5678,8 @@ def due(name):
         return True
     if name == "blsinfl" and "cpi_all" not in ((PREVIOUS.get("infl_us") or {}).get("s") or {}):  # composantes de l'IPC (29 nov. 2026)
         return True
+    if name == "fredx" and "PAYEMS" not in (PREVIOUS.get("fred") or {}):  # emploi par secteur et PIB (29 nov. 2026)
+        return True
     per = PERIOD[name]
     wd, h = NOW.weekday(), NOW.hour
     if per and (wd == 5 or (wd == 6 and h < 21) or (wd == 4 and h >= 22)):
