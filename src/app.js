@@ -3313,7 +3313,7 @@
     ["Taiwan", "Détroit de Taïwan"], ["Korea", "Détroit de Corée"], ["Sunda", "Détroit de la Sonde"], ["Lombok", "Détroit de Lombok"], ["Makassar", "Détroit de Makassar"],
     ["Oresund", "Øresund"], ["Kerch", "Détroit de Kertch"], ["Bering", "Détroit de Béring"], ["Magellan", "Détroit de Magellan"], ["Yucatan", "Canal du Yucatán"],
     ["Florida", "Détroit de Floride"], ["Windward", "Passage du Vent"], ["Mona", "Passage de la Mona"], ["Torres", "Détroit de Torrès"], ["Ombai", "Détroit d'Ombai"],
-    ["Balabac", "Détroit de Balabac"], ["Mindoro", "Détroit de Mindoro"], ["Tsugaru", "Détroit de Tsugaru"], ["Bass", "Détroit de Bass"]];
+    ["Balabac", "Détroit de Balabac"], ["Mindoro", "Détroit de Mindoro"], ["Tsugaru", "Détroit de Tsugaru"], ["Bass", "Détroit de Bass"], ["Luzon", "Détroit de Luçon"], ["Bohai", "Détroit de Bohai"]];
   function shipName(n) { for (var i = 0; i < SHIPFR.length; i++) if (String(n).indexOf(SHIPFR[i][0]) >= 0) return { fr: SHIPFR[i][1], o: i }; return { fr: n, o: 99 }; }
   function renderShip() {
     var s = AUTO && AUTO.shipping, tb = $("shipTbl");
