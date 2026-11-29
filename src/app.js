@@ -6744,12 +6744,12 @@
     [/Trade Balance/i, /trade (balance|deficit|surplus)|exports|imports/i], [/Confidence|Sentiment/i, /confidence|sentiment/i], [/Wage|Earnings/i, /wage|earnings|pay growth/i]];
   function evNews(e) {
     var kw = EV_KW.filter(function (x) { return x[0].test(e.t); })[0]; if (!kw || !AUTO) return "";
-    var t = Date.parse(e.d), lo = t - 4 * 864e5, hi = t + 2 * 864e5, seen = {}, cty = EV_CTY[e.c];
+    var t = Date.parse(e.d), lo = Math.min(t, Date.now()) - 7 * 864e5, hi = t + 2 * 864e5, seen = {}, cty = EV_CTY[e.c];
     var all = [].concat(AUTO.analyses || [], AUTO.flash || [], AUTO.news || []).filter(function (x) {
       var d = Date.parse(x.ts || x.d || ""), txt = (x.t || "") + " " + (x.x || ""); if (!x.t || !x.l || isNaN(d) || d < lo || d > hi || seen[x.l]) return false;
       if (!kw[1].test(txt) || (cty && !cty.test(txt))) return false; seen[x.l] = 1; return true;
     }).sort(function (a, b) { return Date.parse(b.ts || b.d) - Date.parse(a.ts || a.d); }).slice(0, 6);
-    if (!all.length) return '<h3>Analystes et presse</h3><p class="hint" style="max-width:none">Aucun article relevé sur ce sujet dans les 4 jours autour de la publication. Les prévisions chiffrées banque par banque ne sont pas diffusées gratuitement : le consensus (colonne « Prévu ») et Kalshi en tiennent lieu.</p>';
+    if (!all.length) return '<h3>Analystes et presse</h3><p class="hint" style="max-width:none">Aucun article relevé sur ce sujet dans les 7 jours avant la publication. Les prévisions chiffrées banque par banque ne sont pas diffusées gratuitement : le consensus (colonne « Prévu ») et Kalshi en tiennent lieu.</p>';
     return '<h3>Analystes et presse</h3><ul class="evnews">' + all.map(function (x) {
       var d = new Date(Date.parse(x.ts || x.d)), when = d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) + (x.ts ? " " + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "");
       return '<li><small>' + esc(when) + " · " + esc(x.src || x.s || "") + '</small><a href="' + esc(x.l) + '" target="_blank" rel="noopener">' + esc(x.t) + "</a>" + (x.x ? "<p>" + esc(String(x.x).slice(0, 240)) + (String(x.x).length > 240 ? "…" : "") + "</p>" : "") + "</li>";
