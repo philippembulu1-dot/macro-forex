@@ -4698,23 +4698,23 @@
       tr: [["Énergie", "Une baisse de production ou une coupure d'oléoduc réduit l'offre et fait monter les prix.", "Décision officielle de l'OPEP+, incident confirmé sur une infrastructure."],
         ["Inflation", "Les prix de l'énergie pèsent directement sur l'inflation globale.", "Hausse durable du Brent et du gaz."]],
       watch: ["Réunions de l'OPEP+", "Incidents sur les oléoducs et gazoducs"] },
-    { id: "coree", t: "Péninsule coréenne", reg: "Asie de l'Est et Pacifique", cat: "Tensions militaires", major: 0,
+    { id: "coree", need: /\b(army|military|troops|soldiers|border|strikes?|attacks?|terror\w*|missiles?|clash\w*|ceasefire|killed|drones?|navy|naval|sanctions?|blockade|coup|invasion|rebels?|militants?|insurgents?|armée|frappes?|attaques?|attentat\w*|tués?|sanctions?|blocus|coup d.état|rebelles|cessez-le-feu)\b/i, t: "Péninsule coréenne", reg: "Asie de l'Est et Pacifique", cat: "Tensions militaires", major: 0,
       kw: /\b(north korea\w*|pyongyang|kim jong|cor[eé]e du nord|nord-cor[eé]\w*)\b/i, cty: ["PRK", "KOR"], st: ["Korea Strait", "Tsugaru Strait"], res: "semi-conducteurs (Corée du Sud), commerce asiatique",
       as: [["GC=F"], ["jpy", 1], ["nikkei", 1]],
       tr: [["Actifs refuges", "Un essai nucléaire ou un tir de missile soutient souvent le yen et l'or quelques heures.", "Tir confirmé par la Corée du Sud ou le Japon."]], watch: ["Tirs de missiles confirmés", "Déclarations de Séoul et Tokyo"] },
-    { id: "asiesud", t: "Inde, Pakistan, Afghanistan", reg: "Asie du Sud", cat: "Tensions militaires", major: 0,
+    { id: "asiesud", need: /\b(army|military|troops|soldiers|border|strikes?|attacks?|terror\w*|missiles?|clash\w*|ceasefire|killed|drones?|navy|naval|sanctions?|blockade|coup|invasion|rebels?|militants?|insurgents?|armée|frappes?|attaques?|attentat\w*|tués?|sanctions?|blocus|coup d.état|rebelles|cessez-le-feu)\b/i, t: "Inde, Pakistan, Afghanistan", reg: "Asie du Sud", cat: "Tensions militaires", major: 0,
       kw: /\b(india|indian (army|military)|pakistan\w*|kashmir|cachemire|afghan\w*|taliban|inde\b|new delhi|islamabad)\b/i, cty: ["IND", "PAK", "AFG"], st: [], res: "commerce, riz, textile",
       as: [["GC=F"], ["DX-Y.NYB"]], tr: [["Actifs refuges", "Une confrontation entre deux puissances nucléaires attire vers l'or.", "Frappes confirmées par les deux gouvernements."]], watch: ["Incidents au Cachemire", "Déclarations officielles"] },
-    { id: "ameriques", t: "Venezuela, Cuba et Amérique latine", reg: "États-Unis et Amériques", cat: "Crises politiques", major: 0,
+    { id: "ameriques", need: /\b(army|military|troops|soldiers|border|strikes?|attacks?|terror\w*|missiles?|clash\w*|ceasefire|killed|drones?|navy|naval|sanctions?|blockade|coup|invasion|rebels?|militants?|insurgents?|armée|frappes?|attaques?|attentat\w*|tués?|sanctions?|blocus|coup d.état|rebelles|cessez-le-feu)\b/i, t: "Venezuela, Cuba et Amérique latine", reg: "États-Unis et Amériques", cat: "Crises politiques", major: 0,
       kw: /\b(venezuela\w*|maduro|caracas|cuba\w*|havana|la havane|colombia\w*|colombie|guyana|essequibo|panama canal|canal de panama|cartels?)\b/i, cty: ["VEN", "CUB", "COL", "MEX", "GUY"], st: ["Panama Canal", "Windward Passage", "Yucatan Channel"], res: "pétrole lourd vénézuélien, canal de Panama",
       as: [["CL=F"], ["DX-Y.NYB"]], tr: [["Énergie", "Les sanctions sur le pétrole vénézuélien jouent sur l'offre de brut lourd.", "Licences ou sanctions du Trésor américain."]], watch: ["Sanctions américaines (OFAC)", "Trafic du canal de Panama"] },
-    { id: "afrique", t: "Sahel, Soudan, Corne de l'Afrique, Libye", reg: "Afrique subsaharienne", cat: "Conflits armés", major: 0,
+    { id: "afrique", need: /\b(army|military|troops|soldiers|border|strikes?|attacks?|terror\w*|missiles?|clash\w*|ceasefire|killed|drones?|navy|naval|sanctions?|blockade|coup|invasion|rebels?|militants?|insurgents?|armée|frappes?|attaques?|attentat\w*|tués?|sanctions?|blocus|coup d.état|rebelles|cessez-le-feu)\b/i, t: "Sahel, Soudan, Corne de l'Afrique, Libye", reg: "Afrique subsaharienne", cat: "Conflits armés", major: 0,
       kw: /\b(sudan\w*|soudan\w*|sahel|mali\b|niger\b|burkina|ethiopia\w*|[eé]thiopie|somali\w*|al-shabaab|libya\w*|libye\w*|congo\w*|rdc|m23|chad|tchad|eritrea\w*|[eé]rythr[eé]e)\b/i, cty: ["SDN", "SSD", "MLI", "NER", "BFA", "ETH", "SOM", "LBY", "COD", "TCD"], st: ["Bab el-Mandeb Strait"], res: "or, cobalt, uranium, pétrole libyen, cacao",
       as: [["BZ=F"], ["GC=F"]], tr: [["Matières premières", "Les conflits touchent l'or, le cobalt, l'uranium et le pétrole libyen.", "Arrêt confirmé d'une mine ou d'un terminal pétrolier."]], watch: ["Production pétrolière libyenne", "Coups d'État et sanctions"] },
     { id: "arctique", t: "Arctique et Groenland", reg: "Arctique", cat: "Rivalités entre grandes puissances", major: 0,
       kw: /\b(arctic|arctique|greenland|groenland|svalbard|northern sea route|route maritime du nord|bering)\b/i, cty: [], st: ["Bering Strait"], res: "routes maritimes du nord, minerais, hydrocarbures",
       as: [], tr: [["Ressources stratégiques", "Les minerais et routes arctiques deviennent un enjeu entre grandes puissances.", "Accords ou déploiements militaires officiels."]], watch: ["Déclarations sur le Groenland", "Activité militaire dans l'Arctique"] },
-    { id: "asiec", t: "Asie centrale et Caucase", reg: "Asie centrale", cat: "Tensions militaires", major: 0,
+    { id: "asiec", need: /\b(army|military|troops|soldiers|border|strikes?|attacks?|terror\w*|missiles?|clash\w*|ceasefire|killed|drones?|navy|naval|sanctions?|blockade|coup|invasion|rebels?|militants?|insurgents?|armée|frappes?|attaques?|attentat\w*|tués?|sanctions?|blocus|coup d.état|rebelles|cessez-le-feu)\b/i, t: "Asie centrale et Caucase", reg: "Asie centrale", cat: "Tensions militaires", major: 0,
       kw: /\b(kazakh\w*|uzbek\w*|kyrgyz\w*|tajik\w*|turkmen\w*|azerbaijan\w*|azerba[iï]djan|armenia\w*|arm[eé]nie|georgia\b|g[eé]orgie|caucas\w*|nagorno)\b/i, cty: ["KAZ", "AZE", "ARM", "GEO"], st: [], res: "pétrole et gaz de la Caspienne, uranium",
       as: [["BZ=F"]], tr: [["Énergie", "Les oléoducs de la Caspienne contournent la Russie vers l'Europe.", "Incident sur un oléoduc ou une frontière."]], watch: ["Oléoducs de la Caspienne", "Tensions Arménie-Azerbaïdjan"] },
     { id: "cyber", t: "Infrastructures critiques et cyberattaques", reg: "Monde", cat: "Infrastructures et technologie", major: 0,
@@ -4729,7 +4729,7 @@
   var GX_DENY = /\b(den(y|ies|ied)|rejects? (claims?|reports?)|dismiss(es|ed)? (claims?|reports?)|d[eé]men\w*|disputed?|contest(e|é|s)|unverified|could not (be )?(independently )?verif\w*|false claims?)\b/i;
   var GX_STOP = { the: 1, and: 1, for: 1, with: 1, from: 1, that: 1, this: 1, after: 1, over: 1, into: 1, says: 1, said: 1, will: 1, amid: 1, about: 1, what: 1, have: 1, has: 1, are: 1, was: 1, were: 1, des: 1, les: 1, une: 1, dans: 1, pour: 1, avec: 1, sur: 1, aux: 1, par: 1, qui: 1, que: 1, est: 1 };
   function gxWords(t) { var o = {}; String(t || "").toLowerCase().replace(/[’']/g, " ").split(/[^a-zà-ÿ0-9]+/).forEach(function (w) { if (w.length > 3 && !GX_STOP[w]) o[w] = 1; }); return o; }
-  function gxSim(a, b) { var n = 0, u = 0, k; for (k in a) { u++; if (b[k]) n++; } for (k in b) if (!a[k]) u++; return u ? n / u : 0; }
+  function gxSim(a, b) { var n = 0, u = 0, k; for (k in a) { u++; if (b[k]) n++; } for (k in b) if (!a[k]) u++; return n >= 4 ? Math.max(0.3, u ? n / u : 0) : u ? n / u : 0; }
   function gxSrc(s) { return String(s || "").replace(/ (Monde|Politique|Économie|Business|Marchés|News)$/, ""); }
   /* Titres retenus : journal du robot (90 j) sinon fil du jour ; seulement presse pro et sources officielles */
   function gxItems() {
@@ -4746,7 +4746,7 @@
     items.slice().sort(function (a, b) { return a.ts < b.ts ? -1 : 1; }).forEach(function (x) {
       var w = gxWords(x.t), t = Date.parse(x.ts), best = null, bs = 0;
       C.forEach(function (c) { if (Math.abs(t - c.t1) > 36 * 36e5) return; var s = gxSim(w, c.w); if (s > bs) { bs = s; best = c; } });
-      if (best && bs >= 0.34) { best.it.push(x); best.t1 = Math.max(best.t1, t); for (var k in w) best.w[k] = 1; }
+      if (best && bs >= 0.26) { best.it.push(x); best.t1 = Math.max(best.t1, t); for (var k in w) best.w[k] = 1; }
       else C.push({ it: [x], t0: t, t1: t, w: w });
     });
     C.forEach(function (c) {
@@ -4765,7 +4765,7 @@
   /* Construit tous les dossiers à partir des titres */
   function gxBuild() {
     var items = gxItems(), out = GX_D.map(function (d) {
-      var its = items.filter(function (x) { return d.kw.test(x.t + (x.o ? " " + (x.x || "") : "")); }), C = gxClusters(its), now = Date.now();
+      var its = items.filter(function (x) { var tx = x.t + (x.o ? " " + (x.x || "") : ""); return d.kw.test(tx) && (!d.need || d.need.test(tx)); }), C = gxClusters(its), now = Date.now();
       var c72 = C.filter(function (c) { return now - c.t1 < 72 * 36e5; }), nw = C.filter(function (c) { return c.t0 > gxNewSince(); });
       var flows = d.st.map(function (n) { var x = gxStrait(n); return x ? { n: n, x: x } : null; }).filter(Boolean);
       /* ordre d'affichage (non affiché) : faits récents, confirmés, flux qui s'écartent de la normale */
@@ -4781,7 +4781,7 @@
     var l7 = av(s.slice(-7).map(function (x) { return x[1]; })), p7 = av(s.slice(-14, -7).map(function (x) { return x[1]; })), base = av(s.slice(-67, -7).map(function (x) { return x[1]; }));
     return { a: l7, w: p7 && l7 !== null ? (l7 / p7 - 1) * 100 : null, base: base, dev: base && l7 !== null ? (l7 / base - 1) * 100 : null, last: s[s.length - 1][0], fr: shipName(n).fr };
   }
-  function gxStraitTxt(x) { if (!x || x.dev === null) return "données insuffisantes"; return x.dev <= -40 ? "trafic très inférieur à la normale" : x.dev <= -20 ? "trafic nettement inférieur à la normale" : x.dev >= 25 ? "trafic supérieur à la normale" : "trafic proche de la normale"; }
+  function gxStraitTxt(x) { if (!x || x.dev === null) return "données insuffisantes"; if (x.base !== null && x.base < 5) return "trafic trop faible pour conclure"; return x.dev <= -40 ? "trafic très inférieur à la normale" : x.dev <= -20 ? "trafic nettement inférieur à la normale" : x.dev >= 20 ? "trafic supérieur à la normale" : "trafic proche de la normale"; }
   function gxSign(v, d) { return v === null || v === undefined ? "–" : (v >= 0 ? "+" : "−") + fmt(Math.abs(v), d === undefined ? 1 : d); }
   /* Actif : cours du robot (G.mkt, clôtures Yahoo) ou série quotidienne (AUTO.daily) */
   var GX_DN = { eur: "EUR/USD", jpy: "USD/JPY", nikkei: "Nikkei 225", copper: "Cuivre", dax: "DAX", gold: "Or" };
@@ -4825,7 +4825,8 @@
       (ch.length ? '<ul class="gxalerts">' + ch.map(function (a) { return "<li>" + a + "</li>"; }).join("") + "</ul>" : "") +
       (all.length ? '<ul class="gxlist">' + all.slice(0, 6).map(function (x) { return '<li><button type="button" class="gxlink" data-gxdos="' + x.d.id + '">' + esc(x.d.t) + "</button> " + gxPill(x.c) + '<br><a href="' + esc(x.c.l) + '" target="_blank" rel="noopener">' + esc(x.c.title) + "</a> <small>" + gxWhen(x.c.t1) + "</small></li>"; }).join("") + "</ul>" + (all.length > 6 ? '<p class="hint">+ ' + (all.length - 6) + " autres dans l'onglet Timeline.</p>" : "") : '<p class="hint">Aucune information nouvelle chez les sources pro et officielles.</p>') + "</section>";
     var dos = '<section class="gxsec"><h3>Dossiers prioritaires</h3>' + (top.length ? '<div class="gxcards">' + top.map(gxCard).join("") + "</div>" : '<p class="hint">Aucun dossier actif ces 72 dernières heures.</p>') + (act.length > 5 ? '<p class="hint">' + (act.length - 5) + ' autres dossiers actifs dans l\'onglet Dossiers.</p>' : "") + "</section>";
-    var fl = Object.keys((AUTO.shipping && AUTO.shipping.c) || {}).map(function (n) { var x = gxStrait(n); return x && x.dev !== null && (Math.abs(x.dev) >= 25 || Math.abs(x.w || 0) >= 25) ? { n: n, x: x } : null; }).filter(Boolean).sort(function (a, b) { return Math.abs(b.x.dev) - Math.abs(a.x.dev); }).slice(0, 5);
+    var STRAT = /Hormuz|Bab el-Mandeb|Suez|Malacca|Taiwan|Panama|Gibraltar|Bosporus|Dover|Good Hope|Oresund|Luzon|Korea Strait|Sunda|Lombok/;
+    var fl = Object.keys((AUTO.shipping && AUTO.shipping.c) || {}).filter(function (n) { return STRAT.test(n); }).map(function (n) { var x = gxStrait(n); return x && x.dev !== null && x.base >= 5 && Math.abs(x.dev) >= 20 ? { n: n, x: x } : null; }).filter(Boolean).sort(function (a, b) { return Math.abs(b.x.dev) - Math.abs(a.x.dev); }).slice(0, 5);
     var flH = '<section class="gxsec"><h3>Flux physiques qui s\'écartent de la normale</h3>' + (fl.length ? '<div class="tbl"><table class="gxt"><thead><tr><th>Passage</th><th class="r">Navires par jour (7 j)</th><th class="r">vs normale (60 j)</th><th class="r">vs semaine d\'avant</th><th>Lecture</th></tr></thead><tbody>' + fl.map(function (f) { return "<tr><td><b>" + esc(f.x.fr) + '</b></td><td class="r num">' + fmt(f.x.a, 0) + '</td><td class="r num">' + gxSign(f.x.dev, 0) + ' %</td><td class="r num">' + gxSign(f.x.w, 0) + " %</td><td>" + gxStraitTxt(f.x) + "</td></tr>"; }).join("") + "</tbody></table></div>" : '<p class="hint">Aucun passage suivi ne s\'écarte nettement de sa normale.</p>') +
       '<p class="hint">FMI PortWatch, semaine au ' + shortD(AUTO.shipping ? AUTO.shipping.asof : "") + ". Une baisse de trafic ne prouve pas à elle seule une perturbation : vérifiez les dossiers et les annonces officielles.</p></section>";
     var cal = geoCalUniq((G.cal || []).concat(G.cal_auto_items || [])).filter(function (c) { return c[1] >= iso(new Date()) && c[0] <= iso(new Date(Date.now() + 45 * 864e5)); }).sort(function (a, b) { return a[0] < b[0] ? -1 : 1; });
@@ -4838,7 +4839,7 @@
     var mem = {}; try { mem = JSON.parse(localStorage.getItem("mf-geo-st") || "{}") || {}; } catch (e) { mem = {}; }
     var out = [], next = {}, rank = { one: 0, multi: 1, off: 2 };
     D.forEach(function (o) { o.C.slice(0, 30).forEach(function (c) { next[c.key] = c.st; if (mem[c.key] !== undefined && rank[c.st] > rank[mem[c.key]]) out.push("<b>" + esc(o.d.t) + "</b> : « " + esc(c.title.slice(0, 90)) + " » passe à <b>" + GX_ST[c.st][0] + "</b>."); }); });
-    Object.keys((AUTO.shipping && AUTO.shipping.c) || {}).forEach(function (n) { var x = gxStrait(n); if (!x || x.dev === null) return; var lv = x.dev <= -20 ? "bas" : "ok"; next["st|" + n] = lv; if (mem["st|" + n] === "ok" && lv === "bas") out.push("<b>" + esc(x.fr) + "</b> : trafic passé nettement sous sa normale (" + gxSign(x.dev, 0) + " %)."); });
+    Object.keys((AUTO.shipping && AUTO.shipping.c) || {}).forEach(function (n) { var x = gxStrait(n); if (!x || x.dev === null || !(x.base >= 5)) return; var lv = x.dev <= -20 ? "bas" : "ok"; next["st|" + n] = lv; if (mem["st|" + n] === "ok" && lv === "bas") out.push("<b>" + esc(x.fr) + "</b> : trafic passé nettement sous sa normale (" + gxSign(x.dev, 0) + " %)."); });
     var sc = (geoData().sanc && geoData().sanc.it) || []; if (sc[0]) { next.ofac = sc[0].d; if (mem.ofac && sc[0].d > mem.ofac) out.push("<b>Sanctions</b> : nouvelle action du Trésor américain le " + shortD(sc[0].d) + " (« " + esc(sc[0].t) + " »)."); }
     try { localStorage.setItem("mf-geo-st", JSON.stringify(next)); } catch (e) { /* facultatif */ }
     return out.slice(0, 6);
