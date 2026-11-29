@@ -342,7 +342,7 @@
     var P = (AUTO.cbprob && AUTO.cbprob.b) || {}, add = function (c, d) {
       if (!d || !/^\d{4}-\d{2}-\d{2}/.test(d)) return; d = String(d).slice(0, 10);
       var t = Date.parse(d), near = MEETINGS.filter(function (x) { return x.c === c && Math.abs(Date.parse(x.d) - t) <= 4 * 864e5; })[0];
-      if (near) { near.d = d; near.auto = 1; } else MEETINGS.push({ d: d, b: CBN[c], c: c, auto: 1 });
+      if (near) near.auto = 1; else MEETINGS.push({ d: d, b: CBN[c], c: c, auto: 1 }); /* date officielle connue gardée (ex. BoJ : le robot donne le 1er jour de réunion) */
     };
     Object.keys(P).forEach(function (c) { add(c, P[c].meet); (P[c].path || []).forEach(function (r) { add(c, r.d); }); });
     (AUTO.fomc || []).forEach(function (d) { add("USD", d); });
@@ -1734,10 +1734,11 @@
       }).join("") + "</ul></details>";
     }
     syncMeetings();
+    IND_STAT = { auto: 0, tot: 0 }; IND.forEach(function (row) { if (!row.k) return; IND_C.forEach(function (c) { var au = indAuto(row.k, c); if (au || row.v[c]) { IND_STAT.tot++; if (au) IND_STAT.auto++; } }); });
     var nAuto = MACRO.filter(function (m) { var r = policyRate(m); return r && r.auto; }).length, CA = (AUTO && AUTO.consensus_auto) || [], caD = CA.map(function (c) { return c.d; }).sort().pop() || null;
     var mAuto = MEETINGS.filter(function (x) { return x.auto && Date.parse(x.d) >= Date.now() - 864e5; }), cbF = AUTO && AUTO.cbprob && AUTO.cbprob.fetched;
     var AU = [["Banques centrales (taux, inflation)", nAuto + " banques sur 8 en automatique", "BRI, banques centrales, OCDE, Eurostat, BLS", AUTO && AUTO.generated ? AUTO.generated.slice(0, 10) : null, nAuto === 8],
-      ["Tableau des indicateurs macro", IND_STAT.tot ? IND_STAT.auto + " cases sur " + IND_STAT.tot + " automatiques (les autres restent vides : pas de source gratuite)" : "–", "calendrier économique, sources officielles, OCDE", AUTO && AUTO.calendar ? String(AUTO.calendar.fetched).slice(0, 10) : null, true],
+      ["Tableau des indicateurs macro", IND_STAT.tot ? IND_STAT.auto + " cases sur " + IND_STAT.tot + " automatiques" + (IND_STAT.auto < IND_STAT.tot ? " (les autres restent vides : pas de source gratuite récente)" : "") : "–", "calendrier économique, sources officielles, OCDE", AUTO && AUTO.calendar ? String(AUTO.calendar.fetched).slice(0, 10) : null, true],
       ["Calendrier des réunions", mAuto.length + " réunions à venir relevées", "Central Bank Watch, calendrier officiel de la Fed", cbF ? String(cbF).slice(0, 10) : null, mAuto.length > 0],
       ["Consensus des banques", CA.length + " prévisions relevées dans la presse", "titres de presse lus par le robot", caD, CA.length > 0]];
     h += '<div class="tbl"><table><thead><tr><th>Anciennes saisies, désormais automatiques</th><th>Source</th><th class="r">Dernier relevé</th><th>État</th></tr></thead><tbody>' + AU.map(function (m) {
