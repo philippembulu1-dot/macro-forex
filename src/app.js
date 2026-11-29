@@ -2431,7 +2431,7 @@
   function calImpOf(e) { if (/Auction|Bid-to-Cover|Allotted|Total Accepted|MBA |Mortgage (Rate|Market|Applications|Points)|Redbook|API Crude|EIA (?!Crude Oil Stocks Change)|Baker Hughes|Total Vehicle|Foreign Bond Investment|Stock Investment by Foreigners/i.test(e.t) && !/^(10|30)-Year (Note|Bond) Auction$/i.test(e.t)) return "Low"; return e.i || "Low"; }
   function calGood(e, a, f) { var pb = (typeof PB !== "undefined" ? PB.filter(function (p) { return p[0].test(e.t); })[0] : null), dir = pb ? pb[3] : (/Unemployment|Claims|Jobless|Inventories/i.test(e.t) ? -1 : 1); return a === f ? 0 : (a > f ? 1 : -1) * (dir || 1); }
   function renderCal() {
-    var c = AUTO && AUTO.calendar, tb = $("calTbl");
+    var c = CAL(), tb = $("calTbl"); if (!tb) return;
     if (!c || !c.events || !c.events.length) { tb.innerHTML = '<tbody><tr><td>Pas de calendrier du robot pour l\'instant.</td></tr></tbody>'; $("calMeta").textContent = "robot : en attente"; $("calSurp").innerHTML = ""; return; }
     var imp = $("calImp").value, ty = CAL_TYPES[+$("calType").value][0], rx = ty ? new RegExp(ty, "i") : null, q = $("calQ").value.trim().toLowerCase(), now = Date.now();
     var d0 = new Date(); d0.setHours(0, 0, 0, 0); d0.setDate(d0.getDate() - ((d0.getDay() + 6) % 7) + 7 * CAL_WK); var wStart = d0.getTime(), wEnd = wStart + 7 * 864e5;
@@ -2470,7 +2470,7 @@
           '<td class="num caltime">' + (showT ? (isNext ? '<span class="calnx">Prochain</span>' : "") + tm : "") + "</td>" +
           "<td><b>" + esc(e.c) + "</b></td>" +
           '<td class="c"><span class="ffimp ' + esc(calImpOf(e)) + '" title="' + (IMPL[calImpOf(e)] || "Impact faible") + '" aria-label="' + (IMPL[calImpOf(e)] || "Impact faible") + '"></span></td>' +
-          '<td class="calev" title="' + esc(e.t) + '">' + esc(frEvent(e.t).t) + '<span class="calmob">' + (e.a ? 'Réel <b class="' + (g > 0 ? "up" : g < 0 ? "down" : "") + '">' + dec(e.a) + "</b> · " : "") + (e.f ? "Prévu " + dec(e.f) + " · " : "") + (e.p ? "Préc. " + dec(e.p) + rev : "") + "</span></td>" +
+          '<td class="calev" title="' + esc(e.t) + '">' + esc(frEvent(e.t).t) + (kxFor(e) ? ' <span class="pill kxpill" title="Attentes du marché disponibles (Kalshi) : ouvrez la fiche">marché</span>' : "") + '<span class="calmob">' + (e.a ? 'Réel <b class="' + (g > 0 ? "up" : g < 0 ? "down" : "") + '">' + dec(e.a) + "</b> · " : "") + (e.f ? "Prévu " + dec(e.f) + " · " : "") + (e.p ? "Préc. " + dec(e.p) + rev : "") + "</span></td>" +
           '<td class="r num calA ' + (g > 0 ? "up" : g < 0 ? "down" : "") + '">' + (e.a ? dec(e.a) + (e.ao ? ' <small title="Chiffre officiel relevé par le robot">off.</small>' : "") : "") + "</td>" +
           '<td class="r num">' + dec(e.f) + "</td>" +
           '<td class="r num">' + dec(e.p) + rev + "</td>" +
@@ -5998,8 +5998,8 @@
     if (type === "ph4") return detPhase(id);
     if (type === "fw") return detFedWatch(id);
     if (type === "drv") return detDriver(id);
-    if (type === "ev") { var ev_ = AUTO && AUTO.calendar && AUTO.calendar.events[+id]; if (ev_) evAnalysis(ev_); return; }
-    if (type === "evspec" || type === "evhist") { var e2 = AUTO && AUTO.calendar && AUTO.calendar.events[+id]; if (!e2) return; var tt = new Date(e2.d);
+    if (type === "ev") { var ev_ = CAL() && CAL().events[+id]; if (ev_) evAnalysis(ev_); return; }
+    if (type === "evspec" || type === "evhist") { var e2 = CAL() && CAL().events[+id]; if (!e2) return; var tt = new Date(e2.d);
       return openDetail({ t: frEvent(e2.t).t + " · " + e2.c, val: type === "evspec" ? "Détails de l'indicateur" : "Historique : réel contre prévu", sub: tt.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) + " " + tt.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) + ' · <span class="more" data-det="ev:' + id + '" style="cursor:pointer">Analyse complète ›</span>',
         extra: type === "evspec" ? evSpecHtml(e2) + '<h3>Historique récent</h3>' + evHistHtml(e2) : evHistHtml(e2) + '<h3>Détails</h3>' + evSpecHtml(e2) }); }
     if (type === "ind") {
@@ -6458,8 +6458,8 @@
     if (b.dataset.calmore) { [].forEach.call(b.parentNode.querySelectorAll(".evmore"), function (r) { r.hidden = false; }); b.remove(); return; }
     var ex = b.closest("tr.calxrow");
     if (b.dataset.calclose) { var prev = ex && ex.previousElementSibling; if (ex) calXRemove(ex); if (prev) [].forEach.call(prev.querySelectorAll("[data-calx]"), function (x) { x.setAttribute("aria-expanded", "false"); }); return; }
-    if (b.dataset.calrg || b.dataset.calmode) { var e0 = AUTO.calendar.events[+ex.dataset.ev]; if (b.dataset.calrg) ex.dataset.rg = b.dataset.calrg; if (b.dataset.calmode) ex.dataset.mode = b.dataset.calmode; ex.firstChild.innerHTML = evInlineGraph(e0, ex.dataset.rg === "max" ? "max" : +ex.dataset.rg, ex.dataset.mode); return; }
-    var kind = b.dataset.calx.split(":")[0], id = +b.dataset.calx.split(":")[1], tr = b.closest("tr"), e = AUTO.calendar.events[id]; if (!e) return;
+    if (b.dataset.calrg || b.dataset.calmode) { var e0 = CAL().events[+ex.dataset.ev]; if (b.dataset.calrg) ex.dataset.rg = b.dataset.calrg; if (b.dataset.calmode) ex.dataset.mode = b.dataset.calmode; ex.firstChild.innerHTML = evInlineGraph(e0, ex.dataset.rg === "max" ? "max" : +ex.dataset.rg, ex.dataset.mode); return; }
+    var kind = b.dataset.calx.split(":")[0], id = +b.dataset.calx.split(":")[1], tr = b.closest("tr"), e = CAL().events[id]; if (!e) return;
     var nx = tr.nextElementSibling, open = nx && nx.classList.contains("calxrow") ? nx : null;
     [].forEach.call(tr.querySelectorAll("[data-calx]"), function (x) { x.setAttribute("aria-expanded", "false"); });
     if (open) { var same = open.dataset.kind === kind; calXRemove(open); if (same) return; }
@@ -6477,6 +6477,114 @@
     else if (cc) (((AUTO && AUTO.eu_guide && AUTO.eu_guide.tv) || {})[cc + "|" + tt] || []).forEach(add);
     ((AUTO && AUTO.calendar && AUTO.calendar.events) || []).forEach(function (x) { if (x.c === e.c && x.t === e.t) add(x); });
     return Object.keys(out).sort().map(function (k) { return out[k]; });
+  }
+  /* ---------- Calendrier rapide et analyse détaillée des publications (29 nov. 2026) ----------
+     calendar.json (quelques dizaines de Ko, publié par le robot à chaque passage) est chargé avant macro.json et relu
+     chaque minute quand une publication d'impact moyen ou fort vient de tomber sans chiffre réel. Il porte aussi les
+     attentes du marché Kalshi (kx : marchés ouverts, kx_last : dernière photo avant la clôture). */
+  var CALF = null;
+  function CAL() { return AUTO && AUTO.calendar && (!CALF || String(AUTO.generated) >= String(CALF.generated)) ? AUTO.calendar : CALF ? CALF.calendar : (AUTO && AUTO.calendar) || null; }
+  function loadCalF() {
+    var p = Promise.reject(new Error("start")), mn = Math.floor(Date.now() / 30000);
+    AUTO_URLS.forEach(function (u) { p = p.catch(function () { return fetch(u.replace("macro.json", "calendar.json") + "?t=" + mn, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); }).then(function (j) { if (!j || !j.calendar || !j.calendar.events) throw new Error("format"); return j; }); }); });
+    return p.then(function (j) {
+      if (CALF && CALF.generated === j.generated) return;
+      if (AUTO && String(AUTO.generated) > String(j.generated)) return;
+      CALF = j;
+      if (AUTO) { AUTO.calendar = j.calendar; AUTO.markets = AUTO.markets || {}; AUTO.markets.eco = j.kx; AUTO.markets.eco_last = j.kx_last; }
+      try { renderCal(); } catch (x) { /* calendrier pas encore construit */ }
+      try { renderDashBlock("next"); renderDashBlock("rel"); } catch (x) { /* tableau de bord pas encore construit */ }
+    }).catch(function () { /* le calendrier complet arrive avec macro.json */ });
+  }
+  setInterval(function () {
+    if (document.hidden) return; var c = CAL(); if (!c || !c.events) return; var now = Date.now();
+    if (c.events.some(function (e) { var t = Date.parse(e.d); return !e.a && (e.i === "High" || e.i === "Medium") && t < now - 45e3 && t > now - 25 * 60e3; })) loadCalF();
+  }, 60000);
+  function KX() { var m = (AUTO && AUTO.markets) || {}; return { open: (CALF && CALF.kx) || m.eco || [], last: (CALF && CALF.kx_last) || m.eco_last || {} }; }
+  var KX_MAP = [["KXCPI", /^CPI m\/m$/i, "%"], ["KXCPICORE", /^Core CPI m\/m$/i, "%"], ["KXCPIYOY", /^CPI y\/y$/i, "%"], ["KXPAYROLLS", /Non-?Farm (Employment Change|Payrolls)/i, "K"],
+    ["KXU3", /^Unemployment Rate$/i, "%"], ["KXGDP", /^(Advance |Prelim |Final )?GDP q\/q$/i, "%"], ["KXJOBLESSCLAIMS", /^Unemployment Claims$|^Initial Jobless Claims$/i, "K"],
+    ["KXPCECORE", /^Core PCE Price Index m\/m$/i, "%"], ["KXISMPMI", /^ISM Manufacturing PMI$/i, ""]];
+  function kxFor(e) {
+    if (e.c !== "USD") return null; var mp = KX_MAP.filter(function (x) { return x[1].test(e.t); })[0]; if (!mp) return null;
+    var t = Date.parse(e.d), K = KX(), hit = null, near = function (r) { return r && r.s === mp[0] && Math.abs(Date.parse(r.close + (r.close.length <= 16 ? ":00Z" : "")) - t) < 36 * 36e5; };
+    K.open.forEach(function (r) { if (!hit && near(r)) hit = r; });
+    if (!hit) Object.keys(K.last).forEach(function (k) { if (!hit && near(K.last[k])) hit = K.last[k]; });
+    return hit ? { r: hit, u: mp[2] } : null;
+  }
+  function kxAt(st, x) { /* probabilité que le chiffre dépasse x (interpolation entre seuils) */
+    if (x <= st[0][0]) return st[0][1]; if (x >= st[st.length - 1][0]) return st[st.length - 1][1];
+    for (var i = 1; i < st.length; i++) if (x <= st[i][0]) { var a = st[i - 1], b = st[i]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); }
+    return null;
+  }
+  function kxMed(st) { for (var i = 1; i < st.length; i++) if (st[i - 1][1] >= 0.5 && st[i][1] <= 0.5) { var a = st[i - 1], b = st[i]; return a[1] === b[1] ? a[0] : a[0] + (b[0] - a[0]) * (a[1] - 0.5) / (a[1] - b[1]); } return null; }
+  function evKalshi(e) {
+    var k = kxFor(e); if (!k) return "";
+    var st = k.r.st, u = k.u, med = kxMed(st), f = numOf(e.f), a = numOf(e.a), nd = u === "K" ? 0 : u === "" ? 1 : 2;
+    var fv = function (v) { return v === null ? "–" : fmtN(v, nd) + (u === "K" ? " k" : u === "%" ? " %" : ""); };
+    var pf = f !== null ? kxAt(st, f) : null, closed = Date.parse(k.r.close + ":00Z") < Date.now();
+    var L = [];
+    if (med !== null) L.push((closed ? "Juste avant la publication, le marché attendait" : "Le marché attend") + " un chiffre autour de <b>" + fv(med) + "</b> (médiane)" + (f !== null ? ", pour un consensus des économistes à " + fv(f) : "") + ".");
+    if (pf !== null) L.push("Probabilité d'un chiffre <b>au-dessus du consensus</b> : <b>" + fmtN(pf * 100, 0) + " %</b>" + (pf > 0.6 ? " : le marché parie sur une surprise à la hausse." : pf < 0.4 ? " : le marché parie sur une surprise à la baisse." : " : pas de pari net."));
+    if (a !== null && med !== null) { var pa = kxAt(st, a); L.push("Publié : <b>" + fv(a) + "</b>, soit " + (Math.abs(a - med) < 1e-9 ? "exactement l'attente du marché." : (a > med ? "au-dessus" : "en dessous") + " de l'attente du marché" + (pa !== null ? " (le marché ne donnait que " + fmtN((a > med ? pa : 1 - pa) * 100, 0) + " % de chances à un chiffre " + (a > med ? "aussi haut" : "aussi bas") + ")." : "."))); }
+    var bars = [], i;
+    for (i = 0; i < st.length; i++) { var pIn = st[i][1] - (i + 1 < st.length ? st[i + 1][1] : 0); if (pIn < 0.005) continue; bars.push({ l: i + 1 < st.length ? fv(st[i][0]) + " à " + fv(st[i + 1][0]) : "plus de " + fv(st[i][0]), p: pIn, on: a !== null && a >= st[i][0] && (i + 1 >= st.length || a < st[i + 1][0]), cs: f !== null && f >= st[i][0] && (i + 1 >= st.length || f < st[i + 1][0]) }); }
+    var mx = Math.max.apply(null, bars.map(function (b) { return b.p; }).concat([0.01]));
+    var h = '<div class="kxbars">' + bars.map(function (b) { return '<div class="kxb' + (b.on ? " on" : "") + '"><span>' + b.l + (b.cs ? ' <small>consensus</small>' : "") + '</span><i style="width:' + Math.max(2, b.p / mx * 100).toFixed(0) + '%"></i><b>' + fmtN(b.p * 100, 0) + " %</b></div>"; }).join("") + "</div>";
+    return '<h3>Attentes du marché (Kalshi)</h3><ul class="advice" style="padding-top:0">' + L.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul>" + h +
+      '<p class="hint" style="max-width:none">Marché de prédiction réglementé (contrats « au-dessus de X »), relevé le ' + esc(String(k.r.asof || "").replace("T", " à ").replace("Z", " UTC")) + ". Ce n'est pas une prévision de banque : c'est ce que les participants paient pour chaque issue.</p>";
+  }
+  /* Publications du même pays à la même minute : l'analyse se fait sur le paquet (ex. IPC global, sous-jacent, sur 1 mois et sur 1 an) */
+  function evBundle(e) {
+    var c = CAL(); if (!c) return ""; var t = Date.parse(e.d);
+    var B = c.events.filter(function (x) { return x.c === e.c && Math.abs(Date.parse(x.d) - t) <= 60e3 && !/holiday/i.test(x.t) && (x.f || x.p || x.a); });
+    if (B.length < 2) return "";
+    var dec = function (s) { return esc(String(s === null || s === undefined ? "" : s).replace(/(\d)\.(\d)/g, "$1,$2")); };
+    var good = 0, bad = 0, same = 0;
+    var rows = B.map(function (x) {
+      var a = numOf(x.a), f = numOf(x.f), p = numOf(x.p), g = a !== null && f !== null ? calGood(x, a, f) : 0, s = a !== null && f !== null ? a - f : null;
+      if (s !== null) { if (Math.abs(s) < 1e-9) same++; else if (g > 0) good++; else if (g < 0) bad++; }
+      var trend = a === null && f !== null && p !== null ? (f > p ? "hausse attendue" : f < p ? "baisse attendue" : "stable attendu") : s === null ? "–" : Math.abs(s) < 1e-9 ? "conforme" : (s > 0 ? "au-dessus" : "en dessous");
+      return "<tr" + (x === e ? ' class="on"' : "") + "><td>" + esc(frEvent(x.t).t) + ' <span class="ffimp ' + esc(calImpOf(x)) + '"></span></td><td class="r num ' + (g > 0 ? "up" : g < 0 ? "down" : "") + '">' + (dec(x.a) || "–") + '</td><td class="r num">' + (dec(x.f) || "–") + '</td><td class="r num">' + (dec(x.p) || "–") + "</td><td>" + trend + "</td></tr>";
+    }).join("");
+    var n = good + bad + same, read = n ? "Lecture d'ensemble : " + good + " composante" + (good > 1 ? "s" : "") + " meilleure" + (good > 1 ? "s" : "") + " que prévu, " + bad + " moins bonne" + (bad > 1 ? "s" : "") + (same ? ", " + same + " conforme" + (same > 1 ? "s" : "") : "") + " → " + (good > bad ? "plutôt <b class=\"up\">favorable</b> au " + esc(e.c) : bad > good ? "plutôt <b class=\"down\">défavorable</b> au " + esc(e.c) : "<b>sans signal net</b>") + ". Les marchés regardent surtout la composante sous-jacente (hors énergie et alimentation) et les révisions." :
+      "Ces " + B.length + " chiffres sortent à la même minute : la réaction dépend de l'ensemble, pas d'un seul chiffre.";
+    return '<h3>Publié en même temps (' + B.length + ")</h3><p class=\"hint\" style=\"max-width:none\">" + read + '</p><div class="tbl"><table class="evbund"><thead><tr><th>Composante</th><th class="r">Réel</th><th class="r">Prévu</th><th class="r">Précédent</th><th>Lecture</th></tr></thead><tbody>' + rows + "</tbody></table></div>";
+  }
+  /* Lien vers la vue d'analyse de l'indicateur (historique, consensus, composantes officielles) */
+  var EV_ANA = [[/Non-?Farm (Employment Change|Payrolls)/i, "nfp"], [/^Unemployment Rate$/i, "unemp"], [/^Core CPI|Core Inflation Rate|^Trimmed Mean CPI|^Median CPI|^CPI Core/i, "core"], [/^CPI |^Inflation Rate|^HICP|^National CPI|^Tokyo CPI|^Consumer Price Index/i, "cpi"],
+    [/^Core PCE Price Index/i, "pcec"], [/^PCE Price Index/i, "pce"], [/^(Core )?PPI/i, "ppi"], [/^Average (Hourly|Weekly) Earnings|^Average Earnings|^Wage (Price Index|Growth)|^Average Cash Earnings/i, "wage"], [/^Employment Cost Index/i, "eci"],
+    [/^JOLTS/i, "jolts"], [/Unemployment Claims|Jobless Claims/i, "claims"], [/GDP q\/q/i, "gdpq"], [/GDP y\/y/i, "gdpy"], [/^ISM Manufacturing PMI/i, "ismm"], [/^ISM Services PMI/i, "isms"],
+    [/Manufacturing PMI/i, "pmim"], [/Services PMI/i, "pmis"], [/Retail Sales/i, "retail"], [/Trade Balance/i, "trade"], [/Consumer (Confidence|Sentiment)|UoM Consumer Sentiment/i, "conf"],
+    [/Inflation Expectations/i, "mich1"], [/Import Prices/i, "impp"]];
+  function evAnaKey(e) { var m = EV_ANA.filter(function (x) { return x[0].test(e.t); })[0]; return m && typeof ANA !== "undefined" && ANA[m[1]] ? m[1] : null; }
+  function evAnaLink(e) {
+    var k = evAnaKey(e); if (!k) return "";
+    var cp = (ANA[k].comps || []).map(function (x) { return x[0]; });
+    return '<div class="evana"><button type="button" class="btn" data-evana="' + k + "|" + esc(e.c) + '">Analyse complète de l\'indicateur ›</button><small>historique, consensus, surprises' + (cp.length ? " et composantes : " + esc(cp.slice(0, 4).join(", ")) + (cp.length > 4 ? "…" : "") : "") + "</small></div>";
+  }
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest && ev.target.closest("[data-evana]"); if (!b) return;
+    var p = b.getAttribute("data-evana").split("|"); closeDetail(); setTimeout(function () { openAna(p[0], p[1]); }, 60);
+  });
+  /* Ce qu'en disent les analystes et la presse : titres relevés par le robot autour de la publication (pas de chiffre inventé) */
+  var EV_CTY = { USD: /\bU\.?S\.?\b|United States|America|\bFed\b|Treasur|Wall Street|dollar/i, EUR: /euro|ECB|German|France|French|Ital|Spain|Spanish|Eurozone/i, GBP: /\bUK\b|Brit|England|BoE|sterling|pound/i, JPY: /Japan|BoJ|Tokyo|\byen\b/i,
+    CHF: /Swiss|Switzerland|SNB|franc/i, AUD: /Australia|RBA|\bAussie\b/i, CAD: /Canad|BoC|loonie/i, NZD: /New Zealand|RBNZ|\bkiwi\b/i };
+  var EV_KW = [[/Non-?Farm|Payrolls|Employment Change/i, /payroll|\bNFP\b|jobs report|employment|nonfarm|job growth|hiring/i], [/CPI|Inflation|HICP|PCE|Price Index/i, /\bCPI\b|inflation|\bPCE\b|prices/i],
+    [/Unemployment|Claims/i, /unemployment|jobless|claims|labou?r market/i], [/GDP/i, /\bGDP\b|growth|economy (grew|shrank|contract|expand)/i], [/PMI|ISM/i, /\bPMI\b|\bISM\b|manufactur|services sector|business activity/i],
+    [/Retail Sales|Spending/i, /retail sales|consumer spending|household spending/i], [/Rate Decision|Statement|Press Conference|Minutes|Monetary Policy/i, /rate (decision|hike|cut)|hold rates|monetary policy|minutes|press conference/i],
+    [/Trade Balance/i, /trade (balance|deficit|surplus)|exports|imports/i], [/Confidence|Sentiment/i, /confidence|sentiment/i], [/Wage|Earnings/i, /wage|earnings|pay growth/i]];
+  function evNews(e) {
+    var kw = EV_KW.filter(function (x) { return x[0].test(e.t); })[0]; if (!kw || !AUTO) return "";
+    var t = Date.parse(e.d), lo = t - 4 * 864e5, hi = t + 2 * 864e5, seen = {}, cty = EV_CTY[e.c];
+    var all = [].concat(AUTO.analyses || [], AUTO.flash || [], AUTO.news || []).filter(function (x) {
+      var d = Date.parse(x.ts || x.d || ""), txt = (x.t || "") + " " + (x.x || ""); if (!x.t || !x.l || isNaN(d) || d < lo || d > hi || seen[x.l]) return false;
+      if (!kw[1].test(txt) || (cty && !cty.test(txt))) return false; seen[x.l] = 1; return true;
+    }).sort(function (a, b) { return Date.parse(b.ts || b.d) - Date.parse(a.ts || a.d); }).slice(0, 6);
+    if (!all.length) return '<h3>Analystes et presse</h3><p class="hint" style="max-width:none">Aucun article relevé sur ce sujet dans les 4 jours autour de la publication. Les prévisions chiffrées banque par banque ne sont pas diffusées gratuitement : le consensus (colonne « Prévu ») et Kalshi en tiennent lieu.</p>';
+    return '<h3>Analystes et presse</h3><ul class="evnews">' + all.map(function (x) {
+      var d = new Date(Date.parse(x.ts || x.d)), when = d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) + (x.ts ? " " + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "");
+      return '<li><small>' + esc(when) + " · " + esc(x.src || x.s || "") + '</small><a href="' + esc(x.l) + '" target="_blank" rel="noopener">' + esc(x.t) + "</a>" + (x.x ? "<p>" + esc(String(x.x).slice(0, 240)) + (String(x.x).length > 240 ? "…" : "") + "</p>" : "") + "</li>";
+    }).join("") + '</ul><p class="hint" style="max-width:none">Titres relevés automatiquement (investingLive, ING, MarketPulse, FXStreet…), en anglais, avec lien vers l\'article. Les prévisions chiffrées banque par banque ne sont pas diffusées gratuitement.</p>';
   }
   function evDataAnalysis(e) {
     var H = evHist(e), av = numOf(e.a), fv = numOf(e.f), pv = numOf(e.p), unit = (String(e.a || e.f || e.p || "").match(/[%KMBT]$/i) || [""])[0];
@@ -6511,7 +6619,7 @@
     var gold = isUSD ? [dir > 0 ? "or plutôt en baisse (taux et dollar plus hauts)" : "or plutôt en hausse", dir > 0 ? "or plutôt en hausse" : "or plutôt en baisse"] : ["", ""];
     var dec = function (x) { return esc(String(x || "").replace(/(\d)\.(\d)/g, "$1,$2")); };
     var extra = '<h3>Chiffres</h3><div class="stats"><div class="stat"><small>Prévu</small><b>' + (dec(e.f) || "–") + '</b></div><div class="stat"><small>Précédent</small><b>' + (dec(e.p) || "–") + '</b></div><div class="stat"><small>Réel</small><b>' + (dec(e.a) || (past ? "voir la source" : "à venir")) + '</b></div><div class="stat"><small>Impact attendu</small><b>' + ({ High: "fort", Medium: "moyen", Low: "faible", Holiday: "férié" }[e.i] || esc(e.i)) + "</b></div></div>";
-    extra += evDataAnalysis(e);
+    extra += evDataAnalysis(e) + evBundle(e) + evKalshi(e) + evAnaLink(e);
     if (fv !== null && pv !== null) extra += '<p class="hint" style="max-width:none;margin-top:8px">Le consensus attend ' + (fv > pv ? "une <b>hausse</b>" : fv < pv ? "une <b>baisse</b>" : "un chiffre <b>stable</b>") + " par rapport au précédent (" + dec(e.p) + " → " + dec(e.f) + ").</p>";
     /* Historique officiel et taille d'une vraie surprise */
     var C = AUTO && AUTO.cycle_src, hist = null, unit = "", note_ = "";
@@ -6545,6 +6653,7 @@
     var kOf = function (k) { k = String(k).split("|")[1] || ""; return k === "nfp" ? /Non ?Farm|Employment Change/i : k === "unemp" ? /Unemployment Rate/i : k === "core" ? /Core/i : k === "cpi" ? /^(?!.*Core).*(CPI|Inflation Rate)/i : /^$/; };
     var rr = SURP && SURP.results ? SURP.results.filter(function (x) { return x.c === cur && x.d === iso(t) && kOf(x.k).test(e.t); })[0] : null;
     if (rr) extra += '<p class="hint" style="max-width:none">Registre des surprises : réel ' + fmt(rr.a, 2) + rr.u + " contre " + fmt(rr.f, 2) + rr.u + ' prévu, <b class="' + (rr.good ? "up" : "down") + '">surprise ' + (rr.s >= 0 ? "+" : "−") + fmt(Math.abs(rr.s), 2) + rr.u + "</b>.</p>";
+    extra += evNews(e);
     return openDetail({ t: frEvent(e.t).t + " · " + cur, val: t.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) + " " + t.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }), sub: pb[1] + " · titre original : " + esc(e.t),
       chart: hist && hist.length > 3 ? hist.slice(-24).map(function (p) { return [MOIS[parseInt(String(p[0]).slice(5, 7), 10) - 1] + " " + String(p[0]).slice(2, 4), p[1]]; }) : (function () { var H = evHist(e).filter(function (x) { return x.a !== null; }); return H.length > 3 ? H.slice(-24).map(function (x) { return [x.d, x.a]; }) : null; })(), zero: hist && /Non-Farm|Employment Change/i.test(e.t), extra: extra + (note_ ? '<h3>Taille d\'une vraie surprise</h3><p>' + note_ + "</p>" : "") + react +
         '<h3>Scénarios</h3><div class="tbl"><table><thead><tr><th>Si le chiffre est…</th><th>Réaction habituelle</th></tr></thead><tbody><tr><td><b>au-dessus</b> de la prévision</td><td>' + up + (gold[0] ? " ; " + gold[0] : "") + (isUSD && dir > 0 ? " ; taux à 2 ans en hausse" : "") + "</td></tr><tr><td><b>en dessous</b> de la prévision</td><td>" + dn + (gold[1] ? " ; " + gold[1] : "") + (isUSD && dir > 0 ? " ; taux à 2 ans en baisse" : "") + "</td></tr><tr><td><b>proche</b> de la prévision</td><td>réaction limitée ; le marché regarde les détails et les révisions</td></tr></tbody></table></div>",
@@ -7865,7 +7974,7 @@
   loadChecks(); renderChecks(); loadCache(); renderAll(); initCalc();
   buildBranches(); tagNature(); initMotion();
   initCmd(); initCal(); initCalViews(); initEz(); initMap(); initGeo(); initPop(); initConv(); initSearch(); initTaylor(); loadSurp(); loadReact();
-  setTimeout(initTV, 3500); refreshGold(); renderAuto(); loadAuto(); loadSeas(); loadMap(); setInterval(function () { if (!document.hidden) loadAuto(); }, 5 * 60 * 1000); pollLive(); setInterval(function () { if (!document.hidden) pollLive(); }, 60000); setTimeout(pollNews, 3000); setInterval(function () { if (!document.hidden) pollNews(); }, 60000); setInterval(function () { if (!document.hidden) renderTicker(); }, 60000); setInterval(function () { if (!document.hidden) renderBrStatus(); }, 15000);
+  setTimeout(initTV, 3500); refreshGold(); renderAuto(); loadCalF(); loadAuto(); loadSeas(); loadMap(); setInterval(function () { if (!document.hidden) loadAuto(); }, 5 * 60 * 1000); pollLive(); setInterval(function () { if (!document.hidden) pollLive(); }, 60000); setTimeout(pollNews, 3000); setInterval(function () { if (!document.hidden) pollNews(); }, 60000); setInterval(function () { if (!document.hidden) renderTicker(); }, 60000); setInterval(function () { if (!document.hidden) renderBrStatus(); }, 15000);
   setInterval(function () { if (!document.hidden) refreshGold(); }, 30000);
   /* Application installable : mémoire de l'appareil (sw.js) + prévenir quand du neuf est arrivé */
   (function () {

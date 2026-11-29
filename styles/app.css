@@ -1345,3 +1345,22 @@ table.ind .cell .lvl { text-transform: none; letter-spacing: 0; font-size: 10.5p
 #ia .iaag-in button { font: 500 12.5px var(--font-body); letter-spacing: 0; text-transform: none; border-radius: 6px; }
 #ia table.iat th { font: 500 12px var(--font-body); letter-spacing: 0; text-transform: none; color: #8d877a; }
 .sessbar { border-radius: 14px; background: #0d0c0b; border-color: #1f1d19; }
+
+/* Calendrier : fiche détaillée d'une publication (29 nov. 2026) */
+.kxbars { display: grid; gap: 4px; margin: 6px 0 8px; }
+.kxb { display: grid; grid-template-columns: minmax(120px, 38%) 1fr 48px; align-items: center; gap: 8px; font: 12px var(--font-body); color: #ddd7c9; }
+.kxb span small { color: #f2b01e; font-size: 10.5px; margin-left: 4px; }
+.kxb i { display: block; height: 10px; border-radius: 3px; background: #3a372f; }
+.kxb b { font: 500 12px var(--font-mono); text-align: right; color: #f6f1e6; }
+.kxb.on i { background: #f2b01e; }
+.kxb.on span { color: #fff; font-weight: 600; }
+table.evbund tr.on td { background: #1a1813; }
+table.evbund td:first-child .ffimp { vertical-align: middle; margin-left: 4px; }
+.evana { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0 4px; }
+.evana small { color: #8d877a; font-size: 12px; }
+.evnews { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 8px; }
+.evnews li { background: #0d0c0b; border: 1px solid #1f1d19; border-radius: 14px; padding: 10px 12px; }
+.evnews li small { display: block; color: #8d877a; font: 11px var(--font-mono); margin-bottom: 3px; }
+.evnews li a { color: #f6f1e6; font-weight: 500; line-height: 1.35; }
+.evnews li p { margin: 4px 0 0; color: #a8a191; font-size: 12.5px; line-height: 1.45; }
+.pill.kxpill { color: #f2b01e; border-color: #5a4614; margin-left: 4px; vertical-align: 1px; }
