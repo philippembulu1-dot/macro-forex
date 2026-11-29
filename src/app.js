@@ -6592,8 +6592,8 @@
     var a2 = numOf(e.a), u = (String(e.f).match(/[%KMBT]$/i) || [""])[0], nd = (String(e.f).split(/[.,]/)[1] || "").replace(/\D/g, "").length;
     var fv = function (v) { return fmt(v, Math.min(3, nd)) + u; }, lo2 = f - sd, hi2 = f + sd;
     return '<h3>Bande habituelle des surprises</h3>' + bandBar(lo2, hi2, f, a2, numOf(e.p), null) +
-      '<ul class="advice" style="padding-top:0"><li>Bande basse <b>' + fv(lo2) + "</b> · prévision <b>" + esc(e.f) + "</b> · bande haute <b>" + fv(hi2) + "</b> (± l'écart habituel des " + H.length + " dernières publications).</li><li>Au-dessus de la bande haute : <b>surprise à la hausse</b> ; en dessous de la bande basse : <b>surprise à la baisse</b>.</li>" +
-      (a2 !== null ? "<li>Publié : <b class=\"" + (a2 > hi2 ? "up" : a2 < lo2 ? "down" : "") + "\">" + esc(e.a) + "</b>, " + ecoPos(a2, lo2, hi2).replace("au-dessus de la bande haute", "au-dessus de la bande haute (vraie surprise)").replace("sous la bande basse", "sous la bande basse (vraie surprise)") + ".</li>" : "") +
+      '<ul class="advice" style="padding-top:0"><li>Bande basse <b>' + fv(lo2) + "</b> · prévision <b>" + esc(String(e.f).replace(/(\d)\.(\d)/g, "$1,$2")) + "</b> · bande haute <b>" + fv(hi2) + "</b> (± l'écart habituel des " + H.length + " dernières publications).</li><li>Au-dessus de la bande haute : <b>surprise à la hausse</b> ; en dessous de la bande basse : <b>surprise à la baisse</b>.</li>" +
+      (a2 !== null ? "<li>Publié : <b class=\"" + (a2 > hi2 ? "up" : a2 < lo2 ? "down" : "") + "\">" + esc(String(e.a).replace(/(\d)\.(\d)/g, "$1,$2")) + "</b>, " + ecoPos(a2, lo2, hi2).replace("au-dessus de la bande haute", "au-dessus de la bande haute (vraie surprise)").replace("sous la bande basse", "sous la bande basse (vraie surprise)") + ".</li>" : "") +
       '</ul><p class="hint" style="max-width:none">Calcul maison à partir des écarts passés entre chiffre et prévision : la fourchette des économistes n\'est publiée gratuitement que pour les États-Unis (Econoday).</p>';
   }
   /* Composantes détaillées : toutes les lignes du communiqué (Econoday), avec la bande de chaque composante */
