@@ -51,7 +51,7 @@ jobs:
         run: |
           git config user.name "macro-forex-robot"
           git config user.email "actions@users.noreply.github.com"
-          bash scripts/publish_data.sh "Données mises à jour" macro.json calendar.json seasonal.json macro-ta.json macro-history.json surprises.json reactions.json gold-etf.json geo-history.json acces.json robot-cache.json
+          bash scripts/publish_data.sh "Données mises à jour" macro.json calendar.json geo-journal.json seasonal.json macro-ta.json macro-history.json surprises.json reactions.json gold-etf.json geo-history.json acces.json robot-cache.json
       - name: Instantané quotidien sur main (secours)
         run: |
           git config user.name "macro-forex-robot"

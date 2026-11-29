@@ -3106,6 +3106,77 @@ def do_hicp_ez(data):
              url="https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_ctr/default/table")
 
 
+# ---------------------------------------------------------------- Journal géopolitique (29 nov. 2026)
+# Demande de l'utilisateur (reconstruction de la page Géopolitique) : un journal de 90 jours des titres liés à la
+# géopolitique, pris seulement chez les agences et médias professionnels (Reuters, Bloomberg, AP, BBC…) et chez des
+# sources officielles (ONU, Département d'État, Maison-Blanche, Conseil de l'UE, Commission européenne, Affaires étrangères
+# britanniques). Sans doublon (même lien ou même titre). Publié à part dans data/geo-journal.json (lu par la seule page
+# Géopolitique), pour ne pas alourdir macro.json. Le site regroupe ces titres en dossiers et calcule leur statut.
+GEO_OFFICIAL = [("ONU", "https://news.un.org/feed/subscribe/en/news/topic/peace-and-security/feed/rss.xml"),
+                ("Département d'État (États-Unis)", "https://www.state.gov/rss-feed/press-releases/feed/"),
+                ("Maison-Blanche", "https://www.whitehouse.gov/news/feed/"),
+                ("Conseil de l'UE", "https://www.consilium.europa.eu/en/rss/pressreleases.ashx"),
+                ("Commission européenne", "https://ec.europa.eu/commission/presscorner/api/rss?language=en"),
+                ("Affaires étrangères (Royaume-Uni)", "https://www.gov.uk/search/news-and-communications.atom?organisations%5B%5D=foreign-commonwealth-development-office")]
+GEO_PRO = re.compile(r"^(Reuters|Bloomberg|AP |AP$|BBC|The Guardian|Al Jazeera|DW|France 24|NPR|CNBC|Financial Times|AFP|Associated Press)")
+GEO_RX = re.compile(r"\b(war|wars|military|army|navy|missiles?|strikes?|attacks?|drones?|troops|soldiers|ceasefire|truce|peace (talks|deal|plan)|sanctions?|tariffs?|trade (war|deal|talks|truce)|"
+                    r"export (controls?|ban|curbs?)|import ban|embargo|blockade|strait|hormuz|red sea|houthis?|nato|nuclear|invasion|invade|border|coup|insurgents?|rebels?|militants?|"
+                    r"terror\w*|hostages?|annex\w*|occupied|shelling|airstrikes?|warships?|naval|blockade|seized?|seizure|pipeline|tankers?|shipping|chokepoint|rare earths?|critical minerals?|"
+                    r"semiconductors?|chips? (export|curbs|ban)|opec\+?|oil (supply|output|exports?)|gas (supply|exports?)|lng|iran\w*|israel\w*|gaza|hezbollah|lebanon|yemen|syria\w*|iraq\w*|"
+                    r"ukrain\w*|russia\w*|kremlin|putin|zelensky\w*|china|chinese|beijing|taiwan\w*|xi jinping|north korea\w*|pyongyang|south china sea|venezuela\w*|maduro|cuba|"
+                    r"india|pakistan|kashmir|afghan\w*|sahel|sudan\w*|niger|mali|libya\w*|ethiopia\w*|somali\w*|congo|arctic|greenland|baltic|black sea|kazakh\w*|azerbaijan\w*|armenia\w*|georgia\b|"
+                    r"security council|un general assembly|g7|g20|summit|foreign minister|secretary of state|diplomat\w*|embassy|ambassador|elections?|protests?|"
+                    r"guerre|frappes?|missiles?|armée|soldats|cessez-le-feu|sanctions?|droits de douane|douanes?|embargo|blocus|détroit|otan|nucléaire|frontière|coup d.état|rebelles|"
+                    r"terroris\w*|otages?|pétrolier|oléoduc|terres rares|semi-conducteurs|opep|sommet|diplomat\w*|ambassad\w*|élections?|manifestations?)\b", re.I)
+
+
+def do_geo_journal(data):
+    path = os.path.join(os.path.dirname(os.path.abspath(OUT)), "geo-journal.json")
+    old = []
+    try:
+        with open(path, encoding="utf-8") as f:
+            old = (json.load(f) or {}).get("it") or []
+    except Exception:
+        old = []
+    new, errs = [], []
+
+    def one(feed):
+        name, url = feed
+        try:
+            its = parse_feed(http("geoj_%s.xml" % re.sub(r"\W+", "_", name)[:30], url, tries=2, timeout=25))
+            n = 0
+            for it in its:
+                txt = (it.get("t") or "") + " " + (it.get("x") or "")
+                if it.get("ts") and GEO_RX.search(txt):
+                    with LOCK:
+                        new.append({"t": it["t"], "l": it.get("l") or "", "src": name, "ts": it["ts"], "o": 1, "x": (it.get("x") or "")[:300]})
+                    n += 1
+            note("geoj." + re.sub(r"\W+", "_", name)[:24], "Sources officielles : " + name, "daily", True, TODAY, url=url)
+        except Exception as e:
+            errs.append(name)
+            note("geoj." + re.sub(r"\W+", "_", name)[:24], "Sources officielles : " + name, "daily", False, err=e, url=url)
+    with ThreadPoolExecutor(4) as ex:
+        list(ex.map(one, GEO_OFFICIAL))
+    for it in (data.get("flash") or []):  # titres des agences et médias pro relevés par le bloc « flash »
+        src = it.get("src") or ""
+        if GEO_PRO.search(src) and it.get("ts") and GEO_RX.search((it.get("t") or "") + " " + (it.get("x") or "")):
+            new.append({"t": it.get("t"), "l": it.get("l") or "", "src": src, "ts": it["ts"], "x": (it.get("x") or "")[:300]})
+    lim = (NOW - timedelta(days=90)).strftime("%Y-%m-%dT%H:%MZ")
+    seen_l, seen_t, out = set(), set(), []
+    for it in sorted(old + new, key=lambda x: x.get("ts") or "", reverse=True):
+        if (it.get("ts") or "") < lim or (it.get("ts") or "") > (NOW + timedelta(hours=2)).strftime("%Y-%m-%dT%H:%MZ"):
+            continue
+        kt = re.sub(r"[^a-z0-9]", "", (it.get("t") or "").lower())[:90]
+        if (it.get("l") and it["l"] in seen_l) or kt in seen_t:
+            continue
+        seen_l.add(it.get("l")); seen_t.add(kt); out.append(it)
+    out = out[:6000]
+    data["geo_journal"] = {"generated": NOW.strftime("%Y-%m-%dT%H:%MZ"), "since": (out[-1]["ts"] if out else None), "n": len(out), "it": out,
+                           "src": "agences et médias professionnels (Reuters, Bloomberg, AP, BBC, Guardian, Al Jazeera, DW, France 24, NPR, CNBC) et sources officielles"}
+    note("geo.journal", "Journal géopolitique : %d titres pro et officiels sur 90 jours" % len(out), "daily", bool(out), TODAY if out else None,
+         err=("sources officielles en panne : " + ", ".join(errs)) if errs and not out else None)
+
+
 # ---------------------------------------------------------------- Banque mondiale + FMI (tous les pays)
 WB_IND = [("FP.CPI.TOTL.ZG", "inf", "Inflation annuelle (Banque mondiale)"), ("NY.GDP.MKTP.KD.ZG", "gdp", "Croissance du PIB (Banque mondiale)"),
           ("SL.UEM.TOTL.ZS", "unemp", "Chômage, estimation OIT (Banque mondiale)"), ("BN.CAB.XOKA.GD.ZS", "ca", "Compte courant, % PIB (Banque mondiale)"),
@@ -6135,6 +6206,11 @@ def main():
             geo_note(data)  # après les autres blocs : utilise le VIX et le trafic des détroits
         except Exception as e:
             note("geo.note", "Note proposée du pilier Risque et refuge", "daily", False, err=e)
+    if want("geojournal") or want("flash"):
+        try:
+            do_geo_journal(data)  # après la fusion : a besoin des titres du bloc « flash »
+        except Exception as e:
+            note("geo.journal", "Journal géopolitique (titres pro et officiels, 90 jours)", "daily", False, err=e)
     try:
         net_liquidity(data)  # après la fusion : bilan (bloc fred), TGA et RRP (bloc fredx)
     except Exception as e:
@@ -6188,6 +6264,7 @@ def main():
     os.makedirs(os.path.dirname(os.path.abspath(OUT)), exist_ok=True)
     with LOCK:
         cache = {k: out.pop(k, None) or (PREVIOUS.get(k) or {}) for k in CACHE_KEYS}  # sortis de macro.json (allègement du site)
+        gj = out.pop("geo_journal", None)
         ta = {"generated": out["generated"], "crosses": out.pop("crosses", None) or (PREVIOUS.get("crosses") or {})}
         ttxt = json.dumps(ta, ensure_ascii=False, separators=(",", ":"))
         txt = json.dumps(out, ensure_ascii=False, separators=(",", ":"))
@@ -6198,6 +6275,9 @@ def main():
         f.write(ttxt)
     with open(OUT, "w", encoding="utf-8") as f:
         f.write(txt)
+    if gj:  # journal géopolitique : fichier à part, chargé seulement par la page Géopolitique
+        with open(os.path.join(os.path.dirname(os.path.abspath(OUT)), "geo-journal.json"), "w", encoding="utf-8") as f:
+            f.write(json.dumps(gj, ensure_ascii=False, separators=(",", ":")))
     # 29 nov. 2026 : petit fichier du calendrier (quelques dizaines de Ko), chargé en premier par le site et relu
     # chaque minute autour des publications ; contient aussi les attentes Kalshi.
     mk = out.get("markets") or {}
