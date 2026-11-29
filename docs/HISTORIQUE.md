@@ -190,3 +190,9 @@ Avant d'ajouter des indicateurs, **rechercher sur le web et citer des sources** 
 - Robot `do_trade_reg` : carte des sanctions de l'UE (`sanctionsmap.eu/api/v1/regime`, champ `amendment`), avis OFSI (atom gov.uk), Federal Register (décrets, USTR, section 232, HTS), communiqués USTR (`ustr.gov/rss.xml`) → `trade_reg`, fusionnés dans le tableau des mesures (statut officiel).
 - Robot `do_mar_official` : UKMTO (`sc.royalnavy.mod.uk/api/ukmto/all`), MARAD, CENTCOM, appels simples sans contournement ; 403 depuis le poste local, résultat GitHub dans le panneau des sources.
 - AIS : `day` (navires distincts depuis minuit UTC par zone) et `hist` (14 jours) dans ais.json.
+
+### 29 nov. 2026 (nuit) — Carte politique, fiches pays, infrastructures
+- `ref/countries.json` (scripts/build_ref.py : world-countries ODbL + capitales Natural Earth) et `ref/infra.json` (scripts/build_infra.py : 50 pipelines, terminaux, raffineries, ports, stockages ; tracés simplifiés ; aucune capacité chiffrée ; état = titres du journal).
+- Globe : frontières 110m (50m au zoom ≥ 2,2), noms des pays, capitales, activité par pays (titres 72 h + GDELT + dossiers ; pas une note officielle), filtres région / activité / type de crise / importance, clic pays → fiche (crises, faits confirmés, sanctions UE/OFAC/OFSI/Federal Register, infrastructures, détroits, voisins, marchés), clic pipeline/terminal → fiche (type d'incident, statut, portée, marchés, conditions de confirmation).
+- Constat : cotations CNBC en direct bloquées par CORS dans le navigateur (« DIRECT indisponible ») → à traiter dans la partie trading.
+- AIS : le robot ne voit pas le secret AISSTREAM_API_KEY (à vérifier côté GitHub : Settings > Secrets and variables > Actions > Repository secrets).

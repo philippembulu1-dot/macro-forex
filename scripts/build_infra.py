@@ -14,35 +14,35 @@ PORT = {"mk": ["Fret maritime", "Inflation des biens", "Chaînes d'approvisionne
 I = []
 def pipe(id, n, kind, cty, frm, to, via, routes, kw, imp, why, ref=None):
     I.append({"id": id, "n": n, "ty": kind, "cty": cty, "from": frm, "to": to, "via": via, "routes": routes, "kw": kw, "imp": imp, "why": why,
-              "ref": ref, **(OIL if kind == "oleoduc" else GAS)})
+              "ref": ref, **(OIL if kind == "oléoduc" else GAS)})
 def pt(id, n, kind, cty, ll, kw, imp, why, base, ref=None):
     I.append({"id": id, "n": n, "ty": kind, "cty": cty, "pt": ll, "kw": kw, "imp": imp, "why": why, "ref": ref, **base})
 
 # ---- Oléoducs
-pipe("druzhba", "Oléoduc Droujba", "oleoduc", ["RUS", "BLR", "UKR", "POL", "DEU", "HUN", "SVK", "CZE"], "Russie (Tatarstan)", "Allemagne, Pologne, Hongrie, Slovaquie, Tchéquie", "Biélorussie, Ukraine",
+pipe("druzhba", "Oléoduc Droujba", "oléoduc", ["RUS", "BLR", "UKR", "POL", "DEU", "HUN", "SVK", "CZE"], "Russie (Tatarstan)", "Allemagne, Pologne, Hongrie, Slovaquie, Tchéquie", "Biélorussie, Ukraine",
      [[[52.3, 54.9], [32.7, 52.9], [29.2, 52.05], [19.7, 52.55], [14.27, 53.06]], [[29.2, 52.05], [25.15, 50.08], [22.3, 48.6], [18.9, 47.3]]],
      r"druzhba|droujba", "régional", "Pétrole russe vers l'Europe centrale (Hongrie, Slovaquie) : une coupure touche surtout ces pays.")
-pipe("cpc", "Oléoduc CPC (Caspian Pipeline Consortium)", "oleoduc", ["KAZ", "RUS"], "Kazakhstan (Tengiz)", "Terminal de Novorossiisk (mer Noire)", "Russie",
+pipe("cpc", "Oléoduc CPC (Caspian Pipeline Consortium)", "oléoduc", ["KAZ", "RUS"], "Kazakhstan (Tengiz)", "Terminal de Novorossiisk (mer Noire)", "Russie",
      [[[53.4, 46.15], [51.9, 47.1], [47.5, 46.5], [40.1, 45.85], [37.75, 44.7]]], r"\bcpc\b|caspian pipeline|tengiz", "mondial", "Principale sortie du pétrole kazakh : une coupure retire des barils du marché mondial.")
-pipe("btc", "Oléoduc BTC (Bakou–Tbilissi–Ceyhan)", "oleoduc", ["AZE", "GEO", "TUR"], "Azerbaïdjan (Bakou)", "Terminal de Ceyhan (Méditerranée)", "Géorgie",
+pipe("btc", "Oléoduc BTC (Bakou–Tbilissi–Ceyhan)", "oléoduc", ["AZE", "GEO", "TUR"], "Azerbaïdjan (Bakou)", "Terminal de Ceyhan (Méditerranée)", "Géorgie",
      [[[49.9, 40.4], [44.8, 41.7], [41.3, 39.9], [35.8, 36.9]]], r"baku.tbilisi.ceyhan|\bbtc pipeline", "régional", "Pétrole de la Caspienne vers la Méditerranée sans passer par la Russie.")
-pipe("kirkuk", "Oléoduc Kirkouk–Ceyhan", "oleoduc", ["IRQ", "TUR"], "Irak (Kirkouk, Kurdistan)", "Terminal de Ceyhan", "Turquie",
+pipe("kirkuk", "Oléoduc Kirkouk–Ceyhan", "oléoduc", ["IRQ", "TUR"], "Irak (Kirkouk, Kurdistan)", "Terminal de Ceyhan", "Turquie",
      [[[44.4, 35.47], [42.4, 37.1], [35.8, 36.9]]], r"kirkuk|kurdistan (oil|pipeline)|iraq.turkey pipeline", "régional", "Exportations du Kurdistan irakien : leur reprise ou leur arrêt change l'offre de l'OPEP+.")
-pipe("petroline", "Oléoduc Est-Ouest saoudien (Petroline)", "oleoduc", ["SAU"], "Abqaiq (golfe Persique)", "Yanbu (mer Rouge)", "",
+pipe("petroline", "Oléoduc Est-Ouest saoudien (Petroline)", "oléoduc", ["SAU"], "Abqaiq (golfe Persique)", "Yanbu (mer Rouge)", "",
      [[[49.67, 25.94], [46.7, 24.7], [38.06, 24.09]]], r"east.west pipeline|petroline|yanbu", "mondial", "Permet à l'Arabie saoudite d'exporter en évitant le détroit d'Ormuz.")
-pipe("adcop", "Oléoduc Habshan–Fujaïrah (ADCOP)", "oleoduc", ["ARE"], "Habshan (Abou Dhabi)", "Fujaïrah (golfe d'Oman)", "",
+pipe("adcop", "Oléoduc Habshan–Fujaïrah (ADCOP)", "oléoduc", ["ARE"], "Habshan (Abou Dhabi)", "Fujaïrah (golfe d'Oman)", "",
      [[[53.7, 23.8], [56.35, 25.12]]], r"habshan|adcop|fujairah pipeline", "mondial", "Permet aux Émirats d'exporter en évitant le détroit d'Ormuz.")
-pipe("sumed", "Oléoduc SUMED", "oleoduc", ["EGY"], "Aïn Soukhna (golfe de Suez)", "Sidi Kerir (Méditerranée)", "",
+pipe("sumed", "Oléoduc SUMED", "oléoduc", ["EGY"], "Aïn Soukhna (golfe de Suez)", "Sidi Kerir (Méditerranée)", "",
      [[[32.35, 29.6], [29.7, 31.1]]], r"sumed", "régional", "Alternative au canal de Suez pour les pétroliers trop gros.")
-pipe("espo", "Oléoduc ESPO (Sibérie orientale – Pacifique)", "oleoduc", ["RUS", "CHN"], "Taïchet (Sibérie)", "Port de Kozmino et Daqing (Chine)", "",
+pipe("espo", "Oléoduc ESPO (Sibérie orientale – Pacifique)", "oléoduc", ["RUS", "CHN"], "Taïchet (Sibérie)", "Port de Kozmino et Daqing (Chine)", "",
      [[[98.0, 55.9], [123.9, 54.0], [132.9, 42.75]], [[123.9, 54.0], [125.0, 46.6]]], r"\bespo\b|kozmino", "régional", "Pétrole russe vers la Chine et l'Asie.")
-pipe("bps", "Système d'oléoducs de la Baltique (BPS)", "oleoduc", ["RUS"], "Russie centrale", "Ports de Primorsk et d'Oust-Louga", "",
+pipe("bps", "Système d'oléoducs de la Baltique (BPS)", "oléoduc", ["RUS"], "Russie centrale", "Ports de Primorsk et d'Oust-Louga", "",
      [[[32.7, 52.9], [31.5, 57.0], [28.62, 60.35]], [[31.5, 57.0], [28.4, 59.68]]], r"baltic pipeline system|primorsk|ust.luga", "mondial", "Principale sortie du pétrole russe vers l'Europe et le monde par la Baltique.")
-pipe("keystone", "Oléoduc Keystone", "oleoduc", ["CAN", "USA"], "Hardisty (Alberta)", "Cushing (Oklahoma) et golfe du Mexique", "",
+pipe("keystone", "Oléoduc Keystone", "oléoduc", ["CAN", "USA"], "Hardisty (Alberta)", "Cushing (Oklahoma) et golfe du Mexique", "",
      [[[-111.3, 52.7], [-97.0, 40.0], [-96.77, 35.98], [-95.3, 29.7]]], r"keystone pipeline", "régional", "Pétrole canadien vers les raffineries américaines.")
-pipe("tmx", "Oléoduc Trans Mountain", "oleoduc", ["CAN"], "Edmonton (Alberta)", "Burnaby (Pacifique)", "",
+pipe("tmx", "Oléoduc Trans Mountain", "oléoduc", ["CAN"], "Edmonton (Alberta)", "Burnaby (Pacifique)", "",
      [[[-113.5, 53.5], [-122.95, 49.27]]], r"trans mountain", "régional", "Pétrole canadien vers l'Asie par le Pacifique.")
-pipe("taps", "Oléoduc trans-Alaska (TAPS)", "oleoduc", ["USA"], "Prudhoe Bay", "Valdez", "",
+pipe("taps", "Oléoduc trans-Alaska (TAPS)", "oléoduc", ["USA"], "Prudhoe Bay", "Valdez", "",
      [[[-148.3, 70.25], [-146.35, 61.13]]], r"trans.alaska|prudhoe", "local", "Production de l'Alaska.")
 # ---- Gazoducs
 pipe("nordstream", "Gazoducs Nord Stream 1 et 2", "gazoduc", ["RUS", "DEU"], "Russie (Vyborg, Oust-Louga)", "Allemagne (Lubmin)", "mer Baltique",
