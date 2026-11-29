@@ -5673,7 +5673,7 @@
     if (svc.race) return new Promise(function (ok, ko) { /* relais lancés en même temps : le premier texte valide gagne */
       var left = svc.race.length, won = false; svc.race.forEach(function (r) { rdFetchSvc(r, url).then(function (h) { if (won) return; won = true; RD_WIN = r.id; ok(h); }, function () { if (--left === 0) ko(new Error("relais")); }); });
     });
-    var c = typeof AbortController === "function" ? new AbortController() : null, tm = setTimeout(function () { if (c) c.abort(); }, svc.md ? 20000 : 25000);
+    var c = typeof AbortController === "function" ? new AbortController() : null, tm = setTimeout(function () { if (c) c.abort(); }, 12000);
     var opt = { signal: c ? c.signal : undefined }; if (svc.h) opt.headers = svc.h;
     return fetch(svc.u(url), opt).then(function (r) { clearTimeout(tm); if (!r.ok) throw new Error("http " + r.status); return r.text(); }).then(function (t) {
       var h = svc.md ? rdMdHtml(t) : rdExtract(t);
@@ -5706,14 +5706,18 @@
     var altL = alt ? [alt].concat(it.alt === alt ? (it.alts || []) : []) : [];
     if (pw && it.alt) { var loc = rdAltLocal(it); if (loc && !altL.some(function (a) { return a.l === loc.l; })) altL.push(loc); } /* titre proche du fil en dernier recours */
     var own = pw ? ' <a class="chip" data-ext="1" href="' + esc(url) + '" target="_blank" rel="noopener">Lire l\'original sur ' + esc((it.src || rdHost(url)).replace(/ (Monde|Politique|Économie)$/, "")) + " avec mon compte</a>" : "";
+    var orig = ' <a class="chip" data-ext="1" href="' + esc(url) + '" target="_blank" rel="noopener">Lire sur ' + esc((it.src || rdHost(url)).replace(/ (Monde|Politique|Économie)$/, "")) + " ↗</a>";
+    if (/\/(video|videos|watch|live|program|podcasts?)\//i.test(url) || /youtube\.com|youtu\.be/.test(url)) { box.hidden = false; box.innerHTML = '<p class="hint">Ce lien est une vidéo : il n\'y a pas de texte à lire ici. Le résumé est ci-dessous.' + orig + "</p>"; return; }
+    var t0 = Date.now();
     var targets = altL.length ? altL.map(function (a) { return { u: a.l, alt: a }; }) : pw ? [] : [{ u: url }], ti = 0, list = [{ id: "tous", race: rdSvcOrder().filter(function (x) { return x.id !== "jina2"; }) }], i = 0;
     if (pw && !alt) tryN = 1; /* rien à lire : message tout de suite, sans attente */
     var step = function () {
       if (!$("rdFull") || $("reader")._it !== it) return;
       if (i >= list.length) { ti++; i = 0; }
+      if (Date.now() - t0 > 15000) ti = targets.length; /* au-delà de 15 s : on s'arrête et on le dit */
       if (ti >= targets.length) {
-        if (tryN < 1) { box.innerHTML = '<div class="rdload"><i></i><i></i><i></i></div><p class="hint">Les services de lecture sont chargés, nouvel essai dans quelques secondes…</p>'; setTimeout(function () { rdReader(it, tryN + 1); }, 5000); return; }
-        box.innerHTML = '<p class="hint">' + (pw ? "Le texte de cet article est réservé aux abonnés de " + esc(it.src || "la source") + (alt ? "" : " et aucun média public n'a encore repris cette information") + " : le résumé et la fiche détaillée sont ci-dessous." + own : "Le texte complet de cet article n'a pas pu être lu (page protégée ou services de lecture indisponibles). Le résumé et la fiche détaillée sont ci-dessous.") + ' <button type="button" class="chip" data-rdretry="1">Réessayer</button></p>';
+        if (tryN < 0) { box.innerHTML = '<div class="rdload"><i></i><i></i><i></i></div><p class="hint">Les services de lecture sont chargés, nouvel essai dans quelques secondes…</p>'; setTimeout(function () { rdReader(it, tryN + 1); }, 5000); return; }
+        box.innerHTML = '<p class="hint">' + (pw ? "Le texte de cet article est réservé aux abonnés de " + esc(it.src || "la source") + (alt ? "" : " et aucun média public n'a encore repris cette information") + " : le résumé et la fiche détaillée sont ci-dessous." + own : "Le texte complet n'a pas pu être chargé : le site refuse les services de lecture ou ils sont trop lents. Le résumé est ci-dessous." + orig) + ' <button type="button" class="chip" data-rdretry="1">Réessayer</button></p>';
         return;
       }
       var tg = targets[ti], svc = list[i++];
