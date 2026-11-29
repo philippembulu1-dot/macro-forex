@@ -334,7 +334,21 @@
     $("pairs").innerHTML = h; tapePairs = tape; renderTape();
   }
 
+  /* 29 nov. 2026 : dates des réunions relevées par le robot (Central Bank Watch : prochaine réunion et chemin des taux ;
+     Fed : calendrier officiel du FOMC). Une date du robot remplace la date écrite à moins de 4 jours d'écart. */
+  var MEET_SYNC = "";
+  function syncMeetings() {
+    if (!AUTO || MEET_SYNC === AUTO.generated) return; MEET_SYNC = AUTO.generated;
+    var P = (AUTO.cbprob && AUTO.cbprob.b) || {}, add = function (c, d) {
+      if (!d || !/^\d{4}-\d{2}-\d{2}/.test(d)) return; d = String(d).slice(0, 10);
+      var t = Date.parse(d), near = MEETINGS.filter(function (x) { return x.c === c && Math.abs(Date.parse(x.d) - t) <= 4 * 864e5; })[0];
+      if (near) { near.d = d; near.auto = 1; } else MEETINGS.push({ d: d, b: CBN[c], c: c, auto: 1 });
+    };
+    Object.keys(P).forEach(function (c) { add(c, P[c].meet); (P[c].path || []).forEach(function (r) { add(c, r.d); }); });
+    (AUTO.fomc || []).forEach(function (d) { add("USD", d); });
+  }
   function renderMacro() {
+    syncMeetings();
     /* 28 nov. 2026 : banques classées par date de leur prochaine réunion (ordre chronologique), taux réel et prochaine réunion ajoutés */
     var today = new Date(); today.setHours(0, 0, 0, 0);
     var nextOf = function (c) { return MEETINGS.filter(function (x) { return x.c === c && parseD(x.d) >= today; }).sort(function (a, b) { return a.d < b.d ? -1 : 1; })[0] || null; };
@@ -347,15 +361,15 @@
       var ci = m.c === "USD" ? AUTO && AUTO.derived && AUTO.derived.us_cpi : AUTO && AUTO.national && AUTO.national["cpi_" + ({ EUR: "EZ", GBP: "GB", CAD: "CA", CHF: "CH", AUD: "AU", JPY: "JP", NZD: "NZ" })[m.c]], cpiCell = m.cpi + ck.cpi;
       if (ci && ageDays(ci.last_obs || ci.asof) <= 75) cpiCell = fmt(ci.v, 1) + ' %<br><small' + (ci.note ? ' title="' + esc(ci.note) + '"' : "") + '>auto · ' + MOIS[parseInt(String(ci.asof).slice(5, 7), 10) - 1] + (ci.note ? " ⓘ" : "") + "</small>";
       else { var ic = indAuto("cpi", m.c); /* même chiffre que le tableau « Indicateurs macro » (calendrier si pas de source officielle récente) */
-        if (ic) cpiCell = fmt(ic.v, 1) + ' %<br><small title="' + esc(ic.src) + '">auto · ' + esc(ic.per) + "</small>"; else cpiCell += manTag(MANUAL[0].d); }
-      if (!(pr && pr.auto)) rateCell += manTag(MANUAL[0].d);
-      var cr = AUTO && AUTO.core && AUTO.core[({ USD: "US", EUR: "EZ", GBP: "GB", JPY: "JP", CHF: "CH", AUD: "AU", CAD: "CA", NZD: "NZ" })[m.c]], coreCell = m.core + (m.core !== "–" ? " <small>man.</small>" : "");
+        if (ic) cpiCell = fmt(ic.v, 1) + ' %<br><small title="' + esc(ic.src) + '">auto · ' + esc(ic.per) + "</small>"; else cpiCell = '–<br><small>aucune source automatique à jour</small>'; }
+      if (!(pr && pr.auto)) rateCell = '–<br><small>aucune source automatique à jour</small>';
+      var cr = AUTO && AUTO.core && AUTO.core[({ USD: "US", EUR: "EZ", GBP: "GB", JPY: "JP", CHF: "CH", AUD: "AU", CAD: "CA", NZD: "NZ" })[m.c]], coreCell = "–";
       /* même règle que le tableau « Indicateurs macro » (indAuto), pour afficher partout le même chiffre */
       var ia = indAuto("core", m.c);
       if (ia) coreCell = fmt(ia.v, 1) + ' %<br><small title="' + esc(ia.src) + '">auto · ' + esc(ia.per) + "</small>";
       else if (cr && ageDays(cr.asof) <= 150) coreCell = fmt(cr.v, 1) + ' %<br><small title="' + esc(cr.via) + '">auto · ' + MOIS[parseInt(String(cr.asof).slice(5, 7), 10) - 1] + "</small>";
       /* taux réel = taux directeur (Fed : milieu de fourchette) − inflation sous-jacente */
-      var rv = pr && pr.auto ? (m.c === "USD" ? pr.v - 0.125 : pr.v) : m.r, cv = ia ? ia.v : cr && ageDays(cr.asof) <= 150 ? cr.v : null, real = cv === null || rv === null || rv === undefined ? null : rv - cv;
+      var rv = pr && pr.auto ? (m.c === "USD" ? pr.v - 0.125 : pr.v) : null, cv = ia ? ia.v : cr && ageDays(cr.asof) <= 150 ? cr.v : null, real = cv === null || rv === null || rv === undefined ? null : rv - cv;
       var realCell = real === null ? "–" : '<span class="' + (real > 0.5 ? "up" : real < -0.5 ? "down" : "") + '">' + (real >= 0 ? "+" : "−") + fmt(Math.abs(real), 1) + " pt</span><br><small>" + (real > 0.5 ? "restrictif" : real < -0.5 ? "accommodant" : "neutre") + "</small>";
       var nx = nextOf(m.c), nd = nx ? Math.round((parseD(nx.d) - today) / 864e5) : null, nextCell = nx ? parseD(nx.d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) + "<br><small>" + (nd === 0 ? "aujourd'hui" : nd === 1 ? "demain" : "dans " + nd + " j") + (nx.t ? " · provisoire" : "") + "</small>" : "–";
       return '<tr data-det="rate:' + m.c + '"><td><b>' + m.b + "</b> <small>" + m.c + '</small> <span class="more">›</span></td><td class="r num">' + rateCell + "</td><td>" + dec + '</td><td class="r num">' + nextCell + '</td><td class="r num">' + cpiCell + '</td><td class="r num col-core">' + coreCell + '</td><td class="r num">' + realCell + "</td></tr>";
@@ -1186,6 +1200,7 @@
   }, true);
   document.addEventListener("keydown", function (e) { var ov = $("anaOv"); if (ov && ov.classList.contains("on") && e.key === "Escape") closeAna(); });
   function renderInd() {
+    IND_STAT = { auto: 0, tot: 0 };
     var tally = {}, count = {};
     IND_C.forEach(function (c) { tally[c] = 0; count[c] = 0; });
     var h = '<thead><tr><th class="lab">Indicateur</th>' + IND_C.map(function (c) {
@@ -1200,13 +1215,15 @@
           /* Taux : si le chiffre officiel confirme la saisie, on garde la variation de la dernière décision ; sinon, l'ancien niveau saisi devient le précédent. */
           x = Math.abs(au.v - x[0]) < 0.005 ? [x[0], x[1], x[2]] : [au.v, x[0], au.per];
         } else if (au) x = [au.v, au.p, au.per];
-        if (!x) { h += '<td class="c"><div class="cell"><b style="color:var(--muted)">–</b></div></td>'; return; }
+        else x = null; /* 29 nov. 2026 : plus de saisie à la main ; case vide quand aucune source automatique n'a publié le chiffre */
+        IND_STAT.tot++; if (au) IND_STAT.auto++;
+        if (!x) { h += '<td class="c"><div class="cell" title="Aucune source automatique gratuite n\'a publié ce chiffre récemment"><b style="color:var(--muted)">–</b></div></td>'; return; }
         var dl = x[0] - x[1], flat = Math.abs(dl) < 1e-9, s = flat ? 0 : (dl > 0 ? 1 : -1) * row.dir;
         var cl = s > 0 ? "f" : s < 0 ? "u" : "z";
         if (au && au.lvl) cl = au.lvl[1];
         if (!row.nt) { tally[c] += s; count[c] += 1; }
         var ar = flat ? "=" : dl > 0 ? "▲" : "▼";
-        h += '<td class="c"><div class="cell ' + cl + '"' + (au ? ' title="Chiffre automatique : ' + esc(au.src) + '"' : "") + '><b>' + fmtNum(x[0], row) + row.u + (au ? ' <span class="ck ok">auto</span>' : manTag(MANUAL[1].d)) + '</b><small><span class="a ' + cl + '">' + ar + "</span> " + fmtNum(x[1], row) + " · " + x[2] + (au && au.lvl ? '<br><i class="lvl">' + au.lvl[0] + "</i>" : "") + (au && au.note ? '<br><i class="lvl" style="color:var(--amber,#f5b400)" title="' + esc(au.note) + '">ⓘ dernier glissement annuel officiel</i>' : "") + "</small></div></td>";
+        h += '<td class="c"><div class="cell ' + cl + '"' + (au ? ' title="Chiffre automatique : ' + esc(au.src) + '"' : "") + '><b>' + fmtNum(x[0], row) + row.u + (au ? ' <span class="ck ok">auto</span>' : "") + '</b><small><span class="a ' + cl + '">' + ar + "</span> " + fmtNum(x[1], row) + " · " + x[2] + (au && au.lvl ? '<br><i class="lvl">' + au.lvl[0] + "</i>" : "") + (au && au.note ? '<br><i class="lvl" style="color:var(--amber,#f5b400)" title="' + esc(au.note) + '">ⓘ dernier glissement annuel officiel</i>' : "") + "</small></div></td>";
       });
       h += "</tr>";
     });
@@ -1577,6 +1594,7 @@
     if ((/^signals\./.test(id) || id === "fredapi.NFCI") && s.kind === "daily") return "weekly";
     return s.kind;
   }
+  var IND_STAT = { auto: 0, tot: 0 };
   var MANUAL = [
     { n: "Banques centrales (taux, inflation)", d: "2026-10-24" }, { n: "Tableau des indicateurs macro", d: "2026-10-25" },
 { n: "Calendrier des réunions", d: "2026-10-30" },
@@ -1715,10 +1733,17 @@
         var q = srcState(s); return "<li><span>" + (/^https?:/.test(s.url || "") ? '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.label) + "</a>" : esc(s.label)) + (s.ok ? "" : ' <small title="' + esc(s.err) + '">· ' + esc((s.err || "").slice(0, 40)) + "</small>") + "</span><span>" + (s.asof ? srcDateTxt(s.asof) + " " : "") + badge(q) + "</span></li>";
       }).join("") + "</ul></details>";
     }
-    h += '<div class="tbl"><table><thead><tr><th>À mettre à jour à la main</th><th class="r">Dernière saisie</th><th>État</th></tr></thead><tbody>' + MANUAL.map(function (m) {
-      var a = ageDays(m.d), q = a <= 7 ? "ok" : a <= 14 ? "old" : "ko";
-      return "<tr><td>" + m.n + '</td><td class="r num">' + shortD(m.d) + " <small>(" + a + " j)</small></td><td>" + badge(q, q === "ok" ? "récent" : q === "old" ? "à revoir" : "périmé") + "</td></tr>";
-    }).join("") + '</tbody></table></div><p class="note">Ces blocs ne viennent pas du robot (probabilités CME FedWatch, prévisions des économistes, agenda détaillé : pas de source gratuite automatisable). Au-delà de 14 jours ils sont marqués périmés : ne tradez pas dessus sans vérifier. Les petits ✓ / ⚠ du tableau des banques centrales comparent la saisie manuelle au chiffre automatique.</p>';
+    syncMeetings();
+    var nAuto = MACRO.filter(function (m) { var r = policyRate(m); return r && r.auto; }).length, CA = (AUTO && AUTO.consensus_auto) || [], caD = CA.map(function (c) { return c.d; }).sort().pop() || null;
+    var mAuto = MEETINGS.filter(function (x) { return x.auto && Date.parse(x.d) >= Date.now() - 864e5; }), cbF = AUTO && AUTO.cbprob && AUTO.cbprob.fetched;
+    var AU = [["Banques centrales (taux, inflation)", nAuto + " banques sur 8 en automatique", "BRI, banques centrales, OCDE, Eurostat, BLS", AUTO && AUTO.generated ? AUTO.generated.slice(0, 10) : null, nAuto === 8],
+      ["Tableau des indicateurs macro", IND_STAT.tot ? IND_STAT.auto + " cases sur " + IND_STAT.tot + " automatiques (les autres restent vides : pas de source gratuite)" : "–", "calendrier économique, sources officielles, OCDE", AUTO && AUTO.calendar ? String(AUTO.calendar.fetched).slice(0, 10) : null, true],
+      ["Calendrier des réunions", mAuto.length + " réunions à venir relevées", "Central Bank Watch, calendrier officiel de la Fed", cbF ? String(cbF).slice(0, 10) : null, mAuto.length > 0],
+      ["Consensus des banques", CA.length + " prévisions relevées dans la presse", "titres de presse lus par le robot", caD, CA.length > 0]];
+    h += '<div class="tbl"><table><thead><tr><th>Anciennes saisies, désormais automatiques</th><th>Source</th><th class="r">Dernier relevé</th><th>État</th></tr></thead><tbody>' + AU.map(function (m) {
+      var q = !m[3] ? "ko" : ageDays(m[3]) <= 3 && m[4] ? "ok" : ageDays(m[3]) <= 14 ? "old" : "ko";
+      return "<tr><td>" + m[0] + "<br><small>" + esc(m[1]) + "</small></td><td><small>" + m[2] + '</small></td><td class="r num">' + (m[3] ? shortD(m[3]) : "–") + "</td><td>" + badge(q, q === "ok" ? "automatique" : q === "old" ? "à surveiller" : "en panne") + "</td></tr>";
+    }).join("") + '</tbody></table></div><p class="note" style="display:none">Ces blocs ne viennent pas du robot (probabilités CME FedWatch, prévisions des économistes, agenda détaillé : pas de source gratuite automatisable). Au-delà de 14 jours ils sont marqués périmés : ne tradez pas dessus sans vérifier. Les petits ✓ / ⚠ du tableau des banques centrales comparent la saisie manuelle au chiffre automatique.</p>';
     $("robotBody").innerHTML = h; $("robotMeta").textContent = meta;
   }
 
