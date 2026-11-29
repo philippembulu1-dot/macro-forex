@@ -47,6 +47,9 @@ EN2 = re.compile(r"\b(rates?|prices?|growth|sales|jobs|stocks?|markets?|bank|inf
 FR = re.compile(r"\b(le|la|les|des|du|une|est|sur|pour|avec|dans|aux|et|qui|que|par|pas|plus)\b", re.I)
 
 
+SENT = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9“\"])")
+
+
 def norm(s):
     return re.sub(r"\s+", " ", html.unescape(s or "")).strip()
 
@@ -95,6 +98,11 @@ def collect():
             d = json.load(f)
         for p in PATHS:
             texts += pick(d, p)
+        # 29 nov. 2026 : analyses Econoday (« Highlights », « Consensus Outlook »), découpées en phrases ; le site les
+        # recolle phrase par phrase (même découpage : après . ! ? suivi d'une majuscule ou d'un chiffre).
+        for ev in ((d.get("econoday") or {}).get("ev") or {}).values():
+            for k in ("hl", "out"):
+                texts += [x for x in SENT.split(norm(ev.get(k) or "")) if x]
     except Exception as e:
         print("macro.json illisible :", e)
     for u in FEEDS:

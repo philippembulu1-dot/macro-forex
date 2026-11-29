@@ -1394,6 +1394,18 @@ FRED_EXTRA = [
     ("BAMLC0A4CBBB", "Écart de crédit BBB (États-Unis, pt)", "daily", 1), ("BAMLHE00EHYIOAS", "Écart de crédit haut rendement zone euro (pt)", "daily", 1),
     ("ECBASSETSW", "Bilan de la BCE (Md €)", "weekly", 1000), ("JPNASSETS", "Bilan de la Banque du Japon (billions de ¥)", "monthly", 10000),
     ("M2SL", "Masse monétaire M2 (Md$)", "monthly", 1), ("TOTALSL", "Crédit à la consommation (Md$)", "monthlylag", 1000),
+    # 29 nov. 2026 : rapport sur l'emploi en détail (niveaux en milliers ; le site calcule les créations du mois)
+    ("PAYEMS", "Emplois salariés non agricoles (milliers)", "monthly", 1), ("USPRIV", "Emplois privés (milliers)", "monthly", 1),
+    ("MANEMP", "Emplois : industrie manufacturière", "monthly", 1), ("USCONS", "Emplois : construction", "monthly", 1),
+    ("USTRADE", "Emplois : commerce de détail", "monthly", 1), ("USFIRE", "Emplois : activités financières", "monthly", 1),
+    ("USPBS", "Emplois : services aux entreprises", "monthly", 1), ("USEHS", "Emplois : éducation et santé", "monthly", 1),
+    ("USLAH", "Emplois : loisirs et hôtellerie", "monthly", 1), ("USGOVT", "Emplois : administrations publiques", "monthly", 1),
+    ("AWHAETP", "Durée hebdomadaire du travail (heures)", "monthly", 1), ("CIVPART", "Taux de participation (%)", "monthly", 1),
+    ("U6RATE", "Chômage au sens large U6 (%)", "monthly", 1),
+    # contributions (en points) des moteurs à la croissance du PIB réel (rythme annualisé) et croissance du PIB
+    ("A191RL1Q225SBEA", "PIB réel, croissance annualisée (%)", "quarterly", 1), ("DPCERY2Q224SBEA", "PIB : contribution de la consommation", "quarterly", 1),
+    ("A006RY2Q224SBEA", "PIB : contribution de l'investissement privé", "quarterly", 1), ("A014RY2Q224SBEA", "PIB : contribution des stocks", "quarterly", 1),
+    ("A019RY2Q224SBEA", "PIB : contribution du commerce extérieur", "quarterly", 1), ("A822RY2Q224SBEA", "PIB : contribution des dépenses publiques", "quarterly", 1),
 ]
 
 
@@ -2877,7 +2889,9 @@ def do_markets(data):
     # sc : facteur pour revenir à l'unité du calendrier (emplois et inscriptions en milliers).
     eco, prev_last = [], dict(((PREVIOUS.get("markets") or {}).get("eco_last") or {}))
     for series, sc in (("KXCPI", 1), ("KXCPICORE", 1), ("KXCPIYOY", 1), ("KXPAYROLLS", 0.001), ("KXU3", 1), ("KXGDP", 1),
-                       ("KXJOBLESSCLAIMS", 0.001), ("KXPCECORE", 1), ("KXISMPMI", 1)):
+                       ("KXJOBLESSCLAIMS", 0.001), ("KXPCECORE", 1), ("KXISMPMI", 1),
+                       ("KXEAHICPYOY", 1), ("KXEZCPIYOYF", 1), ("KXEZGDPQOQF", 1), ("KXEZGDPYOYF", 1), ("KXDECPIPREL", 1),
+                       ("KXDEGDPQOQF", 1), ("KXDEIFO", 1), ("KXDEZEW", 1), ("KXDEGFK", 1)):
         try:
             url = "https://api.elections.kalshi.com/trade-api/v2/events?" + urllib.parse.urlencode(
                 {"series_ticker": series, "status": "open", "with_nested_markets": "true", "limit": "3"})
@@ -2903,8 +2917,8 @@ def do_markets(data):
                 eco.append(row)
                 prev_last[row["ev"]] = row
                 n += 1
-            note("pm.kalshi.eco." + series, "Attentes du marché (Kalshi, " + series + ")", "daily", n > 0, TODAY if n else None,
-                 err=None if n else "aucun événement ouvert", url="https://kalshi.com/category/economics")
+            note("pm.kalshi.eco." + series, "Attentes du marché (Kalshi, " + series + ")" + ("" if n else " : pas de marché ouvert en ce moment"), "daily", True, TODAY,
+                 url="https://kalshi.com/category/economics")
         except Exception as e:
             note("pm.kalshi.eco." + series, "Attentes du marché (Kalshi, " + series + ")", "daily", False, err=e, url="https://kalshi.com/category/economics")
     lim = (NOW - timedelta(days=45)).strftime("%Y-%m-%d")
@@ -5615,7 +5629,8 @@ RELEASE_TRIGGERS = {
     "fred": ("USD", r"CPI|Inflation Rate|Non[- ]?Farm|Unemployment Rate|Average Hourly"),
     "blsinfl": ("USD", r"CPI|Inflation Rate|PPI|Import Price|Average Hourly|Employment Cost"),
     "bea": ("USD", r"PCE|GDP|Personal (Income|Spending)"),
-    "fredx": ("USD", r"Unemployment Claims|Jobless|JOLTS|Job Openings|Consumer Credit|Senior Loan|M2"),
+    "fredx": ("USD", r"Unemployment Claims|Jobless|JOLTS|Job Openings|Consumer Credit|Senior Loan|M2|Non-?Farm|Nonfarm|Payroll|Unemployment Rate|GDP"),
+    "hicpez": ("EUR", r"CPI|HICP|Inflation"),
     "ism": ("USD", r"."),            # séries TradingView américaines (ventes au détail, Michigan, ISM…)
     "euguide": (NON_US, r"."),        # séries TradingView des 7 autres économies (tableau « Indicateurs macro »)
     "national": (NON_US, r"CPI|Inflation|Unemployment|GDP"),

@@ -984,8 +984,8 @@
     if (!past && !next) return "";
     var CCN = { US: "États-Unis", EZ: "zone euro", DE: "Allemagne", FR: "France", IT: "Italie" }, h = "";
     var lbl = function (x) { return esc(x.n) + " · " + (CCN[x.cc] || x.cc) + (x.per ? " · " + esc(x.per) : "") + " · " + new Date(x.d).toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + " (Kinshasa)"; };
-    if (next) h += "<h3 class=\"anah3\">Prochain communiqué : " + lbl(next) + "</h3>" + ecoTab(next) + (next.out ? '<p class="anatxt"><b>Ce qu\'attendent les prévisionnistes :</b> ' + esc(next.out) + "</p>" : "");
-    if (past) h += "<h3 class=\"anah3\">Dernier communiqué : " + lbl(past) + "</h3>" + ecoTab(past) + (past.hl ? '<p class="anatxt"><b>Analyse Econoday :</b> ' + esc(past.hl) + "</p>" : "");
+    if (next) h += "<h3 class=\"anah3\">Prochain communiqué : " + lbl(next) + "</h3>" + ecoTab(next) + (next.out ? '<div class="instbox"><small>Ce qu\'attendent les prévisionnistes</small>' + ecoText(next.out) + "</div>" : "");
+    if (past) h += "<h3 class=\"anah3\">Dernier communiqué : " + lbl(past) + "</h3>" + ecoTab(past) + (past.hl ? '<div class="instbox"><small>Analyse Econoday après la publication</small>' + ecoText(past.hl) + "</div>" : "");
     return '<section class="anap"><header><h2>Communiqué en détail et bande des prévisions</h2><em>Toutes les lignes publiées le même jour, avec la prévision la plus basse et la plus haute des économistes (sondage Econoday).</em></header>' + h + "</section>";
   }
   /* Relevés du calendrier : [{ d, a (réel), f (prévu), p (précédent), t }] triés par date de publication */
@@ -1146,6 +1146,8 @@
       (comps.length ? '<section class="anap"><header><h2>Composantes (' + (anaCur.c === "EUR" ? "zone euro" : "États-Unis") + ')</h2><em>Chaque morceau a sa propre échelle : on voit d\'où vient le mouvement.</em></header><div class="anacmps">' + compH + "</div></section>" : "") +
       compAnalysis(comps, anaCur.c) +
       ((k === "cpi" || k === "core") ? (function () { var hz = anaCur.c === "EUR" ? evInflEZ() : anaCur.c === "USD" ? evInflUS() : ""; return hz ? '<section class="anap anainfl">' + hz + "</section>" : ""; })() : "") +
+      (anaCur.c === "USD" && /^(nfp|unemp|ahe|wage)$/.test(k) ? (function () { var j = evJobsUS(); return j ? '<section class="anap anainfl">' + j + "</section>" : ""; })() : "") +
+      (anaCur.c === "USD" && /^gdp/.test(k) ? (function () { var j = evGdpUS(); return j ? '<section class="anap anainfl">' + j + "</section>" : ""; })() : "") +
       ecoLatest(k, anaCur.c) +
       '<details class="anap anadet"><summary>Statistiques détaillées des ' + have.length + ' économies</summary><div class="anascroll"><table class="anat"><thead><tr><th>Pays</th><th class="r">Dernier</th><th class="r">Plus bas</th><th class="r">Plus haut</th><th class="r" title="Part des publications inférieures ou égales">Rang</th><th class="r" title="Écart à la moyenne, en écarts-types">Écart-type</th><th class="r">Surprise moyenne (6)</th><th class="r">Au-dessus du consensus</th><th class="r">Publications</th></tr></thead><tbody>' + stRows + "</tbody></table></div></details>" +
       (how ? '<section class="anap"><header><h2>Comment le lire</h2></header><p class="anatxt">' + esc(how[1]) + "</p></section>" : "") +
@@ -2529,16 +2531,21 @@
       if (rx && !rx.test(e.t)) return false;
       if (q && (e.t + " " + frEvent(e.t).t).toLowerCase().indexOf(q) < 0) return false;
       return true;
-    }).sort(function (x, y) { return Date.parse(x.d) - Date.parse(y.d); });
+    }).filter(function (e) { return !/holiday/i.test(e.t); });
+    [new Date(wStart).getUTCFullYear(), new Date(wEnd).getUTCFullYear()].filter(function (y, i, a) { return a.indexOf(y) === i; }).forEach(function (y) {
+      holidays(y).forEach(function (h) { var t = Date.parse(h.d + "T06:00:00Z"); if (t >= wStart - 864e5 && t < wEnd && calCur[h.c] && new Date(t).getDay() !== 0 && new Date(t).getDay() !== 6 && Date.parse(h.d + "T12:00:00Z") >= wStart) rows.push({ c: h.c, t: h.t, d: h.d + "T06:00:00Z", i: "Holiday", hol: h }); });
+    });
+    rows.sort(function (x, y) { return Date.parse(x.d) - Date.parse(y.d); });
     var dec = function (s) { return esc(String(s === null || s === undefined ? "" : s).replace(/(\d)\.(\d)/g, "$1,$2")); };
     var IMPL = { High: "Impact fort", Medium: "Impact moyen", Low: "Impact faible", Holiday: "Jour férié" };
     var byDay = [], cur = null;
     rows.forEach(function (e) { var t = new Date(e.d), dk = t.toDateString(); if (!cur || cur.k !== dk) { cur = { k: dk, t: t, L: [] }; byDay.push(cur); } cur.L.push(e); });
-    var nextIdx = rows.findIndex ? rows.findIndex(function (e) { return Date.parse(e.d) >= now; }) : -1, nextEv = nextIdx >= 0 ? rows[nextIdx] : null;
+    var nextIdx = rows.findIndex ? rows.findIndex(function (e) { return !e.hol && Date.parse(e.d) >= now; }) : -1, nextEv = nextIdx >= 0 ? rows[nextIdx] : null;
     var body = byDay.map(function (D, di) {
       var lab = D.t.toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", ""), lab2 = D.t.toLocaleDateString("fr-FR", { day: "numeric", month: "long" }), today = D.t.toDateString() === new Date().toDateString();
       var lastTime = "";
       return D.L.map(function (e, i) {
+        if (e.hol) { lastTime = ""; return '<tr class="calrow calhol' + (i === 0 ? " dfirst" : "") + (today ? " today" : "") + '">' + (i === 0 ? '<td class="calday" rowspan="' + D.L.length + '"><b>' + lab + "</b><small>" + lab2 + "</small></td>" : "") + '<td class="num caltime">Journée</td><td><b>' + esc(e.c) + '</b></td><td class="c"><span class="ffimp Holiday" title="Jour férié"></span></td><td class="calev" colspan="7"><b>Jour férié : ' + esc(e.hol.t) + "</b> <small>" + esc(e.hol.w) + " · liquidité faible, mouvements parfois brusques</small></td></tr>"; }
         var t = new Date(e.d), hh = t.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }), allDay = /holiday|bank holiday|election/i.test(e.t) || (e.i === "Holiday");
         var tm = allDay ? "Toute la journée" : hh; var showT = tm !== lastTime; lastTime = tm;
         var a = numOf(e.a), f = numOf(e.f), pv = numOf(e.p), g = a !== null && f !== null ? calGood(e, a, f) : 0;
@@ -2550,7 +2557,7 @@
           '<td class="num caltime">' + (showT ? (isNext ? '<span class="calnx">Prochain</span>' : "") + tm : "") + "</td>" +
           "<td><b>" + esc(e.c) + "</b></td>" +
           '<td class="c"><span class="ffimp ' + esc(calImpOf(e)) + '" title="' + (IMPL[calImpOf(e)] || "Impact faible") + '" aria-label="' + (IMPL[calImpOf(e)] || "Impact faible") + '"></span></td>' +
-          '<td class="calev" title="' + esc(e.t) + '">' + esc(frEvent(e.t).t) + (kxFor(e) ? ' <span class="pill kxpill" title="Attentes du marché disponibles (Kalshi) : ouvrez la fiche">marché</span>' : "") + '<span class="calmob">' + (e.a ? 'Réel <b class="' + (g > 0 ? "up" : g < 0 ? "down" : "") + '">' + dec(e.a) + "</b> · " : "") + (e.f ? "Prévu " + dec(e.f) + " · " : "") + (e.p ? "Préc. " + dec(e.p) + rev : "") + "</span></td>" +
+          '<td class="calev" title="' + esc(e.t) + '">' + esc(frEvent(e.t).t) + (kxFor(e) ? ' <span class="pill kxpill" title="Attentes du marché disponibles (Kalshi) : ouvrez la fiche">marché</span>' : "") + '<span class="calmob">' + (e.a ? 'Réel <b class="' + (g > 0 ? "up" : g < 0 ? "down" : "") + '">' + dec(e.a) + "</b> · " : "") + (e.f ? "Prévu " + dec(e.f) + " · " : "") + (function () { var m = ecoFor(e), r = m && m.row; return r && r.lo ? "Bande " + dec(r.lo) + " à " + dec(r.hi) + " · " : ""; })() + (e.p ? "Préc. " + dec(e.p) + rev : "") + "</span></td>" +
           '<td class="r num calA ' + (g > 0 ? "up" : g < 0 ? "down" : "") + '">' + (e.a ? dec(e.a) + (e.ao ? ' <small title="Chiffre officiel relevé par le robot">off.</small>' : "") : "") + "</td>" +
           '<td class="r num">' + dec(e.f) + "</td>" +
           (function () { var m = ecoFor(e), r = m && m.row; if (!r || !r.lo) return '<td class="r num calband"></td><td class="r num calband"></td>'; var av = ecoVal(r.a) !== null ? ecoVal(r.a) : ecoVal(e.a), lo = ecoVal(r.lo), hi = ecoVal(r.hi); return '<td class="r num calband' + (av !== null && av < lo ? " hit down" : "") + '" title="Prévision la plus basse des économistes (Econoday) : en dessous = surprise à la baisse">' + dec(r.lo) + '</td><td class="r num calband' + (av !== null && av > hi ? " hit up" : "") + '" title="Prévision la plus haute des économistes (Econoday) : au-dessus = surprise à la hausse">' + dec(r.hi) + "</td>"; })() +
@@ -6586,9 +6593,13 @@
   function KX() { var m = (AUTO && AUTO.markets) || {}; return { open: (CALF && CALF.kx) || m.eco || [], last: (CALF && CALF.kx_last) || m.eco_last || {} }; }
   var KX_MAP = [["KXCPI", /^CPI m\/m$|^Inflation Rate MoM$/i, "%"], ["KXCPICORE", /^Core CPI m\/m$|^Core Inflation Rate MoM$/i, "%"], ["KXCPIYOY", /^CPI y\/y$|^Inflation Rate YoY$/i, "%"], ["KXPAYROLLS", /Non[- ]?Farm (Employment Change|Payrolls)$/i, "K"],
     ["KXU3", /^Unemployment Rate$/i, "%"], ["KXGDP", /^(Advance |Prelim |Final )?GDP q\/q$|^GDP Growth Rate QoQ( Adv| 2nd Est| 3rd Est)?$/i, "%"], ["KXJOBLESSCLAIMS", /^Unemployment Claims$|^Initial Jobless Claims$/i, "K"],
-    ["KXPCECORE", /^Core PCE Price Index (m\/m|MoM)$/i, "%"], ["KXISMPMI", /^ISM Manufacturing PMI$/i, ""]];
+    ["KXPCECORE", /^Core PCE Price Index (m\/m|MoM)$/i, "%"], ["KXISMPMI", /^ISM Manufacturing PMI$/i, ""],
+    ["KXEAHICPYOY", /^CPI Flash Estimate y\/y$|^Inflation Rate YoY Flash$|^HICP Flash/i, "%", "EUR"], ["KXEZCPIYOYF", /^CPI Flash Estimate y\/y$|^Inflation Rate YoY Flash$/i, "%", "EUR"],
+    ["KXEZGDPQOQF", /^Flash GDP q\/q$|^GDP Growth Rate QoQ Flash$/i, "%", "EUR"], ["KXEZGDPYOYF", /^Flash GDP y\/y$|^GDP Growth Rate YoY Flash$/i, "%", "EUR"],
+    ["KXDECPIPREL", /^German Prelim CPI y\/y$|^\[DE\] Inflation Rate YoY Prel$/i, "%", "EUR"], ["KXDEGDPQOQF", /^German (Prelim|Flash) GDP q\/q$|^\[DE\] GDP Growth Rate QoQ Flash$/i, "%", "EUR"],
+    ["KXDEIFO", /Ifo Business Climate$/i, "", "EUR"], ["KXDEZEW", /^(German )?ZEW Economic Sentiment|^\[DE\] ZEW Economic Sentiment/i, "", "EUR"], ["KXDEGFK", /GfK Consumer Climate|GfK Consumer Confidence/i, "", "EUR"]];
   function kxFor(e) {
-    if (e.c !== "USD") return null; var mp = KX_MAP.filter(function (x) { return x[1].test(e.t); })[0]; if (!mp) return null;
+    var mp = KX_MAP.filter(function (x) { return (x[3] || "USD") === e.c && x[1].test(e.t); })[0]; if (!mp) return null;
     var t = Date.parse(e.d), K = KX(), hit = null, near = function (r) { return r && r.s === mp[0] && Math.abs(Date.parse(r.close + (r.close.length <= 16 ? ":00Z" : "")) - t) < 36 * 36e5; };
     K.open.forEach(function (r) { if (!hit && near(r)) hit = r; });
     if (!hit) Object.keys(K.last).forEach(function (k) { if (!hit && near(K.last[k])) hit = K.last[k]; });
@@ -6615,6 +6626,105 @@
     var h = '<div class="kxbars">' + bars.map(function (b) { return '<div class="kxb' + (b.on ? " on" : "") + '"><span>' + b.l + (b.cs ? ' <small>consensus</small>' : "") + '</span><i style="width:' + Math.max(2, b.p / mx * 100).toFixed(0) + '%"></i><b>' + fmtN(b.p * 100, 0) + " %</b></div>"; }).join("") + "</div>";
     return '<h3>Attentes du marché (Kalshi)</h3><ul class="advice" style="padding-top:0">' + L.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul>" + h +
       '<p class="hint" style="max-width:none">Marché de prédiction réglementé (contrats « au-dessus de X »), relevé le ' + esc(String(k.r.asof || "").replace("T", " à ").replace("Z", " UTC")) + ". Ce n'est pas une prévision de banque : c'est ce que les participants paient pour chaque issue.</p>";
+  }
+  /* ---------- Fiche d'une publication : banques citées, emploi et PIB américains en détail, traduction, jours fériés (29 nov. 2026) ---------- */
+  /* 1. Banques et gérants cités dans les articles relevés autour de la publication (phrase d'origine, jamais de chiffre ajouté) */
+  var BANKS_RX = /\b(Goldman Sachs|Goldman|JPMorgan|JP Morgan|J\.P\. Morgan|Morgan Stanley|BlackRock|Citi(?:group|bank)?|Bank of America|BofA|Wells Fargo|Barclays|Deutsche Bank|UBS|HSBC|ING|Nomura|BNP Paribas|Societe Generale|Société Générale|SocGen|Commerzbank|ABN Amro|Rabobank|Natixis|Credit Agricole|Crédit Agricole|Danske|Nordea|Pimco|PIMCO|Vanguard|State Street|Fidelity|Amundi|Allianz|TD Securities|RBC|Scotiabank|BMO|Capital Economics|Oxford Economics|Pantheon|Evercore|Jefferies|Mizuho|MUFG|Standard Chartered|Macquarie|Westpac|ANZ|Berenberg|Saxo|Schroders|Invesco|Lazard|Bloomberg Economics|Bloomberg Intelligence)\b/;
+  function evBanks(e) {
+    var kw = EV_KW.filter(function (x) { return x[0].test(e.t); })[0]; if (!kw || !AUTO) return "";
+    var t = Date.parse(e.d), lo = Math.min(t, Date.now()) - 10 * 864e5, hi = t + 2 * 864e5, cty = EV_CTY[e.c], seen = {}, out = [];
+    [].concat(AUTO.analyses || [], AUTO.flash || [], AUTO.news || [], AUTO.consensus_auto || []).forEach(function (x) {
+      var d = Date.parse(x.ts || x.d || ""), txt = ((x.t || "") + ". " + (x.x || "")).replace(/\s+/g, " "); if (!x.t || !x.l || isNaN(d) || d < lo || d > hi || seen[x.l]) return;
+      if (!kw[1].test(txt) || (cty && !cty.test(txt))) return;
+      var sents = txt.split(/(?<=[.!?])\s+/).filter(function (s) { return BANKS_RX.test(s) && kw[1].test(s + " " + x.t); }); if (!sents.length && !(x.bank && BANKS_RX.test(x.bank))) return;
+      seen[x.l] = 1; var bank = ((sents[0] || x.bank || "").match(BANKS_RX) || [x.bank || ""])[0];
+      out.push({ b: bank, s: sents[0] || x.t, l: x.l, d: d, src: x.src || x.s || "" });
+    });
+    if (!out.length) return '<h3>Ce que disent les banques</h3><p class="hint" style="max-width:none">Aucune banque citée sur ce sujet dans les articles relevés ces 10 derniers jours. Les notes de recherche des banques (prévisions nominatives) sont réservées à leurs clients ; le terminal montre ce qui en est repris publiquement.</p>';
+    out.sort(function (a, b) { return b.d - a.d; });
+    return '<h3>Ce que disent les banques (' + out.length + ')</h3><ul class="evnews">' + out.slice(0, 8).map(function (x) {
+      return '<li><small><span class="pill t-bank">' + esc(x.b) + "</span> " + esc(new Date(x.d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })) + " · " + esc(x.src) + '</small><p>« ' + esc(x.s.slice(0, 320)) + ' »</p><a href="' + esc(x.l) + '" target="_blank" rel="noopener">Lire l\'article ›</a></li>';
+    }).join("") + '</ul><p class="hint" style="max-width:none">Phrases reprises telles quelles des articles relevés (en anglais), où une banque ou un gérant est cité. Les notes complètes des banques sont réservées à leurs clients.</p>';
+  }
+  /* 2. Emploi américain en détail : créations par secteur (FRED/BLS), heures, participation, chômage large */
+  var JOBS_US = [["PAYEMS", "Total (NFP)"], ["USPRIV", "Secteur privé"], ["USGOVT", "Administrations publiques"], ["USEHS", "Éducation et santé"], ["USLAH", "Loisirs et hôtellerie"], ["USPBS", "Services aux entreprises"],
+    ["USTRADE", "Commerce de détail"], ["USFIRE", "Activités financières"], ["MANEMP", "Industrie manufacturière"], ["USCONS", "Construction"]];
+  function diffs(h) { var o = []; for (var i = 1; i < h.length; i++) o.push([h[i][0], Math.round((h[i][1] - h[i - 1][1]) * 10) / 10]); return o; }
+  function evJobsUS() {
+    if (typeof fred !== "function" || !fred("PAYEMS") || !fred("PAYEMS").hist) return "";
+    var mo = function (d) { return MOIS[parseInt(String(d).slice(5, 7), 10) - 1] + " " + String(d).slice(2, 4); };
+    var rows = JOBS_US.filter(function (x) { var f = fred(x[0]); return f && f.hist && f.hist.length > 4; }).map(function (x) { var D = diffs(fred(x[0]).hist), L = D[D.length - 1], P = D[D.length - 2], a3 = (D[D.length - 1][1] + D[D.length - 2][1] + D[D.length - 3][1]) / 3, a12 = D.slice(-12).reduce(function (s, v) { return s + v[1]; }, 0) / Math.min(12, D.length); return { k: x[0], n: x[1], L: L, P: P, a3: a3, a12: a12 }; });
+    if (!rows.length) return "";
+    var tot = rows[0], sec = rows.filter(function (r) { return r.k !== "PAYEMS" && r.k !== "USPRIV"; }), mx = Math.max.apply(null, sec.map(function (r) { return Math.abs(r.L[1]); }).concat([1]));
+    var up = sec.slice().sort(function (a, b) { return b.L[1] - a.L[1]; }), sg = function (v) { return (v >= 0 ? "+" : "−") + fmtN(Math.abs(v), 0); };
+    var hr = fred("AWHAETP"), cp = fred("CIVPART"), u6 = fred("U6RATE");
+    var txt = "En " + mo(tot.L[0]) + " : <b>" + sg(tot.L[1]) + " k</b> emplois (mois d'avant " + sg(tot.P[1]) + " k ; moyenne 3 mois " + sg(tot.a3) + " k ; moyenne 12 mois " + sg(tot.a12) + " k)." +
+      " Les créations viennent surtout de <b>" + up[0].n.toLowerCase() + "</b> (" + sg(up[0].L[1]) + " k) et de " + up[1].n.toLowerCase() + " (" + sg(up[1].L[1]) + " k) ; le plus faible : " + up[up.length - 1].n.toLowerCase() + " (" + sg(up[up.length - 1].L[1]) + " k)." +
+      (rows[1] && rows[1].k === "USPRIV" ? " Secteur privé : " + sg(rows[1].L[1]) + " k" + (Math.abs(tot.L[1]) > 0 ? " (" + fmtN(rows[1].L[1] / tot.L[1] * 100, 0) + " % du total)" : "") + ". Des créations portées par le public et la santé sont jugées moins solides par les marchés." : "");
+    var id = "job" + Math.floor(Math.random() * 1e6);
+    setTimeout(function () { var D = diffs(fred("PAYEMS").hist).slice(-24); anaChart($(id), [{ label: "NFP", color: "#f2b01e", bars: true, pts: D }], { h: 200, dec: 0, unit: " k" }); }, 60);
+    return '<h3>Emploi américain en détail</h3><p class="hint" style="max-width:none">' + txt + '</p><div class="tbl"><table class="evbund"><thead><tr><th>Secteur</th><th class="r">' + mo(tot.L[0]) + '</th><th></th><th class="r">Mois d\'avant</th><th class="r">Moy. 3 mois</th><th class="r">Moy. 12 mois</th></tr></thead><tbody>' +
+      rows.map(function (r) { var main = r.k === "PAYEMS" || r.k === "USPRIV"; return "<tr" + (r.k === "PAYEMS" ? ' class="on"' : "") + "><td>" + (main ? "<b>" + r.n + "</b>" : r.n) + '</td><td class="r num ' + (r.L[1] >= 0 ? "up" : "down") + '"><b>' + sg(r.L[1]) + ' k</b></td><td class="hzbar">' + (main ? "" : '<i style="width:' + (Math.abs(r.L[1]) / mx * 100).toFixed(0) + "%;background:" + (r.L[1] >= 0 ? "#3fbf86" : "#e5586c") + '"></i>') + '</td><td class="r num">' + sg(r.P[1]) + ' k</td><td class="r num">' + sg(r.a3) + ' k</td><td class="r num">' + sg(r.a12) + " k</td></tr>"; }).join("") + "</tbody></table></div>" +
+      '<div class="stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:8px 0">' + [[hr, "Heures par semaine", 1, " h"], [cp, "Participation", 1, " %"], [u6, "Chômage large (U6)", 1, " %"]].filter(function (x) { return x[0]; }).map(function (x) { var f = x[0], d = f.v - f.prev; return '<div class="stat"><small>' + x[1] + "</small><b>" + fmt(f.v, x[2]) + x[3] + '</b><small class="' + (Math.abs(d) < 1e-9 ? "" : d > 0 ? "up" : "down") + '">' + (Math.abs(d) < 1e-9 ? "inchangé" : (d > 0 ? "+" : "−") + fmt(Math.abs(d), x[2])) + " · " + mo(f.asof) + "</small></div>"; }).join("") + "</div>" +
+      '<div class="uchart" id="' + id + '"></div><p class="hint" style="max-width:none">BLS via FRED : niveaux d\'emploi corrigés des variations saisonnières, créations = différence d\'un mois sur l\'autre (en milliers).</p>';
+  }
+  /* 3. PIB américain : contribution de chaque moteur à la croissance (BEA via FRED, en points, rythme annualisé) */
+  var GDP_US = [["DPCERY2Q224SBEA", "Consommation des ménages", "#3fbf86"], ["A006RY2Q224SBEA", "Investissement privé", "#5aa9e6"], ["A014RY2Q224SBEA", "dont stocks", "#94a3b8"], ["A822RY2Q224SBEA", "Dépenses publiques", "#c084fc"], ["A019RY2Q224SBEA", "Commerce extérieur", "#e5586c"]];
+  function evGdpUS() {
+    if (typeof fred !== "function" || !fred("A191RL1Q225SBEA")) return "";
+    var g = fred("A191RL1Q225SBEA"), q = function (d) { return "T" + Math.ceil(parseInt(String(d).slice(5, 7), 10) / 3) + " " + String(d).slice(0, 4); };
+    var rows = GDP_US.filter(function (x) { return fred(x[0]); }).map(function (x) { var f = fred(x[0]); return { n: x[1], c: x[2], v: f.v, p: f.prev, k: x[0] }; });
+    var mx = Math.max.apply(null, rows.map(function (r) { return Math.abs(r.v); }).concat([0.1])), main = rows.filter(function (r) { return r.k !== "A014RY2Q224SBEA"; }).sort(function (a, b) { return b.v - a.v; });
+    var txt = "PIB réel du " + q(g.asof) + " : <b>" + (g.v >= 0 ? "+" : "−") + fmt(Math.abs(g.v), 1) + " %</b> en rythme annualisé (trimestre d'avant " + fmt(g.prev, 1) + " %)." +
+      (main.length ? " Le premier moteur : <b>" + main[0].n.toLowerCase() + "</b> (" + (main[0].v >= 0 ? "+" : "−") + fmt(Math.abs(main[0].v), 2) + " pt) ; le plus gros frein : <b>" + main[main.length - 1].n.toLowerCase() + "</b> (" + (main[main.length - 1].v >= 0 ? "+" : "−") + fmt(Math.abs(main[main.length - 1].v), 2) + " pt)." : "") +
+      " La consommation et l'investissement disent si la demande intérieure tient ; les stocks et le commerce extérieur sont volatils et souvent corrigés le trimestre suivant.";
+    var id = "gdp" + Math.floor(Math.random() * 1e6);
+    setTimeout(function () { anaChart($(id), GDP_US.filter(function (x) { return fred(x[0]) && fred(x[0]).hist; }).map(function (x) { return { label: x[1].split(" ")[0], color: x[2], width: 1.6, pts: fred(x[0]).hist.slice(-12) }; }).concat([{ main: true, label: "PIB", color: "#f6f1e6", width: 2.2, dots: true, pts: g.hist ? g.hist.slice(-12) : [] }]), { h: 230, dec: 1, unit: "", tags: true }); }, 60);
+    return '<h3>PIB américain : d\'où vient la croissance</h3><p class="hint" style="max-width:none">' + txt + '</p><div class="tbl"><table class="evbund"><thead><tr><th>Moteur</th><th class="r">Contribution ' + q(g.asof) + '</th><th></th><th class="r">Trimestre d\'avant</th></tr></thead><tbody>' +
+      rows.map(function (r) { return "<tr><td><i class=\"hzdot\" style=\"background:" + r.c + "\"></i>" + r.n + '</td><td class="r num ' + (r.v >= 0 ? "up" : "down") + '"><b>' + (r.v >= 0 ? "+" : "−") + fmt(Math.abs(r.v), 2) + ' pt</b></td><td class="hzbar"><i style="width:' + (Math.abs(r.v) / mx * 100).toFixed(0) + "%;background:" + r.c + '"></i></td><td class="r num">' + (r.p === null || r.p === undefined ? "–" : (r.p >= 0 ? "+" : "−") + fmt(Math.abs(r.p), 2) + " pt") + "</td></tr>"; }).join("") +
+      '<tr class="on"><td><b>PIB réel (annualisé)</b></td><td class="r num"><b>' + (g.v >= 0 ? "+" : "−") + fmt(Math.abs(g.v), 1) + ' %</b></td><td></td><td class="r num">' + fmt(g.prev, 1) + " %</td></tr></tbody></table></div><div class=\"uchart\" id=\"" + id + '"></div><p class="hint" style="max-width:none">BEA via FRED : contributions en points de pourcentage à la croissance annualisée du PIB réel (la somme des moteurs, hors « dont stocks », redonne la croissance).</p>';
+  }
+  function evDeep(e) {
+    if (e.c !== "USD") return "";
+    if (/Non[- ]?Farm|Payrolls|Employment Change|Unemployment Rate|Average Hourly|Participation/i.test(e.t) && !/ADP|Claims/i.test(e.t)) return evJobsUS();
+    if (/GDP/i.test(e.t) && !/Price|Deflator|GDPNow/i.test(e.t)) return evGdpUS();
+    return "";
+  }
+  /* 4. Analyse Econoday en français : phrase par phrase avec le dictionnaire du terminal (tr.json, traduit par l'analyste IA) */
+  function ecoFR(txt) {
+    var S = String(txt || "").replace(/\s+/g, " ").trim().split(/(?<=[.!?])\s+(?=[A-Z0-9“"])/), D = (typeof TRX !== "undefined" && TRX.srv) || {}, n = 0;
+    var fr = S.map(function (s) { var t = D[s]; if (t) n++; return t || s; }).join(" ");
+    return n ? { t: fr, all: n === S.length, n: n, of: S.length } : null;
+  }
+  function ecoText(txt) {
+    var f = ecoFR(txt); if (!f) return "<p>" + esc(txt) + '</p><small class="trwait">Traduction française en cours (mise à jour chaque heure par l\'analyste IA).</small>';
+    return "<p>" + esc(f.t) + "</p>" + (f.all ? "" : '<small class="trwait">' + f.n + " phrase" + (f.n > 1 ? "s" : "") + " sur " + f.of + " traduite" + (f.n > 1 ? "s" : "") + " ; le reste arrive avec la prochaine traduction.</small>") + '<details class="trorig"><summary>Texte original (anglais)</summary><p>' + esc(txt) + "</p></details>";
+  }
+  /* 5. Jours fériés des marchés : règles officielles (Bourse de New York et système TARGET2 de la zone euro) */
+  function easter(y) { var a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1; return new Date(Date.UTC(y, mo - 1, da)); }
+  function nthDow(y, m, dow, n) { var d = new Date(Date.UTC(y, m, 1)), off = (dow - d.getUTCDay() + 7) % 7; if (n > 0) return new Date(Date.UTC(y, m, 1 + off + (n - 1) * 7)); var last = new Date(Date.UTC(y, m + 1, 0)), o2 = (last.getUTCDay() - dow + 7) % 7; return new Date(Date.UTC(y, m, last.getUTCDate() - o2)); }
+  function observed(d) { var w = d.getUTCDay(); return w === 6 ? new Date(d.getTime() - 864e5) : w === 0 ? new Date(d.getTime() + 864e5) : d; }
+  function holidays(y) {
+    var E = easter(y), L = [], add = function (c, d, t, w) { L.push({ c: c, d: d.toISOString().slice(0, 10), t: t, w: w }); }, U = function (m, d) { return new Date(Date.UTC(y, m, d)); };
+    add("USD", observed(U(0, 1)), "Jour de l'an", "Bourse de New York et marché obligataire fermés");
+    add("USD", nthDow(y, 0, 1, 3), "Martin Luther King Day", "Bourse de New York fermée");
+    add("USD", nthDow(y, 1, 1, 3), "Presidents' Day", "Bourse de New York fermée");
+    add("USD", new Date(E.getTime() - 2 * 864e5), "Vendredi saint", "Bourse de New York fermée");
+    add("USD", nthDow(y, 4, 1, -1), "Memorial Day", "Bourse de New York fermée");
+    add("USD", observed(U(5, 19)), "Juneteenth", "Bourse de New York fermée");
+    add("USD", observed(U(6, 4)), "Fête de l'indépendance", "Bourse de New York fermée");
+    add("USD", nthDow(y, 8, 1, 1), "Labor Day", "Bourse de New York fermée");
+    add("USD", nthDow(y, 9, 1, 2), "Columbus Day", "marché obligataire fermé, actions ouvertes");
+    add("USD", U(10, 11), "Veterans Day", "marché obligataire fermé, actions ouvertes");
+    add("USD", nthDow(y, 10, 4, 4), "Thanksgiving", "Bourse de New York fermée ; le lendemain, séance courte");
+    add("USD", observed(U(11, 25)), "Noël", "Bourse de New York fermée");
+    add("EUR", U(0, 1), "Jour de l'an", "système de paiement TARGET2 fermé");
+    add("EUR", new Date(E.getTime() - 2 * 864e5), "Vendredi saint", "TARGET2 fermé, la plupart des bourses européennes fermées");
+    add("EUR", new Date(E.getTime() + 864e5), "Lundi de Pâques", "TARGET2 fermé, la plupart des bourses européennes fermées");
+    add("EUR", U(4, 1), "Fête du travail", "TARGET2 fermé");
+    add("EUR", U(11, 25), "Noël", "TARGET2 fermé");
+    add("EUR", U(11, 26), "Saint-Étienne (26 déc.)", "TARGET2 fermé");
+    return L.filter(function (h) { var w = new Date(h.d + "T12:00:00Z").getUTCDay(); return w !== 0 && w !== 6; });
   }
   /* ---------- D'où vient l'inflation (29 nov. 2026) ----------
      Zone euro : contributions officielles d'Eurostat (en points) de chaque poste à l'inflation annuelle (AUTO.hicp_ez).
@@ -6644,7 +6754,8 @@
     var div = Object.keys(C).filter(function (k) { return /^CP\d\d$/.test(k); }).map(function (k) { return { k: k, v: lastOf(C[k])[1], r: lastOf(R[k]) }; }).sort(function (a, b) { return b.v - a.v; });
     var dmx = Math.max.apply(null, div.map(function (x) { return Math.abs(x.v); }).concat([0.01]));
     var sub = ["ELC_GAS", "FUEL", "FOOD_P", "FOOD_NP", "SERV_HOUS", "SERV_TRA", "SERV_REC", "SERV_COM", "SERV_MSC"].filter(function (k) { return R[k]; });
-    var id = "hzc" + Math.floor(Math.random() * 1e6);
+    var id = "hzc" + Math.floor(Math.random() * 1e6), fm = R.NRG && lastOf(R.NRG)[0] > per ? lastOf(R.NRG)[0] : null;
+    if (fm) txt = "<b>Estimation flash de " + mo(fm) + "</b> : " + ["TOTAL", "TOT_X_NRG_FOOD", "NRG", "FOOD", "IGD_NNRG", "SERV"].filter(function (k) { return R[k] && lastOf(R[k])[0] === fm; }).map(function (k) { return HZ_LAB[k].toLowerCase() + " " + fmt(lastOf(R[k])[1], 1) + " %"; }).join(", ") + " (sur 1 an). Les contributions détaillées ci-dessous portent sur " + mo(per) + ", dernier mois définitif.<br>" + txt;
     var h = '<h3>D\'où vient l\'inflation (zone euro)</h3><p class="hint" style="max-width:none">' + txt + '</p>' +
       '<div class="tbl"><table class="evbund"><thead><tr><th>Grand poste</th><th class="r">Contribution</th><th></th><th class="r">Part</th><th class="r">Sur 1 an</th><th class="r">Contrib. sur 1 mois</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
       '<div class="uchart" id="' + id + '" style="margin-top:6px"></div>' +
@@ -6766,11 +6877,11 @@
     var m = ecoFor(e), h = "";
     if (m && (m.ev.hl || m.ev.out)) {
       var url = "https://fidelityfiplus.econoday.com/byevent?fid=" + m.ev.fid + "&year=" + String(m.ev.d).slice(0, 4) + "&lid=0";
-      h += '<h3>Analyse Econoday</h3>' + (m.ev.hl ? '<div class="instbox"><small>Après la publication</small><p>' + esc(m.ev.hl) + "</p></div>" : "") + (m.ev.out ? '<div class="instbox"><small>Ce qu\'attendent les prévisionnistes</small><p>' + esc(m.ev.out) + "</p></div>" : "") +
-        '<p class="hint" style="max-width:none">Texte original en anglais. <a href="https://translate.google.com/translate?sl=en&tl=fr&u=' + encodeURIComponent(url) + '" target="_blank" rel="noopener">Lire en français ›</a> · <a href="' + esc(url) + '" target="_blank" rel="noopener">fiche Econoday ›</a></p>';
+      h += '<h3>Analyse Econoday</h3>' + (m.ev.hl ? '<div class="instbox"><small>Après la publication</small>' + ecoText(m.ev.hl) + "</div>" : "") + (m.ev.out ? '<div class="instbox"><small>Ce qu\'attendent les prévisionnistes</small>' + ecoText(m.ev.out) + "</div>" : "") +
+        '<p class="hint" style="max-width:none">Analyse rédigée par Econoday. <a href="https://translate.google.com/translate?sl=en&tl=fr&u=' + encodeURIComponent(url) + '" target="_blank" rel="noopener">Lire en français ›</a> · <a href="' + esc(url) + '" target="_blank" rel="noopener">fiche Econoday ›</a></p>';
     }
     var ix = CAL() ? CAL().events.indexOf(e) : -1;
-    return h + evNews(e) + (ix >= 0 ? '<div class="evana"><button type="button" class="btn" data-evnews="' + ix + '">Toutes les analyses de cette donnée dans le terminal ›</button><small>notes des banques, analyses et fil d\'actualités du terminal, filtrés sur cette publication</small></div>' : "");
+    return h + evBanks(e) + evNews(e) + (ix >= 0 ? '<div class="evana"><button type="button" class="btn" data-evnews="' + ix + '">Toutes les analyses de cette donnée dans le terminal ›</button><small>notes des banques, analyses et fil d\'actualités du terminal, filtrés sur cette publication</small></div>' : "");
   }
   /* Publications du même pays à la même minute : l'analyse se fait sur le paquet (ex. IPC global, sous-jacent, sur 1 mois et sur 1 an) */
   function evBundle(e) {
@@ -6866,7 +6977,7 @@
     var gold = isUSD ? [dir > 0 ? "or plutôt en baisse (taux et dollar plus hauts)" : "or plutôt en hausse", dir > 0 ? "or plutôt en hausse" : "or plutôt en baisse"] : ["", ""];
     var dec = function (x) { return esc(String(x || "").replace(/(\d)\.(\d)/g, "$1,$2")); };
     var extra = '<h3>Chiffres</h3><div class="stats"><div class="stat"><small>Prévu</small><b>' + (dec(e.f) || "–") + '</b></div><div class="stat"><small>Précédent</small><b>' + (dec(e.p) || "–") + '</b></div><div class="stat"><small>Réel</small><b>' + (dec(e.a) || (past ? "voir la source" : "à venir")) + '</b></div><div class="stat"><small>Impact attendu</small><b>' + ({ High: "fort", Medium: "moyen", Low: "faible", Holiday: "férié" }[e.i] || esc(e.i)) + "</b></div></div>";
-    extra += evBand(e) + evDataAnalysis(e) + (evComps(e) || evBundle(e)) + evInfl(e) + evKalshi(e) + evAnaLink(e);
+    extra += evBand(e) + evDataAnalysis(e) + (evComps(e) || evBundle(e)) + evInfl(e) + evDeep(e) + evKalshi(e) + evAnaLink(e);
     if (fv !== null && pv !== null) extra += '<p class="hint" style="max-width:none;margin-top:8px">Le consensus attend ' + (fv > pv ? "une <b>hausse</b>" : fv < pv ? "une <b>baisse</b>" : "un chiffre <b>stable</b>") + " par rapport au précédent (" + dec(e.p) + " → " + dec(e.f) + ").</p>";
     /* Historique officiel et taille d'une vraie surprise */
     var C = AUTO && AUTO.cycle_src, hist = null, unit = "", note_ = "";
