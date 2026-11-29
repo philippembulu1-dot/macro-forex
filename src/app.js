@@ -4878,7 +4878,7 @@
   /* Registre des mesures : sanctions du Trésor américain (officielles) + mesures relevées dans les titres (statut d'après le titre) */
   var GX_MT = [["Accord ou suspension", /\b(suspend\w*|pauses?|truce|tr[eê]ve|deal|accord|agreement|lifts?|eases?|lev[eé]e|waiver|exemption)\b/i], ["Contrôle à l'export", /\b(export controls?|export (ban|curbs?|restrictions?)|entity list|licen[cs]es?)\b/i],
     ["Restriction à l'importation", /\b(import (ban|curbs?|restrictions?)|embargo|bans? imports?)\b/i], ["Rétorsion", /\b(retaliat\w*|r[eé]torsion|counter-?measures?|contre-mesures?|counter-?sanctions?|contre-sanctions?)\b/i],
-    ["Sanctions", /\b(sanctions?|designat\w*|asset freeze|gel des avoirs|blacklist\w*)\b/i], ["Droits de douane", /\b(tariffs?|duties|droits de douane|anti-dumping|countervailing|levies)\b/i]];
+    ["Sanctions", /\b(sanctions?|designat\w*|asset freeze|gel des avoirs|blacklist\w*)\b/i], ["Droits de douane", /\b(tariffs?|(import|customs|export) duties|duties on|droits de douane|anti-dumping|countervailing)\b/i]];
   var GX_MS = [["appliquée", /\b(takes? effect|took effect|comes? into force|entr\w* en vigueur|effective (from|on|today)|now in effect|begins? (collecting|applying)|in force)\b/i], ["suspendue ou levée", /\b(suspend\w*|pauses?|lifts?|lev[eé]e|scrap\w*|drops?|withdraws?)\b/i],
     ["adoptée", /\b(imposes?|imposed|approves?|approved|adopts?|adopted|passes|passed|signs?|signed|announces?|announced|unveils?|slaps?|hits .{0,20}with|orders?|designates?|designated)\b/i], ["proposée", /\b(propos\w*|draft\w*|plans? to|consider\w*|weighs?|seeks?|mulls?)\b/i], ["menace", /\b(threat\w*|menace\w*|warns?|could|may|vows?|would)\b/i]];
   var GX_SEC = [["acier et aluminium", /steel|alumin|acier/i], ["automobile", /\bautos?\b|cars?\b|vehicles?|automobile/i], ["semi-conducteurs", /chips?|semiconductor|semi-conducteur/i], ["terres rares et minerais", /rare earth|critical mineral|terres rares|lithium|cobalt|gallium|germanium/i],
@@ -4886,7 +4886,7 @@
   function gxMeasures() {
     var R = [], G = geoData();
     ((G.sanc && G.sanc.it) || []).forEach(function (s) { R.push({ d: s.d, t: s.t, l: s.l, ty: "Sanctions", st: "appliquée", off: 1, cty: gxCtys(s.t), sec: gxSecs(s.t), src: "Trésor américain (OFAC)" }); });
-    var M = /\b(tariffs?|duties|droits de douane|anti-dumping|sanctions?|export controls?|export (ban|curbs?)|import ban|embargo|entity list|retaliat\w*|r[eé]torsion|counter-?sanctions?|trade (deal|truce|war))\b/i, seen = {};
+    var M = /\b(tariffs?|(import|customs|export) duties|duties on|droits de douane|anti-dumping|countervailing|sanctions? (on|against|over|package)|new sanctions|sanctioned|sanctions? relief|export controls?|export (ban|curbs?)|import ban|embargo|entity list|retaliat\w*|r[eé]torsion|counter-?sanctions?|trade (deal|truce|war|talks))\b/i, seen = {};
     gxClusters(gxItems().filter(function (x) { return M.test(x.t); })).forEach(function (c) {
       if (seen[c.key]) return; seen[c.key] = 1;
       var ty = (GX_MT.filter(function (m) { return m[1].test(c.title); })[0] || ["Autre mesure"])[0], st = (GX_MS.filter(function (m) { return m[1].test(c.title); })[0] || ["annoncée"])[0];
