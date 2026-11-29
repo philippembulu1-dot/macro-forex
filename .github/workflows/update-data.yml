@@ -84,12 +84,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Attente normale : 10 min (semaine) ou 40 min (week-end). Si une publication d'impact moyen ou fort tombe avant,
+          # Attente normale : 10 min (semaine) ou 20 min (week-end). Si une publication d'impact moyen ou fort tombe avant,
           # on se cale 90 s après elle : le chiffre réel arrive sur le site 2 à 3 min après sa publication.
           python3 - > /tmp/wait <<'PY'
           import datetime as dt, json, os, sys, urllib.request
           now = dt.datetime.now(dt.timezone.utc)
-          w = 2400 if now.isoweekday() >= 6 else 600
+          w = 1200 if now.isoweekday() >= 6 else 600
           try:
               u = "https://raw.githubusercontent.com/%s/data/data/calendar.json" % os.environ["GITHUB_REPOSITORY"]
               cal = json.load(urllib.request.urlopen(u, timeout=20))
