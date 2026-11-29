@@ -89,12 +89,13 @@
     { d: "2027-06-24", b: "BNS", c: "CHF" },
     { d: "2027-09-23", b: "BNS", c: "CHF" },
     { d: "2026-11-03", b: "RBA", c: "AUD" },
+    { d: "2026-12-08", b: "RBA", c: "AUD" }, /* calendrier officiel rba.gov.au relu le 29 nov. 2026 */
     { d: "2027-02-09", b: "RBA", c: "AUD" },
     { d: "2027-03-23", b: "RBA", c: "AUD" },
     { d: "2027-05-04", b: "RBA", c: "AUD" },
     { d: "2027-06-22", b: "RBA", c: "AUD" },
     { d: "2027-08-10", b: "RBA", c: "AUD" },
-    { d: "2027-09-21", b: "RBA", c: "AUD" },
+    { d: "2027-09-28", b: "RBA", c: "AUD" },
     { d: "2027-11-02", b: "RBA", c: "AUD" },
     { d: "2027-12-14", b: "RBA", c: "AUD" },
     { d: "2026-10-28", b: "Banque du Canada", c: "CAD" },
@@ -2908,8 +2909,9 @@
       var k = "com-" + m.c, me = MAN[k], sc = 0, why = [], pr = AUTO ? policyRate(m) : null;
       if (pr && pr.since && pr.prev !== null && ageDays(pr.since) <= 200) { var dd = pr.v - pr.prev; sc += dd > 0 ? 1 : -1; why.push((dd > 0 ? "dernière décision : hausse" : "dernière décision : baisse") + " (" + shortD(pr.since) + ")"); }
       else why.push("pas de changement de taux récent");
-      var cc2 = { USD: "US", EUR: "EZ", GBP: "GB", JPY: "JP", CHF: "CH", AUD: "AU", CAD: "CA", NZD: "NZ" }[m.c], co = AUTO && AUTO.core && AUTO.core[cc2];
-      if (co && ageDays(co.asof) < 150) { if (co.v > 2.6) { sc++; why.push("inflation sous-jacente " + fmt(co.v, 1) + " % (au-dessus de la cible)"); } else if (co.v < 1.6) { sc--; why.push("inflation sous-jacente " + fmt(co.v, 1) + " % (sous la cible)"); } else why.push("inflation sous-jacente " + fmt(co.v, 1) + " % (proche de la cible)"); }
+      var cc2 = { USD: "US", EUR: "EZ", GBP: "GB", JPY: "JP", CHF: "CH", AUD: "AU", CAD: "CA", NZD: "NZ" }[m.c], co = AUTO && AUTO.core && AUTO.core[cc2], ia2 = indAuto("core", m.c); /* même chiffre que le tableau des taux */
+      if (ia2) co = { v: ia2.v }; else if (co && !(ageDays(co.asof) < 150)) co = null;
+      if (co) { if (co.v > 2.6) { sc++; why.push("inflation sous-jacente " + fmt(co.v, 1) + " % (au-dessus de la cible)"); } else if (co.v < 1.6) { sc--; why.push("inflation sous-jacente " + fmt(co.v, 1) + " % (sous la cible)"); } else why.push("inflation sous-jacente " + fmt(co.v, 1) + " % (proche de la cible)"); }
       if (m.c === "USD" && typeof fedWatchCalc === "function") { var FW = fedWatchCalc(); if (FW && FW.res[0]) { var e0 = 0; FW.res[0].single.forEach(function (x) { e0 += x.s * x.p; }); if (e0 > 0.4) { sc++; why.push("le marché attend une hausse (" + Math.round(e0 * 100) + " % d'un pas de 0,25)"); } else if (e0 < -0.4) { sc--; why.push("le marché attend une baisse"); } else why.push("le marché n'attend pas de changement"); } }
       var o = sc >= 1 ? ["restrictive (hawkish)", "down"] : sc <= -1 ? ["accommodante (dovish)", "up"] : ["neutre", ""];
       return "<tr><td><b>" + m.b + "</b> <small>" + m.c + '</small><br><a href="' + COMLINK[m.b] + '" target="_blank" rel="noopener"><small>communiqués officiels</small></a></td><td>' + (pr && pr.auto ? fmt(pr.v, 2) + " %" + (pr.since && pr.prev !== null ? " <small>(" + (pr.v - pr.prev > 0 ? "+" : "−") + fmt(Math.abs(pr.v - pr.prev), 2) + " le " + shortD(pr.since) + ")</small>" : "") : m.last + " <small>" + m.when + "</small>") + "</td><td><span class=\"tag" + (sc >= 1 ? " hike" : "") + "\">" + o[0] + "</span><br><small>" + why.join(" · ") + "</small></td><td>" +
