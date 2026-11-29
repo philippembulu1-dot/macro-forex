@@ -208,3 +208,9 @@ Avant d'ajouter des indicateurs, **rechercher sur le web et citer des sources** 
 - AIS gratuit (aisstream) : pas de couverture à Ormuz, mer Rouge, mer Noire, Taïwan (vérifié aussi par le projet public hormuz-ship-tracker). Satellite = payant. → Carte officielle MarineTraffic intégrée (iframe « embed », 9 zones) dans Flux maritimes et dans la fiche de chaque détroit ; aucune donnée extraite de MarineTraffic (conditions + protection du site).
 - `do_comtrade` : ONU Comtrade aperçu public sans clé, 20 pays par passage, relu tous les 30 jours → data/comtrade.json (commerce total et chapitre 27, top 8 partenaires). Code 490 = « autres pays d'Asie non précisés » (jamais Taïwan), 899 = zones non précisées.
 - `do_entsog` : flux physiques quotidiens ENTSOG à 9 points (TurkStream, Ukraine, Yamal, Nord Stream, Transmed, Greenstream, Medgaz, TAP, Baltic Pipe) → `gasflow` ; flux tombé à zéro = incident mesuré.
+
+### 30 nov. 2026 (00 h 55) — Nettoyage et rubrique « Actualité et drivers »
+- Retirés : séismes, points chauds GDELT (la tension par pays reste pour les dossiers), avis de voyage, liste 24 h de Jour, calculs de l'ancienne page cachée (renderGeo vide, renderGeo2 réduit à la carte mtGeo), accès directs refusés (maroff). Splash247 via Google Actualités.
+- Panne corrigée : `var GX_MT` (carte MarineTraffic) écrasait `GX_MT` (types de mesures) → page vide sans erreur visible ; renommé GX_MTZ (mémoire appjs-var-collision).
+- Nouvelle rubrique « Actualité et drivers » (`gxTabDrivers`) : 6 thèmes classés (titres 24 h vs moyenne 7 j, faits confirmés), ton escalade/apaisement 48 h (`GX_ESC`/`GX_DESC`), mécanisme de marché, actifs concernés, flux physiques.
+- Pistes demandées par l'utilisateur, non commencées : alertes instantanées, réaction des marchés par événement, navires sous sanctions OFAC, thermomètre du risque, porte-avions USNI, calendrier officiel, fret, ACLED, OPEP+ (EIA).
