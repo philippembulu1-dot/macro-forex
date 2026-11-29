@@ -3189,7 +3189,7 @@ def do_geo_journal(data):
                 t = it.get("t") or ""
                 m = re.match(r"^(.*) - ([^-]{2,60})$", t)
                 title, outlet = (m.group(1).strip(), m.group(2).strip()) if m else (t, "")
-                if not it.get("ts") or it["ts"] < lim or re.match(r"^(PUBLIC RELEASES|Press Releases?|News)", title, re.I):
+                if not it.get("ts") or it["ts"] < lim or re.match(r"^(PUBLIC RELEASES|Press Releases?|News)\b", title, re.I):
                     continue
                 if not off and not GEO_MRX.search(title):
                     continue
