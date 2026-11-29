@@ -2718,8 +2718,8 @@ def do_calendar(data):
             if fe.get("a") or fe.get("src"):
                 continue
             ft = utc(fe["d"])
-            if not ft:
-                continue
+            if not ft or ft > NOW + timedelta(minutes=2):
+                continue  # 29 nov. 2026 : TradingView a donné un « réel » avant la publication (AUD, dépenses des ménages)
             best = None
             for e in tvrows:
                 if e.get("actual") is None or cur.get(e.get("country") or "", "") != fe["c"]:
@@ -2746,7 +2746,7 @@ def do_calendar(data):
             i = imp.get(e.get("importance"), "Low")
             n_hi += i == "High"
             tv.append({"t": t, "c": cur.get(c, c), "d": d.replace(".000Z", "Z"), "i": i, "f": tvfmt(e.get("forecast"), e),
-                       "p": tvfmt(e.get("previous"), e), "a": tvfmt(e.get("actual"), e), "src": "TV"})
+                       "p": tvfmt(e.get("previous"), e), "a": tvfmt(e.get("actual"), e) if (utc(d) or NOW) <= NOW + timedelta(minutes=2) else "", "src": "TV"})
         evs += tv
         note("cal.tv", "Calendrier économique semaine passée et suivante + chiffres réels (TradingView) : %d publications dont %d fortes, %d chiffres réels ajoutés" % (len(tv), n_hi, filled), "calendar", True, TODAY, url="https://www.tradingview.com/economic-calendar/")
     except Exception as e:

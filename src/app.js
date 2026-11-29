@@ -829,7 +829,7 @@
       var best = null; Object.keys(M).forEach(function (key) { var p = key.split("|"), tt = p.slice(1).join("|"); if (p[0] === c && !/^\[/.test(tt) && !/^(French|German|Italian|Spanish) /.test(tt) && !/LSEG|Ipsos/.test(tt) && rx.test(tt) && (!best || M[key].d > best.d)) best = { d: M[key].d, p: M[key].p, a: M[key].a, t: tt }; });
       if (!best || ageDays(best.d) > 75) return null;
       /* 29 nov. 2026 : chiffre réel publié ce jour-là quand le calendrier l'a relevé (a), sinon dernier chiffre avant la date (p) */
-      var va = best.a !== undefined && best.a !== "" ? numOf(best.a) : null;
+      var va = best.a !== undefined && best.a !== "" && best.d <= new Date().toISOString().slice(0, 10) ? numOf(best.a) : null; /* jamais un « réel » daté du futur */
       if (va !== null) { var vp = numOf(best.p); return { v: va, p: vp === null ? va : vp, per: shortD(best.d), src: "chiffre publié le " + best.d + " (« " + best.t + " », calendrier Forex Factory)" }; }
       var v = numOf(best.p); if (v === null) return null;
       return { v: v, p: v, per: "avant le " + shortD(best.d), src: "dernier chiffre publié avant le " + best.d + " (« " + best.t + " », calendrier Forex Factory)" };
