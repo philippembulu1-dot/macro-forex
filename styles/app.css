@@ -1535,3 +1535,5 @@ body.rdon .drawer, body.rdon .dback { visibility: hidden; }
 .dxmk.ok { border-color: #1d5c43; color: #3ddc97; } .dxmk.ko { border-color: #5c1d1d; color: #ff5c4f; }
 .dxpart { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 4px 0; } .dxpart .num { min-width: 64px; text-align: right; }
 .dxnone { border-color: #2a2618; } .dxal { margin: 4px 0; padding-left: 20px; font-size: 13.5px; } .dxal li { margin: 4px 0; } .dxspec { font-size: 13px; color: #ddd7c9; border-left: 2px solid #5aa9e6; padding-left: 8px; }
+
+.dxnarr { font-size: 12.5px; color: #bdb6a6; margin: 2px 0 6px; }
