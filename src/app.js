@@ -5990,10 +5990,18 @@
     var k = AUTO && AUTO.generated; if (CX_DATA && CX_DATA.k === k) return CX_DATA;
     var S = corrSeries(), R = {}, P = {};
     Object.keys(S).forEach(function (a) { var ds = Object.keys(S[a]).sort(), m = {}; for (var i = 1; i < ds.length; i++) { var v0 = S[a][ds[i - 1]], v1 = S[a][ds[i]]; if (!(v0 > 0 || CX_LVL[a]) || v1 === undefined || v0 === undefined) continue; m[ds[i]] = CX_LVL[a] ? v1 - v0 : Math.log(v1 / v0); } R[a] = m; P[a] = ds.map(function (d) { return [d, S[a][d]]; }); });
-    CX_DATA = { k: k, R: R, P: P }; return CX_DATA;
+    CX_DATA = { k: k, R: R, P: P, S: S }; return CX_DATA;
   }
   function cxName(a) { return (typeof CORR_N !== "undefined" && CORR_N[a]) || a; }
-  function cxAligned(a, b) { var D = cxData(), A = D.R[a], B = D.R[b]; if (!A || !B) return null; var ds = Object.keys(A).filter(function (d) { return B[d] !== undefined; }).sort(); return { ds: ds, x: ds.map(function (d) { return A[d]; }), y: ds.map(function (d) { return B[d]; }) }; }
+  /* Les marchés ne clôturent pas à la même heure (contrat à terme du dollar à New York, devises à Londres…) :
+     on aligne les deux séries sur leurs dates communes puis on mesure les mouvements sur 2 séances, ce qui gomme ce décalage. */
+  function cxAligned(a, b) {
+    var D = cxData(), A = D.S[a], B = D.S[b]; if (!A || !B) return null; D.al = D.al || {}; var key = a + "|" + b; if (D.al[key]) return D.al[key];
+    var ds = Object.keys(A).filter(function (d) { return B[d] !== undefined && A[d] !== undefined; }).sort(), o = { ds: [], x: [], y: [] };
+    var mv = function (k, v0, v1) { return CX_LVL[k] ? v1 - v0 : v0 > 0 && v1 > 0 ? Math.log(v1 / v0) : null; };
+    for (var i = 2; i < ds.length; i++) { var x = mv(a, A[ds[i - 2]], A[ds[i]]), y = mv(b, B[ds[i - 2]], B[ds[i]]); if (x === null || y === null || !isFinite(x) || !isFinite(y)) continue; o.ds.push(ds[i]); o.x.push(x); o.y.push(y); }
+    return (D.al[key] = o);
+  }
   function cxR(x, y) { var n = x.length; if (n < 15) return null; var mx = 0, my = 0, i; for (i = 0; i < n; i++) { mx += x[i]; my += y[i]; } mx /= n; my /= n; var sxy = 0, sxx = 0, syy = 0; for (i = 0; i < n; i++) { sxy += (x[i] - mx) * (y[i] - my); sxx += (x[i] - mx) * (x[i] - mx); syy += (y[i] - my) * (y[i] - my); } return sxx && syy ? sxy / Math.sqrt(sxx * syy) : null; }
   function cxBeta(x, y) { var n = x.length; if (n < 15) return null; var mx = 0, my = 0, i; for (i = 0; i < n; i++) { mx += x[i]; my += y[i]; } mx /= n; my /= n; var sxy = 0, sxx = 0; for (i = 0; i < n; i++) { sxy += (x[i] - mx) * (y[i] - my); sxx += (x[i] - mx) * (x[i] - mx); } return sxx ? sxy / sxx : null; }
   function cxStat(a, b) {
@@ -6065,7 +6073,7 @@
     var zero = L.slice().sort(function (x, y) { return Math.abs(x.s.c60) - Math.abs(y.s.c60); })[0];
     return '<section class="gxsec"><h3>La corrélation en trois exemples réels (aujourd\'hui)</h3>' + ex(L[0], "Proche de +1 : ils bougent ensemble") + ex(L[L.length - 1], "Proche de −1 : ils bougent en sens inverse") + ex(zero, "Proche de 0 : pas de lien") + "</section>" +
       '<section class="gxsec"><h3>À quoi ça sert pour trader</h3><ul class="gxlist"><li><b>Éviter le double risque :</b> acheter deux marchés corrélés à +0,8, c\'est presque prendre deux fois la même position.</li><li><b>Se couvrir :</b> deux marchés corrélés négativement se compensent en partie.</li><li><b>Confirmer un mouvement :</b> si l\'or monte quand le dollar baisse, la relation habituelle joue ; si les deux montent ensemble, un autre moteur est à l\'œuvre (peur, banques centrales…).</li><li><b>Repérer un changement de régime :</b> quand une corrélation habituelle s\'inverse (onglet « Ce qui change »), le marché change de moteur.</li></ul>' +
-      '<p class="hint">Lecture : au-dessus de 0,7 lien très fort, de 0,5 à 0,7 fort, de 0,3 à 0,5 modéré, en dessous de 0,3 faible. Une corrélation ne dit pas qui entraîne qui, et elle change avec le temps : regardez toujours la période (20, 60, 120 séances).</p></section>';
+      '<p class="hint">Calcul : clôtures quotidiennes alignées sur les jours où les deux marchés ont coté, mouvements mesurés sur 2 séances (le dollar se clôture à New York, les devises à Londres : un mouvement sur 1 séance mélangerait deux journées différentes). Lecture : au-dessus de 0,7 lien très fort, de 0,5 à 0,7 fort, de 0,3 à 0,5 modéré, en dessous de 0,3 faible. Une corrélation ne dit pas qui entraîne qui, et elle change avec le temps : regardez toujours la période (20, 60, 120 séances).</p></section>';
   }
   function cxPairOpen(a, b) {
     var s = cxStat(a, b), D = cxData(); if (!s) return; var A = s.A, roll = [];
@@ -6075,7 +6083,7 @@
       "<p><b>" + esc(cxSentence(a, b, s)) + "</b></p><p>Tendance du lien : " + cxTrend(s) + "</p><p><b>Ce que ça veut dire pour une position :</b> " + use + "</p>" +
       "<h3>Corrélation sur 60 séances, au fil de l'année</h3><div class=\"uchart\" id=\"cxRoll\"></div><p class=\"hint\">Au-dessus de 0 : ils bougent ensemble ; en dessous : en sens inverse. Une courbe qui change de côté = la relation s'est inversée.</p>" +
       "<h3>Les deux marchés sur 6 mois</h3><div class=\"uchart\" id=\"cxPa\"></div><div class=\"uchart\" id=\"cxPb\"></div>" +
-      '<p class="hint">Variations quotidiennes de clôture (Yahoo, via le robot), dernière séance commune le ' + shortD(s.last) + ". Ce n'est pas un conseil d'investissement.</p>";
+      '<p class="hint">Clôtures quotidiennes (Yahoo, via le robot), mouvements mesurés sur 2 séances pour gommer les heures de clôture différentes entre marchés ; dernière séance commune le ' + shortD(s.last) + ". Ce n'est pas un conseil d'investissement.</p>";
     openDetail({ t: cxName(a) + " et " + cxName(b), val: (r > 0 ? "+" : "") + (r === null ? "–" : fmt(r, 2)), sub: "corrélation sur 60 séances · " + cxForce(r)[0], extra: h, src: "Corrélations" });
     setTimeout(function () {
       var e1 = $("cxRoll"); if (e1 && roll.length) anaChart(e1, [{ main: true, label: "Corrélation 60 j", color: "#f2b01e", width: 2, pts: roll }], { h: 180, dec: 2, tags: true });
