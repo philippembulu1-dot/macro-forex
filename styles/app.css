@@ -1514,3 +1514,11 @@ body.rdon .drawer, body.rdon .dback { visibility: hidden; }
 .gxfact { text-align: left; } .gxsrcl { font-size: 12px; color: #8d877a; text-decoration: none; }
 .gxthh { display: flex; align-items: baseline; gap: 8px; } .gxthh b.num { font-size: 34px; font-family: "IBM Plex Mono", monospace; }
 .gxthbar { height: 8px; border-radius: 6px; background: #1f1d19; overflow: hidden; margin: 6px 0 10px; } .gxthbar i { display: block; height: 100%; }
+
+/* Drivers et devises réécrit (30 nov. 2026) : les anciens panneaux restent dans la page (anciennes versions en mémoire) mais sont masqués */
+#br-drivers > .panel, #br-drivers > .brblk, #br-drivers > .bgrp { display: none !important; }
+.dximp { white-space: nowrap; margin-right: 6px; font-size: 12.5px; } .dximp b { font-weight: 700; }
+.mkx .up { color: #3ddc97; } .mkx .down { color: #ff5c4f; }
+.dxrow { font-size: 13px; color: #ddd7c9; } .dxcomp { margin: 10px 0 0; font-size: 12.5px; color: #bdb6a6; }
+.dxbar { display: inline-block; height: 6px; width: calc(var(--w) * 0.6); max-width: 60px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
+.dxbar.pos { background: #3ddc97; } .dxbar.neg { background: #ff5c4f; }
