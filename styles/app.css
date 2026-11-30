@@ -1611,3 +1611,11 @@ body.rdon .drawer, body.rdon .dback { visibility: hidden; }
 .pqdb i { display: block; height: 100%; border-radius: 3px; }
 .pqkey { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 8px; }
 @media (max-width: 600px) { .pqlad > div { grid-template-columns: 12px 1fr; } .pqlad > div > span, .pqlad > div > small { grid-column: 2; } }
+
+/* Tuiles de statistiques et courbes horaires (30 nov. 2026) */
+.ksts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.kst { display: grid; gap: 2px; background: #0d0c0b; border: 1px solid #1f1d19; border-radius: 12px; padding: 9px 11px; min-width: 0; }
+.kst small { font-size: 11.5px; color: #8d877a; } .kst b { font-size: 17px; color: #f6f1e6; } .kst b.up { color: #3ddc97; } .kst b.down { color: #ff5c4f; }
+.kst span { font-size: 11.5px; color: #bdb6a6; }
+.ksvg { width: 100%; height: 150px; display: block; background: #0b0a09; border: 1px solid #1a1814; border-radius: 10px; }
+.ksvt { fill: #8d877a; font: 10px var(--font-mono); }

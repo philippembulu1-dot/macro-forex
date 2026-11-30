@@ -1805,7 +1805,7 @@
       H.map(function (h, i) { var n = h[1] - h[2], nx = H[i + 1], d = nx ? n - (nx[1] - nx[2]) : null, px = cqPxAt(P, h[0]);
         return "<tr><td>" + shortD(h[0]) + '</td><td class="r num">' + h[1].toLocaleString("fr-FR") + '</td><td class="r num">' + h[2].toLocaleString("fr-FR") + '</td><td class="r num ' + (n >= 0 ? "up" : "down") + '">' + cqN(n) + '</td><td class="r num ' + (d === null ? "" : d >= 0 ? "up" : "down") + '">' + cqN(d) + '</td><td class="r num">' + (px === null ? "–" : fmt(px, px > 100 ? 1 : 4)) + "</td></tr>"; }).join("") + "</tbody></table></div>";
     var gold = k === "XAU" ? cqGoldFlows() : "";
-    return '<section class="gxsec"><div class="gxfil"><label>Marché <select data-cqsel="1">' + opts + "</select></label></div><h3>" + esc(m[0]) + " : la position des fonds</h3>" + (function () { var v = cqVerdict({ k: k, x: x, m: m }); return '<div class="vbig">' + cqPill(v) + "<p>" + v.s + "</p></div>"; })() + "<p><b>Les chiffres :</b> " + txt + '</p><h4><span class="pqkey" style="background:#f2b01e"></span>Courbe orange : position nette des fonds (au-dessus de 0 : ils parient sur la hausse)</h4><div class="uchart" id="cqNet"></div><h4><span class="pqkey" style="background:#5aa9e6"></span>Courbe bleue : le prix (' + esc(m[3]) + ')</h4><div class="uchart" id="cqPx"></div><p class="hint">En haut : position nette des spéculateurs chaque mardi (au-dessus de 0 : acheteurs). En bas : ' + esc(m[3]) + " (clôtures quotidiennes, un an)." + (m[2] < 0 ? " Ici acheter le contrat fait baisser " + esc(m[3]) + " : les deux courbes vont normalement en sens inverse." : "") + "</p></section>" +
+    return '<section class="gxsec"><div class="gxfil"><label>Marché <select data-cqsel="1">' + opts + "</select></label></div><h3>" + esc(m[0]) + " : la position des fonds</h3>" + (function () { var v = cqVerdict({ k: k, x: x, m: m }); return '<div class="vbig">' + cqPill(v) + "<p>" + v.s + "</p></div>"; })() + "<p><b>Les chiffres :</b> " + txt + '</p>' + cqSC(k, x, m) + '<p class="hint">Positions des fonds relevées chaque mardi (CFTC, 52 dernières semaines) ; prix : clôtures quotidiennes.' + (m[2] < 0 ? " Ici acheter le contrat fait baisser " + esc(m[3]) + " : les deux courbes vont normalement en sens inverse." : "") + "</p></section>" +
       cqFlows(x, m) + '<section class="gxsec"><h3>Qui détient quoi</h3>' + who + "</section>" + det + gold +
       '<section class="gxsec"><h3>Semaine par semaine (6 mois)</h3>' + wk + "</section>";
   }
@@ -1824,12 +1824,76 @@
         return "<tr><td>" + shortD(r.d) + '</td><td><span class="num ' + (r.dl >= 0 ? "up" : "down") + '">' + cqN(r.dl) + "</span> " + bar(r.dl, "#3ddc97") + '</td><td><span class="num ' + (r.ds >= 0 ? "down" : "up") + '">' + cqN(r.ds) + "</span> " + bar(r.ds, "#ff5c4f") + '</td><td class="r num ' + (n >= 0 ? "up" : "down") + '">' + cqN(n) + '</td><td><small class="' + q[1] + '">' + q[0] + "</small></td></tr>"; }).join("") +
       '</tbody></table></div><p class="hint">Achats : contrats acheteurs ouverts (+) ou fermés (−) dans la semaine ; ventes : contrats vendeurs ouverts (+) ou fermés (−). Le COT est publié une fois par semaine : il n\'existe aucune donnée publique et gratuite des ordres des institutions heure par heure (pour la journée, voir les petits traders dans « Particuliers »).</p></section>';
   }
+  /* ---------- Statistiques et courbes (COT et particuliers) ---------- */
+  function kTile(lab, val, sub, cls) { return '<div class="kst"><small>' + lab + '</small><b class="num ' + (cls || "") + '">' + val + "</b>" + (sub ? "<span>" + sub + "</span>" : "") + "</div>"; }
+  function kSeg(attr, cur, L) { return '<div class="seg" role="group">' + L.map(function (o) { return '<button type="button" ' + attr + '="' + o[0] + '" aria-pressed="' + (cur === o[0]) + '">' + o[1] + "</button>"; }).join("") + "</div>"; }
+  function kCorr(a, b) { if (a.length < 6 || typeof cxR !== "function") return null; return cxR(a, b); }
+  function cqSC(k, x, m) {
+    var w = CQ.w || 52, H = (x.h52 || []).slice(-w); if (H.length < 3) return "";
+    var N = H.map(function (h) { return h[1] - h[2]; }), last = N[N.length - 1], mx = Math.max.apply(null, N), mn = Math.min.apply(null, N), avg = N.reduce(function (s, v) { return s + v; }, 0) / N.length;
+    var iMx = N.indexOf(mx), iMn = N.indexOf(mn), pct = H.map(function (h) { return h[1] / Math.max(1, h[1] + h[2]) * 100; }), P = cqPx(m[1]);
+    var p0 = cqPxAt(P, H[0][0]) || (P.length ? P[0][1] : null), p1 = P.length ? P[P.length - 1][1] : null, dn = [], dp = [];
+    for (var i = 1; i < H.length; i++) { var a = cqPxAt(P, H[i - 1][0]), b = cqPxAt(P, H[i][0]); if (a && b) { dn.push(N[i] - N[i - 1]); dp.push(b / a - 1); } }
+    var cr = kCorr(dn, dp), d1 = N.length > 1 ? last - N[N.length - 2] : null, d4 = N.length > 4 ? last - N[N.length - 5] : null;
+    var tiles = kTile("Position nette", cqN(last), last >= 0 ? "parient sur la hausse" : "parient sur la baisse", last >= 0 ? "up" : "down") +
+      kTile("Sur 1 semaine", cqN(d1), d1 === null ? "" : d1 >= 0 ? "achats nets" : "ventes nettes", d1 >= 0 ? "up" : "down") + kTile("Sur 4 semaines", cqN(d4), "", d4 >= 0 ? "up" : "down") +
+      kTile("Paris à la hausse", fmt(pct[pct.length - 1], 0) + " %", "contre " + fmt(pct[0], 0) + " % il y a " + H.length + " sem.") +
+      kTile("Plus haut (" + H.length + " sem.)", cqN(mx), shortD(H[iMx][0])) + kTile("Plus bas (" + H.length + " sem.)", cqN(mn), shortD(H[iMn][0])) +
+      kTile("Moyenne", cqN(avg), "aujourd'hui " + (last >= avg ? "au-dessus" : "en dessous")) + kTile("Niveau sur 3 ans", x.idx3y === undefined ? "–" : x.idx3y + " / 100", cqLvl(x.idx3y)[0]) +
+      kTile(esc(m[3]) + " sur la période", p0 && p1 ? (p1 >= p0 ? "+" : "−") + fmt(Math.abs(p1 / p0 - 1) * 100, 1) + " %" : "–", "", p0 && p1 ? (p1 >= p0 ? "up" : "down") : "") +
+      kTile("Fonds et prix", cr === null ? "–" : (cr > 0 ? "+" : "") + fmt(cr, 2), cr === null ? "" : (cr * m[2] >= 0.3 ? "le prix suit les achats des fonds" : cr * m[2] <= -0.3 ? "le prix va contre les fonds" : "lien faible cette période"));
+    return '<div class="gxfil">' + kSeg("data-cqw", w, [[13, "3 mois"], [26, "6 mois"], [52, "1 an"]]) + '</div><div class="ksts">' + tiles + "</div>" +
+      '<h4><span class="pqkey" style="background:#3ddc97"></span>Contrats d\'achat <span class="pqkey" style="background:#ff5c4f;margin-left:10px"></span>Contrats de vente des fonds</h4><div class="uchart" id="cqLS"></div>' +
+      '<h4><span class="pqkey" style="background:#f2b01e"></span>Position nette (achats − ventes) ; au-dessus de 0 : ils parient sur la hausse</h4><div class="uchart" id="cqNet"></div>' +
+      '<h4><span class="pqkey" style="background:#c9a0ff"></span>Part des paris à la hausse (%)</h4><div class="uchart" id="cqPct"></div>' +
+      '<h4><span class="pqkey" style="background:#5aa9e6"></span>Le prix : ' + esc(m[3]) + "</h4><div class=\"uchart\" id=\"cqPx\"></div>";
+  }
   function cqCharts() {
     var C = (AUTO && AUTO.cot) || {}, k = C[CQ.a] ? CQ.a : "XAU", x = C[k], m = CQ_M[k]; if (!x) return;
-    var N = (x.h52 || []).map(function (h) { return [h[0], h[1] - h[2]]; }), P = cqPx(m[1]);
-    if ($("cqNet") && N.length) anaChart($("cqNet"), [{ main: true, label: "Net spéculateurs", color: "#f2b01e", width: 2, pts: N }], { h: 170, dec: 0, tags: true });
-    if ($("cqPx") && P.length) anaChart($("cqPx"), [{ main: true, label: m[3], color: "#5aa9e6", width: 1.8, pts: P.slice(-260) }], { h: 140, dec: P[P.length - 1][1] > 100 ? 1 : 4, tags: true });
+    var H = (x.h52 || []).slice(-(CQ.w || 52)), P = cqPx(m[1]), d0 = H.length ? H[0][0] : "";
+    if ($("cqLS") && H.length) anaChart($("cqLS"), [{ main: true, label: "Achats", color: "#3ddc97", width: 2, pts: H.map(function (h) { return [h[0], h[1]]; }) }, { label: "Ventes", color: "#ff5c4f", width: 2, pts: H.map(function (h) { return [h[0], h[2]]; }) }], { h: 170, dec: 0, tags: true });
+    if ($("cqNet") && H.length) anaChart($("cqNet"), [{ main: true, label: "Net", color: "#f2b01e", width: 2, pts: H.map(function (h) { return [h[0], h[1] - h[2]]; }) }], { h: 150, dec: 0, tags: true });
+    if ($("cqPct") && H.length) anaChart($("cqPct"), [{ main: true, label: "% hausse", color: "#c9a0ff", width: 2, pts: H.map(function (h) { return [h[0], h[1] / Math.max(1, h[1] + h[2]) * 100]; }) }], { h: 130, dec: 0, tags: true });
+    if ($("cqPx") && P.length) anaChart($("cqPx"), [{ main: true, label: m[3], color: "#5aa9e6", width: 1.8, pts: P.filter(function (p) { return p[0] >= d0; }) }], { h: 140, dec: P[P.length - 1][1] > 100 ? 1 : 4, tags: true });
   }
+  /* courbe heure par heure (SVG simple : uPlot ne garde qu'un point par jour) */
+  function kSvg(T, S, opt) {
+    opt = opt || {}; var W = 720, Hh = opt.h || 150, pl = 8, pr = 74, pt = 10, pb = 22, n = T.length; if (n < 2) return "";
+    var all = []; S.forEach(function (s) { s.v.forEach(function (v) { if (v !== null && v !== undefined) all.push(v); }); });
+    var lo = Math.min.apply(null, all), hi = Math.max.apply(null, all); if (hi === lo) { hi += 1; lo -= 1; } var pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+    var X = function (i) { return pl + i / (n - 1) * (W - pl - pr); }, Y = function (v) { return pt + (1 - (v - lo) / (hi - lo)) * (Hh - pt - pb); };
+    var g = [0, 0.5, 1].map(function (f) { var v = lo + (hi - lo) * f; return '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="#1f1d19"/><text x="' + (W - pr + 4) + '" y="' + (Y(v) + 3).toFixed(1) + '" class="ksvt">' + fmt(v, opt.dec || 0) + "</text>"; }).join("");
+    var lines = S.map(function (s) { var d = "", lastI = -1; s.v.forEach(function (v, i) { if (v === null || v === undefined) return; d += (d ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1); lastI = i; });
+      return '<path d="' + d + '" fill="none" stroke="' + s.c + '" stroke-width="2"/>' + (lastI >= 0 ? '<circle cx="' + X(lastI).toFixed(1) + '" cy="' + Y(s.v[lastI]).toFixed(1) + '" r="3" fill="' + s.c + '"/>' : ""); }).join("");
+    var lab = [0, Math.floor((n - 1) / 2), n - 1].map(function (i) { return '<text x="' + X(i).toFixed(1) + '" y="' + (Hh - 6) + '" text-anchor="' + (i === 0 ? "start" : i === n - 1 ? "end" : "middle") + '" class="ksvt">' + T[i] + "</text>"; }).join("");
+    return '<svg class="ksvg" viewBox="0 0 ' + W + " " + Hh + '" preserveAspectRatio="none" role="img">' + g + lines + lab + "</svg>";
+  }
+  function pqSC(k, x) {
+    var w = PQ.w || 48, H = ((pqR().h || {})[k] || []), last = H[H.length - 1];
+    if (!last) return "";
+    var lim = new Date(Date.parse(last[0] + ":00Z") - w * 36e5).toISOString().slice(0, 13), W = H.filter(function (p) { return p[0] >= lim; });
+    var V = W.map(function (p) { return p[1]; }), mx = Math.max.apply(null, V), mn = Math.min.apply(null, V), avg = V.reduce(function (s, v) { return s + v; }, 0) / V.length;
+    var hasP = W.filter(function (p) { return p.length >= 4 && p[2] !== null; }), tl = hasP.length > 1 ? hasP[hasP.length - 1][2] - hasP[0][2] : null, ts = hasP.length > 1 ? hasP[hasP.length - 1][3] - hasP[0][3] : null;
+    var c24 = pqChg(k, 24), c7 = pqChg(k, 168), pl = pqPL(k, x), tot = (x.lpos || 0) + (x.spos || 0);
+    var lbl = w >= 168 ? "7 jours" : w + " h";
+    var tiles = kTile("Petits traders acheteurs", fmt(x.long, 0) + " %", fmt(x.short, 0) + " % vendeurs", x.long >= 50 ? "up" : "down") +
+      kTile("Sur 24 h", c24 === null ? "–" : (c24 > 0 ? "+" : c24 < 0 ? "−" : "") + fmt(Math.abs(c24), 0) + " pt", "part d'acheteurs") + kTile("Sur 7 jours", c7 === null ? "–" : (c7 > 0 ? "+" : c7 < 0 ? "−" : "") + fmt(Math.abs(c7), 0) + " pt", c7 === null ? "historique en cours" : "part d'acheteurs") +
+      kTile("Plus haut (" + lbl + ")", fmt(mx, 0) + " %", "acheteurs") + kTile("Plus bas (" + lbl + ")", fmt(mn, 0) + " %", "acheteurs") + kTile("Moyenne (" + lbl + ")", fmt(avg, 0) + " %", "aujourd'hui " + (x.long >= avg ? "au-dessus" : "en dessous")) +
+      kTile("Positions ouvertes", tot.toLocaleString("fr-FR"), (x.lpos || 0).toLocaleString("fr-FR") + " achat · " + (x.spos || 0).toLocaleString("fr-FR") + " vente") +
+      kTile("Achats ouverts (" + lbl + ")", tl === null ? "–" : (tl >= 0 ? "+" : "−") + Math.abs(tl).toLocaleString("fr-FR"), "positions", tl >= 0 ? "up" : "down") + kTile("Ventes ouvertes (" + lbl + ")", ts === null ? "–" : (ts >= 0 ? "+" : "−") + Math.abs(ts).toLocaleString("fr-FR"), "positions", ts >= 0 ? "down" : "up") +
+      (pl ? kTile("Acheteurs", (pl.l >= 0 ? "+" : "−") + fmt(Math.abs(pl.l), 1) + " %", pl.l >= 0 ? "en gain" : "en perte", pl.l >= 0 ? "up" : "down") + kTile("Vendeurs", (pl.s >= 0 ? "+" : "−") + fmt(Math.abs(pl.s), 1) + " %", pl.s >= 0 ? "en gain" : "en perte", pl.s >= 0 ? "up" : "down") : "");
+    var T = W.map(function (p) { var dt = new Date(Date.parse(p[0] + ":00Z") + 36e5); return dt.getUTCDate() + "/" + (dt.getUTCMonth() + 1) + " " + String(dt.getUTCHours()).padStart(2, "0") + "h"; });
+    var ch1 = W.length >= 2 ? kSvg(T, [{ v: V, c: "#f2b01e" }], { h: 140 }) : '<p class="hint">Un seul relevé pour l\'instant : la courbe apparaît au relevé suivant (environ une heure).</p>';
+    var ch2 = hasP.length >= 2 ? kSvg(T.slice(W.length - hasP.length), [{ v: hasP.map(function (p) { return p[2] - hasP[0][2]; }), c: "#3ddc97" }, { v: hasP.map(function (p) { return p[3] - hasP[0][3]; }), c: "#ff5c4f" }], { h: 150 }) : '<p class="hint">Le nombre de positions est relevé depuis le 30 nov. 2026 au soir : la courbe apparaît dès le deuxième relevé.</p>';
+    return '<section class="gxsec"><h3>Statistiques et courbes heure par heure</h3><div class="gxfil">' + kSeg("data-pqw", w, [[24, "24 h"], [48, "48 h"], [168, "7 jours"]]) + '</div><div class="ksts">' + tiles + "</div>" +
+      '<h4><span class="pqkey" style="background:#f2b01e"></span>Part des petits traders qui achètent (%), heure par heure</h4>' + ch1 +
+      '<h4><span class="pqkey" style="background:#3ddc97"></span>Positions d\'achat <span class="pqkey" style="background:#ff5c4f;margin-left:10px"></span>Positions de vente : ouvertes (+) ou fermées (−) depuis le début de la période</h4>' + ch2 +
+      '<p class="hint">Heures de Kinshasa. Relevés du robot (Myfxbook), environ toutes les heures ; l\'historique se remplit depuis le 30 nov. 2026 et couvrira 45 jours.</p></section>';
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-cqw],[data-pqw]"); if (!t) return; e.preventDefault();
+    if (t.dataset.cqw) { CQ.w = +t.dataset.cqw; cqRender(); } else { PQ.w = +t.dataset.pqw; pqRender(); }
+  });
   function cqGoldFlows() {
     var ef = function (t) { var f = typeof etfFlows === "function" ? etfFlows(t) : null; if (!f) return null; var lim = new Date(Date.now() - 28 * 864e5).toISOString().slice(0, 10), sum = 0; f.flows.forEach(function (p) { if (p[0] >= lim) sum += p[1]; }); return { sum: sum, since: f.flows.length ? f.flows[0][0] : null }; };
     var g1 = ef("GLD"), g2 = ef("IAU"), tot = (g1 ? g1.sum : 0) + (g2 ? g2.sum : 0), W = typeof WGC !== "undefined" ? WGC : [], w0 = W[0];
@@ -3365,7 +3429,7 @@
         mv < -0.5 && x.short >= 60 ? "Ils vendent un prix qui baisse : la foule suit la tendance, ce qui arrive souvent près de la fin d'un mouvement." : mv > 0.5 && x.long >= 60 ? "Ils achètent un prix qui monte : la foule suit la tendance, ce qui arrive souvent près de la fin d'un mouvement." : "Pas de décalage net entre le prix et la foule.") + "</p>";
     return '<section class="gxsec"><div class="gxfil"><label>Paire <select data-pqsel="1">' + opts + "</select></label></div><h3>" + pqName(k) + " : ce que font les petits traders</h3>" + (function () { var v = pqVerdict(k, x), z = pqVsCot(k, x); return '<div class="vbig">' + cqPill(v) + "<p>" + v.s + (z ? " <b>Et les fonds ?</b> Ils " + (z.fUp ? "parient sur la hausse" : "parient sur la baisse") + " (COT du " + shortD(z.d) + ") : " + z.t : "") + "</p></div>"; })() + "<p><b>Les chiffres :</b> " + txt + "</p>" + pqBar(x) +
       '<p class="hint num">' + (x.lpos || 0).toLocaleString("fr-FR") + " positions acheteuses (" + fmt(x.lvol || 0, 0) + " lots) · " + (x.spos || 0).toLocaleString("fr-FR") + " positions vendeuses (" + fmt(x.svol || 0, 0) + " lots)</p>" + (lvl ? "<h4>Où sont entrés les petits traders</h4>" + lvl : "") + "</section>" +
-      pqDay(k) +
+      pqSC(k, x) + pqDay(k) +
       '<section class="gxsec"><h3>Le prix et la foule</h3>' + both + '<h4><span class="pqkey" style="background:#5aa9e6"></span>Courbe bleue : le prix de ' + pqName(k) + ' (clôtures quotidiennes)</h4><div class="uchart" id="pqP"></div>' +
       '<h4><span class="pqkey" style="background:#f2b01e"></span>Courbe orange : part des petits traders qui achètent (%)</h4>' + (D.length >= 2 ? '<div class="uchart" id="pqH"></div>' : '<p class="hint">Cette courbe se construit : le robot relève le sentiment chaque heure depuis le 30 nov. 2026 et trace un point par jour, elle apparaîtra dès demain. En attendant, le tableau jour par jour ci-dessous et la section « Pendant la journée » donnent l\'évolution.</p>') + hist + "</section>";
   }
