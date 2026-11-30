@@ -2499,37 +2499,98 @@
     body.innerHTML = h || '<p class="note">Aucune série disponible pour le moment.</p>';
     $("cvMeta").textContent = n + " courbes · robot " + (AUTO.generated || "").slice(0, 16).replace("T", " ") + " UTC" + (miss.length ? " · indisponibles : " + miss.join(", ") : "");
   }
-  function renderSeas() {
-    var sel = $("seasSel");
-    if (!SEAS) { $("seasMeta").textContent = "indisponible"; $("seasBars").innerHTML = '<p class="note">Fichier de saisonnalité introuvable (' + esc(seasErr) + ").</p>"; return; }
-    if (!sel.options.length) {
-      var order = ["XAUUSD", "EURUSD", "GBPUSD", "USDJPY", "USDCHF", "AUDUSD", "USDCAD", "NZDUSD"];
-      sel.innerHTML = order.filter(function (k) { return SEAS.series[k]; }).map(function (k) { return '<option value="' + k + '">' + k.slice(0, 3) + "/" + k.slice(3) + "</option>"; }).join("");
-      sel.addEventListener("change", renderSeas);
-    }
-    var k = sel.value, s = SEAS.series[k], mo = new Date().getMonth();
-    if (!s) return;
-    var age = ageDays(SEAS.generated.slice(0, 10));
-    $("seasMeta").innerHTML = SEAS.years[0] + "–" + SEAS.years[1] + " · calculé le " + shortD(SEAS.generated.slice(0, 10)) + " " + badge(age <= 10 ? "ok" : age <= 30 ? "old" : "ko");
-    $("seasBasis").textContent = s.basis + " · dernier point " + s.asof;
-    var mx = Math.max.apply(null, s.monthly.map(function (x) { return x ? Math.abs(x.avg) : 0; })) || 1;
-    $("seasBars").innerHTML = s.monthly.map(function (x, i) {
-      if (!x) return '<div class="bcol"></div>';
-      var h = Math.abs(x.avg) / mx * 48;
-      return '<div class="bcol' + (i === mo ? " cur" : "") + '" title="' + MOIS[i] + " : " + pct(x.avg) + ", positif " + x.win + ' % des années"><span class="zero"></span><i style="background:' + (x.avg >= 0 ? "var(--up)" : "var(--down)") + ";height:" + h.toFixed(1) + "%;" + (x.avg >= 0 ? "bottom:50%" : "top:50%") + '"></i></div>';
-    }).join("");
-    $("seasLab").innerHTML = MOIS.map(function (m, i) { return "<span" + (i === mo ? ' style="color:var(--amber)"' : "") + ">" + m.slice(0, 3) + "</span>"; }).join("");
-    $("seasTbl").innerHTML = '<thead><tr><th>Mois</th><th class="r">Moyenne</th><th class="r">Médiane</th><th class="r">Années +</th><th class="r">' + new Date().getFullYear() + "</th></tr></thead><tbody>" + s.monthly.map(function (x, i) {
-      if (!x) return "";
-      var c = s.cur && s.cur[i];
-      return "<tr" + (i === mo ? ' style="background:var(--amber-soft)"' : "") + "><td>" + MOIS[i] + '</td><td class="r num ' + cls(x.avg) + '">' + pct(x.avg) + '</td><td class="r num ' + cls(x.med) + '">' + pct(x.med) + '</td><td class="r num">' + x.win + " % <small>(" + x.n + ')</small></td><td class="r num ' + (c == null ? "" : cls(c)) + '">' + (c == null ? "–" : pct(c)) + "</td></tr>";
-    }).join("") + "</tbody>";
-    if (s.weekly) {
-      var wm = Math.max.apply(null, s.weekly.map(function (x) { return x ? Math.abs(x.avg) : 0; })) || 1, cw = isoWeek(new Date());
-      var cell = function (x, i) { return x ? '<i title="Semaine ' + (i + 1) + " : " + pct(x.avg) + ", positive " + x.win + ' % des années" style="background:' + (x.avg >= 0 ? "rgba(61,220,151," : "rgba(255,92,79,") + (0.15 + 0.85 * Math.abs(x.avg) / wm).toFixed(2) + ")" + (i + 1 === cw ? ";outline:1px solid var(--amber)" : "") + '"></i>' : "<i></i>"; };
-      $("seasWeek").innerHTML = '<p class="note" style="border-top:0">Par semaine de l\'année (1 à 52), semaine actuelle encadrée : vert = semaine en moyenne positive.</p><div class="wk">' + s.weekly.slice(0, 26).map(cell).join("") + '</div><div class="wk">' + s.weekly.slice(26).map(function (x, i) { return cell(x, i + 26); }).join("") + "</div>";
-    } else $("seasWeek").innerHTML = '<p class="note">Pas de saisonnalité hebdomadaire pour l\'or : aucune source gratuite de clôtures quotidiennes sur 20 ans n\'a été validée.</p>';
+  /* ---------- Saisonnalité (réécrite le 30 nov. 2026) : ce mois-ci, par actif année par année, comprendre ---------- */
+  var SN = { tab: "mois", a: "GOLD" };
+  try { SN.tab = localStorage.getItem("mf-sn-tab") || "mois"; SN.a = localStorage.getItem("mf-sn-a") || "GOLD"; } catch (x) { /* facultatif */ }
+  var SN_A = [["GOLD", "Or (XAU/USD)"], ["EURUSD", "EUR/USD"], ["GBPUSD", "GBP/USD"], ["USDJPY", "USD/JPY"], ["USDCHF", "USD/CHF"], ["AUDUSD", "AUD/USD"], ["USDCAD", "USD/CAD"], ["NZDUSD", "NZD/USD"], ["DXY", "Dollar (DXY)"], ["SPX", "S&P 500"], ["NDX", "Nasdaq 100"]];
+  var MOISL = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+  function snSer(k) { var S = (SEAS && SEAS.series) || {}; return k === "GOLD" ? S.GOLD || S.XAUUSD : S[k]; }
+  function snName(k) { for (var i = 0; i < SN_A.length; i++) if (SN_A[i][0] === k) return SN_A[i][1]; return k; }
+  function snList() { return SN_A.filter(function (a) { return snSer(a[0]); }); }
+  function snPct(v, d) { return v === null || v === undefined ? "–" : (v > 0 ? "+" : "") + fmt(v, d === undefined ? 2 : d) + " %"; }
+  /* tendance d'un mois : nombre d'années en hausse, avec la médiane pour ne pas se laisser tromper par une seule année extrême */
+  function snRead(x) {
+    if (!x || !x.n || x.n < 10) return { t: "données insuffisantes", c: "#8d877a", s: 0, up: 0 };
+    var up = Math.round(x.win * x.n / 100), w = x.win;
+    if (w >= 70 && x.med > 0) return { t: "souvent en hausse", c: "#3ddc97", s: 2, up: up };
+    if (w <= 30 && x.med < 0) return { t: "souvent en baisse", c: "#ff5c4f", s: -2, up: up };
+    if (w >= 60 && x.med > 0) return { t: "plutôt en hausse", c: "#8fd9b6", s: 1, up: up };
+    if (w <= 40 && x.med < 0) return { t: "plutôt en baisse", c: "#f29a90", s: -1, up: up };
+    return { t: "pas de tendance nette", c: "#8d877a", s: 0, up: up };
   }
+  function snYears(s, m) { var Y = s.ym || {}, L = []; Object.keys(Y).forEach(function (y) { var v = Y[y][m]; if (v !== null && v !== undefined && +y >= SEAS.years[0] && +y <= SEAS.years[1]) L.push([+y, v]); }); return L; }
+  function snBW(s, m) { var L = snYears(s, m); if (!L.length) return null; L.sort(function (a, b) { return b[1] - a[1]; }); return { best: L[0], worst: L[L.length - 1] }; }
+  function snHeatCol(v, mx) { if (v === null || v === undefined) return "transparent"; var a = Math.min(1, Math.abs(v) / (mx || 1)); return (v >= 0 ? "rgba(61,220,151," : "rgba(255,92,79,") + (0.12 + 0.6 * a).toFixed(2) + ")"; }
+  function snRender() {
+    var box = $("snx"); if (!box) return;
+    if (!SEAS || !SEAS.series) { box.innerHTML = '<section class="gxsec"><p class="hint">' + (seasErr ? "Fichier de saisonnalité indisponible (" + esc(seasErr) + ")." : "Chargement de la saisonnalité…") + "</p></section>"; return; }
+    if (!snSer(SN.a)) SN.a = (snList()[0] || [""])[0];
+    var tabs = [["mois", "Ce mois-ci"], ["actif", "Par actif, année par année"], ["comprendre", "Comprendre"]], age = ageDays(SEAS.generated.slice(0, 10));
+    var head = '<div class="gxhead"><div class="seg gxtabs" role="group" aria-label="Vue">' + tabs.map(function (t) { return '<button type="button" data-sntab="' + t[0] + '" aria-pressed="' + (SN.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + '</div><div class="gxfresh"><span>Calculé le <b>' + shortD(SEAS.generated.slice(0, 10)) + "</b> " + badge(age <= 10 ? "ok" : age <= 30 ? "old" : "ko") + ' <small>robot, recalcul chaque semaine</small></span><span>Période : <b>' + SEAS.years[0] + "–" + SEAS.years[1] + "</b> <small>20 années complètes</small></span></div></div>" +
+      '<p class="cxclair"><b>En clair :</b> la saisonnalité regarde ce qu\'un marché a fait le même mois chaque année depuis 20 ans. Si l\'or a monté en janvier 15 années sur 20, janvier est un mois « souvent en hausse » pour l\'or. C\'est une habitude passée, pas une prévision : elle dit si le calendrier joue pour ou contre une idée de trade.</p>';
+    var T = SN.tab, body = T === "actif" ? snTabAsset() : T === "comprendre" ? snTabLearn() : snTabMonth();
+    box.innerHTML = head + body + '<p class="gxfoot">Variation d\'un mois = dernière clôture du mois contre dernière clôture du mois précédent. Sources : Fed (série H.10) pour les paires, Yahoo pour l\'or (contrat à terme), le dollar DXY et les indices ; mois en cours provisoire. Une saisonnalité décrit le passé ; ce n\'est pas un conseil d\'investissement.</p>';
+  }
+  function renderSeas() { if (curBr === "saison") snRender(); }
+  function snTabMonth() {
+    var mo = new Date().getMonth(), nx = (mo + 1) % 12, L = snList().map(function (a) { var s = snSer(a[0]), x = s.monthly[mo]; return { k: a[0], s: s, x: x, r: snRead(x), nr: snRead(s.monthly[nx]), bw: snBW(s, mo), cur: s.cur ? s.cur[mo] : null }; });
+    L.sort(function (a, b) { return Math.abs(((b.x || {}).win || 50) - 50) - Math.abs(((a.x || {}).win || 50) - 50); });
+    var strong = L.filter(function (z) { return Math.abs(z.r.s) === 2; });
+    var sum = strong.length ? "En " + MOISL[mo] + ", " + strong.map(function (z) { return "<b>" + esc(snName(z.k)) + "</b> " + (z.r.s > 0 ? "a monté " + z.r.up : "a baissé " + (z.x.n - z.r.up)) + " années sur " + z.x.n; }).join(" ; ") + "." : "En " + MOISL[mo] + ", aucun des marchés suivis n'a d'habitude nette (au moins 7 années sur 10 dans le même sens) : le calendrier ne donne pas d'avantage ce mois-ci.";
+    return '<section class="gxsec"><h3>' + MOISL[mo].replace(/^./, function (c) { return c.toUpperCase(); }) + " : ce que font les marchés d'habitude</h3><p>" + sum + "</p>" +
+      '<div class="tbl"><table class="gxt"><thead><tr><th>Marché</th><th class="r">Variation moyenne</th><th class="r">Années en hausse</th><th>Lecture</th><th class="r">Meilleure année</th><th class="r">Pire année</th><th class="r">' + new Date().getFullYear() + ' (en cours)</th><th>Mois prochain</th></tr></thead><tbody>' +
+      L.map(function (z) { var x = z.x || {};
+        return '<tr><td><button type="button" class="gxlink" data-sna="' + z.k + '">' + esc(snName(z.k)) + '</button></td><td class="r num ' + (x.avg >= 0 ? "up" : "down") + '">' + snPct(x.avg) + '</td><td class="r num">' + (x.n ? z.r.up + " / " + x.n : "–") + '</td><td><span style="color:' + z.r.c + '">' + z.r.t + '</span></td><td class="r num">' + (z.bw ? '<span class="up">' + snPct(z.bw.best[1], 1) + '</span> <small class="muted">' + z.bw.best[0] + "</small>" : "–") + '</td><td class="r num">' + (z.bw ? '<span class="down">' + snPct(z.bw.worst[1], 1) + '</span> <small class="muted">' + z.bw.worst[0] + "</small>" : "–") + '</td><td class="r num ' + (z.cur > 0 ? "up" : z.cur < 0 ? "down" : "") + '">' + snPct(z.cur) + '</td><td><small style="color:' + z.nr.c + '">' + MOISL[nx] + " : " + z.nr.t + "</small></td></tr>"; }).join("") +
+      '</tbody></table></div><p class="hint">« Souvent » = au moins 7 années sur 10 dans le même sens ; « plutôt » = 6 sur 10. La moyenne peut être tirée par une seule année extrême : regardez surtout le nombre d\'années en hausse. Touchez un marché pour son détail année par année.</p></section>';
+  }
+  function snTabAsset() {
+    var a = SN.a, s = snSer(a), mo = new Date().getMonth(), yr = new Date().getFullYear(); if (!s) return '<section class="gxsec"><p class="hint">Série indisponible.</p></section>';
+    var opts = snList().map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === a ? " selected" : "") + ">" + esc(x[1]) + "</option>"; }).join("");
+    var M = s.monthly.map(function (x, i) { return { i: i, x: x, r: snRead(x) }; }).filter(function (z) { return z.x; });
+    var ups = M.filter(function (z) { return z.r.s >= 1; }).sort(function (p, q) { return q.x.win - p.x.win; }), dns = M.filter(function (z) { return z.r.s <= -1; }).sort(function (p, q) { return p.x.win - q.x.win; });
+    var txt = (ups.length ? "Mois favorables : <b>" + ups.slice(0, 3).map(function (z) { return MOISL[z.i] + " (" + z.r.up + " années sur " + z.x.n + " en hausse)"; }).join(", ") + "</b>. " : "Aucun mois nettement favorable. ") +
+      (dns.length ? "Mois défavorables : <b>" + dns.slice(0, 3).map(function (z) { return MOISL[z.i] + " (" + (z.x.n - z.r.up) + " années sur " + z.x.n + " en baisse)"; }).join(", ") + "</b>. " : "Aucun mois nettement défavorable. ");
+    var cr = snRead(s.monthly[mo]);
+    txt += "Ce mois-ci (" + MOISL[mo] + ") : <b style=\"color:" + cr.c + "\">" + cr.t + "</b>.";
+    /* l'année en cours a-t-elle suivi l'habitude ? (seulement les mois qui ont une tendance, mois en cours exclu) */
+    var ok = 0, tot = 0; (s.cur || []).forEach(function (v, i) { var r = snRead(s.monthly[i]); if (v === null || v === undefined || !r.s || i === mo) return; tot++; if ((v > 0) === (r.s > 0)) ok++; });
+    var mx = Math.max.apply(null, s.monthly.map(function (x) { return x ? Math.abs(x.avg) : 0; })) || 1;
+    var bars = '<div class="snbars">' + s.monthly.map(function (x, i) { if (!x) return '<div class="snb"></div>'; var h = Math.abs(x.avg) / mx * 46, r = snRead(x);
+      return '<div class="snb' + (i === mo ? " cur" : "") + '" title="' + MOISL[i] + " : " + snPct(x.avg) + " en moyenne, en hausse " + r.up + " années sur " + x.n + '"><div class="snup">' + (x.avg >= 0 ? '<i style="height:' + h.toFixed(1) + 'px;background:#3ddc97"></i>' : "") + '</div><div class="sndn">' + (x.avg < 0 ? '<i style="height:' + h.toFixed(1) + 'px;background:#ff5c4f"></i>' : "") + '</div><small class="num">' + r.up + "/" + x.n + "</small><span>" + MOIS[i].replace(".", "") + "</span></div>"; }).join("") + "</div>";
+    var Y = s.ym || {}, yrs = Object.keys(Y).map(Number).filter(function (y) { return Y[y].some(function (v) { return v !== null; }); }).sort(function (p, q) { return q - p; }), all = [];
+    yrs.forEach(function (y) { Y[y].forEach(function (v) { if (v !== null) all.push(Math.abs(v)); }); }); all.sort(function (p, q) { return p - q; }); var hm = all.length ? all[Math.floor(all.length * 0.9)] : 1;
+    var heat = yrs.length ? '<div class="tbl"><table class="gxt snheat"><thead><tr><th>Année</th>' + MOISL.map(function (m, i) { return '<th class="r' + (i === mo ? " cur" : "") + '">' + MOIS[i].replace(".", "") + "</th>"; }).join("") + '<th class="r">Sur l\'année</th></tr></thead><tbody>' +
+      yrs.map(function (y) { var t = 1, has = 0; Y[y].forEach(function (v) { if (v !== null) { t *= 1 + v / 100; has = 1; } });
+        return "<tr" + (y === yr ? ' class="snnow"' : "") + "><td>" + y + (y === yr ? " <small>en cours</small>" : "") + "</td>" + Y[y].map(function (v) { return '<td class="r num" style="background:' + snHeatCol(v, hm) + '">' + (v === null ? "" : fmt(v, 1)) + "</td>"; }).join("") + '<td class="r num ' + (t >= 1 ? "up" : "down") + '">' + (has ? snPct((t - 1) * 100, 1) : "") + "</td></tr>"; }).join("") +
+      "</tbody></table></div>" : '<p class="hint">Détail année par année en attente du prochain calcul du robot.</p>';
+    var tbl = '<div class="tbl"><table class="gxt"><thead><tr><th>Mois</th><th class="r">Moyenne</th><th class="r">Médiane</th><th class="r">Années en hausse</th><th>Lecture</th><th class="r">Meilleure</th><th class="r">Pire</th><th class="r">' + yr + "</th></tr></thead><tbody>" +
+      s.monthly.map(function (x, i) { if (!x) return ""; var r = snRead(x), bw = snBW(s, i), c = s.cur ? s.cur[i] : null;
+        return "<tr" + (i === mo ? ' class="snnow"' : "") + "><td>" + MOISL[i] + '</td><td class="r num ' + (x.avg >= 0 ? "up" : "down") + '">' + snPct(x.avg) + '</td><td class="r num ' + (x.med >= 0 ? "up" : "down") + '">' + snPct(x.med) + '</td><td class="r num">' + r.up + " / " + x.n + '</td><td><span style="color:' + r.c + '">' + r.t + '</span></td><td class="r num">' + (bw ? snPct(bw.best[1], 1) + ' <small class="muted">' + bw.best[0] + "</small>" : "–") + '</td><td class="r num">' + (bw ? snPct(bw.worst[1], 1) + ' <small class="muted">' + bw.worst[0] + "</small>" : "–") + '</td><td class="r num ' + (c > 0 ? "up" : c < 0 ? "down" : "") + '">' + snPct(c) + "</td></tr>"; }).join("") + "</tbody></table></div>";
+    var wk = "";
+    if (s.weekly) { var cw = isoWeek(new Date()), wm = Math.max.apply(null, s.weekly.map(function (x) { return x ? Math.abs(x.avg) : 0; })) || 1;
+      wk = '<section class="gxsec"><h3>Semaine par semaine</h3><p class="hint">Chaque case est une semaine de l\'année (1 à 52) ; vert : semaine en moyenne positive, rouge : négative ; la semaine actuelle (' + cw + ") est encadrée. Survolez une case pour le détail.</p><div class=\"snwk\">" +
+        s.weekly.map(function (x, i) { return '<i class="' + (i + 1 === cw ? "cur" : "") + '" style="background:' + (x ? snHeatCol(x.avg, wm) : "transparent") + '" title="Semaine ' + (i + 1) + (x ? " : " + snPct(x.avg) + " en moyenne, positive " + x.win + " % des années" : "") + '">' + (i + 1) + "</i>"; }).join("") + "</div></section>"; }
+    return '<section class="gxsec"><div class="gxfil"><label>Marché <select data-snsel="1">' + opts + "</select></label></div><h3>" + esc(snName(a)) + " : l'année type</h3><p>" + txt + "</p>" + bars +
+      '<p class="hint">Barres : variation moyenne de chaque mois ; chiffre sous la barre : nombre d\'années en hausse. ' + (tot ? "En " + yr + ", l'habitude a été respectée <b>" + ok + " fois sur " + tot + "</b> (mois qui ont une tendance, mois en cours exclu)." : "") + '</p><p class="hint">Base : ' + esc(s.basis) + " · dernier point " + esc(s.asof) + "</p></section>" +
+      '<section class="gxsec"><h3>Mois par mois</h3>' + tbl + "</section>" +
+      '<section class="gxsec"><h3>Année par année</h3><p class="hint">Variation de chaque mois, en %. Vert : hausse, rouge : baisse ; plus la couleur est forte, plus le mouvement est grand. La dernière colonne donne la variation sur l\'année.</p>' + heat + "</section>" + wk;
+  }
+  function snTabLearn() {
+    var best = null;
+    snList().forEach(function (a) { var s = snSer(a[0]); s.monthly.forEach(function (x, i) { if (!x || x.n < 15) return; var r = snRead(x); if (!r.s) return; var d = Math.abs(x.win - 50); if (!best || d > best.d) best = { d: d, k: a[0], i: i, x: x, s: s, r: r }; }); });
+    var ex = best ? '<div class="cxex"><b>L\'habitude la plus marquée dans les données</b><p>' + esc(snName(best.k)) + " en " + MOISL[best.i] + " : " + (best.r.s > 0 ? "en hausse " + best.r.up : "en baisse " + (best.x.n - best.r.up)) + " années sur " + best.x.n + ", variation moyenne " + snPct(best.x.avg) + ". Années à contre-courant : " +
+      (snYears(best.s, best.i).filter(function (p) { return best.r.s > 0 ? p[1] < 0 : p[1] > 0; }).map(function (p) { return p[0] + " (" + snPct(p[1], 1) + ")"; }).join(", ") || "aucune") + '. <button type="button" class="gxlink" data-sna="' + best.k + '">voir le détail ›</button></p></div>' : "";
+    return '<section class="gxsec"><h3>Comment ça se calcule</h3><p>Pour chaque année depuis ' + SEAS.years[0] + ", on prend la dernière clôture du mois et on la compare à celle du mois précédent. On obtient 20 variations pour janvier, 20 pour février, etc. On compte combien sont positives et on calcule leur moyenne.</p>" + ex + "</section>" +
+      '<section class="gxsec"><h3>Comment s\'en servir</h3><ul class="gxlist"><li><b>Comme un vent de dos ou de face :</b> si votre analyse dit « acheter l\'or » et que le mois est souvent en hausse pour l\'or, le calendrier va dans votre sens ; sinon, soyez plus prudent.</li><li><b>Le nombre d\'années compte plus que la moyenne :</b> 16 années sur 20 en hausse, c\'est solide ; une moyenne de +2 % faite par une seule année à +15 % ne l\'est pas.</li><li><b>Les drivers passent avant :</b> une décision de la Fed ou une crise pèse bien plus qu\'une habitude de calendrier (onglet Drivers et devises).</li><li><b>Vérifiez l\'année en cours :</b> l\'onglet « Par actif » montre si les habitudes ont été respectées cette année.</li></ul></section>' +
+      '<section class="gxsec"><h3>Les limites</h3><ul class="gxlist"><li>20 ans, c\'est seulement 20 exemples par mois : le hasard peut créer une fausse habitude.</li><li>Une habitude connue de tous peut disparaître : les marchés l\'anticipent.</li><li>Les paires viennent de la Fed (cours de midi à New York), l\'or et les indices de Yahoo : les chiffres peuvent différer un peu de ceux de votre courtier.</li></ul></section>';
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-sntab],[data-sna]"); if (!t) return; e.preventDefault();
+    if (t.dataset.sntab) SN.tab = t.dataset.sntab; else { SN.a = t.dataset.sna; SN.tab = "actif"; try { localStorage.setItem("mf-sn-a", SN.a); } catch (x) { /* facultatif */ } }
+    try { localStorage.setItem("mf-sn-tab", SN.tab); } catch (x) { /* facultatif */ }
+    snRender(); if (t.dataset.sna) { var b = $("snx"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); }
+  });
+  document.addEventListener("change", function (e) { var t = e.target; if (t.dataset && t.dataset.snsel) { SN.a = t.value; try { localStorage.setItem("mf-sn-a", SN.a); } catch (x) { /* facultatif */ } snRender(); } });
   function isoWeek(d) { var t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), dn = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - dn); var y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - y0) / 864e5 + 1) / 7); }
 
   /* ---------- Calendrier économique ---------- */
@@ -3326,7 +3387,7 @@
     { id: "banques", grp: "MACRO", t: "Banques centrales", ic: "⌂", d: "Taux directeurs, probabilités de taux, prochaines réunions, comités, zone euro", blocks: ["banques"], p: ["banques", "cbhist", "cbsurp", "probas", "probasx", "cbpath", "rdiff", "fedspeak", "cbvotes", "comite", "rstar", "dotplot", "bceproj", "agenda", "fedliq", "mof", "bce"], g: { banques: "Taux et décisions", probas: "Anticipations du marché", fedspeak: "Comités et orientations", rstar: "Repères : taux neutre et projections", agenda: "Réunions", fedliq: "Liquidité, bilans et change", bce: "Zone euro : taux et BCE" } },
     { id: "taux", grp: "MACRO", t: "Taux et courbes", ic: "%", d: "Pricing de la Fed, règle de Taylor, courbes US et zone euro, taux réels, VIX et dollar, écarts entre pays", p: ["pricing", "taylor", "courbe", "taux", "ezone", "ecarts"], g: { pricing: "Fed : où vont les taux", courbe: "Courbes et taux réels", ezone: "Zone euro et écarts" } },
     { id: "courbes", grp: "MACRO", t: "Courbes", ic: "∿", d: "Toutes les courbes : or, dollar, taux, volatilité, inflation, emploi, devises, positionnement COT (3 mois à maximum)", p: ["courbes"] },
-    { id: "saison", grp: "MACRO", t: "Saisonnalité", ic: "◔", d: "Rendement moyen par mois et par semaine sur 20 ans, taux de réussite (or et paires)", p: ["saison"] },
+    { id: "saison", grp: "MACRO", t: "Saisonnalité", ic: "◔", d: "Ce que font l'or, les devises, le dollar et les indices chaque mois depuis 20 ans, en clair : ce mois-ci, année par année, semaine par semaine", p: ["snx", "saison"] },
     { id: "cot", grp: "POSITIONNEMENT", t: "COT", ic: "⚖", d: "16 actifs : extrêmes sur 3 ans, direction par catégorie, résumé ; flux de l'or, de l'euro et du dollar ; COT des banques", blocks: ["cot"], p: ["e19", "cot"] },
     { id: "dmx", grp: "POSITIONNEMENT", t: "Particuliers", ic: "☺", d: "Sentiment des particuliers : répartition, prix moyens, pips latents, extrêmes", blocks: ["dmx"], p: ["sentiment"] },
     { id: "correl", grp: "POSITIONNEMENT", t: "Corrélations", ic: "≈", d: "Quels marchés bougent ensemble ou en sens inverse, en clair : par actif, matrice des grands marchés, relations qui changent, fiche de chaque couple", blocks: [], p: ["cxr", "correl", "vola"] },
@@ -3351,7 +3412,7 @@
     banques: "les banques centrales : leurs taux, leurs prochaines réunions et ce que le marché attend.",
     taux: "que va faire la Fed et que disent les taux ? Des taux réels en hausse pèsent souvent sur l'or ; en baisse, ils le soutiennent.",
     courbes: "l'évolution dans le temps des chiffres qui comptent : choisissez la période, puis passez le doigt sur une courbe pour lire la valeur et la date.",
-    saison: "comment l'or et les paires se comportent en moyenne chaque mois depuis 20 ans. Une tendance, pas une garantie.",
+    saison: "ce que font l'or, les devises, le dollar et les indices chaque mois depuis 20 ans. Une tendance, pas une garantie.",
     cot: "comment les gros acteurs sont placés. Une position extrême peut annoncer un retournement.",
     dmx: "ce que font les petits traders. Quand ils sont presque tous du même côté, le marché part souvent dans l'autre sens.",
     correl: "quels actifs bougent ensemble ou à l'opposé, pour éviter de prendre deux fois le même risque.",
@@ -3501,6 +3562,7 @@
       if (id === "geo") { loadGJ(); loadAIS(); renderGeoX(); }
       if (id === "drivers") dxRender();
       if (id === "correl") cxRender();
+      if (id === "saison") snRender();
       if (id === "matin") loadIA(); /* l'analyse IA n'est téléchargée qu'à l'ouverture de cette branche : zéro coût au démarrage */
       var bb = BR.filter(function (x) { return x.id === id; })[0]; if (bb && bb.blocks) setTimeout(function () { bb.blocks.forEach(renderDashBlock); }, 0);
       if (id === "taux") renderPricing();
@@ -9832,6 +9894,7 @@
     function () { if (curBr === "geo") renderGeoX(); },
     function () { if (curBr === "drivers") dxRender(); },
     function () { if (curBr === "correl") cxRender(); },
+    function () { if (curBr === "saison") snRender(); },
     function () { if (WMAP && ["geo", "gpr", "adv"].indexOf(MAPIND[+$("mapInd").value][0]) >= 0) drawMap(); },
     function () { renderAnalyses(); },
     function () { renderRetail(); },

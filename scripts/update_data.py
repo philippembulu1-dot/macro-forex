@@ -4506,6 +4506,9 @@ FX_MAP = {"Euro": ("EURUSD", True), "United Kingdom": ("GBPUSD", True), "Japan":
           "Australia": ("AUDUSD", True), "Canada": ("USDCAD", False), "New Zealand": ("NZDUSD", True)}
 
 
+SEAS_YH = [("GOLD", "GC=F", "Or (contrat à terme, clôtures)"), ("SPX", "^GSPC", "S&P 500"), ("NDX", "^NDX", "Nasdaq 100"), ("DXY", "DX-Y.NYB", "Dollar (DXY)")]
+
+
 def month_stats(rets, years):
     out = []
     for m in range(1, 13):
@@ -4532,13 +4535,16 @@ def do_seasonal(force=False):
         try:
             with open(OUT_SEAS, encoding="utf-8") as f:
                 old = json.load(f)
-            if (NOW - datetime.strptime(old["generated"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)).days < 7 and old.get("series"):
+            if (NOW - datetime.strptime(old["generated"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)).days < 7 and old.get("series") and "ym" in (old["series"].get("EURUSD") or {}):
                 note("seas", "Saisonnalité 20 ans (recalcul hebdomadaire)", "weekly", True, old["generated"][:10], url=FX_CSV)
                 return
         except Exception:
             pass
     y1 = NOW.year - 1
     years = list(range(y1 - 19, y1 + 1))
+
+    def ym(rets):  # détail année par année (20 ans + année en cours), pour le tableau du site
+        return {str(y): [round(rets[(y, m)], 3) if (y, m) in rets else None for m in range(1, 13)] for y in years + [NOW.year]}
     res = {"generated": NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "years": [years[0], years[-1]], "series": {}}
     errs = []
     # Paires : clôtures quotidiennes Fed H.10
@@ -4566,7 +4572,7 @@ def do_seasonal(force=False):
                     wrets[b] = (wclose[b] / wclose[a] - 1) * 100
             cur = [round(rets[(NOW.year, m)], 3) if (NOW.year, m) in rets else None for m in range(1, 13)]
             res["series"][pair] = {"basis": "clôtures quotidiennes Fed H.10 (dernier jour du mois / de la semaine)",
-                                   "asof": obs[-1][0], "monthly": month_stats(rets, years), "weekly": week_stats(wrets, years), "cur": cur}
+                                   "asof": obs[-1][0], "monthly": month_stats(rets, years), "weekly": week_stats(wrets, years), "cur": cur, "ym": ym(rets)}
         if not daily:
             raise ValueError("aucune paire")
         e = res["series"].get("EURUSD")
@@ -4588,11 +4594,34 @@ def do_seasonal(force=False):
         cur = [round(rets[(NOW.year, m)], 3) if (NOW.year, m) in rets else None for m in range(1, 13)]
         last = keys[-1]
         res["series"]["XAUUSD"] = {"basis": "moyennes mensuelles Banque mondiale (Pink Sheet), pas des clôtures",
-                                   "asof": "%d-%02d" % last, "monthly": month_stats(rets, years), "weekly": None, "cur": cur}
+                                   "asof": "%d-%02d" % last, "monthly": month_stats(rets, years), "weekly": None, "cur": cur, "ym": ym(rets)}
         note("seas.gold", "Saisonnalité 20 ans de l'or (Banque mondiale)", "monthly", True, "%d-%02d-28" % last, url=GOLD_CSV)
     except Exception as e:
         errs.append(e)
         note("seas.gold", "Saisonnalité 20 ans de l'or (Banque mondiale)", "monthly", False, err=e, url=GOLD_CSV)
+    # Clôtures mensuelles Yahoo (or au comptant via le contrat à terme, indices, dollar) : vraies clôtures de fin de mois
+    for key, sym, nm in SEAS_YH:
+        try:
+            # clôtures quotidiennes sur 25 ans, puis dernière clôture de chaque mois (les barres mensuelles de Yahoo ont des trous)
+            url = "https://query1.finance.yahoo.com/v8/finance/chart/%s?interval=1d&range=25y" % urllib.parse.quote(sym)
+            r = json.loads(http("ym_%s.json" % key, url, tries=2, timeout=60))["chart"]["result"][0]
+            off = ((r.get("meta") or {}).get("gmtoffset") or 0)
+            mc = {}
+            for t_, c in zip(r.get("timestamp") or [], r["indicators"]["quote"][0].get("close") or []):
+                if c:
+                    dt = datetime.fromtimestamp(t_ + off, timezone.utc)
+                    mc[(dt.year, dt.month)] = c
+            keys = sorted(mc)
+            if len(keys) < 120:
+                raise ValueError("historique trop court (%d mois)" % len(keys))
+            rets = {b: (mc[b] / mc[a] - 1) * 100 for a, b in zip(keys, keys[1:]) if (b[0] - a[0]) * 12 + b[1] - a[1] == 1}
+            cur = [round(rets[(NOW.year, m)], 3) if (NOW.year, m) in rets else None for m in range(1, 13)]
+            yrs = [y for y in years if any((y, m) in rets for m in range(1, 13))]
+            res["series"][key] = {"basis": "dernière clôture quotidienne de chaque mois, Yahoo (%s) ; mois en cours provisoire" % sym, "asof": "%d-%02d" % keys[-1],
+                                  "monthly": month_stats(rets, yrs), "weekly": None, "cur": cur, "ym": ym(rets), "n": nm}
+            note("seas." + key, "Saisonnalité : " + nm + " (Yahoo, mensuel)", "weekly", True, TODAY, url=url)
+        except Exception as e:
+            note("seas." + key, "Saisonnalité : " + nm + " (Yahoo, mensuel)", "weekly", False, err=e)
     if res["series"]:
         os.makedirs(os.path.dirname(os.path.abspath(OUT_SEAS)), exist_ok=True)
         with open(OUT_SEAS, "w", encoding="utf-8") as f:
