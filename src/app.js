@@ -3230,31 +3230,100 @@
   /* ---------- Sentiment ---------- */
   var RET_ORDER = ["XAUUSD", "EURUSD", "GBPUSD", "USDJPY", "USDCHF", "AUDUSD", "USDCAD", "NZDUSD", "EURJPY", "GBPJPY", "EURGBP", "XAGUSD"];
   function retRead(x) { return x.long >= 70 ? ["particuliers très acheteurs → biais contraire baissier", "down"] : x.short >= 70 ? ["particuliers très vendeurs → biais contraire haussier", "up"] : x.long >= 60 ? ["plutôt acheteurs", ""] : x.short >= 60 ? ["plutôt vendeurs", ""] : ["équilibré", ""]; }
-  function renderRetail() {
-    var r = AUTO && AUTO.retail, s = srcOf("myfxbook"), tb = $("retTbl"), cfg = $("retCfg");
-    if (r && r.s) {
-      var ks = RET_ORDER.filter(function (k) { return r.s[k]; }).concat(Object.keys(r.s).filter(function (k) { return RET_ORDER.indexOf(k) < 0; }).sort()).slice(0, 20);
-      tb.innerHTML = '<thead><tr><th>Paire</th><th>Acheteurs / vendeurs</th><th class="col-core">Lecture</th></tr></thead><tbody>' + ks.map(function (k) {
-        var x = r.s[k], rd = retRead(x);
-        return '<tr data-det="ret:' + k + '"><td><b>' + k.slice(0, 3) + "/" + k.slice(3) + '</b><span class="more">›</span></td><td><div class="rbar" title="' + x.long + " % acheteurs, " + x.short + ' % vendeurs"><i class="l" style="width:' + x.long + '%">' + Math.round(x.long) + ' %</i><i class="s" style="width:' + x.short + '%">' + Math.round(x.short) + ' %</i></div></td><td class="col-core ' + rd[1] + '"><small>' + rd[0] + "</small></td></tr>";
-      }).join("") + "</tbody>";
-      var a = r.asof ? r.asof.slice(0, 10) : null;
-      tb.insertAdjacentHTML("beforeend", "");
-      $("sentiment").querySelector(".ph .meta").innerHTML = "Myfxbook · relevé " + (a ? shortD(a) + " " + r.asof.slice(11, 16) + " UTC " + badge(s && s.ok ? fresh(a, "daily") : "old") : "");
-    } else { tb.innerHTML = ""; }
-    if (!s || s.kind === "config") {
-      cfg.innerHTML = '<div class="cfg"><b class="mono" style="color:var(--amber)">À configurer une seule fois (gratuit)</b><ol><li>Créez un compte gratuit sur <a href="https://www.myfxbook.com" target="_blank" rel="noopener">myfxbook.com</a> avec un e-mail et un mot de passe (pas la connexion Google).</li><li>Sur GitHub, dépôt <b>macro-forex</b> → <b>Paramètres</b> → <b>Secrets and variables</b> → <b>Actions</b> → <b>New repository secret</b>.</li><li>Créez le secret <b>MYFXBOOK_EMAIL</b> (votre e-mail), puis <b>MYFXBOOK_PASSWORD</b> (votre mot de passe Myfxbook).</li><li>Le robot affichera les chiffres à son prochain passage (2 h au plus). Vos identifiants restent dans le coffre-fort de GitHub : ils ne sont jamais publiés sur le site.</li></ol></div>';
-    } else if (s && !s.ok) {
-      cfg.innerHTML = '<p class="warn" style="margin:0">Myfxbook n\'a pas répondu au dernier passage (' + esc(s.err || "") + ")" + (r ? " : derniers chiffres valides affichés." : ".") + "</p>";
-    } else cfg.innerHTML = "";
+  function renderRetail() { if (curBr === "dmx") pqRender(); }
+  function renderSent() { renderRetail(); }
+  /* ---------- Particuliers (réécrit le 30 nov. 2026) : ce que font les traders particuliers, lu à contre-courant ---------- */
+  var PQ = { tab: "vue", a: "XAUUSD", all: 0 };
+  try { PQ.tab = localStorage.getItem("mf-pq-tab") || "vue"; PQ.a = localStorage.getItem("mf-pq-a") || "XAUUSD"; } catch (x) { /* facultatif */ }
+  var PQ_ORDER = ["XAUUSD", "EURUSD", "GBPUSD", "USDJPY", "USDCHF", "AUDUSD", "USDCAD", "NZDUSD", "XAGUSD", "EURJPY", "GBPJPY", "AUDJPY", "EURGBP"];
+  /* paire Myfxbook → clé des clôtures quotidiennes du robot (corrSeries calcule les paires croisées) */
+  var PQ_PX = { XAUUSD: "gold", XAGUSD: "silver", EURUSD: "eur", GBPUSD: "gbp", USDJPY: "jpy", USDCHF: "chf", AUDUSD: "aud", USDCAD: "cad", NZDUSD: "nzd", EURJPY: "eurjpy", GBPJPY: "gbpjpy", AUDJPY: "audjpy", EURGBP: "eurgbp", EURCHF: "eurchf", GBPCHF: "gbpchf", AUDNZD: "audnzd", EURAUD: "euraud", NZDJPY: "nzdjpy", CADJPY: "cadjpy", CHFJPY: "chfjpy", EURCAD: "eurcad" };
+  function pqName(k) { return k.slice(0, 3) + "/" + k.slice(3); }
+  /* paires de devises majeures et métaux, avec assez de positions pour que le pourcentage ait un sens */
+  var PQ_CCY = /^(EUR|USD|GBP|JPY|CHF|AUD|CAD|NZD|XAU|XAG)(EUR|USD|GBP|JPY|CHF|AUD|CAD|NZD)$/;
+  function pqMain(k, x) { return PQ_CCY.test(k) && ((x.lpos || 0) + (x.spos || 0)) >= 300; }
+  function pqR() { return (AUTO && AUTO.retail) || null; }
+  function pqRead(x) {
+    if (!x) return { t: "–", c: "#8d877a", s: 0 };
+    if (x.long >= 75) return { t: "foule très acheteuse : biais contraire baissier", c: "#ff5c4f", s: -2 };
+    if (x.short >= 75) return { t: "foule très vendeuse : biais contraire haussier", c: "#3ddc97", s: 2 };
+    if (x.long >= 65) return { t: "foule plutôt acheteuse", c: "#f29a90", s: -1 };
+    if (x.short >= 65) return { t: "foule plutôt vendeuse", c: "#8fd9b6", s: 1 };
+    return { t: "équilibré : pas de signal", c: "#8d877a", s: 0 };
   }
-  function renderSent() {
-    renderRetail();
-    $("sentLinks").innerHTML = [["Myfxbook", "https://www.myfxbook.com/community/outlook", "Positions des comptes reliés, par paire."], ["IG", "https://www.ig.com/en/trading-strategies/client-sentiment", "Sentiment des clients IG."],
-      ["Dukascopy SWFX", "https://www.dukascopy.com/swiss/english/marketwatch/sentiment/", "Indice de sentiment de la banque suisse."], ["Forex Factory", "https://www.forexfactory.com/market/", "Positions des traders du site."]]
-      .map(function (x) { return '<a href="' + x[1] + '" target="_blank" rel="noopener"><b>' + x[0] + "</b><span>" + x[2] + "</span></a>"; }).join("");
-    $("sentMan").innerHTML = [["sent-xau", "XAU/USD % acheteurs"], ["sent-eur", "EUR/USD % acheteurs"], ["sent-gbp", "GBP/USD % acheteurs"], ["sent-jpy", "USD/JPY % acheteurs"]].map(function (x) { return manRow(x[0], x[1], "ex. 64 %"); }).join("");
+  var PQ_PS = null;
+  function pqPx(k) { if (!PQ_PS || PQ_PS.k !== (AUTO && AUTO.generated)) PQ_PS = { k: AUTO && AUTO.generated, S: typeof corrSeries === "function" ? corrSeries() : {} }; var m = PQ_PS.S[PQ_PX[k]]; if (!m) return null; var ds = Object.keys(m).sort(); return ds.length ? { d: ds[ds.length - 1], v: m[ds[ds.length - 1]], pts: ds.map(function (d) { return [d, m[d]]; }) } : null; }
+  function pqDec(k, v) { return /XAU|XAG/.test(k) ? 2 : /JPY/.test(k) ? 3 : 5; }
+  /* gain ou perte moyen (en %) des acheteurs et des vendeurs au dernier cours connu */
+  function pqPL(k, x) { var p = pqPx(k); if (!p || !x.alp || !x.asp) return null; return { px: p, l: (p.v / x.alp - 1) * 100, s: (x.asp / p.v - 1) * 100 }; }
+  /* évolution de la part d'acheteurs (historique horaire relevé par le robot) */
+  function pqChg(k, hours) { var r = pqR(), H = r && r.h && r.h[k]; if (!H || H.length < 2) return null; var last = H[H.length - 1], lim = new Date(Date.parse(last[0] + ":00Z") - hours * 36e5).toISOString().slice(0, 13), ref = null;
+    for (var i = H.length - 1; i >= 0; i--) if (H[i][0] <= lim) { ref = H[i]; break; } return ref ? last[1] - ref[1] : null; }
+  function pqCh(v) { return v === null || v === undefined ? '<span class="muted">–</span>' : '<span class="num ' + (v > 0 ? "up" : v < 0 ? "down" : "") + '">' + (v > 0 ? "+" : v < 0 ? "−" : "") + fmt(Math.abs(v), 0) + " pt</span>"; }
+  function pqBar(x) { return '<div class="rbar" title="' + x.long + " % acheteurs, " + x.short + ' % vendeurs"><i class="l" style="width:' + x.long + '%">' + Math.round(x.long) + ' %</i><i class="s" style="width:' + x.short + '%">' + Math.round(x.short) + " %</i></div>"; }
+  function pqRender() {
+    var box = $("pqx"); if (!box) return;
+    var r = pqR(), s = typeof srcOf === "function" ? srcOf("myfxbook") : null;
+    if (!r || !r.s) { box.innerHTML = '<section class="gxsec"><p class="hint">Sentiment des particuliers en attente du robot (Myfxbook).</p></section>'; return; }
+    var a = r.asof ? r.asof.slice(0, 10) : null, tabs = [["vue", "Vue d'ensemble"], ["paire", "Par paire"], ["comprendre", "Comprendre"]];
+    var head = '<div class="gxhead"><div class="seg gxtabs" role="group" aria-label="Vue">' + tabs.map(function (t) { return '<button type="button" data-pqtab="' + t[0] + '" aria-pressed="' + (PQ.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + '</div><div class="gxfresh"><span>Relevé : <b>' + (r.asof ? gxWhen(Date.parse(r.asof.replace("Z", ":00Z"))) : "–") + "</b> " + badge(s && !s.ok ? "old" : a ? fresh(a, "daily") : "old") + ' <small>Myfxbook, toutes les 25 min environ</small></span>' + (s && !s.ok ? '<span class="down">Dernier relevé en échec : derniers chiffres valides affichés.</span>' : "") + "</div></div>" +
+      '<p class="cxclair"><b>En clair :</b> on regarde ce que font les traders particuliers (des comptes réels reliés à Myfxbook). Ils perdent de l\'argent en majorité et ont tendance à acheter quand le prix baisse et à vendre quand il monte. On les lit donc <b>à l\'envers</b> : quand plus de 75 % sont acheteurs, c\'est plutôt un signe de baisse à venir, et inversement.</p>';
+    var T = PQ.tab, body = T === "paire" ? pqTabPair() : T === "comprendre" ? pqTabLearn() : pqTabAll();
+    box.innerHTML = head + body + '<p class="gxfoot">Source : Myfxbook Community Outlook (comptes de particuliers reliés au site), relevé par le robot. Prix de référence : dernière clôture quotidienne relevée par le robot (Yahoo ; l\'or et l\'argent via le contrat à terme, proche du comptant). Ce n\'est pas un conseil d\'investissement.</p>';
+    if (T === "paire") setTimeout(pqCharts, 60);
   }
+  function pqTabAll() {
+    var S = pqR().s, ks = PQ_ORDER.filter(function (k) { return S[k]; }), rest = Object.keys(S).filter(function (k) { return PQ_ORDER.indexOf(k) < 0; }).sort(function (a, b) { return (pqMain(b, S[b]) - pqMain(a, S[a])) || (a < b ? -1 : 1); });
+    var all = ks.concat(rest), ext = all.filter(function (k) { return pqMain(k, S[k]) && Math.abs(pqRead(S[k]).s) === 2; });
+    var list = PQ.all ? all : ks;
+    var sum = ext.length ? "<p>Foule à un extrême (au moins 75 % du même côté, paires de devises et métaux avec au moins 300 positions) : " + ext.slice(0, 12).map(function (k) { var x = S[k]; return '<button type="button" class="gxlink" data-pqa="' + k + '">' + pqName(k) + "</button> (" + (x.long >= 75 ? Math.round(x.long) + " % acheteurs → biais <span class=\"down\">baissier</span>" : Math.round(x.short) + " % vendeurs → biais <span class=\"up\">haussier</span>") + ")"; }).join(", ") + (ext.length > 12 ? "…" : "") + ".</p>" : "<p>Aucune paire n'a de foule à un extrême en ce moment : pas de signal à contre-courant fort.</p>";
+    return '<section class="gxsec"><h3>Ce qui ressort</h3>' + sum + "</section>" +
+      '<section class="gxsec"><h3>Paire par paire</h3><div class="tbl"><table class="gxt"><thead><tr><th>Paire</th><th>Acheteurs / vendeurs</th><th>Lecture à contre-courant</th><th class="r">Sur 24 h</th><th class="r">Sur 7 jours</th><th class="r">Prix moyen acheteurs</th><th class="r">Prix moyen vendeurs</th><th>Qui gagne au dernier cours</th></tr></thead><tbody>' +
+      list.map(function (k) { var x = S[k], rd = pqRead(x), pl = pqPL(k, x), d = pqDec(k);
+        return '<tr><td><button type="button" class="gxlink" data-pqa="' + k + '">' + pqName(k) + '</button><br><small class="muted num">' + ((x.lpos || 0) + (x.spos || 0)).toLocaleString("fr-FR") + " positions" + (pqMain(k, x) ? "" : " · échantillon peu fiable") + "</small></td><td>" + pqBar(x) + '</td><td><small style="color:' + rd.c + '">' + rd.t + '</small></td><td class="r">' + pqCh(pqChg(k, 24)) + '</td><td class="r">' + pqCh(pqChg(k, 168)) + '</td><td class="r num">' + (x.alp ? fmt(x.alp, d) : "–") + '</td><td class="r num">' + (x.asp ? fmt(x.asp, d) : "–") + "</td><td>" +
+          (pl ? '<small>acheteurs <span class="num ' + (pl.l >= 0 ? "up" : "down") + '">' + (pl.l >= 0 ? "+" : "−") + fmt(Math.abs(pl.l), 1) + ' %</span> · vendeurs <span class="num ' + (pl.s >= 0 ? "up" : "down") + '">' + (pl.s >= 0 ? "+" : "−") + fmt(Math.abs(pl.s), 1) + " %</span></small>" : '<small class="muted">cours non relevé</small>') + "</td></tr>"; }).join("") +
+      '</tbody></table></div><p class="hint">Sur 24 h / 7 jours : variation de la part d\'acheteurs, en points (historique relevé chaque heure depuis le 30 nov. 2026, il se remplit au fil des jours). « Qui gagne » : écart moyen entre le prix d\'entrée moyen et le dernier cours. ' +
+      '<button type="button" class="gxlink" data-pqall="1">' + (PQ.all ? "Voir seulement les principales paires" : "Voir les " + all.length + " paires") + "</button></p></section>";
+  }
+  function pqTabPair() {
+    var S = pqR().s, k = S[PQ.a] ? PQ.a : "XAUUSD", x = S[k]; if (!x) return '<section class="gxsec"><p class="hint">Paire indisponible.</p></section>';
+    var ks = PQ_ORDER.filter(function (q) { return S[q]; }).concat(Object.keys(S).filter(function (q) { return PQ_ORDER.indexOf(q) < 0; }).sort());
+    var opts = ks.map(function (q) { return '<option value="' + q + '"' + (q === k ? " selected" : "") + ">" + pqName(q) + "</option>"; }).join("");
+    var rd = pqRead(x), pl = pqPL(k, x), d = pqDec(k), c24 = pqChg(k, 24), c7 = pqChg(k, 168);
+    var txt = "<b>" + Math.round(x.long) + " %</b> des particuliers sont acheteurs et <b>" + Math.round(x.short) + " %</b> vendeurs : <b style=\"color:" + rd.c + "\">" + rd.t + "</b>." +
+      (c24 !== null ? " Sur 24 h, la part d'acheteurs a " + (c24 > 0 ? "augmenté" : c24 < 0 ? "baissé" : "peu bougé") + (c24 ? " de " + fmt(Math.abs(c24), 0) + " point" + (Math.abs(c24) >= 2 ? "s" : "") : "") + "." : "") +
+      (pl ? " Au dernier cours (" + fmt(pl.px.v, d) + ", clôture du " + shortD(pl.px.d) + "), les acheteurs sont en moyenne " + (pl.l >= 0 ? "en gain" : "en perte") + " de " + fmt(Math.abs(pl.l), 1) + " % et les vendeurs " + (pl.s >= 0 ? "en gain" : "en perte") + " de " + fmt(Math.abs(pl.s), 1) + " %." : "") +
+      (pl && pl.l < 0 && x.long >= 65 ? " Beaucoup d'acheteurs perdants : s'ils abandonnent, leurs ventes peuvent accélérer la baisse." : pl && pl.s < 0 && x.short >= 65 ? " Beaucoup de vendeurs perdants : s'ils rachètent, cela peut accélérer la hausse." : "");
+    var H = (pqR().h || {})[k] || [], days = {}, D;
+    H.forEach(function (p) { days[p[0].slice(0, 10)] = p[1]; }); D = Object.keys(days).sort().reverse().slice(0, 14);
+    var hist = D.length ? '<div class="tbl"><table class="gxt"><thead><tr><th>Jour</th><th class="r">% acheteurs (dernier relevé du jour)</th><th class="r">Variation</th><th>Lecture</th></tr></thead><tbody>' + D.map(function (dd, i) { var v = days[dd], pv = D[i + 1] ? days[D[i + 1]] : null, r2 = pqRead({ long: v, short: 100 - v });
+      return "<tr><td>" + shortD(dd) + '</td><td class="r num">' + fmt(v, 0) + ' %</td><td class="r">' + pqCh(pv === null ? null : v - pv) + '</td><td><small style="color:' + r2.c + '">' + r2.t + "</small></td></tr>"; }).join("") + "</tbody></table></div>" : "";
+    var lvl = "";
+    if (pl && x.alp && x.asp) { var lo = Math.min(x.alp, x.asp, pl.px.v), hi = Math.max(x.alp, x.asp, pl.px.v), sp = (hi - lo) || 1, pos = function (v) { return (8 + (v - lo) / sp * 84).toFixed(1); };
+      lvl = '<div class="pqlvl"><span class="pqline"></span><i class="pqa" style="left:' + pos(x.alp) + '%"><b>' + fmt(x.alp, d) + "</b><small>prix moyen des acheteurs</small></i><i class=\"pqs\" style=\"left:" + pos(x.asp) + '%"><b>' + fmt(x.asp, d) + "</b><small>prix moyen des vendeurs</small></i><i class=\"pqp\" style=\"left:" + pos(pl.px.v) + '%"><b>' + fmt(pl.px.v, d) + "</b><small>dernier cours</small></i></div>"; }
+    return '<section class="gxsec"><div class="gxfil"><label>Paire <select data-pqsel="1">' + opts + "</select></label></div><h3>" + pqName(k) + " : ce que font les particuliers</h3><p>" + txt + "</p>" + pqBar(x) +
+      '<p class="hint num">' + (x.lpos || 0).toLocaleString("fr-FR") + " positions acheteuses (" + fmt(x.lvol || 0, 0) + " lots) · " + (x.spos || 0).toLocaleString("fr-FR") + " positions vendeuses (" + fmt(x.svol || 0, 0) + " lots)</p>" + (lvl ? "<h4>Où sont entrés les particuliers</h4>" + lvl : "") + "</section>" +
+      '<section class="gxsec"><h3>Évolution de la part d\'acheteurs</h3>' + (D.length >= 2 ? '<div class="uchart" id="pqH"></div>' : '<p class="hint">L\'historique se constitue : le robot garde un relevé par heure depuis le 30 nov. 2026 ; la courbe (un point par jour) apparaît dès le deuxième jour.</p>') + '<div class="uchart" id="pqP"></div><p class="hint">En haut : part d\'acheteurs (au-dessus de 75 % : foule très acheteuse). En bas : le prix (clôtures quotidiennes). Quand la foule achète de plus en plus pendant que le prix baisse, la baisse a souvent de la marge.</p>' + hist + "</section>";
+  }
+  function pqCharts() {
+    var S = pqR().s, k = S[PQ.a] ? PQ.a : "XAUUSD", H = (pqR().h || {})[k] || [], p = pqPx(k);
+    var dd = {}; H.forEach(function (q) { dd[q[0].slice(0, 10)] = q[1]; }); var P = Object.keys(dd).sort().map(function (d) { return [d, dd[d]]; });
+    if ($("pqH") && P.length >= 2) anaChart($("pqH"), [{ main: true, label: "% acheteurs", color: "#f2b01e", width: 2, pts: P }], { h: 160, dec: 0, tags: true });
+    if ($("pqP") && p && p.pts.length) anaChart($("pqP"), [{ main: true, label: pqName(k), color: "#5aa9e6", width: 1.8, pts: p.pts.slice(-130) }], { h: 140, dec: pqDec(k), tags: true });
+  }
+  function pqTabLearn() {
+    return '<section class="gxsec"><h3>Pourquoi lire les particuliers à l\'envers</h3><ul class="gxlist"><li><b>Ils perdent en majorité :</b> les courtiers européens doivent publier la part de leurs clients particuliers qui perdent de l\'argent, souvent entre 70 et 80 %.</li><li><b>Ils vont contre la tendance :</b> ils achètent une paire qui baisse (« elle est moins chère ») et vendent une paire qui monte. Quand la foule est très acheteuse, le prix baisse souvent encore.</li><li><b>Ils gardent leurs pertes :</b> le prix moyen des acheteurs perdants indique où beaucoup pourraient abandonner (et vendre), ce qui accélère le mouvement.</li></ul></section>' +
+      '<section class="gxsec"><h3>Comment s\'en servir</h3><ul class="gxlist"><li><b>Plus de 75 % d\'un côté :</b> signal à contre-courant fort, à confirmer par les drivers et l\'analyse technique.</li><li><b>Entre 65 et 75 % :</b> simple indice, pas un signal.</li><li><b>Regardez l\'évolution :</b> une foule qui devient de plus en plus acheteuse pendant que le prix baisse confirme la baisse.</li><li><b>Comparez avec le COT :</b> les fonds (COT) et les particuliers sont souvent opposés ; quand les fonds achètent et la foule vend, la hausse est mieux soutenue.</li></ul></section>' +
+      '<section class="gxsec"><h3>Les limites</h3><ul class="gxlist"><li>Seulement les comptes reliés à Myfxbook : un échantillon, pas tout le marché.</li><li>Un extrême peut durer longtemps pendant une forte tendance.</li><li>Les prix moyens sont des moyennes : chaque trader a son propre prix d\'entrée.</li></ul></section>';
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-pqtab],[data-pqa],[data-pqall]"); if (!t) return; e.preventDefault();
+    if (t.dataset.pqall) { PQ.all = PQ.all ? 0 : 1; pqRender(); return; }
+    if (t.dataset.pqtab) PQ.tab = t.dataset.pqtab; else { PQ.a = t.dataset.pqa; PQ.tab = "paire"; try { localStorage.setItem("mf-pq-a", PQ.a); } catch (x) { /* facultatif */ } }
+    try { localStorage.setItem("mf-pq-tab", PQ.tab); } catch (x) { /* facultatif */ }
+    pqRender(); if (t.dataset.pqa) { var b = $("pqx"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); }
+  });
+  document.addEventListener("change", function (e) { var t = e.target; if (t.dataset && t.dataset.pqsel) { PQ.a = t.value; try { localStorage.setItem("mf-pq-a", PQ.a); } catch (x) { /* facultatif */ } pqRender(); } });
 
   /* ---------- Outils : pivots et convertisseur ---------- */
   function renderPiv() {
@@ -3432,7 +3501,7 @@
     { id: "courbes", grp: "MACRO", t: "Courbes", ic: "∿", d: "Toutes les courbes : or, dollar, taux, volatilité, inflation, emploi, devises, positionnement COT (3 mois à maximum)", p: ["courbes"] },
     { id: "saison", grp: "MACRO", t: "Saisonnalité", ic: "◔", d: "Ce que font l'or, les devises, le dollar et les indices chaque mois depuis 20 ans, en clair : ce mois-ci, année par année, semaine par semaine", p: ["snx", "saison"] },
     { id: "cot", grp: "POSITIONNEMENT", t: "COT", ic: "⚖", d: "Qui achète et qui vend sur les contrats à terme, en clair : 16 marchés, records sur 3 ans, fiche par marché avec l'historique, banques", blocks: [], p: ["cqx", "e19", "cot"] },
-    { id: "dmx", grp: "POSITIONNEMENT", t: "Particuliers", ic: "☺", d: "Sentiment des particuliers : répartition, prix moyens, pips latents, extrêmes", blocks: ["dmx"], p: ["sentiment"] },
+    { id: "dmx", grp: "POSITIONNEMENT", t: "Particuliers", ic: "☺", d: "Ce que font les traders particuliers, lu à contre-courant : extrêmes, évolution, prix moyens, qui gagne et qui perd", blocks: [], p: ["pqx", "sentiment"] },
     { id: "correl", grp: "POSITIONNEMENT", t: "Corrélations", ic: "≈", d: "Quels marchés bougent ensemble ou en sens inverse, en clair : par actif, matrice des grands marchés, relations qui changent, fiche de chaque couple", blocks: [], p: ["cxr", "correl", "vola"] },
     { id: "conf", grp: "POSITIONNEMENT", t: "Confluences", ic: "✓", d: "Faits haussiers et baissiers tirés de tous les outils, pour chaque paire et pour l'or", blocks: ["conf"], p: [] },
     { id: "alertes", grp: "OUTILS", t: "Alertes", ic: "⏰", d: "Alertes de prix, d'annonce et de changement de biais, notifications", blocks: ["alertes"], p: [] },
@@ -3466,7 +3535,7 @@
   };
 
   /* Panneaux ouverts d'office dans chaque branche (les autres sont repliés) */
-  var ESS = { matin: ["ia", "matin", "scenarios"], direct: ["marches"], or: ["or", "scorecard"], drivers: ["moteurs", "fstr"], analyse: [], guide: [], calendrier: ["calendrier"], actus: ["analyses"], geo: [], macro: ["indicateurs", "bce34"], carte: ["monde"], banques: ["banques", "probas", "probasx", "cbpath", "fedspeak"], taux: ["pricing", "courbe"], saison: ["saison"], courbes: ["courbes"], cot: ["cqx"], dmx: ["sentiment"], correl: ["correl"], conf: [], alertes: [], outils: ["calc", "check"], donnees: ["robot"] };
+  var ESS = { matin: ["ia", "matin", "scenarios"], direct: ["marches"], or: ["or", "scorecard"], drivers: ["moteurs", "fstr"], analyse: [], guide: [], calendrier: ["calendrier"], actus: ["analyses"], geo: [], macro: ["indicateurs", "bce34"], carte: ["monde"], banques: ["banques", "probas", "probasx", "cbpath", "fedspeak"], taux: ["pricing", "courbe"], saison: ["saison"], courbes: ["courbes"], cot: ["cqx"], dmx: ["pqx"], correl: ["correl"], conf: [], alertes: [], outils: ["calc", "check"], donnees: ["robot"] };
   function setFold(el, folded) {
     el.classList.toggle("fold", folded);
     var b = el.querySelector(":scope > .ph > .foldbtn"); if (b) { b.textContent = folded ? "Afficher ▾" : "Replier ▴"; b.setAttribute("aria-expanded", folded ? "false" : "true"); }
@@ -3607,6 +3676,7 @@
       if (id === "correl") cxRender();
       if (id === "saison") snRender();
       if (id === "cot") cqRender();
+      if (id === "dmx") pqRender();
       if (id === "matin") loadIA(); /* l'analyse IA n'est téléchargée qu'à l'ouverture de cette branche : zéro coût au démarrage */
       var bb = BR.filter(function (x) { return x.id === id; })[0]; if (bb && bb.blocks) setTimeout(function () { bb.blocks.forEach(renderDashBlock); }, 0);
       if (id === "taux") renderPricing();

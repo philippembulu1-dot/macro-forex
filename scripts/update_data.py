@@ -5277,7 +5277,30 @@ def find_alternatives(items, data):
 
 
 # ---------------------------------------------------------------- Sentiment des particuliers : API officielle Myfxbook (compte gratuit)
+RH_KEYS = ["XAUUSD", "XAGUSD", "EURUSD", "GBPUSD", "USDJPY", "USDCHF", "AUDUSD", "USDCAD", "NZDUSD", "EURJPY", "GBPJPY", "AUDJPY", "EURGBP"]
+
+
 def do_retail(data):
+    """Relève le sentiment puis garde un historique horaire (45 jours) des principales paires, pour voir son évolution."""
+    _do_retail_core(data)
+    r, prev = data.get("retail"), PREVIOUS.get("retail") or {}
+    if not isinstance(r, dict):
+        return
+    h = dict(prev.get("h") or r.get("h") or {})
+    s_ = r.get("s") or {}
+    stamp = (r.get("asof") or "")[:13]
+    lim = (NOW - timedelta(days=45)).strftime("%Y-%m-%dT%H")
+    for k in RH_KEYS:
+        L = [p_ for p_ in (h.get(k) or []) if p_[0] >= lim]
+        x = s_.get(k)
+        if x and stamp and x.get("long") is not None and (not L or L[-1][0] < stamp):
+            L.append([stamp, x["long"]])
+        if L:
+            h[k] = L
+    r["h"] = h
+
+
+def _do_retail_core(data):
     """Identifiants lus dans les secrets GitHub (MYFXBOOK_EMAIL, MYFXBOOK_PASSWORD) : jamais écrits dans les fichiers ni le journal.
     Secrets créés par l'utilisateur le 31 oct. 2026 (vérifiés à 01 h 08)."""
     lab, url_info = "Sentiment des particuliers (Myfxbook)", "https://www.myfxbook.com/community/outlook"

@@ -1580,3 +1580,15 @@ body.rdon .drawer, body.rdon .dback { visibility: hidden; }
 #cqx { display: grid; gap: 16px; min-width: 0; grid-column: 1 / -1; }
 .cqgauge { position: relative; height: 6px; width: 110px; border-radius: 3px; background: linear-gradient(90deg, rgba(255,92,79,.55), #2a2618 30%, #2a2618 70%, rgba(61,220,151,.55)); margin: 4px 0 3px; }
 .cqgauge i { position: absolute; top: -3px; width: 4px; height: 12px; margin-left: -2px; border-radius: 2px; }
+
+/* Particuliers (30 nov. 2026) */
+#br-dmx > .panel, #br-dmx > .brblk, #br-dmx > .bgrp, #br-dmx .panel#sentiment { display: none !important; }
+#pqx { display: grid; gap: 16px; min-width: 0; grid-column: 1 / -1; }
+#pqx .rbar { min-width: 150px; }
+.pqlvl { position: relative; height: 74px; margin: 6px 0 4px; }
+.pqlvl .pqline { position: absolute; left: 4%; right: 4%; top: 34px; height: 2px; background: #2a2618; }
+.pqlvl i { position: absolute; top: 0; transform: translateX(-50%); font-style: normal; text-align: center; display: grid; gap: 2px; width: 120px; }
+.pqlvl i::after { content: ""; position: absolute; left: 50%; top: 28px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: currentColor; }
+.pqlvl i b { font: 600 12px var(--font-mono); } .pqlvl i small { font-size: 11px; color: #8d877a; margin-top: 22px; }
+.pqlvl .pqa { color: #3ddc97; } .pqlvl .pqs { color: #ff5c4f; } .pqlvl .pqp { color: #f2b01e; top: 40px; }
+.pqlvl .pqp::after { top: -12px; } .pqlvl .pqp small { margin-top: 0; }
