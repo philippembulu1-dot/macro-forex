@@ -5294,7 +5294,7 @@ def do_retail(data):
         L = [p_ for p_ in (h.get(k) or []) if p_[0] >= lim]
         x = s_.get(k)
         if x and stamp and x.get("long") is not None and (not L or L[-1][0] < stamp):
-            L.append([stamp, x["long"]])
+            L.append([stamp, x["long"], x.get("lpos"), x.get("spos")])  # part d'acheteurs + nombre de positions (achats et ventes de la journée)
         if L:
             h[k] = L
     r["h"] = h

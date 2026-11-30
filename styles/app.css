@@ -1602,3 +1602,12 @@ body.rdon .drawer, body.rdon .dback { visibility: hidden; }
 .vpill { display: inline-block; width: max-content; font: 600 12px var(--font-body); border: 1px solid; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
 .vbig { display: grid; gap: 6px; background: #0d0c0b; border: 1px solid #26231e; border-radius: 14px; padding: 12px 14px; }
 .vbig p { margin: 0; font-size: 14px; color: #ddd7c9; }
+
+/* Prix moyens, achats et ventes (30 nov. 2026) */
+.pqlad { display: grid; gap: 6px; }
+.pqlad > div { display: grid; grid-template-columns: 12px 110px 1fr auto; gap: 10px; align-items: center; padding: 6px 10px; background: #0d0c0b; border: 1px solid #1f1d19; border-radius: 10px; }
+.pqlad i { width: 10px; height: 10px; border-radius: 50%; } .pqlad b { font-size: 14px; } .pqlad span { font-size: 13px; color: #ddd7c9; }
+.pqdb { display: inline-block; vertical-align: middle; width: 90px; height: 6px; background: #1a1814; border-radius: 3px; overflow: hidden; margin-left: 6px; }
+.pqdb i { display: block; height: 100%; border-radius: 3px; }
+.pqkey { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 8px; }
+@media (max-width: 600px) { .pqlad > div { grid-template-columns: 12px 1fr; } .pqlad > div > span, .pqlad > div > small { grid-column: 2; } }
