@@ -82,9 +82,36 @@ async function quotes(req) {
   }));
   return new Response(JSON.stringify({ at: Date.now(), src: "Yahoo Finance (via le relais)", q: out }), { headers: h });
 }
+// Réaction des marchés à un événement (30 nov. 2026) : cours juste avant l'heure du fait, puis 1 h, 4 h, 24 h après et maintenant (Yahoo, côté serveur).
+const HQ = ["GC=F", "BZ=F", "CL=F", "DX-Y.NYB", "^TNX", "2YY=F", "EURUSD=X", "JPY=X", "^GSPC", "^VIX", "TTF=F", "BTC-USD", "CHF=X"];
+async function history(req) {
+  const h = { "Access-Control-Allow-Origin": ORIGIN, "Vary": "Origin", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "max-age=120" };
+  const ip = req.headers.get("CF-Connecting-IP") || "?";
+  if (!count("h:" + ip, 3600e3, 300)) return new Response(JSON.stringify({ error: "trop de demandes" }), { status: 429, headers: h });
+  const u = new URL(req.url), t = +u.searchParams.get("t") || Date.now(), age = Date.now() - t;
+  const iv = age < 4.5 * 864e5 ? ["15m", "5d"] : age < 28 * 864e5 ? ["1h", "1mo"] : ["1d", "6mo"];
+  const syms = (u.searchParams.get("s") || "").split(",").filter(x => HQ.includes(x)).slice(0, 10), out = {};
+  await Promise.all(syms.map(async x => {
+    try {
+      const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(x) + "?interval=" + iv[0] + "&range=" + iv[1], { headers: { "User-Agent": "Mozilla/5.0" }, cf: { cacheTtl: 120, cacheEverything: true } });
+      if (!r.ok) return;
+      const j = await r.json(), res = j && j.chart && j.chart.result && j.chart.result[0]; if (!res) return;
+      const ts = (res.timestamp || []).map(v => v * 1000), cl = (res.indicators.quote[0].close || []);
+      const P = ts.map((v, i) => [v, cl[i]]).filter(p => typeof p[1] === "number");
+      if (!P.length) return;
+      const before = P.filter(p => p[0] <= t).pop(), at = k => { const p = P.find(q => q[0] >= t + k); return p ? p[1] : null; };
+      if (!before) return;
+      const b = before[1], pct = v => v === null ? null : Math.round((v / b - 1) * 10000) / 100;
+      out[x] = { b: b, bt: before[0], h1: pct(at(36e5)), h4: pct(at(4 * 36e5)), h24: pct(at(864e5)), now: pct(P[P.length - 1][1]), last: P[P.length - 1][1], lt: P[P.length - 1][0], iv: iv[0],
+        sp: P.filter(p => p[0] >= t - 6 * 36e5 && p[0] <= t + 30 * 36e5).map(p => [p[0], p[1]]) };
+    } catch (e) { /* une série en panne n'arrête pas les autres */ }
+  }));
+  return new Response(JSON.stringify({ t: t, src: "Yahoo Finance (via le relais)", q: out }), { headers: h });
+}
 export default {
   async fetch(req, env) {
     if (req.method === "GET" && new URL(req.url).pathname === "/q") return quotes(req);
+    if (req.method === "GET" && new URL(req.url).pathname === "/h") return history(req);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors() });
     if (req.method !== "POST") return reply({ error: "Méthode non autorisée." }, 405);
     if (req.headers.get("Origin") !== ORIGIN) return reply({ error: "Origine refusée." }, 403);

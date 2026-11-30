@@ -32,7 +32,7 @@ except Exception:
 # Mémoires internes du robot (adresses d'articles, équivalents publics) : gardées dans un fichier à part, JAMAIS dans macro.json,
 # car le site ne les lit pas et elles pesaient plus de la moitié du fichier téléchargé par chaque visiteur (nov. 2026).
 OUT_CACHE = os.environ.get("MF_OUT_CACHE", os.path.join(os.path.dirname(os.path.abspath(OUT)), "robot-cache.json"))
-CACHE_KEYS = ("gn_urls", "alt_cache")
+CACHE_KEYS = ("gn_urls", "alt_cache", "sdn_vessels", "alert_sent")
 try:  # les paires croisées vivent dans macro-ta.json (sorties de macro.json) : on les reprend comme dernière donnée valide
     with open(OUT_TA, encoding="utf-8") as _f:
         _ta = json.load(_f)
@@ -3386,7 +3386,7 @@ def do_ais(data):
             if not mm:
                 continue
             if typ == "ShipStaticData":
-                ty[mm] = [body.get("Type"), (body.get("Name") or md.get("ShipName") or "").strip()[:24], (body.get("Destination") or "").strip()[:20], TODAY]
+                ty[mm] = [body.get("Type"), (body.get("Name") or md.get("ShipName") or "").strip()[:24], (body.get("Destination") or "").strip()[:20], TODAY, str(body.get("ImoNumber") or "")]
                 continue
             lat, lon = md.get("latitude"), md.get("longitude")
             if not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)) or abs(lat) > 90 or abs(lon) > 180:
@@ -3427,6 +3427,15 @@ def do_ais(data):
             if per[v[8]] <= 160:
                 out_v.append(v)
         keep = sorted(ty.items(), key=lambda kv: kv[1][3] if len(kv[1]) > 3 else "", reverse=True)[:9000]
+        S = PREVIOUS.get("sdn_vessels") or {}
+        sanc = []
+        for v in vs:
+            mm, imo_ = str(v[0]), ((ty.get(str(v[0])) or [None] * 5) + [None] * 5)[4]
+            hit = (S.get("mmsi") or {}).get(mm) or ((S.get("imo") or {}).get(imo_) if imo_ and imo_ != "0" else None)
+            if hit:
+                v.append([hit[0], hit[1]])
+                sanc.append({"mmsi": mm, "n": hit[0], "prog": hit[1], "zone": v[8], "zf": zones[v[8]]["fr"], "lat": v[1], "lon": v[2], "ts": v[7]})
+                zones[v[8]]["sanc"] = zones[v[8]].get("sanc", 0) + 1
         # navires distincts vus dans la journée (UTC), par zone ; historique de 14 jours (comptes seulement)
         day = old.get("day") or {}
         if day.get("d") != TODAY:
@@ -3450,7 +3459,7 @@ def do_ais(data):
             z["day_n"], z["day_tk"] = len(zd.get("all") or []), len(zd.get("tk") or [])
             y = hist.get((NOW - timedelta(days=1)).strftime("%Y-%m-%d"), {}).get(zid)
             z["yday"] = y
-        ais = {"generated": NOW.strftime("%Y-%m-%dT%H:%MZ"), "win": win, "msgs": len(msgs), "zones": zones, "v": out_v, "ty": dict(keep), "day": day, "hist": hist,
+        ais = {"generated": NOW.strftime("%Y-%m-%dT%H:%MZ"), "win": win, "msgs": len(msgs), "zones": zones, "v": out_v, "ty": dict(keep), "day": day, "hist": hist, "sanc": sanc, "sdn_n": S.get("n"),
                "src": "aisstream.io (signaux AIS captés par des stations à terre)"}
         if not out_v:
             raise ValueError("aucun navire reçu dans les zones pendant %d s (%d messages)" % (win, len(msgs)))
@@ -3679,7 +3688,7 @@ def do_comtrade(data):
         num2a3[m] = a3
     order = CT_PRIO + sorted(k for k in ref if k not in CT_PRIO and ref[k].get("num"))
     lim = (NOW - timedelta(days=30)).strftime("%Y-%m-%d")
-    todo = [a for a in order if (cc.get(a) or {}).get("at", "") < lim][:20]
+    todo = [a for a in order if (cc.get(a) or {}).get("at", "") < lim][:40]
     done, errs = 0, []
     for a3 in todo:
         code = M49_FIX.get(a3) or int(ref[a3]["num"])
@@ -3708,6 +3717,182 @@ def do_comtrade(data):
     data["comtrade_file"] = {"generated": NOW.strftime("%Y-%m-%dT%H:%MZ"), "src": "ONU Comtrade (déclarations douanières, aperçu public)", "c": cc}
     note("comtrade", lab + " : %d pays relevés (%d à ce passage)" % (len(cc), done), "weekly", bool(cc), TODAY if cc else None,
          err=("en échec : " + ", ".join(errs)) if errs and not done else None, url="https://comtradeplus.un.org/")
+
+
+# ---------------------------------------------------------------- Navires sous sanctions américaines (liste officielle OFAC SDN) — 30 nov. 2026
+def do_sdn_vessels(data):
+    lab = "Navires sous sanctions américaines (OFAC, liste SDN)"
+    try:
+        import csv as _csv
+        raw = http_bytes("https://www.treasury.gov/ofac/downloads/sdn.csv", timeout=90).decode("latin-1")
+        imo, mmsi, n = {}, {}, 0
+        for r in _csv.reader(raw.splitlines()):
+            if len(r) < 12 or r[2].strip().lower() != "vessel":
+                continue
+            txt = " ".join(r)
+            name, prog, typ, flag = r[1].strip(), r[3].strip(), r[6].strip(" -0"), r[9].strip(" -0")
+            m1, m2 = re.search(r"IMO (\d{7})", txt), re.search(r"MMSI (\d{9})", txt)
+            rec = [name[:40], prog[:40], typ[:30], flag[:30]]
+            if m1:
+                imo[m1.group(1)] = rec
+            if m2:
+                mmsi[m2.group(1)] = rec
+            n += 1
+        if n < 200:
+            raise ValueError("seulement %d navires lus" % n)
+        data["sdn_vessels"] = {"asof": TODAY, "n": n, "imo": imo, "mmsi": mmsi}
+        note("ofac.vessels", lab + " : %d navires" % n, "daily", True, TODAY, url="https://sanctionssearch.ofac.treas.gov/")
+    except Exception as e:
+        note("ofac.vessels", lab, "daily", False, err=e, url="https://sanctionssearch.ofac.treas.gov/")
+
+
+# ---------------------------------------------------------------- Porte-avions américains (USNI Fleet and Marine Tracker, hebdomadaire) — 30 nov. 2026
+USNI_REG = [("Arabian Sea", "mer d'Arabie", 16.0, 63.0), ("Gulf of Oman", "golfe d'Oman", 24.5, 58.5), ("Persian Gulf", "golfe Persique", 26.5, 52.0), ("Arabian Gulf", "golfe Persique", 26.5, 52.0),
+            ("Red Sea", "mer Rouge", 20.0, 38.5), ("Gulf of Aden", "golfe d'Aden", 12.5, 47.0), ("Mediterranean", "Méditerranée", 34.5, 20.0), ("South China Sea", "mer de Chine méridionale", 14.0, 114.0),
+            ("Philippine Sea", "mer des Philippines", 20.0, 130.0), ("East China Sea", "mer de Chine orientale", 29.0, 125.0), ("Sea of Japan", "mer du Japon", 40.0, 135.0), ("Western Pacific", "Pacifique ouest", 20.0, 140.0),
+            ("Eastern Pacific", "Pacifique est", 25.0, -125.0), ("Indian Ocean", "océan Indien", -5.0, 75.0), ("North Sea", "mer du Nord", 56.0, 3.0), ("Norwegian Sea", "mer de Norvège", 67.0, 5.0),
+            ("Caribbean", "Caraïbes", 15.0, -75.0), ("Atlantic", "Atlantique", 35.0, -50.0), ("Pacific", "Pacifique", 25.0, -150.0),
+            ("Norfolk", "au port (Norfolk)", 36.95, -76.33), ("San Diego", "au port (San Diego)", 32.7, -117.2), ("Yokosuka", "au port (Yokosuka)", 35.28, 139.67), ("Bremerton", "au port (Bremerton)", 47.56, -122.63), ("Everett", "au port (Everett)", 47.98, -122.22)]
+
+
+def do_usni(data):
+    lab = "Porte-avions américains (USNI Fleet and Marine Tracker)"
+    try:
+        import html as _html
+        s_ = http("usni.xml", "https://news.usni.org/category/fleet-tracker/feed", timeout=40, tries=2)
+        it = re.search(r"<item>(.*?)</item>", s_, re.S).group(1)
+        title = _html.unescape(re.search(r"<title>(.*?)</title>", it, re.S).group(1)).strip()
+        link = re.search(r"<link>(.*?)</link>", it, re.S).group(1).strip()
+        pub = parse_ts(re.search(r"<pubDate>(.*?)</pubDate>", it, re.S).group(1))
+        c = re.search(r"<content:encoded><!\[CDATA\[(.*?)\]\]></content:encoded>", it, re.S).group(1)
+        txt = _html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", c)))
+        sents = re.split(r"(?<=[.!?])\s+", txt)
+        names = sorted(set(re.sub(r"\s+", " ", m) for m in re.findall(r"USS [A-Z][\w.]*(?: [A-Z][\w.]*){0,3} \(CVN[- ]?\d+\)", txt)))
+        seen, out = set(), []
+        for nm in names:
+            hull = re.search(r"CVN[- ]?(\d+)", nm).group(1)
+            if hull in seen:
+                continue
+            seen.add(hull)
+            best = None
+            for se in sents:
+                if "CVN" not in se or not re.search(r"CVN[- ]?%s\b" % hull, se):
+                    continue
+                if re.search(r"homeported", se, re.I):
+                    continue
+                verb = re.search(r"operating|underway|is in|are in|arrived|returned|departed|transit|pierside|in port|sailing|deployed", se, re.I)
+                reg = next((r for r in USNI_REG if r[0].lower() in se.lower()), None)
+                if reg and (verb or not best):
+                    best = (reg, se.strip()[:260])
+                    if verb:
+                        break
+            zone, la, lo = (best[0][1], best[0][2], best[0][3]) if best else (None, None, None)
+            if best and zone.startswith("au port") and re.search(r"departed|left", best[1], re.I):
+                zone, la, lo = "a quitté le port de " + zone[9:-1] + " (en mer)", None, None  # parti : position inconnue, pas placé sur la carte
+            out.append({"n": re.sub(r"\s*\(CVN[- ]?\d+\)", "", nm), "hull": "CVN-" + hull, "zone": zone, "lat": la, "lon": lo, "ev": best[1] if best else ""})
+        if not out:
+            raise ValueError("aucun porte-avions trouvé dans le dernier article")
+        data["usni"] = {"asof": pub[:10] if pub else TODAY, "t": title, "l": link, "c": out}
+        note("usni", lab + " : %d porte-avions cités" % len(out), "weekly", True, pub[:10] if pub else TODAY, url=link)
+    except Exception as e:
+        note("usni", lab, "weekly", False, err=e, url="https://news.usni.org/category/fleet-tracker")
+
+
+# ---------------------------------------------------------------- Thermomètre du risque géopolitique (calcul du terminal) — 30 nov. 2026
+# Chaque composante est placée dans sa propre histoire d'un an (rang centile 0-100) : volatilité du pétrole (OVX), de l'or (GVZ),
+# des actions (VIX), indice GPR quotidien (Caldara-Iacoviello), nombre de titres géopolitiques pro et officiels par jour. Moyenne = thermomètre.
+def _pct(hist, v):
+    h = [x for x in hist if isinstance(x, (int, float))]
+    return round(100.0 * sum(1 for x in h if x <= v) / len(h)) if h and v is not None else None
+
+
+def do_riskthermo(data):
+    lab = "Thermomètre du risque géopolitique (calcul du terminal)"
+    parts = []
+    for sym, nm in (("^OVX", "Volatilité du pétrole (OVX)"), ("^GVZ", "Volatilité de l'or (GVZ)"), ("^VIX", "Volatilité des actions (VIX)")):
+        try:
+            j = json.loads(http("rt_%s.json" % sym.strip("^"), "https://query1.finance.yahoo.com/v8/finance/chart/%s?interval=1d&range=1y" % urllib.parse.quote(sym), timeout=30, tries=2, headers={"User-Agent": "Mozilla/5.0"}))
+            r = j["chart"]["result"][0]
+            cl = [x for x in r["indicators"]["quote"][0]["close"] if isinstance(x, (int, float))]
+            if len(cl) < 100:
+                raise ValueError("historique trop court")
+            parts.append([nm, round(cl[-1], 2), _pct(cl, cl[-1]), datetime.fromtimestamp(r["timestamp"][-1], timezone.utc).strftime("%Y-%m-%d")])
+        except Exception as e:
+            parts.append([nm, None, None, None])
+    try:
+        gp = ((data.get("geo") or PREVIOUS.get("geo") or {}).get("gpr") or {}).get("d") or []
+        hist = [x[1] for x in gp[-365:]]
+        parts.append(["Indice de risque géopolitique (GPR, quotidien)", gp[-1][1], _pct(hist, gp[-1][1]), gp[-1][0]])
+    except Exception:
+        parts.append(["Indice de risque géopolitique (GPR, quotidien)", None, None, None])
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(OUT)), "geo-journal.json"), encoding="utf-8") as f:
+            its = (json.load(f) or {}).get("it") or []
+        days = {}
+        for x in its:
+            d = (x.get("ts") or "")[:10]
+            if d:
+                days[d] = days.get(d, 0) + 1
+        ks = sorted(days)[1:-1]  # jours complets seulement
+        last24 = sum(1 for x in its if (x.get("ts") or "") >= (NOW - timedelta(hours=24)).strftime("%Y-%m-%dT%H:%MZ"))
+        if len(ks) >= 20:
+            parts.append(["Titres géopolitiques pro et officiels (24 h)", last24, _pct([days[k] for k in ks], last24), TODAY])
+    except Exception:
+        pass
+    ok = [p_ for p_ in parts if p_[2] is not None]
+    if len(ok) < 3:
+        note("riskthermo", lab, "intraday", False, err="moins de 3 composantes disponibles")
+        return
+    score = round(sum(p_[2] for p_ in ok) / len(ok))
+    data["risk_thermo"] = {"asof": NOW.strftime("%Y-%m-%dT%H:%MZ"), "score": score, "parts": parts,
+                           "lv": "élevé" if score >= 75 else "au-dessus de la normale" if score >= 60 else "normal" if score >= 35 else "bas"}
+    note("riskthermo", lab + " : %d/100" % score, "intraday", True, TODAY)
+
+
+# ---------------------------------------------------------------- Alertes sur téléphone (ntfy.sh, gratuit, sans compte) — 30 nov. 2026
+# Le robot envoie une notification quand : une source officielle publie un fait majeur, un gazoduc tombe à zéro, un navire sous sanctions
+# est vu dans une zone sensible, le thermomètre du risque passe au-dessus de 75. Chaque alerte n'est envoyée qu'une fois.
+NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "").strip() or "macroforex-geo-k7q2v9"
+ALERT_RX = re.compile(r"\b(attack\w*|strikes?|struck|missiles?|drones?|blockade|closure|closed|seiz\w*|invasion|invade\w*|troops|ceasefire|truce|nuclear|sanctions?|tariffs?|embargo|explosion|hijack\w*|killed)\b", re.I)
+
+
+def do_alerts(data):
+    sent = dict(PREVIOUS.get("alert_sent") or {})
+    feed = list((PREVIOUS.get("alerts_feed") or []))
+    new = []
+    lim = (NOW - timedelta(hours=3)).strftime("%Y-%m-%dT%H:%MZ")
+    for x in ((data.get("geo_journal") or {}).get("it") or [])[:300]:
+        if x.get("o") and (x.get("ts") or "") >= lim and ALERT_RX.search(x.get("t") or ""):
+            new.append(("off|" + (x.get("l") or x.get("t"))[:120], "Source officielle : " + (x.get("src") or ""), x.get("t") or "", x.get("l") or "", "4"))
+    for gid, g in ((data.get("gasflow") or PREVIOUS.get("gasflow") or {}).get("p") or {}).items():
+        s_ = g.get("s") or []
+        if len(s_) > 10:
+            av = sum(v for _, v in s_[-31:-1]) / max(1, len(s_[-31:-1]))
+            if s_[-1][1] < 1 and av > 20:
+                new.append(("gas|%s|%s" % (gid, s_[-1][0]), "Gazoduc : flux tombé à zéro", "%s : flux mesuré nul le %s (moyenne 30 j : %.0f GWh/j)" % (g.get("pt"), s_[-1][0], av), "https://transparency.entsog.eu/", "5"))
+    for v in ((data.get("ais_file") or {}).get("sanc") or []):
+        if v.get("zone") in ("hormuz", "fujairah", "bab", "suez", "bosph", "darda", "novo", "kerch", "primorsk", "danish"):
+            new.append(("sdn|%s|%s" % (v.get("mmsi"), TODAY), "Navire sous sanctions repéré", "%s (%s) vu en zone %s" % (v.get("n"), v.get("prog"), v.get("zf")), "https://philippembulu1-dot.github.io/macro-forex/#/geo", "4"))
+    rt = data.get("risk_thermo") or {}
+    if (rt.get("score") or 0) >= 75 and ((PREVIOUS.get("risk_thermo") or {}).get("score") or 0) < 75:
+        new.append(("thermo|" + TODAY, "Thermomètre du risque élevé", "Score %s/100 : volatilité et actualité géopolitique au-dessus de leur normale d'un an." % rt.get("score"), "https://philippembulu1-dot.github.io/macro-forex/#/geo", "4"))
+    n = 0
+    for key, title, body, link, prio in new:
+        if key in sent:
+            continue
+        sent[key] = TODAY
+        feed.insert(0, {"t": title, "x": body[:300], "l": link, "ts": NOW.strftime("%Y-%m-%dT%H:%MZ")})
+        try:
+            req = urllib.request.Request("https://ntfy.sh/" + NTFY_TOPIC, data=body[:400].encode("utf-8"), method="POST",
+                                         headers={"Title": title.encode("latin-1", "replace").decode("latin-1"), "Priority": prio, "Tags": "warning", "Click": link})
+            urllib.request.urlopen(req, timeout=15).read()
+            n += 1
+        except Exception as e:
+            DIAG["ntfy"] = fr_err(e)[:80]
+    data["alert_sent"] = dict(sorted(sent.items(), key=lambda kv: kv[1], reverse=True)[:600])
+    data["alerts_feed"] = feed[:40]
+    data["alerts_topic"] = NTFY_TOPIC
+    note("alerts", "Alertes sur téléphone (ntfy) : %d envoyée(s) à ce passage" % n, "intraday", True, TODAY, url="https://ntfy.sh/" + NTFY_TOPIC)
 
 
 # ---------------------------------------------------------------- Banque mondiale + FMI (tous les pays)
@@ -6201,7 +6386,7 @@ def do_move(data):
 
 # Fréquence de chaque bloc (8 nov. 2026) : l'utile au jour le jour à chaque passage, le lent moins souvent.
 # Minutes minimales entre deux mises à jour d'un bloc (0 = à chaque passage). Le week-end, tout ce qui n'est pas 0 est espacé ×3.
-PERIOD = {"calendar": 0, "flash": 0, "markets": 0, "econoday": 0, "ais": 0, "navwarn": 55, "maroff": 55, "tradereg": 115, "entsog": 175, "comtrade": 355, "fng": 25, "rss": 25, "retail": 25, "intraday": 25, "geo": 25,
+PERIOD = {"calendar": 0, "flash": 0, "markets": 0, "econoday": 0, "ais": 0, "navwarn": 55, "maroff": 55, "tradereg": 115, "entsog": 175, "comtrade": 115, "sdnv": 1435, "usni": 355, "riskthermo": 55, "fng": 25, "rss": 25, "retail": 25, "intraday": 25, "geo": 25,
           "crosses": 55, "daily": 55, "zq": 55, "curves": 55, "fred": 55, "move": 55, "euro": 55, "analyses": 55, "cbnews": 55,
           "videos": 115, "national": 175, "cot": 175, "cot2": 175, "fredapi": 175, "fredx": 175, "consensus": 175, "cbgold": 1435, "cbwatch": 175, "fedspeak": 115, "cbtools": 355, "hicpez": 355,
           "policy": 355, "shipping": 355, "goldetf": 355, "ism": 355, "euguide": 355, "ofr": 355,
@@ -6678,7 +6863,7 @@ def main():
         DIAG["acces"] = fr_err(e)[:120]
     data = {"fred": {}, "derived": {}, "oecd": {}, "national": {}, "cot": {}, "news": []}
     steps = [("fred", do_fred), ("oecd", do_oecd), ("national", do_national), ("cot", do_cot), ("fng", do_fng),
-             ("rss", do_rss), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("ais", do_ais), ("navwarn", do_navwarn), ("tradereg", do_trade_reg), ("entsog", do_entsog), ("comtrade", do_comtrade), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
+             ("rss", do_rss), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("ais", do_ais), ("navwarn", do_navwarn), ("tradereg", do_trade_reg), ("entsog", do_entsog), ("comtrade", do_comtrade), ("sdnv", do_sdn_vessels), ("usni", do_usni), ("riskthermo", do_riskthermo), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
              ("wgcproj", lambda d: (do_wgc(d), do_wgc_figures(d))), ("ecbproj", lambda d: (do_projections(d), do_ecb_proj_table(d))), ("geo", do_geo), ("euro", do_euro), ("deficits", do_deficits), ("move", do_move), ("ism", do_ism), ("blsinfl", do_bls_infl), ("bankcot", do_bank_cot), ("euguide", do_euro_guide), ("guideauto", do_guide_auto)]
     # Widget Dukascopy : testé le 30 oct. 2026, le site refuse les serveurs de GitHub (403) ; non affiché faute de vérification.
     def run(step):
@@ -6733,6 +6918,11 @@ def main():
             do_geo_journal(data)  # après la fusion : a besoin des titres du bloc « flash »
         except Exception as e:
             note("geo.journal", "Journal géopolitique (titres pro et officiels, 90 jours)", "daily", False, err=e)
+    if not ONLY:
+        try:
+            do_alerts(data)  # après le journal, les flux de gaz, l'AIS et le thermomètre
+        except Exception as e:
+            note("alerts", "Alertes sur téléphone (ntfy)", "intraday", False, err=e)
     try:
         net_liquidity(data)  # après la fusion : bilan (bloc fred), TGA et RRP (bloc fredx)
     except Exception as e:
