@@ -167,10 +167,38 @@
     var w = ds.filter(function (d) { return parseD(d).getTime() >= last - days * 864e5; });
     return w.length >= 3 ? w : ds.slice(-3);
   }
-  function riskScore() {
-    var s = strengthOver(dates()), end = function (c) { var a = s[c]; return a[a.length - 1]; };
+  function riskScore(ds) {
+    var s = strengthOver(ds || windowDates(92)), end = function (c) { var a = s[c]; return a[a.length - 1]; };
     var on = (end("AUD") + end("NZD") + end("CAD")) / 3, off = (end("JPY") + end("CHF")) / 2;
     return Math.max(0, Math.min(100, Math.round(50 + (on - off) * 8)));
+  }
+  /* Historique (30 nov. 2026) : la même mesure recalculée pour chaque jour de fixing, sur la fenêtre qui finit ce jour-là */
+  function winEnding(d, days) { var t = parseD(d).getTime(); return dates().filter(function (x) { var u = parseD(x).getTime(); return u <= t && u >= t - days * 864e5; }); }
+  function riskHist(n) {
+    var ds = dates(), out = []; ds.slice(-n).forEach(function (d) { var w = winEnding(d, 92); if (w.length < 20) return; var s = strengthOver(w), e = function (c) { return s[c][s[c].length - 1]; };
+      out.push({ d: d, v: riskScore(w), on: (e("AUD") + e("NZD") + e("CAD")) / 3, off: (e("JPY") + e("CHF")) / 2 }); }); return out;
+  }
+  function rankHist(n) {
+    var ds = dates(); return ds.slice(-n).map(function (d) { var w = winEnding(d, state.win), s = strengthOver(w), v = {}; CUR.forEach(function (c) { v[c] = s[c][s[c].length - 1]; });
+      var ord = CUR.slice().sort(function (a, b) { return v[b] - v[a]; }), rk = {}; ord.forEach(function (c, i) { rk[c] = i + 1; }); return { d: d, v: v, rk: rk }; });
+  }
+  function drawGaugeHist() {
+    var box = $("gaugeHist"); if (!box) return; var H = riskHist(70); if (H.length < 2) { box.innerHTML = ""; return; }
+    var lbl = function (v) { return v < 40 ? ["RISK-OFF", "down"] : v > 60 ? ["RISK-ON", "up"] : ["NEUTRE", "amber"]; };
+    var rows = H.slice(-12).reverse();
+    box.innerHTML = '<div class="uchart" id="gaugeHistCh"></div><div class="tbl"><table class="perf ghist"><thead><tr><th>Jour</th><th class="r">Indice</th><th>Zone</th><th class="r">Variation</th><th class="r">AUD, NZD, CAD</th><th class="r">JPY, CHF</th></tr></thead><tbody>' +
+      rows.map(function (r, i) { var p = rows[i + 1], dv = p ? r.v - p.v : null, z = lbl(r.v);
+        return "<tr><td>" + shortD(r.d) + '</td><td class="r num">' + r.v + '</td><td><span class="' + z[1] + '">' + z[0] + '</span></td><td class="r num ' + (dv > 0 ? "up" : dv < 0 ? "down" : "") + '">' + (dv === null ? "–" : (dv > 0 ? "+" : "") + dv) + '</td><td class="r num ' + cls(r.on) + '">' + pct(r.on) + '</td><td class="r num ' + cls(r.off) + '">' + pct(r.off) + "</td></tr>"; }).join("") +
+      '</tbody></table></div><p class="hint">Même indice recalculé chaque jour de fixing sur les 3 mois qui finissent ce jour-là. Courbe : ' + H.length + " derniers jours. Colonnes de droite : force moyenne des devises liées au risque et des refuges.</p>";
+    if (typeof anaChart === "function") anaChart($("gaugeHistCh"), [{ main: true, label: "Indice", color: "#f2b01e", width: 2, pts: H.map(function (r) { return [r.d, r.v]; }) }], { h: 150, dec: 0, tags: true });
+  }
+  function drawRankHist() {
+    var box = $("rankHist"); if (!box) return; var H = rankHist(12); if (H.length < 2) { box.innerHTML = ""; return; }
+    var last = H[H.length - 1], order = CUR.slice().sort(function (a, b) { return last.rk[a] - last.rk[b]; }), rows = H.slice().reverse();
+    box.innerHTML = '<h3 class="rkh">Rang jour par jour (' + (state.win === 30 ? "1 mois" : "3 mois") + ')</h3><div class="tbl"><table class="perf rhist"><thead><tr><th>Jour</th>' + order.map(function (c) { return '<th class="r"><span style="color:' + COL[c] + '">' + c + "</span></th>"; }).join("") + "</tr></thead><tbody>" +
+      rows.map(function (r, i) { var p = rows[i + 1]; return "<tr><td>" + shortD(r.d) + "</td>" + order.map(function (c) { var k = r.rk[c], dk = p ? p.rk[c] - k : 0;
+        return '<td class="r num rk' + k + '" title="' + c + " : " + pct(r.v[c]) + '">' + k + (dk > 0 ? '<small class="up">▲</small>' : dk < 0 ? '<small class="down">▼</small>' : "") + "</td>"; }).join("") + "</tr>"; }).join("") +
+      '</tbody></table></div><p class="hint">1 = la plus forte, 8 = la plus faible, recalculé chaque jour de fixing sur la même fenêtre que le classement. ▲ / ▼ : gagne ou perd des places par rapport au jour précédent. Survolez un rang pour la variation.</p>';
   }
   function pairName(a, b) { return ORDER.indexOf(a) < ORDER.indexOf(b) ? [a, b] : [b, a]; }
 
@@ -293,6 +321,7 @@
       return '<div class="rk"><b>' + c + '</b><div class="bar"><i style="background:' + COL[c] + ";width:" + w.toFixed(1) + "%;" + (v >= 0 ? "left:50%" : "right:50%") + '"></i></div><span class="v ' + cls(v) + '">' + pct(v) + "</span></div>";
     }).join("");
     $("rankWin").textContent = state.win === 30 ? "1 mois" : "3 mois";
+    try { drawRankHist(); } catch (e) { /* idem */ }
     var top = order[0], bot = order[order.length - 1], pr = pairName(top, bot), buy = pr[0] === top;
     $("idea").innerHTML = "Écart maximal : <b>" + top + "</b> fort, <b>" + bot + "</b> faible. Paire à surveiller : <b>" + pr[0] + "/" + pr[1] + "</b>, biais " + (buy ? "haussier" : "baissier") + ". C'est une piste de lecture, pas un signal : confirmez avec le graphique et l'agenda.";
   }
@@ -313,6 +342,7 @@
     txt(svg, 14, 118, "0", "start"); txt(svg, 186, 118, "100", "end");
     var lbl = $("gaugeLbl"), z = s < 40 ? "RISK-OFF" : s > 60 ? "RISK-ON" : "NEUTRE";
     lbl.textContent = z; lbl.style.color = s < 40 ? "var(--down)" : s > 60 ? "var(--up)" : "var(--amber)";
+    try { drawGaugeHist(); } catch (e) { /* l'historique ne doit jamais bloquer la jauge */ }
   }
 
   function spark(s) {
@@ -1527,7 +1557,7 @@
   }
   function iso(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
   function loadLive() {
-    var start = new Date(Date.now() - 95 * 864e5), ctl = typeof AbortController === "function" ? new AbortController() : null;
+    var start = new Date(Date.now() - 200 * 864e5), ctl = typeof AbortController === "function" ? new AbortController() : null;
     var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 7000);
     return fetch("https://api.frankfurter.dev/v1/" + iso(start) + "..?base=EUR&symbols=" + FETCH_SYMS.join(","), ctl ? { signal: ctl.signal } : {})
       .then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); })

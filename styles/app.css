@@ -1537,3 +1537,9 @@ body.rdon .drawer, body.rdon .dback { visibility: hidden; }
 .dxnone { border-color: #2a2618; } .dxal { margin: 4px 0; padding-left: 20px; font-size: 13.5px; } .dxal li { margin: 4px 0; } .dxspec { font-size: 13px; color: #ddd7c9; border-left: 2px solid #5aa9e6; padding-left: 8px; }
 
 .dxnarr { font-size: 12.5px; color: #bdb6a6; margin: 2px 0 6px; }
+
+/* Historique de la jauge et du classement (30 nov. 2026) */
+.ghw { width: 100%; margin-top: 10px; text-align: left; } .ghist td, .ghist th, .rhist td, .rhist th { font-size: 12px; }
+.ghist .amber { color: var(--amber); } .rkh { font-size: 13px; margin: 12px 0 6px; color: #bdb6a6; }
+.rhist td.rk1, .rhist td.rk2 { background: rgba(61,220,151,.12); } .rhist td.rk7, .rhist td.rk8 { background: rgba(255,92,79,.12); }
+.rhist small { font-size: 9px; margin-left: 2px; }
