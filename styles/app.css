@@ -1592,3 +1592,13 @@ body.rdon .drawer, body.rdon .dback { visibility: hidden; }
 .pqlvl i b { font: 600 12px var(--font-mono); } .pqlvl i small { font-size: 11px; color: #8d877a; margin-top: 22px; }
 .pqlvl .pqa { color: #3ddc97; } .pqlvl .pqs { color: #ff5c4f; } .pqlvl .pqp { color: #f2b01e; top: 40px; }
 .pqlvl .pqp::after { top: -12px; } .pqlvl .pqp small { margin-top: 0; }
+
+/* Verdicts simples COT et particuliers (30 nov. 2026) */
+.vcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.vcard { all: unset; cursor: pointer; display: grid; gap: 6px; align-content: start; background: #0d0c0b; border: 1px solid #26231e; border-radius: 14px; padding: 12px; }
+.vcard:hover, .vcard:focus-visible { border-color: #f2b01e; }
+.vcard .vn { font: 600 14px var(--font-body); color: #f6f1e6; }
+.vcard small { font-size: 12.5px; line-height: 1.45; color: #bdb6a6; }
+.vpill { display: inline-block; width: max-content; font: 600 12px var(--font-body); border: 1px solid; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+.vbig { display: grid; gap: 6px; background: #0d0c0b; border: 1px solid #26231e; border-radius: 14px; padding: 12px 14px; }
+.vbig p { margin: 0; font-size: 14px; color: #ddd7c9; }
