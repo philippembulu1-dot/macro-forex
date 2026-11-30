@@ -9783,6 +9783,9 @@
   (function () {
     if (!("serviceWorker" in navigator) || !/^(https:|http:)$/.test(location.protocol) || (location.protocol === "http:" && location.hostname !== "localhost")) return;
     window.addEventListener("load", function () { setTimeout(function () { navigator.serviceWorker.register("sw.js").catch(function () { }); }, 1500); });
+    /* 30 nov. 2026 : quand une nouvelle version du service prend la main, la page se recharge une fois d'elle-même (plus besoin de F5 deux fois) */
+    var hadCtl = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener("controllerchange", function () { if (!hadCtl) { hadCtl = true; return; } try { if (sessionStorage.getItem("mf-swr") === "1") return; sessionStorage.setItem("mf-swr", "1"); } catch (x) { /* facultatif */ } location.reload(); });
     navigator.serviceWorker.addEventListener("message", function (e) {
       var m = e.data || {};
       if (m.t === "data" && /\/macro\.json$/.test(m.url || "")) { loadAuto(); }
