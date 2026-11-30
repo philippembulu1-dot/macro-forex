@@ -5557,7 +5557,9 @@
   }
   /* ---------- Fiche d'un fait (clic sur n'importe quel titre) : sources, pays, dossiers, infrastructures, mécanisme, réaction des marchés ---------- */
   GX.FX = GX.FX || {};
-  function gxCtyLinkName(nm) { var a3 = REF.c && Object.keys(REF.c.c).filter(function (k) { return REF.c.c[k].n === nm || (typeof ctyName === "function" && ctyName(k) === nm); })[0]; return a3 ? '<button type="button" class="gxlink" data-gxcty="' + a3 + '">' + esc(nm) + "</button>" : esc(nm); }
+  function gxCtyLinkName(nm) {
+    if (REF.c && !REF.byName) { REF.byName = {}; Object.keys(REF.c.c).forEach(function (k) { REF.byName[REF.c.c[k].n] = k; }); ((WMAP && WMAP.c) || []).forEach(function (x) { if (!REF.byName[x[1]]) REF.byName[x[1]] = x[0]; }); }
+    var a3 = REF.byName && REF.byName[nm]; return a3 ? '<button type="button" class="gxlink" data-gxcty="' + a3 + '">' + esc(nm) + "</button>" : esc(nm); }
   function gxFA(c) { if (!c || !c.key) return ""; GX.FX[c.key] = c; return '<button type="button" class="gxlink gxfact" data-gxfx="' + esc(c.key) + '">' + esc(c.title) + '</button> <a class="gxsrcl" href="' + esc(c.l) + '" target="_blank" rel="noopener" title="Ouvrir l\'article d\'origine">↗</a>'; }
   var GX_HQN = { "GC=F": "Or (COMEX)", "BZ=F": "Pétrole Brent", "CL=F": "Pétrole WTI", "TTF=F": "Gaz européen (TTF)", "DX-Y.NYB": "Dollar (DXY)", "^TNX": "Taux US 10 ans", "2YY=F": "Taux US 2 ans", "EURUSD=X": "EUR/USD", "JPY=X": "USD/JPY", "^GSPC": "S&P 500", "^VIX": "VIX", "BTC-USD": "Bitcoin", "CHF=X": "USD/CHF" };
   var GX_ASY = { "BZ=F": "BZ=F", "CL=F": "CL=F", "TTF=F": "TTF=F", "GC=F": "GC=F", "DX-Y.NYB": "DX-Y.NYB", "^TNX": "^TNX", eur: "EURUSD=X", jpy: "JPY=X", gold: "GC=F" };
