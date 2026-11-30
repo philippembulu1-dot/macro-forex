@@ -5761,14 +5761,39 @@
   function dxRender() {
     var box = $("mkx"); if (!box) return;
     if (!AUTO) { box.innerHTML = '<p class="hint">Chargement des données du robot…</p>'; return; }
-    if (DX.tab === "now" && !DX.syn) { DX.syn = 1; DX.tab = "syn"; }
-    var tabs = [["syn", "Synthèse des drivers"], ["actifs", "Par actif"], ["now", "Marchés maintenant"], ["drivers", "Indicateurs"], ["devises", "Devises"], ["cata", "Catalyseurs"], ["hist", "Historique et analyse"]];
+    if (DX.tab === "now") DX.tab = "actifs"; if (DX.tab === "cata") DX.tab = "syn";
+    var tabs = [["syn", "Synthèse des drivers"], ["actifs", "Par actif et sentiment du risque"], ["drivers", "Indicateurs"], ["devises", "Devises"], ["hist", "Historique et analyse"]];
     var head = '<div class="gxhead"><div class="seg gxtabs" role="group" aria-label="Vue">' + tabs.map(function (t) { return '<button type="button" data-dxtab="' + t[0] + '" aria-pressed="' + (DX.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div>" +
       '<div class="gxfresh"><span>Cours en direct : <b>' + (LIVE && LIVE.at ? gxWhen(LIVE.at) : "–") + "</b> <small>relais, 60 s</small></span><span>Clôtures et séries : <b>" + (AUTO.generated ? gxWhen(Date.parse(AUTO.generated)) : "–") + "</b> <small>robot</small></span></div></div>";
     var T = DX.tab, body = T === "drivers" ? dxTabDrivers() : T === "devises" ? dxTabFx() : T === "cata" ? dxTabCata() : T === "hist" ? dxTabHist() : T === "now" ? dxTabNow() : T === "actifs" ? dxTabAssets() : dxTabSyn();
     box.innerHTML = head + body + '<p class="gxfoot">Mesures datées et lecture habituelle des marchés, pas des prévisions ni des conseils. « En direct » = cotation de moins de 20 minutes ; sinon dernière clôture. Rang sur 1 an : 0 = plus bas de l\'année, 100 = plus haut. Intensité : variation comparée à sa variation habituelle (écart-type sur un an).</p>';
     if (T === "hist") setTimeout(dxHistCharts, 30);
-    if (T === "now") setTimeout(function () { var el = $("dxRiskCh"), H = dxRiskHist(); if (el && H.length) anaChart(el, [{ main: true, label: "Régime", color: "#f2b01e", width: 2, pts: H.slice(-130) }], { h: 170, dec: 0, tags: true }); }, 30);
+    if (T === "actifs") setTimeout(function () { var el = $("dxRiskCh"), H = dxRiskHist(); if (el && H.length) anaChart(el, [{ main: true, label: "Régime", color: "#f2b01e", width: 2, pts: H.slice(-130) }], { h: 170, dec: 0, tags: true }); }, 30);
+  }
+  /* Sentiment du risque : régime en direct + tableau historique (variations de chaque composante, séance par séance) */
+  function dxRiskTable(n) {
+    var es = dxD("es"), vix = dxD("vix"), aj = dxRatio(dxD("aud"), dxInv(dxD("jpy"))), hy = dxF("BAMLH0A0HYM2"), H = dxRiskHist(), sc = {};
+    H.forEach(function (p) { sc[p[0]] = p[1]; });
+    var m = function (S, lvl) { var o = {}; for (var i = 1; i < S.length; i++) o[S[i][0]] = lvl ? S[i][1] - S[i - 1][1] : (S[i][1] / S[i - 1][1] - 1) * 100; return o; };
+    var E = m(es, 0), V = m(vix, 1), A = m(aj, 0), Y = m(hy, 1), lv = {}; vix.forEach(function (p) { lv[p[0]] = p[1]; });
+    var days = H.map(function (p) { return p[0]; }).slice(-(n || 15)).reverse();
+    var cell = function (v, f, inv) { if (!dxNum(v)) return '<td class="r">–</td>'; var good = inv ? v < 0 : v > 0; return '<td class="r num ' + (v === 0 ? "" : good ? "up" : "down") + '">' + f(v) + "</td>"; };
+    return '<div class="tbl"><table class="gxt"><thead><tr><th>Séance</th><th class="r">Régime</th><th>Lecture</th><th class="r">Variation du régime</th><th class="r">Actions (S&amp;P)</th><th class="r">VIX</th><th class="r">AUD/JPY</th><th class="r">Crédit haut rendement</th></tr></thead><tbody>' +
+      days.map(function (d, i) { var v = sc[d], pv = sc[days[i + 1]], lb = dxRegLbl(v || 0);
+        return "<tr><td>" + shortD(d) + '</td><td class="r num" style="color:' + lb[1] + '">' + (v > 0 ? "+" : "") + v + '</td><td><small style="color:' + lb[1] + '">' + lb[0].replace(/ \(.*\)/, "") + "</small></td>" + cell(dxNum(pv) ? v - pv : null, function (x) { return (x > 0 ? "+" : "") + x; }) +
+          cell(E[d], function (x) { return gxSign(x, 2) + " %"; }) + cell(V[d], function (x) { return gxSign(x, 2) + (dxNum(lv[d]) ? " <small class=\"muted\">(" + fmt(lv[d], 1) + ")</small>" : ""); }, 1) + cell(A[d], function (x) { return gxSign(x, 2) + " %"; }) + cell(Y[d], function (x) { return gxSign(x * 100, 0) + " pb"; }, 1) + "</tr>"; }).join("") + "</tbody></table></div>";
+  }
+  function dxRegHtml() {
+    var rn = dxRiskNow(), H = dxRiskHist(), last = H[H.length - 1], sc = rn ? rn.sc : last ? last[1] : null, lb = dxRegLbl(sc || 0);
+    return '<section class="gxsec"><h3>Sentiment du risque ' + (rn ? "(en direct)" : "(dernière clôture)") + '</h3><div class="gxthh"><b class="num" style="color:' + lb[1] + '">' + (sc === null ? "–" : (sc > 0 ? "+" : "") + sc) + '</b><span>sur ±100 · <b style="color:' + lb[1] + '">' + lb[0] + "</b></span></div>" +
+      (rn ? '<p class="dxrow">Aujourd\'hui : ' + rn.rows.map(function (r) { return esc(r.n) + ' <span class="num ' + dxCol(r.ch) + '">' + dxFmtCh(r.ch, r.lvl, 2) + "</span>"; }).join(" · ") + "</p>" : '<p class="hint">Marchés fermés ou cotations en direct indisponibles : valeur de la dernière clôture.</p>') +
+      '<div class="uchart" id="dxRiskCh"></div><h4>Séance par séance (15 dernières)</h4>' + dxRiskTable(15) +
+      '<p class="hint">Régime = moyenne des mouvements des actions, de l\'AUD/JPY (montent quand on prend des risques), du VIX et de l\'écart de crédit (montent quand on a peur), chacun rapporté à sa variation habituelle, lissée sur 5 séances ; au-dessus de +25 appétit pour le risque, en dessous de −25 aversion. En vert : mouvement favorable au risque ; en rouge : défavorable.</p></section>';
+  }
+  function dxRelHtml() {
+    var rel = (((CAL() || {}).events) || []).filter(function (e) { var t = Date.parse(e.d); return t <= Date.now() && t >= Date.now() - 864e5 && e.a && (e.i === "High" || e.i === "Medium"); }).slice(-8).reverse();
+    return '<section class="gxsec"><h3>Publiées ces dernières 24 h</h3>' + (rel.length ? '<ul class="gxlist">' + rel.map(function (e) { var a = parseFloat(String(e.a).replace(",", ".")), f = parseFloat(String(e.f).replace(",", ".")), sp = dxNum(a) && dxNum(f) ? (a > f ? "au-dessus du prévu" : a < f ? "en dessous du prévu" : "conforme") : "";
+      return "<li><small>" + gxWhen(Date.parse(e.d)) + "</small> <b>" + esc(e.c) + "</b> " + esc(e.t) + " : <b>" + esc(e.a) + "</b>" + (e.f ? " (prévu " + esc(e.f) + ")" : "") + (sp ? ' <span class="' + (sp.indexOf("au-dessus") === 0 ? "up" : sp.indexOf("en dessous") === 0 ? "down" : "muted") + '">' + sp + "</span>" : "") + "</li>"; }).join("") + "</ul>" : '<p class="hint">Aucune publication importante dans les dernières 24 heures.</p>') + "</section>";
   }
   function dxTabNow() {
     var rn = dxRiskNow(), H = dxRiskHist(), last = H[H.length - 1], sc = rn ? rn.sc : last ? last[1] : null, lb = dxRegLbl(sc || 0);
@@ -5789,7 +5814,15 @@
       return "<li><small>" + gxWhen(Date.parse(e.d)) + "</small> <b>" + esc(e.c) + "</b> " + esc(e.t) + " : <b>" + esc(e.a) + "</b>" + (e.f ? " (prévu " + esc(e.f) + ")" : "") + (sp ? ' <span class="' + (sp.indexOf("au-dessus") === 0 ? "up" : sp.indexOf("en dessous") === 0 ? "down" : "muted") + '">' + sp + "</span>" : "") + "</li>"; }).join("") + "</ul>" : '<p class="hint">Aucune publication importante dans les dernières 24 heures.</p>') + "</section>";
     return reg + mv + relH + cat + geo;
   }
+  var DX_THMAP = { fed: "fed", real: "real", infl: "infl", curve: "growth", usd: "usdfund", risk: "risk", credit: "risk", oil: "oil", growth: "growth", liq: null };
   function dxTabDrivers() {
+    var S = DX_DRV.map(function (d) { var s = dxStat(d); return { d: d, s: s }; }).sort(function (a, b) { return Math.abs((b.s || {}).z1 || 0) - Math.abs((a.s || {}).z1 || 0); });
+    return '<section class="gxsec"><h3>Indicateurs de marché</h3><p class="hint">Les mesures brutes que le moteur utilise, classées par intensité du mouvement du jour. Un indicateur qui bouge n\'est pas forcément un driver : c\'est le moteur (onglet Synthèse) qui le confirme ou non.</p><div class="tbl"><table class="gxt"><thead><tr><th>Indicateur</th><th class="r">Niveau</th><th class="r">Aujourd\'hui</th><th>Intensité</th><th class="r">5 j</th><th class="r">20 j</th><th class="r">Rang 1 an</th><th>Thème du moteur</th><th>1 an</th></tr></thead><tbody>' +
+      S.map(function (x) { var d = x.d, s = x.s; if (!s) return '<tr><td>' + esc(d.n) + '</td><td colspan="8" class="muted">série indisponible</td></tr>'; var it = dxInt(s.z1), th = DX_THMAP[d.id] && dxTh(DX_THMAP[d.id]), st = th && DX_ST[th.status];
+        return '<tr><td><button type="button" class="gxlink" data-dxdrv="' + d.id + '">' + esc(d.n) + '</button><br><small class="muted">' + (s.live ? "en direct" : "clôture du " + shortD(s.d)) + '</small></td><td class="r num">' + fmt(s.v, d.dec) + esc(d.u) + '</td><td class="r num ' + dxCol(s.ch1) + '">' + dxFmtCh(s.ch1, d.lvl, d.dec) + '</td><td><span style="color:' + it[1] + '">' + it[0] + '</span></td><td class="r num ' + dxCol(s.c5) + '">' + dxFmtCh(s.c5, d.lvl, d.dec) + '</td><td class="r num ' + dxCol(s.c20) + '">' + dxFmtCh(s.c20, d.lvl, d.dec) + '</td><td class="r num">' + (s.rk === null ? "–" : s.rk) + "</td><td>" + (th ? '<button type="button" class="gxlink" data-dxth="' + th.id + '">' + esc(th.n.split(" (")[0]) + '</button><br><small style="color:' + st[1] + '">' + st[0] + "</small>" : '<small class="muted">contexte</small>') + "</td><td>" + geoSpark(s.S.slice(-252).map(function (p) { return p[1]; }), 110, 22) + "</td></tr>"; }).join("") +
+      '</tbody></table></div><p class="hint">Touchez un indicateur pour son historique, ses composantes et sa corrélation réelle avec l\'or, le dollar, l\'euro, les actions et le yen ; touchez un thème pour la fiche du moteur.</p></section>';
+  }
+  function dxTabDriversOld() {
     return '<section class="gxsec"><h3>Les drivers suivis</h3><div class="tbl"><table class="gxt"><thead><tr><th>Driver</th><th class="r">Niveau</th><th class="r">1 j</th><th class="r">5 j</th><th class="r">20 j</th><th class="r">Rang 1 an</th><th>Tendance 5 j</th><th>1 an</th></tr></thead><tbody>' +
       DX_DRV.map(function (d) { var s = dxStat(d); if (!s) return '<tr><td>' + esc(d.n) + '</td><td colspan="7" class="muted">série indisponible</td></tr>'; var it = dxInt(s.z5);
         return '<tr><td><button type="button" class="gxlink" data-dxdrv="' + d.id + '">' + esc(d.n) + '</button><br><small class="muted">' + (s.live ? "en direct" : "clôture du " + shortD(s.d)) + '</small></td><td class="r num">' + fmt(s.v, d.dec) + esc(d.u) + '</td><td class="r num ' + dxCol(s.ch1) + '">' + dxFmtCh(s.ch1, d.lvl, d.dec) + '</td><td class="r num ' + dxCol(s.c5) + '">' + dxFmtCh(s.c5, d.lvl, d.dec) + '</td><td class="r num ' + dxCol(s.c20) + '">' + dxFmtCh(s.c20, d.lvl, d.dec) + '</td><td class="r num">' + (s.rk === null ? "–" : s.rk) + '</td><td><span style="color:' + it[1] + '">' + it[0] + "</span></td><td>" + geoSpark(s.S.slice(-252).map(function (p) { return p[1]; }), 120, 24) + "</td></tr>"; }).join("") +
@@ -5898,7 +5931,8 @@
     var h = '<div class="gxfresh"><span>Analyse recalculée : <b>' + gxWhen(Date.parse(E.asof)) + '</b> <small>à chaque passage du robot (environ 15 min) et juste après les publications importantes</small></span><span>Dernière information qui a changé l\'analyse : <b>' + (E.last_info ? gxWhen(Date.parse(E.last_info)) : "–") + "</b></span></div>";
     h += dom ? '<h3 class="dxh">Driver dominant</h3>' + dxThCard(dom, 1) : '<section class="gxsec dxnone"><h3>Aucun driver dominant clairement confirmé</h3><p>Aucun thème ne réunit à la fois une information nouvelle, un mouvement net et des réactions cohérentes entre actifs (score de pertinence au moins 50, confiance au moins 50, 8 points d\'avance). Le marché n\'a pas de moteur unique en ce moment : les thèmes ci-dessous se partagent l\'influence.</p></section>';
     h += '<h3 class="dxh">Drivers secondaires</h3>' + (sec.length ? '<div class="dxgrid">' + sec.map(function (t) { return dxThCard(t); }).join("") + "</div>" : '<p class="hint">Aucun thème au-dessus du seuil secondaire (pertinence 30).</p>');
-    var C = (E.cats || []).slice(0, 10);
+    h += dxRelHtml();
+    var C = (E.cats || []).slice(0, 16);
     h += '<section class="gxsec"><h3>Catalyseurs à venir</h3>' + (C.length ? '<ul class="gxtl">' + C.map(function (c) { var t = Date.parse(c.d), th = c.th && dxTh(c.th);
       return "<li><time>" + new Date(t).toLocaleDateString("fr-FR", { timeZone: KIN, day: "numeric", month: "short" }) + "</time><div><b>" + esc(c.c) + "</b> " + esc(c.t) + (c.f ? " <small>(prévu " + esc(c.f) + (c.p ? ", précédent " + esc(c.p) : "") + ")</small>" : "") + (th ? '<br><small>Peut modifier : <button type="button" class="gxlink" data-dxth="' + th.id + '">' + esc(th.n) + "</button></small>" : "") + (c.cb ? "" : " <small>· dans " + dxIn(t) + "</small>") + "</div></li>"; }).join("") + "</ul>" : '<p class="hint">Aucun événement à fort impact dans les 7 jours.</p>') + "</section>";
     var EM = E.emerging || [];
@@ -5928,7 +5962,7 @@
   var DX_AN = { gold: "Or (XAU/USD)", eurusd: "EUR/USD", usdjpy: "USD/JPY", dxy: "Dollar (DXY)", nq: "Nasdaq (tech américaine)" };
   function dxTabAssets() {
     var E = dxE(); if (!E) return '<p class="hint">Le moteur des drivers attend le prochain passage du robot.</p>';
-    return Object.keys(DX_AN).map(function (a) { var A = E.assets[a] || {}, m = A.move;
+    return dxRegHtml() + '<h3 class="dxh">Drivers propres à chaque actif</h3>' + Object.keys(DX_AN).map(function (a) { var A = E.assets[a] || {}, m = A.move;
       return '<section class="gxsec"><h3>' + esc(DX_AN[a]) + "</h3>" + (m ? '<p class="dxrow">' + (m.lvl ? "" : "24 h : <b class=\"num " + dxCol(m.c1) + '">' + gxSign(m.c1, 2) + " %</b> (" + (m.z1 === null ? "–" : "intensité " + fmt(m.z1, 1)) + ") · 5 jours : <b class=\"num " + dxCol(m.c5) + '">' + gxSign(m.c5, 2) + " %</b>") + ' <small class="muted">' + esc(m.src) + "</small></p>" : "") +
         "<ol class=\"dxal\">" + (A.top || []).map(function (x) { var st = DX_ST[x.status] || ["", "#8d877a"]; return '<li><button type="button" class="gxlink" data-dxth="' + x.id + '">' + esc(x.n) + '</button> <span style="color:' + st[1] + '">' + st[0] + "</span> · " + esc(x.dirt) + (x.eff ? " · effet habituel sur cet actif : " + (x.eff > 0 ? '<b class="up">↑</b>' : '<b class="down">↓</b>') : "") + ' <small class="muted">poids ' + x.w + "</small></li>"; }).join("") + "</ol>" +
         (A.spec ? '<p class="dxspec">' + esc(A.spec) + "</p>" : "") + (A.interv ? '<p class="dxspec">Risque d\'intervention du Japon : ' + esc(A.interv.txt) + (A.interv.hl && A.interv.hl.length ? "<br>" + A.interv.hl.map(function (x) { return gxFI({ t: x.t, l: x.l, src: x.src, ts: x.ts }); }).join("<br>") : "") + "</p>" : "") + "</section>"; }).join("") +
@@ -9554,7 +9588,7 @@
         LIVE.q[k] = { v: q.v, c: q.p !== null ? q.v - q.p : null, p: q.p, t: q.t, st: "", name: q.n, dl: q.dl, src: "Yahoo" }; if (k === "XAU=") LIVE.q[k].name = "Or (contrat COMEX)"; n++; });
       if (!n) throw new Error("aucune cotation");
       LIVE.at = Date.now(); LIVE.err = ""; LIVE.src = "Yahoo Finance via le relais du terminal";
-      renderLive(); renderDashBlock("wlive"); renderDashBlock("recap"); renderDashBlock("ta"); if (curBr === "drivers" && (DX.tab === "now" || DX.tab === "devises") && !($("drawer") && $("drawer").classList.contains("on"))) dxRender(); MINI_BOXES.forEach(function (b) { if (b.offsetParent) drawMini(b); });
+      renderLive(); renderDashBlock("wlive"); renderDashBlock("recap"); renderDashBlock("ta"); if (curBr === "drivers" && (DX.tab === "actifs" || DX.tab === "devises") && !($("drawer") && $("drawer").classList.contains("on"))) dxRender(); MINI_BOXES.forEach(function (b) { if (b.offsetParent) drawMini(b); });
     }).catch(function () { clearTimeout(tm0); pollLiveCnbc(syms, chunks); });
   }
   function pollLiveCnbc(syms, chunks) {
@@ -9573,7 +9607,7 @@
       }); });
       if (!n) throw new Error("aucune cotation");
       LIVE.at = Date.now(); LIVE.err = "";
-      renderLive(); renderDashBlock("wlive"); renderDashBlock("recap"); renderDashBlock("ta"); if (curBr === "drivers" && (DX.tab === "now" || DX.tab === "devises") && !($("drawer") && $("drawer").classList.contains("on"))) dxRender(); MINI_BOXES.forEach(function (b) { if (b.offsetParent) drawMini(b); });
+      renderLive(); renderDashBlock("wlive"); renderDashBlock("recap"); renderDashBlock("ta"); if (curBr === "drivers" && (DX.tab === "actifs" || DX.tab === "devises") && !($("drawer") && $("drawer").classList.contains("on"))) dxRender(); MINI_BOXES.forEach(function (b) { if (b.offsetParent) drawMini(b); });
     }).catch(function (e) { LIVE.err = String(e && e.message || e); renderLive(); });
   }
   function fxWeekend() { var d = new Date(), w = d.getUTCDay(), h = d.getUTCHours(); return w === 6 || (w === 0 && h < 21) || (w === 5 && h >= 21); }
