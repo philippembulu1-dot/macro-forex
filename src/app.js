@@ -5761,10 +5761,11 @@
   function dxRender() {
     var box = $("mkx"); if (!box) return;
     if (!AUTO) { box.innerHTML = '<p class="hint">Chargement des données du robot…</p>'; return; }
-    var tabs = [["now", "Maintenant"], ["drivers", "Drivers"], ["devises", "Devises"], ["cata", "Catalyseurs à venir"], ["hist", "Historique et analyse"]];
+    if (DX.tab === "now" && !DX.syn) { DX.syn = 1; DX.tab = "syn"; }
+    var tabs = [["syn", "Synthèse des drivers"], ["actifs", "Par actif"], ["now", "Marchés maintenant"], ["drivers", "Indicateurs"], ["devises", "Devises"], ["cata", "Catalyseurs"], ["hist", "Historique et analyse"]];
     var head = '<div class="gxhead"><div class="seg gxtabs" role="group" aria-label="Vue">' + tabs.map(function (t) { return '<button type="button" data-dxtab="' + t[0] + '" aria-pressed="' + (DX.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div>" +
       '<div class="gxfresh"><span>Cours en direct : <b>' + (LIVE && LIVE.at ? gxWhen(LIVE.at) : "–") + "</b> <small>relais, 60 s</small></span><span>Clôtures et séries : <b>" + (AUTO.generated ? gxWhen(Date.parse(AUTO.generated)) : "–") + "</b> <small>robot</small></span></div></div>";
-    var T = DX.tab, body = T === "drivers" ? dxTabDrivers() : T === "devises" ? dxTabFx() : T === "cata" ? dxTabCata() : T === "hist" ? dxTabHist() : dxTabNow();
+    var T = DX.tab, body = T === "drivers" ? dxTabDrivers() : T === "devises" ? dxTabFx() : T === "cata" ? dxTabCata() : T === "hist" ? dxTabHist() : T === "now" ? dxTabNow() : T === "actifs" ? dxTabAssets() : dxTabSyn();
     box.innerHTML = head + body + '<p class="gxfoot">Mesures datées et lecture habituelle des marchés, pas des prévisions ni des conseils. « En direct » = cotation de moins de 20 minutes ; sinon dernière clôture. Rang sur 1 an : 0 = plus bas de l\'année, 100 = plus haut. Intensité : variation comparée à sa variation habituelle (écart-type sur un an).</p>';
     if (T === "hist") setTimeout(dxHistCharts, 30);
     if (T === "now") setTimeout(function () { var el = $("dxRiskCh"), H = dxRiskHist(); if (el && H.length) anaChart(el, [{ main: true, label: "Régime", color: "#f2b01e", width: 2, pts: H.slice(-130) }], { h: 170, dec: 0, tags: true }); }, 30);
@@ -5863,12 +5864,71 @@
     var R = dxRiskHist(); if (e3 && R.length) anaChart(e3, [{ main: true, label: "Régime", color: "#3ddc97", width: 1.8, pts: R }], { h: 170, dec: 0, tags: true });
   }
   document.addEventListener("click", function (e) {
-    var t = e.target.closest && e.target.closest("[data-dxtab],[data-dxdrv],[data-dxccy]"); if (!t) return; e.preventDefault();
+    var t = e.target.closest && e.target.closest("[data-dxtab],[data-dxdrv],[data-dxccy],[data-dxth]"); if (!t) return; e.preventDefault();
+    if (t.dataset.dxth) { dxThOpen(t.dataset.dxth); return; }
     if (t.dataset.dxtab) { DX.tab = t.dataset.dxtab; try { localStorage.setItem("mf-dx-tab", DX.tab); } catch (x) { /* facultatif */ } dxRender(); return; }
     if (t.dataset.dxdrv) { dxDrvOpen(t.dataset.dxdrv); return; }
     dxCcyOpen(t.dataset.dxccy);
   });
   document.addEventListener("change", function (e) { var t = e.target; if (!t.dataset || !t.dataset.dxh) return; DX[t.dataset.dxh] = t.dataset.dxh === "hp" ? +t.value : t.value; dxRender(); });
+  /* ---------- Moteur d'identification des drivers (calculé par le robot : AUTO.drv_engine) ---------- */
+  var DX_ST = { dominant: ["driver dominant", "#f2b01e"], secondaire: ["secondaire", "#5aa9e6"], "observé": ["observé, faible", "#8d877a"], "en perte d'influence": ["en perte d'influence", "#b48cf2"], contredit: ["contredit par les marchés", "#ff5c4f"] };
+  var DX_PN = [["impulsion", "Information nouvelle", 30], ["ampleur", "Ampleur du mouvement", 25], ["coherence", "Cohérence entre actifs", 25], ["nouveaute", "Nouveauté", 10], ["persistance", "Persistance", 10]];
+  function dxE() { return AUTO && AUTO.drv_engine || null; }
+  function dxTh(id) { var E = dxE(); return E && E.themes.filter(function (t) { return t.id === id; })[0]; }
+  function dxBar(v, col) { return '<span class="dxsb"><i style="width:' + Math.max(0, Math.min(100, v)) + "%;background:" + (col || "#f2b01e") + '"></i></span>'; }
+  function dxMk(m) { var u = m.lvl ? (Math.abs(m.c1) < 5 ? " pb" : "") : " %"; var v = m.c1 === null || m.c1 === undefined ? "–" : m.lvl ? gxSign(m.c1 * (Math.abs(m.c1) < 5 ? 100 : 1), 0) + u : gxSign(m.c1, 2) + " %";
+    return '<span class="dxmk ' + (m.ok === true ? "ok" : m.ok === false ? "ko" : "na") + '" title="' + esc(m.src || "") + '">' + esc(m.n) + " " + (m.exp > 0 ? "↑" : "↓") + " attendu · " + v + (m.ok === true ? " ✓" : m.ok === false ? " ✗" : " ·") + "</span>"; }
+  function dxThCard(t, big) {
+    var st = DX_ST[t.status] || ["", "#8d877a"], ev = (t.ev || []).filter(function (e) { return e.w; }), ev0 = ev[0] || (t.ev || [])[0];
+    return '<section class="gxsec dxth' + (big ? " dxdom" : "") + '"><div class="dxthh"><button type="button" class="gxlink dxtht" data-dxth="' + t.id + '">' + esc(t.n) + '</button><span class="gxpill" style="border-color:' + st[1] + ";color:" + st[1] + '">' + st[0] + "</span></div>" +
+      '<p class="dxdir">' + esc(t.dirt) + "</p>" +
+      '<div class="dxsc"><span>Pertinence <b class="num">' + t.score + "</b>" + dxBar(t.score) + '</span><span>Confiance <b class="num">' + t.conf + "</b>" + dxBar(t.conf, "#5aa9e6") + "</span></div>" +
+      (big ? (ev0 ? "<p><b>Nouvelle information :</b> " + esc(ev0.t) + (ev0.d ? " <small>(" + gxWhen(Date.parse(String(ev0.d).replace(/(\d)Z?$/, "$1Z"))) + ")</small>" : "") + "</p>" : "<p><b>Nouvelle information :</b> aucune publication ni actualité mesurée ; le thème ressort par le mouvement des marchés.</p>") +
+        "<p><b>Pourquoi c'est important :</b> " + esc(t.why) + "</p><p><b>Mécanisme :</b> " + esc(t.mech) + "</p>" +
+        "<p><b>Réaction des marchés :</b> " + t.agree + " actif(s) dans le sens attendu, " + t.against + ' contre</p><p class="dxmks">' + (t.mk || []).map(dxMk).join(" ") + "</p>" +
+        "<p><b>Ce qui invaliderait la lecture :</b> " + esc(t.inval) + "</p>" + ((t.reasons || []).length ? '<p class="hint">' + esc(t.reasons.join(" ; ")) + "</p>" : "")
+        : '<p class="hint">' + esc((t.reasons || [])[0] || (ev0 ? ev0.t : t.why)) + "</p>") + "</section>";
+  }
+  function dxTabSyn() {
+    var E = dxE(); if (!E) return '<p class="hint">Le moteur des drivers attend le prochain passage du robot (environ 15 minutes).</p>';
+    var T = E.themes, dom = T.filter(function (t) { return t.status === "dominant"; })[0], sec = T.filter(function (t) { return t.status === "secondaire"; }), fade = T.filter(function (t) { return t.status === "en perte d'influence" || t.status === "contredit"; });
+    var h = '<div class="gxfresh"><span>Analyse recalculée : <b>' + gxWhen(Date.parse(E.asof)) + '</b> <small>à chaque passage du robot (environ 15 min) et juste après les publications importantes</small></span><span>Dernière information qui a changé l\'analyse : <b>' + (E.last_info ? gxWhen(Date.parse(E.last_info)) : "–") + "</b></span></div>";
+    h += dom ? '<h3 class="dxh">Driver dominant</h3>' + dxThCard(dom, 1) : '<section class="gxsec dxnone"><h3>Aucun driver dominant clairement confirmé</h3><p>Aucun thème ne réunit à la fois une information nouvelle, un mouvement net et des réactions cohérentes entre actifs (score de pertinence au moins 50, confiance au moins 50, 8 points d\'avance). Le marché n\'a pas de moteur unique en ce moment : les thèmes ci-dessous se partagent l\'influence.</p></section>';
+    h += '<h3 class="dxh">Drivers secondaires</h3>' + (sec.length ? '<div class="dxgrid">' + sec.map(function (t) { return dxThCard(t); }).join("") + "</div>" : '<p class="hint">Aucun thème au-dessus du seuil secondaire (pertinence 30).</p>');
+    var C = (E.cats || []).slice(0, 10);
+    h += '<section class="gxsec"><h3>Catalyseurs à venir</h3>' + (C.length ? '<ul class="gxtl">' + C.map(function (c) { var t = Date.parse(c.d), th = c.th && dxTh(c.th);
+      return "<li><time>" + new Date(t).toLocaleDateString("fr-FR", { timeZone: KIN, day: "numeric", month: "short" }) + "</time><div><b>" + esc(c.c) + "</b> " + esc(c.t) + (c.f ? " <small>(prévu " + esc(c.f) + (c.p ? ", précédent " + esc(c.p) : "") + ")</small>" : "") + (th ? '<br><small>Peut modifier : <button type="button" class="gxlink" data-dxth="' + th.id + '">' + esc(th.n) + "</button></small>" : "") + (c.cb ? "" : " <small>· dans " + dxIn(t) + "</small>") + "</div></li>"; }).join("") + "</ul>" : '<p class="hint">Aucun événement à fort impact dans les 7 jours.</p>') + "</section>";
+    h += '<section class="gxsec"><h3>Drivers en perte d\'influence ou contredits</h3>' + (fade.length ? '<ul class="gxlist">' + fade.map(function (t) { var st = DX_ST[t.status]; return '<li><button type="button" class="gxlink" data-dxth="' + t.id + '">' + esc(t.n) + '</button> <span style="color:' + st[1] + '">' + st[0] + "</span><br><small>" + esc((t.reasons || [])[0] || "") + "</small></li>"; }).join("") + "</ul>" : '<p class="hint">Aucun.</p>') + "</section>";
+    var ch = (E.changes || []).slice(0, 12);
+    h += '<section class="gxsec"><h3>Historique des changements</h3>' + (ch.length ? '<ul class="gxtl">' + ch.map(function (c) { return "<li><time>" + new Date(Date.parse(c.t)).toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + "</time><div>" + esc(c.x) + "</div></li>"; }).join("") + "</ul>" : '<p class="hint">Pas encore de changement enregistré : la trace commence avec ce moteur (30 nov. 2026).</p>') + "</section>";
+    h += '<details class="gxsec"><summary>Méthode</summary><p class="hint">Pour chaque thème : information nouvelle mesurée (surprises des publications : chiffre publié contre prévision ; révision des taux attendus de la Fed par les contrats à terme ; faits géopolitiques confirmés ; titres sur l\'offre de pétrole), ampleur du mouvement de l\'indicateur central rapportée à sa variation habituelle sur un an, cohérence des réactions des autres actifs avec le sens attendu, nouveauté (l\'effet d\'une information diminue de moitié en 36 h), persistance (5 jours et 20 jours dans le même sens). Pertinence = 30 % + 25 % + 25 % + 10 % + 10 %. La confiance est calculée à part : cohérence, fraîcheur des cours, nombre de preuves indépendantes, absence de contradiction. Un thème dont les marchés font l\'inverse est marqué « contredit ». Les relations entre actifs sont des tendances historiques, pas des règles.</p></details>';
+    return h;
+  }
+  function dxThOpen(id) {
+    var t = dxTh(id), E = dxE(); if (!t) return; var st = DX_ST[t.status] || ["", ""];
+    var h = '<div class="dxsc"><span>Pertinence <b class="num">' + t.score + "</b>" + dxBar(t.score) + '</span><span>Confiance <b class="num">' + t.conf + "</b>" + dxBar(t.conf, "#5aa9e6") + "</span></div>" +
+      "<p><b>Statut :</b> " + st[0] + " · <b>Sens :</b> " + esc(t.dirt) + "</p>" + ((t.reasons || []).length ? "<p><b>Raison :</b> " + esc(t.reasons.join(" ; ")) + "</p>" : "") +
+      "<h3>Composantes du score</h3>" + DX_PN.map(function (p) { var v = t.parts[p[0]]; return '<p class="dxpart">' + p[1] + " <small>(" + p[2] + ' %)</small> <span class="num">' + (p[0] === "coherence" ? fmt(v, 2) : Math.round(v * 100) + " / 100") + "</span>" + dxBar(p[0] === "coherence" ? (v + 1) * 50 : v * 100, v < 0 ? "#ff5c4f" : "#f2b01e") + "</p>"; }).join("") +
+      "<h3>Informations prises en compte</h3>" + ((t.ev || []).length ? '<ul class="gxlist">' + t.ev.map(function (e) { return "<li>" + esc(e.t) + (e.d ? " <small>" + gxWhen(Date.parse(String(e.d).replace(/(\d)$/, "$1Z"))) + "</small>" : "") + (e.w ? ' <small class="muted">poids ' + fmt(e.w, 2) + "</small>" : "") + "</li>"; }).join("") + "</ul>" : '<p class="hint">Aucune publication ni actualité mesurée pour ce thème : seul le mouvement des marchés le fait ressortir.</p>') +
+      "<h3>Réactions des marchés (attendu / observé)</h3><div class=\"tbl\"><table class=\"gxt\"><thead><tr><th>Actif</th><th>Attendu</th><th class=\"r\">24 h</th><th class=\"r\">Intensité</th><th class=\"r\">5 jours</th><th>Cohérent</th></tr></thead><tbody>" + (t.mk || []).map(function (m) { var big = m.lvl && Math.abs(m.c1 || 0) >= 5, f = function (v) { return v === null || v === undefined ? "–" : m.lvl ? (big ? gxSign(v, 2) : gxSign(v * 100, 0) + " pb") : gxSign(v, 2) + " %"; };
+        return "<tr><td>" + esc(m.n) + "</td><td>" + (m.exp > 0 ? "↑" : "↓") + '</td><td class="r num">' + f(m.c1) + '</td><td class="r num">' + (m.z1 === null || m.z1 === undefined ? "–" : fmt(m.z1, 1)) + '</td><td class="r num">' + f(m.c5) + "</td><td>" + (m.ok === true ? '<span class="up">oui</span>' : m.ok === false ? '<span class="down">non</span>' : '<span class="muted">pas de mouvement net</span>') + "</td></tr>"; }).join("") + "</tbody></table></div>" +
+      '<p class="hint">24 h = cours horaires quand ils existent, sinon dernière clôture (date au survol). Intensité = variation rapportée à la variation habituelle sur un an.</p>' +
+      "<h3>Mécanisme de transmission</h3><p>" + esc(t.why) + " " + esc(t.mech) + "</p><h3>Ce qui invaliderait la lecture</h3><p>" + esc(t.inval) + "</p>" +
+      ((E.cats || []).filter(function (c) { return c.th === id; }).length ? "<h3>Catalyseurs à venir pour ce thème</h3><ul class=\"gxlist\">" + E.cats.filter(function (c) { return c.th === id; }).slice(0, 6).map(function (c) { return "<li>" + shortD(c.d.slice(0, 10)) + " · <b>" + esc(c.c) + "</b> " + esc(c.t) + (c.f ? " (prévu " + esc(c.f) + ")" : "") + "</li>"; }).join("") + "</ul>" : "") +
+      ((E.changes || []).filter(function (c) { return c.id === id || c.from === id || c.to === id; }).length ? "<h3>Historique de ce thème</h3><ul class=\"gxlist\">" + E.changes.filter(function (c) { return c.id === id || c.from === id || c.to === id; }).slice(0, 8).map(function (c) { return "<li><small>" + gxWhen(Date.parse(c.t)) + "</small> " + esc(c.x) + "</li>"; }).join("") + "</ul>" : "") +
+      '<p class="hint">Sources : ' + esc(E.src) + " Analyse du " + gxWhen(Date.parse(E.asof)) + ". Ce n'est pas un conseil d'investissement.</p>";
+    openDetail({ t: t.n, val: st[0], sub: "pertinence " + t.score + " · confiance " + t.conf, extra: h, src: "Drivers et devises" });
+  }
+  var DX_AN = { gold: "Or (XAU/USD)", eurusd: "EUR/USD", usdjpy: "USD/JPY", dxy: "Dollar (DXY)" };
+  function dxTabAssets() {
+    var E = dxE(); if (!E) return '<p class="hint">Le moteur des drivers attend le prochain passage du robot.</p>';
+    return Object.keys(DX_AN).map(function (a) { var A = E.assets[a] || {}, m = A.move;
+      return '<section class="gxsec"><h3>' + esc(DX_AN[a]) + "</h3>" + (m ? '<p class="dxrow">' + (m.lvl ? "" : "24 h : <b class=\"num " + dxCol(m.c1) + '">' + gxSign(m.c1, 2) + " %</b> (" + (m.z1 === null ? "–" : "intensité " + fmt(m.z1, 1)) + ") · 5 jours : <b class=\"num " + dxCol(m.c5) + '">' + gxSign(m.c5, 2) + " %</b>") + ' <small class="muted">' + esc(m.src) + "</small></p>" : "") +
+        "<ol class=\"dxal\">" + (A.top || []).map(function (x) { var st = DX_ST[x.status] || ["", "#8d877a"]; return '<li><button type="button" class="gxlink" data-dxth="' + x.id + '">' + esc(x.n) + '</button> <span style="color:' + st[1] + '">' + st[0] + "</span> · " + esc(x.dirt) + (x.eff ? " · effet habituel sur cet actif : " + (x.eff > 0 ? '<b class="up">↑</b>' : '<b class="down">↓</b>') : "") + ' <small class="muted">poids ' + x.w + "</small></li>"; }).join("") + "</ol>" +
+        (A.spec ? '<p class="dxspec">' + esc(A.spec) + "</p>" : "") + (A.interv ? '<p class="dxspec">Risque d\'intervention du Japon : ' + esc(A.interv.txt) + (A.interv.hl && A.interv.hl.length ? "<br>" + A.interv.hl.map(function (x) { return gxFI({ t: x.t, l: x.l, src: x.src, ts: x.ts }); }).join("<br>") : "") + "</p>" : "") + "</section>"; }).join("") +
+      '<p class="hint">Poids = pertinence du thème × importance habituelle du thème pour l\'actif (un thème contredit compte pour 30 %). Les facteurs propres (différentiel de taux attendus, risque d\'intervention) sont mesurés à partir des probabilités des banques centrales et des titres récents.</p>';
+  }
   /* ---------- Fiche d'un dossier ---------- */
   function gxOpen(id) {
     var o = gxBuild().filter(function (x) { return x.d.id === id; })[0]; if (!o) return; var d = o.d, G = geoData(), C = o.C, c = C[0];

@@ -1522,3 +1522,16 @@ body.rdon .drawer, body.rdon .dback { visibility: hidden; }
 .dxrow { font-size: 13px; color: #ddd7c9; } .dxcomp { margin: 10px 0 0; font-size: 12.5px; color: #bdb6a6; }
 .dxbar { display: inline-block; height: 6px; width: calc(var(--w) * 0.6); max-width: 60px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
 .dxbar.pos { background: #3ddc97; } .dxbar.neg { background: #ff5c4f; }
+
+/* Moteur des drivers (30 nov. 2026) */
+.dxh { margin: 14px 0 6px; font-size: 14px; color: #bdb6a6; text-transform: none; }
+.dxth .dxthh { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; } .dxtht { font-size: 15px; font-weight: 600; }
+.dxdom { border-color: #4a3a12; background: #120f07; } .dxdom .dxtht { font-size: 18px; }
+.dxdir { margin: 4px 0; color: #ddd7c9; font-size: 13.5px; }
+.dxsc { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12.5px; color: #bdb6a6; margin: 6px 0; } .dxsc b { color: #f6f1e6; margin: 0 6px; }
+.dxsb { display: inline-block; width: 90px; height: 6px; border-radius: 4px; background: #1f1d19; vertical-align: middle; overflow: hidden; } .dxsb i { display: block; height: 100%; }
+.dxgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+.dxmks { display: flex; flex-wrap: wrap; gap: 6px; } .dxmk { font-size: 12px; border-radius: 8px; padding: 2px 8px; border: 1px solid #2a2618; color: #bdb6a6; }
+.dxmk.ok { border-color: #1d5c43; color: #3ddc97; } .dxmk.ko { border-color: #5c1d1d; color: #ff5c4f; }
+.dxpart { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 4px 0; } .dxpart .num { min-width: 64px; text-align: right; }
+.dxnone { border-color: #2a2618; } .dxal { margin: 4px 0; padding-left: 20px; font-size: 13.5px; } .dxal li { margin: 4px 0; } .dxspec { font-size: 13px; color: #ddd7c9; border-left: 2px solid #5aa9e6; padding-left: 8px; }
