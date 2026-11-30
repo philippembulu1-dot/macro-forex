@@ -6984,7 +6984,7 @@ def do_move(data):
 
 # Fréquence de chaque bloc (8 nov. 2026) : l'utile au jour le jour à chaque passage, le lent moins souvent.
 # Minutes minimales entre deux mises à jour d'un bloc (0 = à chaque passage). Le week-end, tout ce qui n'est pas 0 est espacé ×3.
-PERIOD = {"calendar": 0, "flash": 0, "markets": 0, "econoday": 0, "ais": 0, "navwarn": 55, "maroff": 55, "tradereg": 115, "entsog": 175, "comtrade": 115, "sdnv": 1435, "usni": 355, "riskthermo": 55, "fng": 25, "rss": 25, "retail": 25, "intraday": 25, "geo": 25,
+PERIOD = {"calendar": 0, "flash": 0, "markets": 0, "econoday": 0, "ais": 0, "navwarn": 55, "maroff": 55, "tradereg": 115, "entsog": 175, "comtrade": 115, "sdnv": 1435, "usni": 355, "riskthermo": 55, "fng": 25, "rss": 25, "retail": 0, "intraday": 25, "geo": 25,
           "crosses": 55, "daily": 55, "zq": 55, "curves": 55, "fred": 55, "move": 55, "euro": 55, "analyses": 55, "cbnews": 55,
           "videos": 115, "national": 175, "cot": 175, "cot2": 175, "fredapi": 175, "fredx": 175, "consensus": 175, "cbgold": 1435, "cbwatch": 175, "fedspeak": 115, "cbtools": 355, "hicpez": 355,
           "policy": 355, "shipping": 355, "goldetf": 355, "ism": 355, "euguide": 355, "ofr": 355,

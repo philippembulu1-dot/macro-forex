@@ -38,3 +38,10 @@ jobs:
         run: |
           if [ -n "$GEMINI_API_KEY" ]; then printf '%s' "$GEMINI_API_KEY" | npx --yes wrangler@4 secret put GEMINI_API_KEY; else echo "GEMINI_API_KEY absent"; fi
           if [ -n "$AGENT_CODE" ]; then printf '%s' "$AGENT_CODE" | npx --yes wrangler@4 secret put AGENT_CODE; else echo "AGENT_CODE absent : à créer dans les secrets GitHub"; fi
+      - name: Envoyer les identifiants Myfxbook au relais (sentiment des particuliers en direct, sans jamais les afficher)
+        env:
+          MYFXBOOK_EMAIL: ${{ secrets.MYFXBOOK_EMAIL }}
+          MYFXBOOK_PASSWORD: ${{ secrets.MYFXBOOK_PASSWORD }}
+        run: |
+          if [ -n "$MYFXBOOK_EMAIL" ]; then printf '%s' "$MYFXBOOK_EMAIL" | npx --yes wrangler@4 secret put MYFXBOOK_EMAIL; else echo "MYFXBOOK_EMAIL absent"; fi
+          if [ -n "$MYFXBOOK_PASSWORD" ]; then printf '%s' "$MYFXBOOK_PASSWORD" | tr -d '\r\n' | npx --yes wrangler@4 secret put MYFXBOOK_PASSWORD; else echo "MYFXBOOK_PASSWORD absent"; fi

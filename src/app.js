@@ -3357,10 +3357,11 @@
   function pqBar(x) { return '<div class="rbar" title="' + x.long + " % acheteurs, " + x.short + ' % vendeurs"><i class="l" style="width:' + x.long + '%">' + Math.round(x.long) + ' %</i><i class="s" style="width:' + x.short + '%">' + Math.round(x.short) + " %</i></div>"; }
   function pqRender() {
     var box = $("pqx"); if (!box) return;
+    if (PQ_LIVE.j && AUTO && AUTO.retail && !AUTO.retail.live) pqApply(PQ_LIVE.j); /* le rechargement du fichier du robot ne doit pas effacer le direct */
     var r = pqR(), s = typeof srcOf === "function" ? srcOf("myfxbook") : null;
     if (!r || !r.s) { box.innerHTML = '<section class="gxsec"><p class="hint">Sentiment des particuliers en attente du robot (Myfxbook).</p></section>'; return; }
     var a = r.asof ? r.asof.slice(0, 10) : null, tabs = [["vue", "Vue d'ensemble"], ["paire", "Par paire"], ["comprendre", "Comprendre"]];
-    var head = '<div class="gxhead"><div class="seg gxtabs" role="group" aria-label="Vue">' + tabs.map(function (t) { return '<button type="button" data-pqtab="' + t[0] + '" aria-pressed="' + (PQ.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + '</div><div class="gxfresh"><span>Relevé : <b>' + (r.asof ? gxWhen(Date.parse(r.asof.replace("Z", ":00Z"))) : "–") + "</b> " + badge(s && !s.ok ? "old" : a ? fresh(a, "daily") : "old") + ' <small>Myfxbook, toutes les 25 min environ</small></span>' + (s && !s.ok ? '<span class="down">Dernier relevé en échec : derniers chiffres valides affichés.</span>' : "") + "</div></div>" +
+    var head = '<div class="gxhead"><div class="seg gxtabs" role="group" aria-label="Vue">' + tabs.map(function (t) { return '<button type="button" data-pqtab="' + t[0] + '" aria-pressed="' + (PQ.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + '</div><div class="gxfresh"><span>Relevé : <b>' + (r.asof ? gxWhen(Date.parse(r.asof.replace("Z", ":00Z"))) : "–") + "</b> " + badge(s && !s.ok ? "old" : a ? fresh(a, "daily") : "old") + ' <small>' + (r.live ? "en direct : Myfxbook via le relais, mis à jour chaque minute" : "Myfxbook, relevé du robot (toutes les 15 min)" + (PQ_LIVE.err ? " ; direct indisponible : " + esc(PQ_LIVE.err) : "")) + '</small></span>' + (s && !s.ok ? '<span class="down">Dernier relevé en échec : derniers chiffres valides affichés.</span>' : "") + "</div></div>" +
       '<p class="cxclair"><b>En clair :</b> on regarde ce que font les traders particuliers (des comptes réels reliés à Myfxbook). Ils perdent de l\'argent en majorité et ont tendance à acheter quand le prix baisse et à vendre quand il monte. On les lit donc <b>à l\'envers</b> : quand plus de 75 % sont acheteurs, c\'est plutôt un signe de baisse à venir, et inversement.</p>';
     var T = PQ.tab, body = T === "paire" ? pqTabPair() : T === "comprendre" ? pqTabLearn() : pqTabAll();
     box.innerHTML = head + body + '<p class="gxfoot">Source : Myfxbook Community Outlook (comptes de particuliers reliés au site), relevé par le robot. Prix de référence : dernière clôture quotidienne relevée par le robot (Yahoo ; l\'or et l\'argent via le contrat à terme, proche du comptant). Ce n\'est pas un conseil d\'investissement.</p>';
@@ -3471,6 +3472,25 @@
   });
   document.addEventListener("change", function (e) { var t = e.target; if (t.dataset && t.dataset.pqsel) { PQ.a = t.value; try { localStorage.setItem("mf-pq-a", PQ.a); } catch (x) { /* facultatif */ } pqRender(); } });
 
+  /* Sentiment en direct (30 nov. 2026) : le relais Cloudflare lit l'API Myfxbook (cache 2 min) ; la page le relit chaque minute
+     quand « Particuliers » est ouvert, et ajoute le point de l'heure à l'historique horaire du robot. */
+  var PQ_RELAY = "https://macro-agent.philippembulu1.workers.dev/r", PQ_LIVE = { j: null, err: "" };
+  function pqApply(j) {
+    var R = AUTO.retail, st = new Date(j.at).toISOString().slice(0, 13), ch = 0; R.h = R.h || {};
+    Object.keys(j.s).forEach(function (k) { var x = j.s[k], o = R.s[k]; if (!o || o.long !== x.long || o.lpos !== x.lpos || o.spos !== x.spos) ch = 1; R.s[k] = x;
+      if (PQ_ORDER.indexOf(k) < 0) return; var L = R.h[k] = R.h[k] || [], pt = [st, x.long, x.lpos, x.spos];
+      if (L.length && L[L.length - 1][0] === st) L[L.length - 1] = pt; else if (!L.length || L[L.length - 1][0] < st) L.push(pt); });
+    R.asof = new Date(j.at).toISOString().slice(0, 16) + "Z"; R.live = j.at; R.src = j.src; return ch;
+  }
+  function pqPoll() {
+    if (curBr !== "dmx" || document.hidden || !AUTO || !AUTO.retail || !AUTO.retail.s) return;
+    fetch(PQ_RELAY, { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || j.error || !j.s) { PQ_LIVE.err = (j && j.error) || "réponse vide"; return; }
+      var old = AUTO.retail.live; PQ_LIVE.j = j; PQ_LIVE.err = ""; var ch = pqApply(j);
+      if (ch || !old) pqRender();
+    }).catch(function (e) { PQ_LIVE.err = "relais injoignable"; });
+  }
+  setInterval(pqPoll, 60000);
   /* ---------- Outils : pivots et convertisseur ---------- */
   function renderPiv() {
     var k = state.gold;
@@ -3822,7 +3842,7 @@
       if (id === "correl") cxRender();
       if (id === "saison") snRender();
       if (id === "cot") cqRender();
-      if (id === "dmx") pqRender();
+      if (id === "dmx") { pqRender(); pqPoll(); }
       if (id === "matin") loadIA(); /* l'analyse IA n'est téléchargée qu'à l'ouverture de cette branche : zéro coût au démarrage */
       var bb = BR.filter(function (x) { return x.id === id; })[0]; if (bb && bb.blocks) setTimeout(function () { bb.blocks.forEach(renderDashBlock); }, 0);
       if (id === "taux") renderPricing();

@@ -108,8 +108,49 @@ async function history(req) {
   }));
   return new Response(JSON.stringify({ t: t, src: "Yahoo Finance (via le relais)", q: out }), { headers: h });
 }
+// Sentiment des particuliers en direct (30 nov. 2026) : API officielle Myfxbook, identifiants dans les secrets du relais
+// (MYFXBOOK_EMAIL, MYFXBOOK_PASSWORD, envoyés par le déploiement depuis les secrets GitHub ; jamais renvoyés ni journalisés).
+// Réponse gardée 2 minutes en cache : au plus ~720 lectures par jour, quel que soit le nombre de visiteurs.
+const RX = /^(EUR|USD|GBP|JPY|CHF|AUD|CAD|NZD|XAU|XAG)(EUR|USD|GBP|JPY|CHF|AUD|CAD|NZD)$/;
+let mfbSession = null, mfbAt = 0;
+async function mfbLogin(env) {
+  const r = await fetch("https://www.myfxbook.com/api/login.json?email=" + encodeURIComponent(env.MYFXBOOK_EMAIL) + "&password=" + encodeURIComponent(env.MYFXBOOK_PASSWORD), { headers: { "User-Agent": "Mozilla/5.0" } });
+  const j = await r.json();
+  if (!j || j.error || !j.session) throw new Error("connexion Myfxbook refusée");
+  mfbSession = decodeURIComponent(j.session); mfbAt = Date.now(); return mfbSession;
+}
+async function mfbOutlook(session) {
+  const r = await fetch("https://www.myfxbook.com/api/get-community-outlook.json?session=" + encodeURIComponent(session), { headers: { "User-Agent": "Mozilla/5.0" } });
+  return r.json();
+}
+async function retail(req, env, ctx) {
+  const h = { "Access-Control-Allow-Origin": ORIGIN, "Vary": "Origin", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "max-age=60" };
+  const ip = req.headers.get("CF-Connecting-IP") || "?";
+  if (!count("r:" + ip, 3600e3, 240)) return new Response(JSON.stringify({ error: "trop de demandes" }), { status: 429, headers: h });
+  if (!env.MYFXBOOK_EMAIL || !env.MYFXBOOK_PASSWORD) return new Response(JSON.stringify({ error: "identifiants Myfxbook absents du relais" }), { status: 503, headers: h });
+  const key = new Request("https://cache.macro-agent/r-v1"), cache = caches.default, hit = await cache.match(key);
+  if (hit) { const b = await hit.text(); return new Response(b, { headers: h }); }
+  try {
+    let j = await mfbOutlook(mfbSession && Date.now() - mfbAt < 6 * 36e5 ? mfbSession : await mfbLogin(env));
+    if (!j || j.error) j = await mfbOutlook(await mfbLogin(env)); // session expirée : une seule nouvelle connexion
+    if (!j || j.error) throw new Error("Myfxbook : " + String((j && j.message) || "réponse vide").slice(0, 60));
+    const s = {};
+    for (const x of j.symbols || []) {
+      const n = String(x.name || "").toUpperCase(); if (!RX.test(n)) continue;
+      const num = v => (typeof v === "number" ? v : parseFloat(v));
+      s[n] = { long: num(x.longPercentage), short: num(x.shortPercentage), lpos: num(x.longPositions), spos: num(x.shortPositions), lvol: num(x.longVolume), svol: num(x.shortVolume), alp: num(x.avgLongPrice), asp: num(x.avgShortPrice) };
+    }
+    if (!Object.keys(s).length) throw new Error("aucune paire reçue");
+    const body = JSON.stringify({ at: Date.now(), src: "Myfxbook Community Outlook (en direct, via le relais)", s: s });
+    ctx.waitUntil(cache.put(key, new Response(body, { headers: { "Cache-Control": "max-age=120" } })));
+    return new Response(body, { headers: h });
+  } catch (e) {
+    return new Response(JSON.stringify({ error: String(e && e.message || e).replace(env.MYFXBOOK_EMAIL, "***").replace(env.MYFXBOOK_PASSWORD, "***").slice(0, 120) }), { status: 502, headers: h });
+  }
+}
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
+    if (req.method === "GET" && new URL(req.url).pathname === "/r") return retail(req, env, ctx);
     if (req.method === "GET" && new URL(req.url).pathname === "/q") return quotes(req);
     if (req.method === "GET" && new URL(req.url).pathname === "/h") return history(req);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors() });
