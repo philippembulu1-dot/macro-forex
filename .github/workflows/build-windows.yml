@@ -32,7 +32,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete app-windows -y --cleanup-tag -R "$GITHUB_REPOSITORY" || true
+          V=$(node -p "require('./desktop/package.json').version")
           gh release create app-windows desktop/dist/Macro-Forex-Installation.exe desktop/dist/Macro-Forex-Portable.exe \
             -R "$GITHUB_REPOSITORY" --target main \
-            --title "Macro Forex pour Windows" \
-            --notes "Application Windows de Macro Forex. Installation : Macro-Forex-Installation.exe. Sans installer : Macro-Forex-Portable.exe."
+            --title "Macro Forex pour Windows v$V" \
+            --notes "Application Windows de Macro Forex v$V. Installation : Macro-Forex-Installation.exe. Sans installer : Macro-Forex-Portable.exe."
