@@ -3936,7 +3936,7 @@ DRV_ASSETS = [("us2y", "Taux US 2 ans", "f", "DGS2", 1, None), ("us10", "Taux US
               ("be", "Inflation attendue 10 ans", "f", "T10YIE", 1, None), ("dxy", "Dollar (DXY)", "d", "dxy", 0, "dxy"), ("gold", "Or", "d", "gold", 0, "gold"),
               ("eurusd", "EUR/USD", "d", "eur", 0, "EURUSD"), ("usdjpy", "USD/JPY", "d", "jpy", 0, "USDJPY"), ("spx", "Actions US (S&P)", "d", "es", 0, "es"),
               ("vix", "VIX", "d", "vix", 1, None), ("brent", "Pétrole Brent", "d", "brent", 0, None), ("audusd", "AUD/USD", "d", "aud", 0, "AUDUSD"),
-              ("hy", "Écart de crédit haut rendement", "f", "BAMLH0A0HYM2", 1, None)]
+              ("hy", "Écart de crédit haut rendement", "f", "BAMLH0A0HYM2", 1, None), ("nq", "Nasdaq (contrat)", "d", "nq", 0, "nq")]
 DRV_THEMES = [
     {"id": "fed", "n": "Anticipations de politique de la Fed", "cat": "Politique monétaire", "core": "us2y", "up": "restrictive (hausse des taux attendus)", "down": "accommodante (baisses de taux attendues)",
      "pat": {"us2y": 1, "dxy": 1, "gold": -1, "usdjpy": 1, "eurusd": -1, "spx": -0.5},
@@ -3973,6 +3973,16 @@ DRV_THEMES = [
      "why": "Le rendement après inflation est le coût d'opportunité de l'or.",
      "mech": "Des taux réels plus élevés rendent les placements sans risque plus attractifs que l'or et soutiennent le dollar.",
      "inval": "L'or monte avec les taux réels : un autre moteur (banques centrales, géopolitique) domine."},
+    {"id": "tech", "n": "Actions américaines et technologie (IA)", "cat": "Actions", "core": "nq", "up": "les valeurs technologiques mènent la hausse", "down": "les valeurs technologiques mènent la baisse",
+     "pat": {"nq": 1, "spx": 0.8, "vix": -0.5, "usdjpy": 0.3, "audusd": 0.3},
+     "why": "Les grandes valeurs technologiques (IA, semi-conducteurs) pèsent près d'un tiers de la Bourse américaine : elles entraînent l'appétit pour le risque.",
+     "mech": "Résultats, dépenses d'investissement dans l'IA et valorisations font bouger le Nasdaq, qui entraîne le S&P, la peur (VIX) et les devises liées au risque.",
+     "inval": "Le Nasdaq monte seul pendant que le reste du marché et les devises liées au risque baissent (mouvement isolé, pas un driver global)."},
+    {"id": "trade", "n": "Guerre commerciale et droits de douane", "cat": "Commerce", "core": "spx", "inv": 1, "up": "escalade commerciale", "down": "apaisement commercial (accords, trêves)",
+     "pat": {"spx": -1, "nq": -1, "audusd": -1, "usdjpy": -0.5, "gold": 0.5, "vix": 0.5},
+     "why": "Les droits de douane renchérissent les échanges, pèsent sur la croissance mondiale et peuvent relancer l'inflation américaine.",
+     "mech": "Une escalade fait baisser les actions et les devises exposées au commerce (AUD, devises asiatiques) et profite aux refuges ; un accord fait l'inverse.",
+     "inval": "Les marchés ne réagissent pas aux annonces (mesures déjà intégrées ou jugées négociables)."},
     {"id": "usdfund", "n": "Demande de dollars (liquidité, couverture)", "cat": "Dollar", "core": "dxy", "up": "dollar recherché sans hausse des taux", "down": "dollar délaissé",
      "pat": {"dxy": 1, "vix": 0.5, "eurusd": -1, "audusd": -1, "us2y": 0},
      "why": "Le dollar peut monter sans changement des taux : besoin de liquidité, couverture, rapatriement de capitaux.",
@@ -4095,6 +4105,114 @@ def _drv_geo(data):
     return {"score": rt.get("score"), "prev": prev, "n24": n24, "avg": round(n7, 1), "off24": off24[:5], "desc": nd}
 
 
+
+# Narratif des médias : part des titres de marché (agences, presse financière, notes de banques) qui parlent de chaque thème
+DRV_MKT = re.compile(r"\b(stocks?|equit\w*|shares|treasur\w*|yields?|bonds?|dollar|greenback|gold|oil|crude|futures|s&p|nasdaq|dow|markets?|currenc\w*|forex|fx|bitcoin|wall street|fed|rates?|inflation|risk|selloff|sell-off|rally)\b", re.I)
+DRV_NARR = {"fed": r"\b(fed|fomc|powell|warsh|rate[- ](hike|cut)s?|hawkish|dovish|fed funds|policy path|rate path|central bank)\b",
+            "infl": r"\b(inflation\w*|cpi|pce|ppi|price pressures?|prices? (rise|jump|surge|cool))\b",
+            "growth": r"\b(jobs?|payrolls?|nfp|unemployment|jobless|gdp|recession|economic growth|ism|retail sales|consumer spending|labou?r market|slowdown)\b",
+            "risk": r"\b(risk[- ]off|sell-?off|rout|volatility|vix|safe[- ]havens?|flight to safety|panic|jitters|turmoil|fears?)\b",
+            "tech": r"\b(tech\w*|nvidia|ai|artificial intelligence|chips?|semiconductor\w*|nasdaq|megacaps?|magnificent seven|microsoft|apple|alphabet|google|meta|amazon|tesla|data cent(er|re)s?|capex|hyperscalers?)\b",
+            "geo": r"\b(war|attacks?|missiles?|iran\w*|israel\w*|russia\w*|ukrain\w*|houthis?|hormuz|geopolit\w*|conflict|strikes? on|blockade|sanctions?)\b",
+            "trade": r"\b(tariffs?|trade war|trade deal|trade talks|trade truce|duties|export controls?|section 301|section 232|ustr|customs)\b",
+            "oil": r"\b(oil|crude|opec\+?|brent|wti|barrels?)\b",
+            "real": r"\b(real yields?|tips|treasury yields?|bond yields?|term premium|bond market)\b",
+            "usdfund": r"\b(dollar (demand|strength|rally|funding)|safe-haven dollar|dash for cash|dollar shortage)\b"}
+DRV_PRO = re.compile(r"^(Reuters|Bloomberg|CNBC|Financial Times|AP|Associated Press|Wall Street Journal|WSJ|FinancialJuice|investingLive|MarketWatch|Investing\.com|Barron|UBS|Goldman|JPMorgan|Morgan Stanley|BNP|ING|Société Générale|Nomura|Deutsche|Commerzbank|Wells Fargo|BofA|Citi)", re.I)
+DRV_STOP2 = set("again also amid back ahead rate rates hike hikes cut cuts dollar monthly bets outlook fjelite live update updates analysis exclusive breaking watch podcast video opinion column explainer factbox january february march april may june july august september october november december monday tuesday wednesday thursday friday saturday sunday".split())
+DRV_STOP = set("the a an and or of to in on for with as at by from is are be was were it its this that than after over into amid ahead about up down new says say said will would could may might more most less week weeks day days year years month months us u.s. us. live updates update market markets stock stocks shares price prices rise rises rising fall falls falling gain gains drop drops high higher low lower record top first last since amid what why how who when where today trading trader traders investors investor analysis report reports data global world economy economic set sees see big still just near hit hits".split())
+
+
+def _drv_headlines(data):
+    L = []
+    for x in (data.get("flash") or []):
+        if x.get("t") and x.get("ts"):
+            L.append({"t": x["t"], "l": x.get("l") or "", "ts": x["ts"], "src": x.get("src") or "", "x": (x.get("x") or "")[:240]})
+    for x in (data.get("analyses") or []):
+        if x.get("t") and x.get("ts"):
+            L.append({"t": x["t"], "l": x.get("l") or "", "ts": x["ts"], "src": x.get("src") or x.get("bank") or "", "x": (x.get("x") or "")[:240], "bank": 1})
+    seen, out = set(), []
+    for x in sorted(L, key=lambda y: y["ts"], reverse=True):
+        k = re.sub(r"[^a-z0-9]", "", x["t"].lower())[:70]
+        if k in seen:
+            continue
+        seen.add(k)
+        if DRV_MKT.search(x["t"] + " " + x["x"]) or x.get("bank"):
+            out.append(x)
+    return out
+
+
+def _drv_narr(H):
+    lim = (NOW - timedelta(hours=24)).strftime("%Y-%m-%dT%H:%MZ")
+    h24 = [x for x in H if x["ts"] >= lim]
+    res = {}
+    for tid, rx_ in DRV_NARR.items():
+        rx = re.compile(rx_, re.I)
+        m24 = [x for x in h24 if rx.search(x["t"] + " " + x["x"])]
+        mall = [x for x in H if rx.search(x["t"] + " " + x["x"])]
+        sh24 = len(m24) / max(1, len(h24))
+        shall = len(mall) / max(1, len(H))
+        arts = sorted(m24 or mall[:6], key=lambda x: (not DRV_PRO.search(x["src"]), x["ts"]), reverse=False)
+        arts = sorted(arts[:12], key=lambda x: x["ts"], reverse=True)[:6]
+        res[tid] = {"n24": len(m24), "N24": len(h24), "sh24": round(sh24, 3), "shall": round(shall, 3), "mom": round(sh24 / shall, 2) if shall else None,
+                    "arts": [{"t": a["t"], "l": a["l"], "ts": a["ts"], "src": a["src"]} for a in arts]}
+    return res, h24
+
+
+def _drv_emerging(H, h24):
+    """Sujets émergents : mots et paires de mots qui apparaissent beaucoup plus souvent dans les titres de marché des 24 dernières heures
+    qu'avant, et qui ne sont pas déjà couverts par un thème suivi."""
+    old = [x for x in H if x not in h24]
+    known = re.compile("|".join(DRV_NARR.values()), re.I)
+    srcw = set(w.lower() for x in H for w in re.findall(r"[A-Za-z]+", x.get("src") or ""))
+    lowv = set(w for x in H for w in re.findall(r"\b[a-zà-ÿ][a-zà-ÿ'-]+\b", (x.get("t") or "") + " " + (x.get("x") or "")))  # mots courants : vus en minuscules
+    ccy = {"USD", "EUR", "JPY", "GBP", "CHF", "AUD", "NZD", "CAD", "CNY", "FX", "ETF", "IPO", "CEO", "GDP", "CPI"}
+    def toks(t):
+        w = re.findall(r"[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'.&-]+", t)
+        u = set()
+        for i, x in enumerate(w):
+            xs = x.strip(".'-")
+            if len(xs) < 3 or xs.lower() in DRV_STOP or xs.lower() in srcw or xs.lower() in DRV_STOP2:
+                continue
+            if xs in ccy or xs.lower() in lowv:  # un mot qu'on voit aussi en minuscules n'est pas un nom propre
+                continue
+            if (i > 0 and xs[0].isupper()) or (xs.isupper() and len(xs) >= 3):  # noms propres et sigles (pas le premier mot du titre)
+                u.add(xs)
+        for i in range(len(w) - 1):
+            a, b = w[i].strip(".'-"), w[i + 1].strip(".'-")
+            if a[:1].isupper() and b[:1].isupper() and a.lower() not in DRV_STOP and b.lower() not in DRV_STOP and a.lower() not in srcw and len(a) > 1 and len(b) > 1 and not (a.lower() in lowv and b.lower() in lowv) and not (a in ccy or b in ccy):
+                u.add(a + " " + b)
+        return u
+    c24, cold, ex = {}, {}, {}
+    srcs = {}
+    for x in h24:
+        for k in toks(x["t"]):
+            c24[k] = c24.get(k, 0) + 1
+            ex.setdefault(k, []).append(x)
+            srcs.setdefault(k, set()).add(re.sub(r" (Monde|Économie|Politique|Marchés)$", "", x.get("src") or ""))
+    for x in old:
+        for k in toks(x["t"]):
+            cold[k] = cold.get(k, 0) + 1
+    days_old = max(1.0, (len(old) / max(1, len(h24))))
+    out = []
+    for k, n in c24.items():
+        if n < 3 or known.search(k) or len(srcs.get(k, ())) < 2:
+            continue
+        ratio = n / ((cold.get(k, 0) / days_old) + 0.5)
+        if ratio >= 2:
+            out.append({"k": k, "n": n, "ratio": round(ratio, 1), "arts": [{"t": a["t"], "l": a["l"], "ts": a["ts"], "src": a["src"]} for a in ex[k][:3]]})
+    out.sort(key=lambda x: (-x["n"] * min(x["ratio"], 6)))
+    keep, used = [], set()
+    for o in out:  # éviter les doublons (mot seul déjà inclus dans une paire retenue)
+        if any(o["k"].lower() in u.lower() or u.lower() in o["k"].lower() for u in used):
+            continue
+        used.add(o["k"])
+        keep.append(o)
+        if len(keep) >= 6:
+            break
+    return keep
+
+
 def do_drivers(data):
     lab = "Moteur d'identification des drivers (calcul du terminal)"
     old = PREVIOUS.get("drv_engine") or {}
@@ -4115,6 +4233,10 @@ def do_drivers(data):
     fp = _drv_fedpricing(data)
     sur = _drv_surprises(data)
     geo = _drv_geo(data)
+    H = _drv_headlines(data)
+    NARR, h24 = _drv_narr(H)
+    EMG = _drv_emerging(H, h24)
+    TR = data.get("trade_reg") or PREVIOUS.get("trade_reg") or {}
     themes = []
     for T in DRV_THEMES:
         core = R.get(T["core"])
@@ -4164,8 +4286,29 @@ def do_drivers(data):
                 sgn_imp += w * (1 if zc1 >= 0 else -1)
                 age_h = 12
                 ev.append({"k": "oil|" + TODAY, "t": "%d titres sur l'offre de pétrole en 36 h (ex. : %s)" % (len(ol), ol[0].get("t")), "d": ol[0].get("ts"), "w": round(w, 2)})
+        if T["id"] == "trade":
+            lim48 = (NOW - timedelta(hours=48)).strftime("%Y-%m-%d")
+            docs = [r for r in (TR.get("us") or []) if (r.get("d") or "") >= lim48 and (r.get("ty") in ("Presidential Document", "Rule") or "Trade Representative" in (r.get("ag") or ""))] + [r for r in (TR.get("ustr") or []) if (r.get("d") or "") >= lim48]
+            na = NARR.get("trade") or {}
+            arts_ = na.get("arts") or []
+            esc_ = sum(1 for a in arts_ if re.search(r"\b(new tariffs?|raise[sd]? tariffs?|hike[sd]? tariffs?|threat\w*|retaliat\w*|escalat\w*|impose[sd]?)\b", a["t"], re.I))
+            de_ = sum(1 for a in arts_ if re.search(r"\b(deal|truce|agreement|pause[sd]?|exempt\w*|cut[s]? tariffs?|lower[s]? tariffs?|talks progress)\b", a["t"], re.I))
+            if docs or (na.get("n24") or 0) >= 3:
+                w = min(1.0, 0.2 * len(docs) + 0.08 * (na.get("n24") or 0))
+                imp += w
+                sgn_imp += w * (1 if esc_ >= de_ else -1)
+                age_h = 12
+                if docs:
+                    ev.append({"k": "trreg|" + (docs[0].get("l") or docs[0].get("t"))[:80], "t": "%d acte(s) officiel(s) américain(s) sur le commerce en 48 h, dont : %s" % (len(docs), docs[0].get("t")), "d": docs[0].get("d"), "w": round(min(1.0, 0.2 * len(docs)), 2)})
+        if T["id"] == "tech":
+            na = NARR.get("tech") or {}
+            if (na.get("n24") or 0) >= 3:
+                w = min(0.8, 0.08 * na["n24"])
+                imp += w
+                sgn_imp += w * (1 if ((R.get("nq") or {}).get("z1") or 0) >= 0 else -1)
+                age_h = 12
         # direction : impulsion si elle existe, sinon le mouvement de l'indicateur central
-        d = (1 if sgn_imp > 0 else -1) if abs(sgn_imp) > 0.1 else (1 if (zc1 or zc5) >= 0 else -1)
+        d = (1 if sgn_imp > 0 else -1) if abs(sgn_imp) > 0.1 else (1 if (zc1 or zc5) >= 0 else -1) * (-1 if T.get("inv") else 1)
         if T["id"] == "usdfund":
             us2 = (R.get("us2y") or {}).get("z1") or 0
             if abs(us2) >= 0.8 and (us2 > 0) == (zc1 > 0):
@@ -4193,8 +4336,10 @@ def do_drivers(data):
         N = 0.5 ** ((age_h if age_h is not None else 72) / 24) if I > 0 else 0.15
         c5d, c20d = core.get("c5") or 0, core.get("c20") or 0
         P = 1.0 if (c5d > 0) == (c20d > 0) and abs(core.get("z5") or 0) >= 0.5 else 0.4
-        score = round(100 * (0.30 * I + 0.25 * M + 0.25 * max(0, coh) + 0.10 * N + 0.10 * P))
-        nev = sum(1 for e in ev if e.get("w")) + (1 if agree >= 2 else 0)
+        na = NARR.get(T["id"]) or {}
+        Nr = max(0.0, min(1.0, (na.get("sh24") or 0) * 4)) * (0.7 + 0.3 * min(1.0, na.get("mom") or 0))
+        score = round(100 * (0.25 * I + 0.15 * Nr + 0.20 * M + 0.25 * max(0, coh) + 0.08 * N + 0.07 * P))
+        nev = sum(1 for e in ev if e.get("w")) + (1 if agree >= 2 else 0) + (1 if (na.get("n24") or 0) >= 3 else 0)
         fresh = 1.0 if core["src"].startswith("24 h") else 0.6
         conf = round(100 * max(0, min(1, 0.45 * max(0, coh) + 0.20 * fresh + 0.20 * min(1, nev / 2) + 0.15 * (1 - (against / max(1, agree + against))))))
         status = "observé"
@@ -4210,7 +4355,8 @@ def do_drivers(data):
             status = "en perte d'influence"
             reasons.append("l'information date de plus de 48 h et les marchés ne bougent plus : effet déjà intégré dans les prix")
         themes.append({"id": T["id"], "n": T["n"], "cat": T["cat"], "dir": d, "dirt": T["up"] if d > 0 else T["down"], "score": score, "conf": conf, "status": status, "why": T["why"], "mech": T["mech"], "inval": T["inval"],
-                       "parts": {"impulsion": round(I, 2), "ampleur": round(M, 2), "coherence": round(coh, 2), "nouveaute": round(N, 2), "persistance": round(P, 2)},
+                       "parts": {"impulsion": round(I, 2), "narratif": round(Nr, 2), "ampleur": round(M, 2), "coherence": round(coh, 2), "nouveaute": round(N, 2), "persistance": round(P, 2)},
+                       "narr": {"n24": na.get("n24"), "N24": na.get("N24"), "sh24": na.get("sh24"), "mom": na.get("mom"), "arts": na.get("arts") or []},
                        "ev": ev[:8], "mk": mk, "agree": agree, "against": against, "core": T["core"], "reasons": reasons})
     themes.sort(key=lambda x: (x["status"] != "contredit", x["score"]), reverse=True)
     live = [t for t in themes if t["status"] not in ("contredit",)]
@@ -4261,10 +4407,11 @@ def do_drivers(data):
             cats.append({"t": "Décision de la banque centrale (%s) : attendu %s (%s %%)" % (c, b.get("what"), b.get("p")), "c": c, "d": b["meet"] + "T12:00:00Z", "th": "fed" if c == "USD" else None, "cb": 1})
     cats.sort(key=lambda x: x["d"])
     # ---------- moteurs par actif ----------
-    rel = {"gold": {"real": 1, "fed": 0.9, "usdfund": 0.6, "risk": 0.6, "geo": 0.8, "infl": 0.5, "oil": 0.2, "growth": 0.3},
-           "eurusd": {"fed": 1, "growth": 0.6, "infl": 0.5, "usdfund": 0.8, "risk": 0.4, "oil": 0.4, "geo": 0.3, "real": 0.4},
-           "usdjpy": {"fed": 1, "real": 0.8, "risk": 0.9, "oil": 0.4, "usdfund": 0.4, "geo": 0.3, "growth": 0.4, "infl": 0.3},
-           "dxy": {"fed": 1, "usdfund": 1, "risk": 0.6, "growth": 0.6, "real": 0.6, "infl": 0.4, "geo": 0.3, "oil": 0.2}}
+    rel = {"gold": {"real": 1, "fed": 0.9, "usdfund": 0.6, "risk": 0.6, "geo": 0.8, "infl": 0.5, "oil": 0.2, "growth": 0.3, "trade": 0.5, "tech": 0.2},
+           "eurusd": {"fed": 1, "growth": 0.6, "infl": 0.5, "usdfund": 0.8, "risk": 0.4, "oil": 0.4, "geo": 0.3, "real": 0.4, "trade": 0.6, "tech": 0.2},
+           "usdjpy": {"fed": 1, "real": 0.8, "risk": 0.9, "oil": 0.4, "usdfund": 0.4, "geo": 0.3, "growth": 0.4, "infl": 0.3, "tech": 0.6, "trade": 0.5},
+           "dxy": {"fed": 1, "usdfund": 1, "risk": 0.6, "growth": 0.6, "real": 0.6, "infl": 0.4, "geo": 0.3, "oil": 0.2, "trade": 0.5, "tech": 0.3},
+           "nq": {"tech": 1, "fed": 0.7, "real": 0.6, "risk": 0.8, "trade": 0.6, "growth": 0.5, "geo": 0.3}}
     assets = {}
     for a, M_ in rel.items():
         L = sorted([{"id": t["id"], "n": t["n"], "w": round(t["score"] * M_.get(t["id"], 0) * (0.3 if t["status"] == "contredit" else 1)), "rel": M_.get(t["id"], 0), "status": t["status"], "dirt": t["dirt"],
@@ -4285,7 +4432,11 @@ def do_drivers(data):
         hl = [x for x in (data.get("flash") or [])[:300] if re.search(r"\bintervention|intervene|MoF|Katayama|Mimura|yen\b", x.get("t") or "", re.I) and re.search(r"yen|jpy", x.get("t") or "", re.I)]
         assets["usdjpy"]["interv"] = {"lvl": uj["v"], "c5": uj.get("c5"), "n": len(hl), "hl": [{"t": x.get("t"), "l": x.get("l"), "ts": x.get("ts"), "src": x.get("src")} for x in hl[:3]],
                                       "txt": "USD/JPY à %.2f (%s sur 5 jours) ; %d titre(s) récents sur une intervention possible au Japon." % (uj["v"], ("%+.2f %%" % uj["c5"]) if uj.get("c5") is not None else "–", len(hl))}
-    data["drv_engine"] = {"asof": now_s, "dominant": dom, "themes": themes, "assets": assets, "cats": cats[:30], "changes": changes[:150], "last_info": last_info or now_s,
+    for e_ in EMG:  # un sujet émergent nouveau entre dans l'historique
+        if e_["k"] not in seen:
+            changes.insert(0, {"t": now_s, "k": "emergent", "x": "Sujet émergent dans les titres de marché : « %s » (%d titres en 24 h, %s fois plus que d'habitude)" % (e_["k"], e_["n"], e_["ratio"])})
+    seen |= set(e_["k"] for e_ in EMG)
+    data["drv_engine"] = {"asof": now_s, "dominant": dom, "themes": themes, "assets": assets, "cats": cats[:30], "changes": changes[:150], "emerging": EMG, "nh24": len(h24), "nh": len(H), "last_info": last_info or now_s,
                           "last_change": changes[0]["t"] if changes else None, "geo_score": geo.get("score"), "fed": fp, "seen": list(seen | set(e["k"] for t in themes for e in t["ev"] if e.get("w")))[-400:],
                           "R": R, "src": "Séries du robot : Yahoo (cours horaires et quotidiens), FRED (taux, taux réels, inflation attendue, crédit), CME via Yahoo (fed funds), calendrier économique, journal géopolitique."}
     note("drivers", lab + (" : dominant " + dom if dom else " : aucun driver dominant confirmé"), "intraday", True, TODAY)
