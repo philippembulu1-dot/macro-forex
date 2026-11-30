@@ -3856,6 +3856,29 @@ NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "").strip() or "macroforex-geo-k7q2v9"
 ALERT_RX = re.compile(r"\b(attack\w*|strikes?|struck|missiles?|drones?|blockade|closure|closed|seiz\w*|invasion|invade\w*|troops|ceasefire|truce|nuclear|sanctions?|tariffs?|embargo|explosion|hijack\w*|killed)\b", re.I)
 
 
+def alert_fr(t):
+    """Texte d'alerte en français : dictionnaire du terminal (data/tr.json), sinon traduction gratuite gtx, sinon texte d'origine."""
+    t = (t or "").strip()
+    if not t or re.search(r"[éèàùçêâîôû]", t):
+        return t
+    try:
+        with open(os.path.join(ROOT, "data", "tr.json"), encoding="utf-8") as f:
+            dct = json.load(f) or {}
+        for k in ("t", "d", "srv"):
+            if isinstance(dct.get(k), dict) and t in dct[k]:
+                return dct[k][t]
+        if t in dct and isinstance(dct[t], str):
+            return dct[t]
+    except Exception:
+        pass
+    try:
+        j = json.loads(http("gtx_alert.json", "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=fr&dt=t&q=" + urllib.parse.quote(t[:450]), timeout=15, tries=1))
+        fr = "".join(seg[0] for seg in j[0] if seg and seg[0])
+        return fr or t
+    except Exception:
+        return t
+
+
 def do_alerts(data):
     sent = dict(PREVIOUS.get("alert_sent") or {})
     feed = list((PREVIOUS.get("alerts_feed") or []))
@@ -3863,7 +3886,7 @@ def do_alerts(data):
     lim = (NOW - timedelta(hours=3)).strftime("%Y-%m-%dT%H:%MZ")
     for x in ((data.get("geo_journal") or {}).get("it") or [])[:300]:
         if x.get("o") and (x.get("ts") or "") >= lim and ALERT_RX.search(x.get("t") or ""):
-            new.append(("off|" + (x.get("l") or x.get("t"))[:120], "Source officielle : " + (x.get("src") or ""), x.get("t") or "", x.get("l") or "", "4"))
+            new.append(("off|" + (x.get("l") or x.get("t"))[:120], "Source officielle : " + (x.get("src") or ""), alert_fr(x.get("t") or ""), x.get("l") or "", "4"))
     for gid, g in ((data.get("gasflow") or PREVIOUS.get("gasflow") or {}).get("p") or {}).items():
         s_ = g.get("s") or []
         if len(s_) > 10:
