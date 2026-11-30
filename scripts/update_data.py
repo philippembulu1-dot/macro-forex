@@ -3896,6 +3896,10 @@ def do_alerts(data):
     for v in ((data.get("ais_file") or {}).get("sanc") or []):
         if v.get("zone") in ("hormuz", "fujairah", "bab", "suez", "bosph", "darda", "novo", "kerch", "primorsk", "danish"):
             new.append(("sdn|%s|%s" % (v.get("mmsi"), TODAY), "Navire sous sanctions repéré", "%s (%s) vu en zone %s" % (v.get("n"), v.get("prog"), v.get("zf")), "https://philippembulu1-dot.github.io/macro-forex/#/geo", "4"))
+    de, od = data.get("drv_engine") or {}, (PREVIOUS.get("drv_engine") or {}).get("dominant")
+    if de and de.get("dominant") != od and (de.get("dominant") or od):
+        t_ = next((t for t in de.get("themes") or [] if t["id"] == de.get("dominant")), None)
+        new.append(("drv|%s|%s" % (de.get("dominant"), TODAY), "Marché : changement de driver dominant", ("Nouveau driver dominant : %s (%s), score %d, confiance %d." % (t_["n"], t_["dirt"], t_["score"], t_["conf"])) if t_ else "Plus de driver dominant clairement confirmé.", "https://philippembulu1-dot.github.io/macro-forex/#/drivers", "3"))
     rt = data.get("risk_thermo") or {}
     if (rt.get("score") or 0) >= 75 and ((PREVIOUS.get("risk_thermo") or {}).get("score") or 0) < 75:
         new.append(("thermo|" + TODAY, "Thermomètre du risque élevé", "Score %s/100 : volatilité et actualité géopolitique au-dessus de leur normale d'un an." % rt.get("score"), "https://philippembulu1-dot.github.io/macro-forex/#/geo", "4"))
@@ -3917,6 +3921,374 @@ def do_alerts(data):
     data["alerts_topic"] = NTFY_TOPIC
     note("alerts", "Alertes sur téléphone (ntfy) : %d envoyée(s) à ce passage" % n, "intraday", True, TODAY, url="https://ntfy.sh/" + NTFY_TOPIC)
 
+
+# ================================================================ Moteur d'identification des drivers (30 nov. 2026)
+# Pour chaque thème macro, le robot réunit trois familles de preuves, toutes mesurées :
+#   1. l'impulsion (information nouvelle) : surprises des publications (chiffre publié contre prévision), révision des anticipations
+#      de la Fed (contrats à terme sur les fed funds), faits géopolitiques confirmés, choc pétrolier ;
+#   2. l'ampleur du mouvement de l'indicateur central, comparée à sa variation habituelle (écart-type sur un an) ;
+#   3. la cohérence entre actifs : les marchés bougent-ils tous dans le sens que ce thème implique ?
+# Score de pertinence (0-100) = 30 % impulsion + 25 % ampleur + 25 % cohérence + 10 % nouveauté + 10 % persistance.
+# Confiance (0-100) = cohérence, fraîcheur, nombre de preuves indépendantes, absence de contradiction. Les deux sont affichés séparément.
+# Hiérarchie : dominant (score >= 50, confiance >= 50 et 8 points d'avance) ; sinon « aucun driver dominant clairement confirmé ».
+# Chaque passage compare avec le précédent et garde la trace des promotions, rétrogradations et invalidations (avec la raison).
+DRV_ASSETS = [("us2y", "Taux US 2 ans", "f", "DGS2", 1, None), ("us10", "Taux US 10 ans", "d", "us10", 1, "us10"), ("real", "Taux réel 10 ans", "f", "DFII10", 1, None),
+              ("be", "Inflation attendue 10 ans", "f", "T10YIE", 1, None), ("dxy", "Dollar (DXY)", "d", "dxy", 0, "dxy"), ("gold", "Or", "d", "gold", 0, "gold"),
+              ("eurusd", "EUR/USD", "d", "eur", 0, "EURUSD"), ("usdjpy", "USD/JPY", "d", "jpy", 0, "USDJPY"), ("spx", "Actions US (S&P)", "d", "es", 0, "es"),
+              ("vix", "VIX", "d", "vix", 1, None), ("brent", "Pétrole Brent", "d", "brent", 0, None), ("audusd", "AUD/USD", "d", "aud", 0, "AUDUSD"),
+              ("hy", "Écart de crédit haut rendement", "f", "BAMLH0A0HYM2", 1, None)]
+DRV_THEMES = [
+    {"id": "fed", "n": "Anticipations de politique de la Fed", "cat": "Politique monétaire", "core": "us2y", "up": "restrictive (hausse des taux attendus)", "down": "accommodante (baisses de taux attendues)",
+     "pat": {"us2y": 1, "dxy": 1, "gold": -1, "usdjpy": 1, "eurusd": -1, "spx": -0.5},
+     "why": "Le prix de l'argent aux États-Unis fixe la valeur relative du dollar et le coût de détention de l'or.",
+     "mech": "Le marché révise les taux qu'il attend de la Fed : les taux courts bougent d'abord, le dollar suit, l'or (sans rendement) réagit en sens inverse.",
+     "inval": "Les taux à 2 ans reviennent sur leur niveau d'avant l'information, ou le dollar ne suit pas la hausse des taux."},
+    {"id": "infl", "n": "Inflation et anticipations d'inflation", "cat": "Inflation", "core": "be", "up": "inflation plus forte que prévu", "down": "inflation plus faible que prévu",
+     "pat": {"be": 1, "us2y": 0.5, "gold": 0.5, "real": -0.3},
+     "why": "L'inflation guide la Fed et la valeur réelle des rendements.",
+     "mech": "Une surprise d'inflation change l'inflation attendue (points morts) et, si elle paraît durable, les taux attendus de la Fed.",
+     "inval": "L'inflation attendue ne bouge pas malgré la surprise (le marché la juge temporaire)."},
+    {"id": "growth", "n": "Croissance américaine", "cat": "Croissance et emploi", "core": "us10", "up": "économie plus solide que prévu", "down": "économie plus faible que prévu",
+     "pat": {"us10": 1, "spx": 1, "dxy": 0.5, "gold": -0.5, "audusd": 0.5},
+     "why": "La croissance et l'emploi conditionnent les taux longs, les bénéfices et la Fed.",
+     "mech": "Des chiffres solides font monter les taux longs et les actions ; des chiffres faibles font anticiper des baisses de taux.",
+     "inval": "Les taux longs baissent après des chiffres solides (ou montent après des chiffres faibles)."},
+    {"id": "risk", "n": "Aversion au risque", "cat": "Risque et conditions financières", "core": "vix", "up": "montée de la peur (« risk-off »)", "down": "retour de l'appétit pour le risque (« risk-on »)",
+     "pat": {"vix": 1, "spx": -1, "usdjpy": -1, "gold": 0.5, "audusd": -1, "hy": 1},
+     "why": "Quand la peur monte, les capitaux quittent les actifs risqués pour les refuges (yen, franc suisse, dollar, or).",
+     "mech": "Ventes d'actions et de devises liées au risque (AUD), achats de refuges ; les écarts de crédit s'élargissent.",
+     "inval": "Le VIX monte mais les actions et l'AUD tiennent : mouvement de couverture, pas de vraie fuite vers la sécurité."},
+    {"id": "geo", "n": "Prime de risque géopolitique", "cat": "Géopolitique", "core": "brent", "up": "tensions en hausse", "down": "tensions en baisse",
+     "pat": {"brent": 1, "gold": 1, "vix": 0.5, "spx": -0.5},
+     "why": "Un conflit ou une menace sur l'offre d'énergie ajoute une prime de risque au pétrole et à l'or.",
+     "mech": "Les faits confirmés (attaques, blocages, sanctions) font monter le pétrole et l'or ; si les marchés ne bougent pas, la prime est déjà intégrée.",
+     "inval": "Pétrole et or ne réagissent pas aux faits confirmés, ou les titres d'apaisement l'emportent."},
+    {"id": "oil", "n": "Choc pétrolier", "cat": "Énergie", "core": "brent", "up": "pétrole en forte hausse", "down": "pétrole en forte baisse",
+     "pat": {"brent": 1, "be": 0.5, "usdjpy": 0.5, "eurusd": -0.3},
+     "why": "Le pétrole pèse sur l'inflation et sur les pays importateurs (zone euro, Japon).",
+     "mech": "Pétrole plus cher : inflation attendue en hausse, yen et euro pénalisés, devises des exportateurs soutenues.",
+     "inval": "L'inflation attendue ne suit pas le pétrole (choc jugé passager)."},
+    {"id": "real", "n": "Taux réels américains", "cat": "Conditions financières", "core": "real", "up": "taux réels en hausse", "down": "taux réels en baisse",
+     "pat": {"real": 1, "gold": -1, "dxy": 0.5},
+     "why": "Le rendement après inflation est le coût d'opportunité de l'or.",
+     "mech": "Des taux réels plus élevés rendent les placements sans risque plus attractifs que l'or et soutiennent le dollar.",
+     "inval": "L'or monte avec les taux réels : un autre moteur (banques centrales, géopolitique) domine."},
+    {"id": "usdfund", "n": "Demande de dollars (liquidité, couverture)", "cat": "Dollar", "core": "dxy", "up": "dollar recherché sans hausse des taux", "down": "dollar délaissé",
+     "pat": {"dxy": 1, "vix": 0.5, "eurusd": -1, "audusd": -1, "us2y": 0},
+     "why": "Le dollar peut monter sans changement des taux : besoin de liquidité, couverture, rapatriement de capitaux.",
+     "mech": "Achats de dollars contre toutes les devises, souvent avec une hausse de la peur, sans hausse des taux courts.",
+     "inval": "Les taux courts expliquent la hausse du dollar (c'est alors le thème « Fed »)."}]
+
+
+def _drv_series(data, kind, key):
+    try:
+        if kind == "f":
+            return [p for p in ((data.get("fred") or {}).get(key) or {}).get("hist") or [] if isinstance(p[1], (int, float))]
+        return [p for p in ((data.get("daily") or {}).get(key) or {}).get("c") or [] if isinstance(p[1], (int, float))]
+    except Exception:
+        return []
+
+
+def _drv_sd(a):
+    a = [x for x in a if isinstance(x, (int, float))]
+    if len(a) < 15:
+        return None
+    m = sum(a) / len(a)
+    return (sum((x - m) ** 2 for x in a) / (len(a) - 1)) ** 0.5 or None
+
+
+def _drv_move(S, n, lvl):
+    if len(S) <= n:
+        return None, None
+    ch = S[-1][1] - S[-1 - n][1] if lvl else (S[-1][1] / S[-1 - n][1] - 1) * 100
+    d = [(S[i][1] - S[i - n][1]) if lvl else (S[i][1] / S[i - n][1] - 1) * 100 for i in range(max(n, len(S) - 260), len(S))]
+    sd = _drv_sd(d)
+    return ch, (ch / sd if sd else None)
+
+
+def _drv_intraday24(data, key, lvl):
+    S = [p for p in (((data.get("intraday") or {}).get(key) or {}).get("c") or []) if isinstance(p[1], (int, float))]
+    if len(S) < 60:
+        return None, None, None
+    t_last = S[-1][0]
+    lim = (datetime.strptime(t_last[:16], "%Y-%m-%dT%H:%M") - timedelta(hours=24)).strftime("%Y-%m-%dT%H:%M")
+    base = next((p for p in reversed(S) if p[0][:16] <= lim), None)
+    if not base:
+        return None, None, None
+    ch = S[-1][1] - base[1] if lvl else (S[-1][1] / base[1] - 1) * 100
+    step = 24 if len(S) > 300 else 12
+    d = [(S[i][1] - S[i - step][1]) if lvl else (S[i][1] / S[i - step][1] - 1) * 100 for i in range(step, len(S))]
+    sd = _drv_sd(d)
+    return ch, (ch / sd if sd else None), t_last
+
+
+def _drv_num(s):
+    m = re.search(r"-?\d+(?:[.,]\d+)?", str(s or "").replace(",", "."))
+    if not m:
+        return None
+    return float(m.group(0))
+
+
+DRV_EVT = [("infl", re.compile(r"\b(CPI|PCE|PPI|Inflation|HICP|Price Index|Prices)\b", re.I), 1), ("growth", re.compile(r"\b(Nonfarm|Payrolls?|Unemployment|Jobless|JOLTS|Employment|Earnings|ADP)\b", re.I), 1),
+           ("growth", re.compile(r"\b(GDP|ISM|PMI|Retail Sales|Industrial Production|Durable|Consumer Confidence|Sentiment|Housing Starts)\b", re.I), 1),
+           ("fed", re.compile(r"\b(Fed|FOMC|Interest Rate Decision|Rate Statement|Minutes|Powell|Warsh)\b", re.I), 1)]
+DRV_INV = re.compile(r"\b(Unemployment Rate|Jobless Claims|Continuing Claims)\b", re.I)  # une hausse = économie plus faible
+
+
+def _drv_surprises(data, hours=72):
+    """Surprises des publications (USD surtout ; EUR et JPY pour les moteurs par actif) : écart publié - prévu, ramené en unités lisibles."""
+    out = []
+    lim = (NOW - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M")
+    for e in ((data.get("calendar") or {}).get("events") or []):
+        if e.get("c") not in ("USD", "EUR", "JPY") or e.get("i") not in ("High", "Medium") or not e.get("a") or not e.get("f"):
+            continue
+        if (e.get("d") or "")[:16] < lim or (e.get("d") or "")[:16] > NOW.strftime("%Y-%m-%dT%H:%M"):
+            continue
+        a, f = _drv_num(e["a"]), _drv_num(e["f"])
+        if a is None or f is None:
+            continue
+        th = next((t for t, rx, _ in DRV_EVT if rx.search(e.get("t") or "")), None)
+        if not th:
+            continue
+        pct = "%" in str(e["f"])
+        u = (a - f) / 0.1 if pct else (a - f) / max(abs(f) * 0.1, 1e-9)
+        u = max(-3.0, min(3.0, u))
+        if DRV_INV.search(e.get("t") or ""):
+            u = -u
+        if abs(u) < 0.25:
+            u = 0.0
+        out.append({"th": th, "c": e["c"], "t": e["t"], "d": e["d"], "a": e["a"], "f": e["f"], "p": e.get("p"), "u": round(u, 2), "imp": 1.0 if e["i"] == "High" else 0.6,
+                    "key": "%s|%s|%s" % (e["c"], e["t"], e["d"][:16])})
+    return out
+
+
+def _drv_fedpricing(data):
+    """Révision des anticipations de la Fed : taux implicite moyen des 3 prochains contrats fed funds (100 - prix), en points de base."""
+    zq = data.get("zq") or {}
+    ks = [k for k in sorted(zq) if k >= NOW.strftime("%Y-%m")][:3]
+    if not ks:
+        return None
+    hs = [dict((p[0], 100 - p[1]) for p in (zq[k].get("h") or []) if isinstance(p[1], (int, float))) for k in ks]
+    days = sorted(set.intersection(*[set(h) for h in hs])) if all(hs) else []
+    if len(days) < 6:
+        return None
+    lvl = [(d, sum(h[d] for h in hs) / len(hs)) for d in days]
+    live = [100 - zq[k]["p"] for k in ks if isinstance(zq[k].get("p"), (int, float))]
+    now = sum(live) / len(live) if len(live) == len(ks) else lvl[-1][1]
+    ch1 = (now - lvl[-2][1]) * 100
+    ch5 = (now - lvl[-6][1]) * 100
+    sd = _drv_sd([(lvl[i][1] - lvl[i - 1][1]) * 100 for i in range(1, len(lvl))])
+    return {"now": round(now, 3), "ch1": round(ch1, 1), "ch5": round(ch5, 1), "z1": round(ch1 / sd, 2) if sd else None, "asof": (zq[ks[0]].get("t") or lvl[-1][0]), "ks": ks}
+
+
+def _drv_geo(data):
+    rt = data.get("risk_thermo") or PREVIOUS.get("risk_thermo") or {}
+    prev = (PREVIOUS.get("drv_engine") or {}).get("geo_score")
+    its = ((data.get("geo_journal") or {}).get("it") or [])
+    lim24, lim7 = (NOW - timedelta(hours=24)).strftime("%Y-%m-%dT%H:%MZ"), (NOW - timedelta(days=7)).strftime("%Y-%m-%dT%H:%MZ")
+    rx = re.compile(r"\b(attack\w*|strikes?|missiles?|drones?|blockade|seiz\w*|sanctions?|troops|invasion|killed|escalat\w*)\b", re.I)
+    rxd = re.compile(r"\b(ceasefire|truce|talks|deal|agreement|de-?escalat\w*|peace)\b", re.I)
+    off24 = [x for x in its if (x.get("ts") or "") >= lim24 and (x.get("o") or x.get("m")) and rx.search(x.get("t") or "")]
+    n24 = sum(1 for x in its if (x.get("ts") or "") >= lim24 and rx.search(x.get("t") or ""))
+    n7 = sum(1 for x in its if (x.get("ts") or "") >= lim7 and rx.search(x.get("t") or "")) / 7.0
+    nd = sum(1 for x in its if (x.get("ts") or "") >= lim24 and rxd.search(x.get("t") or ""))
+    return {"score": rt.get("score"), "prev": prev, "n24": n24, "avg": round(n7, 1), "off24": off24[:5], "desc": nd}
+
+
+def do_drivers(data):
+    lab = "Moteur d'identification des drivers (calcul du terminal)"
+    old = PREVIOUS.get("drv_engine") or {}
+    # ---------- réactions des marchés (24 h en horaire si possible, 5 jours en quotidien) ----------
+    R = {}
+    for aid, an, kind, key, lvl, ik in DRV_ASSETS:
+        S = _drv_series(data, kind, key)
+        c1, z1 = _drv_move(S, 1, lvl)
+        c5, z5 = _drv_move(S, 5, lvl)
+        c20, z20 = _drv_move(S, 20, lvl)
+        src, t = "clôture du " + (S[-1][0] if S else "?"), (S[-1][0] if S else None)
+        if ik:
+            ci, zi, ti = _drv_intraday24(data, ik, lvl)
+            if zi is not None:
+                c1, z1, src, t = ci, zi, "24 h glissantes (horaire)", ti
+        if S:
+            R[aid] = {"n": an, "lvl": lvl, "v": S[-1][1], "c1": c1, "z1": z1, "c5": c5, "z5": z5, "c20": c20, "src": src, "t": t}
+    fp = _drv_fedpricing(data)
+    sur = _drv_surprises(data)
+    geo = _drv_geo(data)
+    themes = []
+    for T in DRV_THEMES:
+        core = R.get(T["core"])
+        if not core:
+            continue
+        zc1, zc5 = core.get("z1") or 0, core.get("z5") or 0
+        imp, ev, sgn_imp = 0.0, [], 0
+        age_h = None
+        # impulsions propres au thème
+        if T["id"] in ("fed", "infl", "growth"):
+            for s_ in sur:
+                if s_["c"] != "USD" or (s_["th"] != T["id"] and not (T["id"] == "fed" and s_["th"] in ("infl", "growth"))):
+                    continue
+                if not s_["u"]:
+                    ev.append({"k": s_["key"], "t": "%s : %s contre %s prévu (conforme)" % (s_["t"], s_["a"], s_["f"]), "d": s_["d"], "w": 0})
+                    continue
+                w = s_["imp"] * min(1.0, abs(s_["u"]) / 2) * (0.6 if T["id"] == "fed" and s_["th"] != "fed" else 1)
+                h = (NOW - datetime.strptime(s_["d"][:16], "%Y-%m-%dT%H:%M").replace(tzinfo=timezone.utc)).total_seconds() / 3600
+                w *= 0.5 ** (h / 36)
+                imp += w
+                sgn_imp += w * (1 if s_["u"] > 0 else -1)
+                age_h = h if age_h is None else min(age_h, h)
+                ev.append({"k": s_["key"], "t": "%s : %s contre %s prévu (%s)" % (s_["t"], s_["a"], s_["f"], "plus fort que prévu" if s_["u"] > 0 else "plus faible que prévu"), "d": s_["d"], "w": round(w, 2)})
+        if T["id"] == "fed" and fp and fp.get("z1") is not None:
+            w = min(1.0, abs(fp["z1"]) / 2.5) * 0.9
+            imp += w
+            sgn_imp += w * (1 if fp["ch1"] > 0 else -1)
+            ev.append({"k": "zq|" + str(fp["asof"])[:10], "t": "Contrats à terme sur les fed funds : taux attendu %s pb sur 1 jour, %s pb sur 5 jours (%.2f %%)" % (("+" if fp["ch1"] >= 0 else "") + str(fp["ch1"]), ("+" if fp["ch5"] >= 0 else "") + str(fp["ch5"]), fp["now"]), "d": str(fp["asof"]), "w": round(w, 2)})
+        if T["id"] == "geo":
+            sc = geo.get("score")
+            if geo["n24"] > max(3, geo["avg"] * 1.3) or geo["off24"]:
+                w = min(1.0, 0.3 + 0.1 * len(geo["off24"]) + max(0, geo["n24"] - geo["avg"]) / max(4, geo["avg"] * 2))
+                d_ = 1 if geo["n24"] >= geo["desc"] else -1
+                imp += w
+                sgn_imp += w * d_
+                age_h = 6
+                ev.append({"k": "geo|" + TODAY, "t": "%d titres de conflit en 24 h (moyenne %s/jour), dont %d de sources officielles ou maritimes ; %d titres d'apaisement" % (geo["n24"], geo["avg"], len(geo["off24"]), geo["desc"]), "d": NOW.strftime("%Y-%m-%dT%H:%MZ"), "w": round(w, 2)})
+                for x in geo["off24"][:3]:
+                    ev.append({"k": "geoi|" + (x.get("l") or x.get("t"))[:80], "t": "%s (%s)" % (x.get("t"), x.get("src")), "d": x.get("ts"), "w": 0})
+            if sc is not None:
+                ev.append({"k": "thermo", "t": "Thermomètre du risque géopolitique : %s/100" % sc, "d": NOW.strftime("%Y-%m-%dT%H:%MZ"), "w": 0})
+        if T["id"] == "oil":  # information nouvelle = titres sur l'offre de pétrole (OPEP+, sanctions, blocages), pas le seul mouvement du prix
+            ol = [x for x in ((data.get("geo_journal") or {}).get("it") or [])[:400] if (x.get("ts") or "") >= (NOW - timedelta(hours=36)).strftime("%Y-%m-%dT%H:%MZ") and re.search(r"\b(opec\+?|oil (supply|output|exports?|production)|crude (exports?|supply)|refinery|pipeline|tanker)\b", x.get("t") or "", re.I)]
+            if len(ol) >= 2:
+                w = min(1.0, 0.2 + 0.1 * len(ol))
+                imp += w
+                sgn_imp += w * (1 if zc1 >= 0 else -1)
+                age_h = 12
+                ev.append({"k": "oil|" + TODAY, "t": "%d titres sur l'offre de pétrole en 36 h (ex. : %s)" % (len(ol), ol[0].get("t")), "d": ol[0].get("ts"), "w": round(w, 2)})
+        # direction : impulsion si elle existe, sinon le mouvement de l'indicateur central
+        d = (1 if sgn_imp > 0 else -1) if abs(sgn_imp) > 0.1 else (1 if (zc1 or zc5) >= 0 else -1)
+        if T["id"] == "usdfund":
+            us2 = (R.get("us2y") or {}).get("z1") or 0
+            if abs(us2) >= 0.8 and (us2 > 0) == (zc1 > 0):
+                imp -= 0.5  # le dollar suit les taux : ce n'est pas une demande de liquidité
+        # cohérence entre actifs (fenêtre 24 h et 5 jours mêlées)
+        num, den, agree, against, mk = 0.0, 0.0, 0, 0, []
+        for aid, w in T["pat"].items():
+            r = R.get(aid)
+            if not r or not w:
+                continue
+            z = (r.get("z1") or 0) * 0.6 + (r.get("z5") or 0) * 0.4
+            exp = w * d
+            m = max(-2.0, min(2.0, z)) * (1 if exp > 0 else -1)
+            num += abs(w) * m
+            den += abs(w) * 2
+            if abs(z) >= 0.4:
+                if m > 0:
+                    agree += 1
+                else:
+                    against += 1
+            mk.append({"a": aid, "n": r["n"], "c1": r.get("c1"), "z1": r.get("z1"), "c5": r.get("c5"), "exp": 1 if exp > 0 else -1, "ok": (m > 0) if abs(z) >= 0.4 else None, "lvl": r["lvl"], "src": r["src"]})
+        coh = num / den if den else 0
+        M = min(1.0, (abs(zc1) * 0.6 + abs(zc5) * 0.4) / 2)
+        I = max(0.0, min(1.0, imp))
+        N = 0.5 ** ((age_h if age_h is not None else 72) / 24) if I > 0 else 0.15
+        c5d, c20d = core.get("c5") or 0, core.get("c20") or 0
+        P = 1.0 if (c5d > 0) == (c20d > 0) and abs(core.get("z5") or 0) >= 0.5 else 0.4
+        score = round(100 * (0.30 * I + 0.25 * M + 0.25 * max(0, coh) + 0.10 * N + 0.10 * P))
+        nev = sum(1 for e in ev if e.get("w")) + (1 if agree >= 2 else 0)
+        fresh = 1.0 if core["src"].startswith("24 h") else 0.6
+        conf = round(100 * max(0, min(1, 0.45 * max(0, coh) + 0.20 * fresh + 0.20 * min(1, nev / 2) + 0.15 * (1 - (against / max(1, agree + against))))))
+        status = "observé"
+        reasons = []
+        if (I >= 0.4 or M >= 0.6) and coh < -0.15:
+            status = "contredit"
+            reasons.append("les marchés réagissent à l'inverse de ce que ce thème implique (%d actifs contre, %d pour)" % (against, agree))
+        ostate = next((x for x in (old.get("themes") or []) if x.get("id") == T["id"]), None)
+        if ostate and ostate.get("score", 0) >= 40 and score <= ostate["score"] - 15 and status != "contredit":
+            status = "en perte d'influence"
+            reasons.append("score passé de %d à %d depuis le passage précédent" % (ostate["score"], score))
+        elif I > 0 and (age_h or 0) > 48 and M < 0.3 and status != "contredit":
+            status = "en perte d'influence"
+            reasons.append("l'information date de plus de 48 h et les marchés ne bougent plus : effet déjà intégré dans les prix")
+        themes.append({"id": T["id"], "n": T["n"], "cat": T["cat"], "dir": d, "dirt": T["up"] if d > 0 else T["down"], "score": score, "conf": conf, "status": status, "why": T["why"], "mech": T["mech"], "inval": T["inval"],
+                       "parts": {"impulsion": round(I, 2), "ampleur": round(M, 2), "coherence": round(coh, 2), "nouveaute": round(N, 2), "persistance": round(P, 2)},
+                       "ev": ev[:8], "mk": mk, "agree": agree, "against": against, "core": T["core"], "reasons": reasons})
+    themes.sort(key=lambda x: (x["status"] != "contredit", x["score"]), reverse=True)
+    live = [t for t in themes if t["status"] not in ("contredit",)]
+    live.sort(key=lambda x: x["score"], reverse=True)
+    dom = None
+    if live and live[0]["score"] >= 50 and live[0]["conf"] >= 50 and (len(live) < 2 or live[0]["score"] - live[1]["score"] >= 8):
+        dom = live[0]["id"]
+        live[0]["status"] = "dominant"
+        live[0]["reasons"].insert(0, "meilleur score (%d) avec une confiance de %d et %d points d'avance" % (live[0]["score"], live[0]["conf"], live[0]["score"] - (live[1]["score"] if len(live) > 1 else 0)))
+    for t in live:
+        if t["status"] == "observé" and t["score"] >= 30:
+            t["status"] = "secondaire"
+    # ---------- trace des changements ----------
+    changes = list(old.get("changes") or [])
+    otm = dict((x["id"], x) for x in (old.get("themes") or []))
+    now_s = NOW.strftime("%Y-%m-%dT%H:%MZ")
+    last_info = old.get("last_info")
+    seen = set(old.get("seen") or [])
+    newk = [e for t in themes for e in t["ev"] if e.get("w") and e["k"] not in seen]
+    if old.get("dominant") != dom:
+        o = next((t for t in themes if t["id"] == old.get("dominant")), None)
+        changes.insert(0, {"t": now_s, "k": "dominant", "from": old.get("dominant"), "to": dom,
+                           "x": ("Nouveau driver dominant : %s (%s)" % (next(t["n"] for t in themes if t["id"] == dom), next(t["dirt"] for t in themes if t["id"] == dom)) if dom else "Plus de driver dominant clairement confirmé") +
+                           (" ; ancien : %s (%s)" % (o["n"], o["status"]) if o else "")})
+        last_info = now_s
+    for t in themes:
+        ot = otm.get(t["id"])
+        if ot and ot.get("status") != t["status"] and not (t["status"] == "dominant" or ot.get("status") == "dominant"):
+            changes.insert(0, {"t": now_s, "k": "statut", "id": t["id"], "x": "%s : %s → %s%s" % (t["n"], ot.get("status"), t["status"], (" (" + t["reasons"][0] + ")") if t["reasons"] else "")})
+        if ot and ot.get("dir") != t["dir"] and t["score"] >= 30:
+            changes.insert(0, {"t": now_s, "k": "sens", "id": t["id"], "x": "%s : le sens s'inverse (%s)" % (t["n"], t["dirt"])})
+    for e in (newk if old.get("asof") else [])[:6]:
+        th = next(t for t in themes if e in t["ev"])
+        kind = "information nouvelle"
+        if dom and th["id"] == dom:
+            kind = "confirmation du driver dominant" if th["dir"] == (otm.get(dom) or {}).get("dir") else "contradiction du scénario précédent"
+        changes.insert(0, {"t": now_s, "k": "info", "id": th["id"], "x": "%s — %s : %s" % (kind, th["n"], e["t"])})
+        last_info = now_s
+    # ---------- catalyseurs à venir, rattachés aux thèmes ----------
+    cats = []
+    for e in ((data.get("calendar") or {}).get("events") or []):
+        if e.get("i") != "High" or e.get("c") not in ("USD", "EUR", "JPY", "GBP") or not ((e.get("d") or "") > now_s[:16] and (e.get("d") or "") < (NOW + timedelta(days=7)).strftime("%Y-%m-%dT%H:%M")):
+            continue
+        th = next((t for t, rx, _ in DRV_EVT if rx.search(e.get("t") or "")), None)
+        cats.append({"t": e["t"], "c": e["c"], "d": e["d"], "f": e.get("f"), "p": e.get("p"), "th": th})
+    for c, b in ((data.get("cbprob") or {}).get("b") or {}).items():
+        if b.get("meet") and b["meet"] >= TODAY and b["meet"] <= (NOW + timedelta(days=21)).strftime("%Y-%m-%d"):
+            cats.append({"t": "Décision de la banque centrale (%s) : attendu %s (%s %%)" % (c, b.get("what"), b.get("p")), "c": c, "d": b["meet"] + "T12:00:00Z", "th": "fed" if c == "USD" else None, "cb": 1})
+    cats.sort(key=lambda x: x["d"])
+    # ---------- moteurs par actif ----------
+    rel = {"gold": {"real": 1, "fed": 0.9, "usdfund": 0.6, "risk": 0.6, "geo": 0.8, "infl": 0.5, "oil": 0.2, "growth": 0.3},
+           "eurusd": {"fed": 1, "growth": 0.6, "infl": 0.5, "usdfund": 0.8, "risk": 0.4, "oil": 0.4, "geo": 0.3, "real": 0.4},
+           "usdjpy": {"fed": 1, "real": 0.8, "risk": 0.9, "oil": 0.4, "usdfund": 0.4, "geo": 0.3, "growth": 0.4, "infl": 0.3},
+           "dxy": {"fed": 1, "usdfund": 1, "risk": 0.6, "growth": 0.6, "real": 0.6, "infl": 0.4, "geo": 0.3, "oil": 0.2}}
+    assets = {}
+    for a, M_ in rel.items():
+        L = sorted([{"id": t["id"], "n": t["n"], "w": round(t["score"] * M_.get(t["id"], 0) * (0.3 if t["status"] == "contredit" else 1)), "rel": M_.get(t["id"], 0), "status": t["status"], "dirt": t["dirt"],
+                     "eff": next((m["exp"] for m in t["mk"] if m["a"] == a), None)} for t in themes if M_.get(t["id"])], key=lambda x: -x["w"])
+        assets[a] = {"top": L[:4], "move": R.get(a)}
+    # facteurs propres à l'actif (mesurés)
+    cb = (data.get("cbprob") or {})
+    def _cbd(c):
+        h = (cb.get("hist") or {}).get(c) or []
+        return (h[-1].get("r6"), (h[-1].get("r6") or 0) - (h[0].get("r6") or 0), h[0].get("d"), h[-1].get("d")) if len(h) >= 2 and h[-1].get("r6") is not None else None
+    us, eu, jp = _cbd("USD"), _cbd("EUR"), _cbd("JPY")
+    if us and eu:
+        assets["eurusd"]["spec"] = "Différentiel Fed / BCE (taux attendus dans 6 mois) : Fed %.2f %%, BCE %.2f %% ; variation depuis le %s : Fed %+.0f pb, BCE %+.0f pb." % (us[0], eu[0], us[2], us[1] * 100, eu[1] * 100)
+    if us and jp:
+        assets["usdjpy"]["spec"] = "Différentiel Fed / BoJ (taux attendus dans 6 mois) : Fed %.2f %%, BoJ %.2f %% ; variation depuis le %s : Fed %+.0f pb, BoJ %+.0f pb." % (us[0], jp[0], us[2], us[1] * 100, jp[1] * 100)
+    uj = R.get("usdjpy")
+    if uj:
+        hl = [x for x in (data.get("flash") or [])[:300] if re.search(r"\bintervention|intervene|MoF|Katayama|Mimura|yen\b", x.get("t") or "", re.I) and re.search(r"yen|jpy", x.get("t") or "", re.I)]
+        assets["usdjpy"]["interv"] = {"lvl": uj["v"], "c5": uj.get("c5"), "n": len(hl), "hl": [{"t": x.get("t"), "l": x.get("l"), "ts": x.get("ts"), "src": x.get("src")} for x in hl[:3]],
+                                      "txt": "USD/JPY à %.2f (%s sur 5 jours) ; %d titre(s) récents sur une intervention possible au Japon." % (uj["v"], ("%+.2f %%" % uj["c5"]) if uj.get("c5") is not None else "–", len(hl))}
+    data["drv_engine"] = {"asof": now_s, "dominant": dom, "themes": themes, "assets": assets, "cats": cats[:30], "changes": changes[:150], "last_info": last_info or now_s,
+                          "last_change": changes[0]["t"] if changes else None, "geo_score": geo.get("score"), "fed": fp, "seen": list(seen | set(e["k"] for t in themes for e in t["ev"] if e.get("w")))[-400:],
+                          "R": R, "src": "Séries du robot : Yahoo (cours horaires et quotidiens), FRED (taux, taux réels, inflation attendue, crédit), CME via Yahoo (fed funds), calendrier économique, journal géopolitique."}
+    note("drivers", lab + (" : dominant " + dom if dom else " : aucun driver dominant confirmé"), "intraday", True, TODAY)
 
 # ---------------------------------------------------------------- Banque mondiale + FMI (tous les pays)
 WB_IND = [("FP.CPI.TOTL.ZG", "inf", "Inflation annuelle (Banque mondiale)"), ("NY.GDP.MKTP.KD.ZG", "gdp", "Croissance du PIB (Banque mondiale)"),
@@ -6942,6 +7314,10 @@ def main():
         except Exception as e:
             note("geo.journal", "Journal géopolitique (titres pro et officiels, 90 jours)", "daily", False, err=e)
     if not ONLY:
+        try:
+            do_drivers(data)  # après le journal géopolitique et la fusion : réactions des marchés, surprises, Fed, géopolitique
+        except Exception as e:
+            note("drivers", "Moteur d'identification des drivers", "intraday", False, err=e)
         try:
             do_alerts(data)  # après le journal, les flux de gaz, l'AIS et le thermomètre
         except Exception as e:
