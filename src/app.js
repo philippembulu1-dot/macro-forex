@@ -2671,31 +2671,8 @@
   }
   function rets(p) { var s = series(p), out = []; for (var i = 1; i < s.length; i++) out.push(Math.log(s[i].v / s[i - 1].v)); return out; }
   function corr(x, y) { var n = Math.min(x.length, y.length); x = x.slice(-n); y = y.slice(-n); var mx = mean(x), my = mean(y), sxy = 0, sx = 0, sy = 0; for (var i = 0; i < n; i++) { sxy += (x[i] - mx) * (y[i] - my); sx += Math.pow(x[i] - mx, 2); sy += Math.pow(y[i] - my, 2); } return sx && sy ? sxy / Math.sqrt(sx * sy) : 0; }
-  function renderCorr() {
-    var ds = dates(); if (ds.length < 10) return;
-    var R_ = {}; PAIRS.forEach(function (p) { R_[p.id] = rets(p); });
-    var h = '<thead><tr><th class="h"></th>' + PAIRS.map(function (p) { return "<th>" + p.id.slice(0, 3) + "<br>" + p.id.slice(3) + "</th>"; }).join("") + "</tr></thead><tbody>";
-    PAIRS.forEach(function (p) {
-      h += '<tr><th class="h">' + p.n + "</th>";
-      PAIRS.forEach(function (q) {
-        var c = p === q ? 1 : corr(R_[p.id], R_[q.id]);
-        h += '<td style="background:' + (c >= 0 ? "rgba(242,176,30," : "rgba(77,163,255,") + (Math.abs(c) * 0.55).toFixed(2) + ')">' + (p === q ? "1" : c.toFixed(2).replace(".", ",").replace("-", "−")) + "</td>";
-      });
-      h += "</tr>";
-    });
-    $("corTbl").innerHTML = h + "</tbody>";
-    $("corMeta").textContent = (ds.length - 1) + " variations · " + shortD(ds[0]) + " → " + shortD(ds[ds.length - 1]);
-  }
-  function renderVol() {
-    var ds = dates();
-    if (ds.length < 22) { $("volTbl").innerHTML = '<tbody><tr><td>Pas assez de fixings chargés (' + ds.length + ' points, il en faut 22). Le calcul apparaît dès que les taux BCE du jour sont chargés.</td></tr></tbody>'; return; }
-    $("volTbl").innerHTML = '<thead><tr><th>Paire</th><th class="r">Vol. annualisée</th><th class="r">Moy. / jour</th><th class="r">Stop indicatif (×1,5)</th></tr></thead><tbody>' + PAIRS.map(function (p) {
-      var s = series(p).slice(-21), r = [], ad = [];
-      for (var i = 1; i < s.length; i++) { r.push(Math.log(s[i].v / s[i - 1].v)); ad.push(Math.abs(s[i].v - s[i - 1].v) / pipSize(p)); }
-      var m = mean(r), sd = Math.sqrt(r.reduce(function (a, x) { return a + Math.pow(x - m, 2); }, 0) / (r.length - 1)), mov = mean(ad);
-      return "<tr><td><b>" + p.n + '</b></td><td class="r num">' + fmt(sd * Math.sqrt(252) * 100, 1) + ' %</td><td class="r num">' + fmt(mov, 0) + ' pips</td><td class="r num">' + fmt(mov * 1.5, 0) + " pips</td></tr>";
-    }).join("") + "</tbody>";
-  }
+  /* renderCorr et renderVol (tableaux BCE de corrélation et de volatilité) retirés le 30 nov. 2026 : remplacés par la branche Corrélations (#cxr) */
+
 
   /* ---------- Carte du monde ---------- */
   var WMAP = null, mapSel = "", EZ = ["AUT", "BEL", "BGR", "HRV", "CYP", "EST", "FIN", "FRA", "DEU", "GRC", "IRL", "ITA", "LVA", "LTU", "LUX", "MLT", "NLD", "PRT", "SVK", "SVN", "ESP"];
@@ -3352,7 +3329,7 @@
     { id: "saison", grp: "MACRO", t: "Saisonnalité", ic: "◔", d: "Rendement moyen par mois et par semaine sur 20 ans, taux de réussite (or et paires)", p: ["saison"] },
     { id: "cot", grp: "POSITIONNEMENT", t: "COT", ic: "⚖", d: "16 actifs : extrêmes sur 3 ans, direction par catégorie, résumé ; flux de l'or, de l'euro et du dollar ; COT des banques", blocks: ["cot"], p: ["e19", "cot"] },
     { id: "dmx", grp: "POSITIONNEMENT", t: "Particuliers", ic: "☺", d: "Sentiment des particuliers : répartition, prix moyens, pips latents, extrêmes", blocks: ["dmx"], p: ["sentiment"] },
-    { id: "correl", grp: "POSITIONNEMENT", t: "Corrélations", ic: "≈", d: "Corrélation d'un actif avec plus de 30 autres (20, 60, 120 séances), corrélations des devises, volatilité", blocks: ["corr"], p: ["correl", "vola"] },
+    { id: "correl", grp: "POSITIONNEMENT", t: "Corrélations", ic: "≈", d: "Quels marchés bougent ensemble ou en sens inverse, en clair : par actif, matrice des grands marchés, relations qui changent, fiche de chaque couple", blocks: [], p: ["cxr", "correl", "vola"] },
     { id: "conf", grp: "POSITIONNEMENT", t: "Confluences", ic: "✓", d: "Faits haussiers et baissiers tirés de tous les outils, pour chaque paire et pour l'or", blocks: ["conf"], p: [] },
     { id: "alertes", grp: "OUTILS", t: "Alertes", ic: "⏰", d: "Alertes de prix, d'annonce et de changement de biais, notifications", blocks: ["alertes"], p: [] },
     { id: "outils", grp: "OUTILS", t: "Outils", ic: "⚙", d: "Calcul de lots, checklist, gestion du risque, pivots et convertisseur, notes, liens", p: ["calc", "check", "conseils", "outils", "notes", "liens"], g: { calc: "Avant d'entrer", outils: "Outils, notes et liens" } },
@@ -3523,6 +3500,7 @@
       if (id === "courbes") renderCourbes();
       if (id === "geo") { loadGJ(); loadAIS(); renderGeoX(); }
       if (id === "drivers") dxRender();
+      if (id === "correl") cxRender();
       if (id === "matin") loadIA(); /* l'analyse IA n'est téléchargée qu'à l'ouverture de cette branche : zéro coût au démarrage */
       var bb = BR.filter(function (x) { return x.id === id; })[0]; if (bb && bb.blocks) setTimeout(function () { bb.blocks.forEach(renderDashBlock); }, 0);
       if (id === "taux") renderPricing();
@@ -5998,6 +5976,122 @@
         (A.spec ? '<p class="dxspec">' + esc(A.spec) + "</p>" : "") + (A.interv ? '<p class="dxspec">Risque d\'intervention du Japon : ' + esc(A.interv.txt) + (A.interv.hl && A.interv.hl.length ? "<br>" + A.interv.hl.map(function (x) { return gxFI({ t: x.t, l: x.l, src: x.src, ts: x.ts }); }).join("<br>") : "") + "</p>" : "") + "</section>"; }).join("") +
       '<p class="hint">Poids = pertinence du thème × importance habituelle du thème pour l\'actif (un thème contredit compte pour 30 %). Les facteurs propres (différentiel de taux attendus, risque d\'intervention) sont mesurés à partir des probabilités des banques centrales et des titres récents.</p>';
   }
+  /* ====================== Corrélations (réécrit le 30 nov. 2026) ======================
+     Clôtures quotidiennes du robot (Yahoo, un an) ; paires croisées calculées à partir des paires contre le dollar (corrSeries).
+     Corrélation des variations quotidiennes (rendements ; variations en points pour le taux à 10 ans et le VIX). */
+  var CX = { tab: "actif", a: "gold", w: 60, mw: 60 };
+  try { CX.a = localStorage.getItem("mf-cx-a") || "gold"; CX.tab = localStorage.getItem("mf-cx-tab") || "actif"; } catch (e) { /* facultatif */ }
+  var CX_LVL = { us10: 1, vix: 1 };
+  var CX_CORE = ["gold", "silver", "dxy", "eur", "gbp", "jpy", "aud", "chf", "es", "nq", "us10", "oil", "copper", "vix", "btc"];
+  var CX_GRP = [["Métaux", ["gold", "silver", "plat", "copper"]], ["Dollar et devises", ["dxy", "eur", "gbp", "jpy", "chf", "aud", "nzd", "cad"]], ["Paires croisées", ["eurjpy", "gbpjpy", "audjpy", "eurgbp", "eurchf", "gbpchf", "audnzd", "euraud", "nzdjpy", "cadjpy", "chfjpy", "eurcad"]],
+    ["Actions", ["es", "nq", "dow", "dax", "nikkei"]], ["Taux, énergie, risque", ["us10", "oil", "brent", "vix", "btc"]]];
+  var CX_DATA = null;
+  function cxData() {
+    var k = AUTO && AUTO.generated; if (CX_DATA && CX_DATA.k === k) return CX_DATA;
+    var S = corrSeries(), R = {}, P = {};
+    Object.keys(S).forEach(function (a) { var ds = Object.keys(S[a]).sort(), m = {}; for (var i = 1; i < ds.length; i++) { var v0 = S[a][ds[i - 1]], v1 = S[a][ds[i]]; if (!(v0 > 0 || CX_LVL[a]) || v1 === undefined || v0 === undefined) continue; m[ds[i]] = CX_LVL[a] ? v1 - v0 : Math.log(v1 / v0); } R[a] = m; P[a] = ds.map(function (d) { return [d, S[a][d]]; }); });
+    CX_DATA = { k: k, R: R, P: P }; return CX_DATA;
+  }
+  function cxName(a) { return (typeof CORR_N !== "undefined" && CORR_N[a]) || a; }
+  function cxAligned(a, b) { var D = cxData(), A = D.R[a], B = D.R[b]; if (!A || !B) return null; var ds = Object.keys(A).filter(function (d) { return B[d] !== undefined; }).sort(); return { ds: ds, x: ds.map(function (d) { return A[d]; }), y: ds.map(function (d) { return B[d]; }) }; }
+  function cxR(x, y) { var n = x.length; if (n < 15) return null; var mx = 0, my = 0, i; for (i = 0; i < n; i++) { mx += x[i]; my += y[i]; } mx /= n; my /= n; var sxy = 0, sxx = 0, syy = 0; for (i = 0; i < n; i++) { sxy += (x[i] - mx) * (y[i] - my); sxx += (x[i] - mx) * (x[i] - mx); syy += (y[i] - my) * (y[i] - my); } return sxx && syy ? sxy / Math.sqrt(sxx * syy) : null; }
+  function cxBeta(x, y) { var n = x.length; if (n < 15) return null; var mx = 0, my = 0, i; for (i = 0; i < n; i++) { mx += x[i]; my += y[i]; } mx /= n; my /= n; var sxy = 0, sxx = 0; for (i = 0; i < n; i++) { sxy += (x[i] - mx) * (y[i] - my); sxx += (x[i] - mx) * (x[i] - mx); } return sxx ? sxy / sxx : null; }
+  function cxStat(a, b) {
+    var A = cxAligned(a, b); if (!A || A.x.length < 25) return null; var L = function (n) { return cxR(A.x.slice(-n), A.y.slice(-n)); };
+    return { c20: L(20), c60: L(60), c120: L(120), c250: L(250), beta: cxBeta(A.x.slice(-60), A.y.slice(-60)), n: A.x.length, last: A.ds[A.ds.length - 1], A: A };
+  }
+  function cxForce(r) { if (r === null || r === undefined) return ["–", "#8d877a"]; var a = Math.abs(r); return a >= 0.7 ? ["très fort", r > 0 ? "#3ddc97" : "#ff5c4f"] : a >= 0.5 ? ["fort", r > 0 ? "#3ddc97" : "#ff5c4f"] : a >= 0.3 ? ["modéré", r > 0 ? "#8fd9b6" : "#f29a90"] : ["faible ou nul", "#8d877a"]; }
+  function cxTrend(s) { if (!s || s.c20 === null || s.c120 === null) return ""; var d = s.c20 - s.c120; if (Math.abs(s.c120) >= 0.3 && Math.abs(s.c20) >= 0.3 && (s.c20 > 0) !== (s.c120 > 0)) return '<span class="down">s\'est inversé</span>'; return d >= 0.3 ? (s.c120 >= 0 ? '<span class="up">se renforce</span>' : '<span class="muted">s\'affaiblit</span>') : d <= -0.3 ? (s.c120 > 0 ? '<span class="muted">s\'affaiblit</span>' : '<span class="up">se renforce</span>') : '<span class="muted">stable</span>'; }
+  function cxSentence(a, b, s) {
+    if (!s || s.beta === null || Math.abs(s.c60 || 0) < 0.3) return "Les deux évoluent surtout indépendamment ces 60 dernières séances.";
+    var ua = CX_LVL[a] ? (a === "us10" ? 0.1 : 1) : 0.01, eff = s.beta * ua, ub = CX_LVL[b] ? (b === "us10" ? " pb" : " point") : " %";
+    var v = CX_LVL[b] ? (b === "us10" ? eff * 100 : eff) : (Math.exp(eff) - 1) * 100;
+    return "Quand " + cxName(a) + " " + (CX_LVL[a] ? (a === "us10" ? "monte de 10 pb" : "monte d'un point") : "monte de 1 %") + ", " + cxName(b) + " " + (v >= 0 ? "monte" : "baisse") + " en moyenne de " + fmt(Math.abs(v), Math.abs(v) < 1 ? 2 : 1) + ub + " (60 dernières séances).";
+  }
+  function cxVol(a) { var D = cxData(), r = D.R[a]; if (!r) return null; var v = Object.keys(r).sort().map(function (d) { return r[d]; }); if (v.length < 60) return null;
+    var sd = function (x) { var m = x.reduce(function (s, y) { return s + y; }, 0) / x.length; return Math.sqrt(x.reduce(function (s, y) { return s + (y - m) * (y - m); }, 0) / (x.length - 1)); };
+    var roll = []; for (var i = 20; i <= v.length; i++) roll.push(sd(v.slice(i - 20, i))); var now = roll[roll.length - 1], rk = Math.round(100 * roll.filter(function (x) { return x <= now; }).length / roll.length);
+    return { ann: CX_LVL[a] ? now * Math.sqrt(252) * (a === "us10" ? 100 : 1) : now * Math.sqrt(252) * 100, day: CX_LVL[a] ? now * (a === "us10" ? 100 : 1) : now * 100, rk: rk, u: CX_LVL[a] ? (a === "us10" ? " pb" : " pt") : " %" }; }
+  /* ---------- Rendu ---------- */
+  function cxRender() {
+    var box = $("cxr"); if (!box) return;
+    if (!AUTO || !AUTO.daily) { box.innerHTML = '<p class="hint">Clôtures quotidiennes en attente du robot.</p>'; return; }
+    var tabs = [["actif", "Par actif"], ["matrice", "Matrice des grands marchés"], ["rupt", "Ce qui change"], ["comprendre", "Comprendre"]];
+    var head = '<div class="gxhead"><div class="seg gxtabs" role="group" aria-label="Vue">' + tabs.map(function (t) { return '<button type="button" data-cxtab="' + t[0] + '" aria-pressed="' + (CX.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + '</div><div class="gxfresh"><span>Clôtures quotidiennes : <b>' + (AUTO.generated ? gxWhen(Date.parse(AUTO.generated)) : "–") + '</b> <small>robot, Yahoo, un an</small></span></div></div>' +
+      '<p class="cxclair"><b>En clair :</b> la corrélation dit si deux marchés bougent ensemble (proche de +1), en sens inverse (proche de −1) ou sans lien (proche de 0). Utile pour ne pas prendre deux fois le même risque, pour confirmer un mouvement, et pour voir quand une relation habituelle se casse.</p>';
+    var T = CX.tab, body = T === "matrice" ? cxTabMatrix() : T === "rupt" ? cxTabBreaks() : T === "comprendre" ? cxTabLearn() : cxTabAsset();
+    box.innerHTML = head + body + '<p class="gxfoot">Corrélation des variations quotidiennes (pas des prix) ; le taux à 10 ans et le VIX en variations de points. Une corrélation décrit le passé récent : elle peut changer. Ce n\'est pas un conseil d\'investissement.</p>';
+  }
+  function cxRow(a, b, s) { var f = cxForce(s.c60 !== null ? s.c60 : s.c20), w = Math.round(Math.abs(s[CX.w === 20 ? "c20" : CX.w === 120 ? "c120" : "c60"] || 0) * 100);
+    var cur = s[CX.w === 20 ? "c20" : CX.w === 120 ? "c120" : "c60"];
+    return '<div class="cxrow"><button type="button" class="gxlink cxn" data-cxp="' + a + "|" + b + '">' + esc(cxName(b)) + '</button><span class="cxbar"><i style="width:' + w + "%;background:" + f[1] + '"></i></span><b class="num" style="color:' + f[1] + '">' + (cur === null ? "–" : (cur > 0 ? "+" : "") + fmt(cur, 2)) + '</b><span class="cxsub">' + f[0] + " · " + cxTrend(s) + '<small class="num"> 20 j ' + (s.c20 === null ? "–" : fmt(s.c20, 2)) + " · 60 j " + (s.c60 === null ? "–" : fmt(s.c60, 2)) + " · 120 j " + (s.c120 === null ? "–" : fmt(s.c120, 2)) + "</small></span><small class=\"cxs\">" + esc(cxSentence(a, b, s)) + "</small></div>"; }
+  function cxTabAsset() {
+    var D = cxData(), a = D.R[CX.a] ? CX.a : "gold", key = CX.w === 20 ? "c20" : CX.w === 120 ? "c120" : "c60";
+    var opts = CX_GRP.map(function (g) { return '<optgroup label="' + esc(g[0]) + '">' + g[1].filter(function (k) { return D.R[k]; }).map(function (k) { return '<option value="' + k + '"' + (k === a ? " selected" : "") + ">" + esc(cxName(k)) + "</option>"; }).join("") + "</optgroup>"; }).join("");
+    var L = Object.keys(D.R).filter(function (b) { return b !== a; }).map(function (b) { var s = cxStat(a, b); return s ? { b: b, s: s } : null; }).filter(function (x) { return x && x.s[key] !== null; }).sort(function (x, y) { return y.s[key] - x.s[key]; });
+    var pos = L.filter(function (x) { return x.s[key] >= 0.3; }), neg = L.filter(function (x) { return x.s[key] <= -0.3; }).reverse(), none = L.filter(function (x) { return Math.abs(x.s[key]) < 0.3; });
+    var v = cxVol(a), P = D.P[a], last = P && P[P.length - 1];
+    return '<section class="gxsec"><div class="gxfil"><label>Actif <select data-cxa="1">' + opts + '</select></label><label>Période <select data-cxw="1">' + [[20, "20 séances (1 mois)"], [60, "60 séances (3 mois)"], [120, "120 séances (6 mois)"]].map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === CX.w ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select></label></div>" +
+      "<h3>" + esc(cxName(a)) + (last ? ' <small class="num muted">' + fmt(last[1], last[1] > 100 ? 1 : 4) + " · clôture du " + shortD(last[0]) + "</small>" : "") + "</h3>" +
+      (v ? '<p class="cxvol">Agitation (volatilité sur 20 séances) : <b class="num">' + fmt(v.ann, 1) + (CX_LVL[a] ? v.u : " %") + "</b> par an, soit environ <b class=\"num\">" + fmt(v.day, 2) + v.u + "</b> par jour · " + (v.rk >= 75 ? '<span class="down">plus agité que d\'habitude</span>' : v.rk <= 25 ? '<span class="up">plus calme que d\'habitude</span>' : "dans la normale") + " <small>(rang " + v.rk + " / 100 sur un an)</small></p>" : "") +
+      "</section>" +
+      '<section class="gxsec"><h3>Bouge avec ' + esc(cxName(a)) + " (" + pos.length + ")</h3>" + (pos.length ? pos.map(function (x) { return cxRow(a, x.b, x.s); }).join("") : '<p class="hint">Aucun marché nettement lié dans le même sens sur cette période.</p>') + "</section>" +
+      '<section class="gxsec"><h3>Bouge à l\'inverse de ' + esc(cxName(a)) + " (" + neg.length + ")</h3>" + (neg.length ? neg.map(function (x) { return cxRow(a, x.b, x.s); }).join("") : '<p class="hint">Aucun marché nettement lié en sens inverse sur cette période.</p>') + "</section>" +
+      '<section class="gxsec"><h3>Sans lien net (' + none.length + ')</h3><p class="cxnone">' + none.map(function (x) { return '<button type="button" class="gxlink" data-cxp="' + a + "|" + x.b + '">' + esc(cxName(x.b)) + '</button> <small class="num muted">' + fmt(x.s[key], 2) + "</small>"; }).join(" · ") + "</p></section>" +
+      '<p class="hint">Touchez un marché pour la fiche du couple : l\'historique de la corrélation sur un an, les deux courbes et ce que ça veut dire pour une position.</p>';
+  }
+  function cxTabMatrix() {
+    var D = cxData(), K = CX_CORE.filter(function (k) { return D.R[k]; }), key = CX.mw === 20 ? "c20" : CX.mw === 120 ? "c120" : "c60";
+    var col = function (r) { if (r === null || r === undefined) return "transparent"; var a = Math.min(1, Math.abs(r)); return r >= 0 ? "rgba(61,220,151," + (a * 0.85).toFixed(2) + ")" : "rgba(255,92,79," + (a * 0.85).toFixed(2) + ")"; };
+    var short = function (k) { return cxName(k).replace("Dollar (DXY)", "DXY").replace("Taux US 10 ans", "US 10 ans").replace(" (contrat à terme)", ""); };
+    return '<section class="gxsec"><div class="gxfil"><label>Période <select data-cxmw="1">' + [[20, "20 séances"], [60, "60 séances"], [120, "120 séances"]].map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === CX.mw ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + '</select></label><span class="cxleg"><i style="background:rgba(255,92,79,.85)"></i>−1 sens inverse <i style="background:transparent;border:1px solid #2a2618"></i>0 sans lien <i style="background:rgba(61,220,151,.85)"></i>+1 ensemble</span></div>' +
+      '<div class="tbl"><table class="cxm"><thead><tr><th></th>' + K.map(function (k) { return '<th><span>' + esc(short(k)) + "</span></th>"; }).join("") + "</tr></thead><tbody>" +
+      K.map(function (a) { return "<tr><th>" + esc(short(a)) + "</th>" + K.map(function (b) { if (a === b) return '<td class="cxd">1</td>'; var s = cxStat(a, b), r = s && s[key]; return '<td style="background:' + col(r) + '"><button type="button" data-cxp="' + a + "|" + b + '" title="' + esc(cxName(a) + " / " + cxName(b)) + '">' + (r === null || r === undefined ? "–" : fmt(r, 1)) + "</button></td>"; }).join("") + "</tr>"; }).join("") +
+      '</tbody></table></div><p class="hint">Vert : bougent ensemble ; rouge : en sens inverse ; plus la couleur est franche, plus le lien est fort. Touchez une case pour la fiche du couple.</p></section>';
+  }
+  function cxTabBreaks() {
+    var D = cxData(), K = CX_CORE.filter(function (k) { return D.R[k]; }), L = [];
+    for (var i = 0; i < K.length; i++) for (var j = i + 1; j < K.length; j++) { var s = cxStat(K[i], K[j]); if (s && s.c20 !== null && s.c120 !== null && Math.max(Math.abs(s.c20), Math.abs(s.c120)) >= 0.3) L.push({ a: K[i], b: K[j], s: s, d: s.c20 - s.c120 }); }
+    L.sort(function (x, y) { return Math.abs(y.d) - Math.abs(x.d); });
+    var lk = function (r) { var f = cxForce(r); return f[0] === "faible ou nul" ? "sans lien net" : "lien " + f[0] + (r > 0 ? " dans le même sens" : " en sens inverse"); };
+    return '<section class="gxsec"><h3>Relations habituelles qui changent en ce moment</h3><p class="hint">Couples dont la corrélation des 20 dernières séances s\'écarte le plus de celle des 120 dernières. Quand une relation habituelle se casse, c\'est souvent qu\'un nouveau moteur a pris le dessus (voir Drivers et devises).</p>' +
+      (L.length ? L.slice(0, 12).map(function (x) { return '<div class="cxbrk"><button type="button" class="gxlink" data-cxp="' + x.a + "|" + x.b + '"><b>' + esc(cxName(x.a)) + " et " + esc(cxName(x.b)) + "</b></button><p>D'habitude (120 séances) : <b>" + lk(x.s.c120) + '</b> <small class="num">(' + fmt(x.s.c120, 2) + ")</small> · ces 20 dernières séances : <b>" + lk(x.s.c20) + '</b> <small class="num">(' + fmt(x.s.c20, 2) + ")</small> " + (Math.abs(x.s.c120) >= 0.3 && Math.abs(x.s.c20) >= 0.3 && (x.s.c20 > 0) !== (x.s.c120 > 0) ? '<span class="gxpill cont">inversion</span>' : Math.abs(x.d) >= 0.5 ? '<span class="gxpill one">changement net</span>' : "") + "</p></div>"; }).join("") : '<p class="hint">Aucune relation importante ne change nettement en ce moment.</p>') + "</section>";
+  }
+  function cxTabLearn() {
+    var D = cxData(), K = CX_CORE.filter(function (k) { return D.R[k]; }), L = [];
+    for (var i = 0; i < K.length; i++) for (var j = i + 1; j < K.length; j++) { var s = cxStat(K[i], K[j]); if (s && s.c60 !== null) L.push({ a: K[i], b: K[j], s: s }); }
+    L.sort(function (x, y) { return y.s.c60 - x.s.c60; });
+    var ex = function (x, t) { return x ? '<div class="cxex"><b>' + t + "</b><p>" + esc(cxName(x.a)) + " et " + esc(cxName(x.b)) + ' : <b class="num">' + (x.s.c60 > 0 ? "+" : "") + fmt(x.s.c60, 2) + "</b> sur 60 séances.<br>" + esc(cxSentence(x.a, x.b, x.s)) + ' <button type="button" class="gxlink" data-cxp="' + x.a + "|" + x.b + '">voir la fiche ›</button></p></div>' : ""; };
+    var zero = L.slice().sort(function (x, y) { return Math.abs(x.s.c60) - Math.abs(y.s.c60); })[0];
+    return '<section class="gxsec"><h3>La corrélation en trois exemples réels (aujourd\'hui)</h3>' + ex(L[0], "Proche de +1 : ils bougent ensemble") + ex(L[L.length - 1], "Proche de −1 : ils bougent en sens inverse") + ex(zero, "Proche de 0 : pas de lien") + "</section>" +
+      '<section class="gxsec"><h3>À quoi ça sert pour trader</h3><ul class="gxlist"><li><b>Éviter le double risque :</b> acheter deux marchés corrélés à +0,8, c\'est presque prendre deux fois la même position.</li><li><b>Se couvrir :</b> deux marchés corrélés négativement se compensent en partie.</li><li><b>Confirmer un mouvement :</b> si l\'or monte quand le dollar baisse, la relation habituelle joue ; si les deux montent ensemble, un autre moteur est à l\'œuvre (peur, banques centrales…).</li><li><b>Repérer un changement de régime :</b> quand une corrélation habituelle s\'inverse (onglet « Ce qui change »), le marché change de moteur.</li></ul>' +
+      '<p class="hint">Lecture : au-dessus de 0,7 lien très fort, de 0,5 à 0,7 fort, de 0,3 à 0,5 modéré, en dessous de 0,3 faible. Une corrélation ne dit pas qui entraîne qui, et elle change avec le temps : regardez toujours la période (20, 60, 120 séances).</p></section>';
+  }
+  function cxPairOpen(a, b) {
+    var s = cxStat(a, b), D = cxData(); if (!s) return; var A = s.A, roll = [];
+    for (var i = 60; i <= A.x.length; i++) roll.push([A.ds[i - 1], cxR(A.x.slice(i - 60, i), A.y.slice(i - 60, i))]);
+    var r = s.c60, use = r >= 0.5 ? "Ils bougent souvent ensemble : acheter les deux revient presque à doubler la même position ; acheter l'un et vendre l'autre se couvre en partie." : r <= -0.5 ? "Ils bougent souvent en sens inverse : acheter les deux se compense en partie (couverture) ; acheter l'un et vendre l'autre revient presque à doubler la même idée." : "Le lien est faible : les deux évoluent assez indépendamment, une position sur l'un dit peu de chose de l'autre.";
+    var h = '<div class="stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px">' + [["20 séances", s.c20], ["60 séances", s.c60], ["120 séances", s.c120], ["1 an", s.c250]].map(function (t) { var f = cxForce(t[1]); return '<div class="stat"><small>' + t[0] + '</small><b style="color:' + f[1] + '">' + (t[1] === null ? "–" : (t[1] > 0 ? "+" : "") + fmt(t[1], 2)) + "</b><small>" + f[0] + "</small></div>"; }).join("") + "</div>" +
+      "<p><b>" + esc(cxSentence(a, b, s)) + "</b></p><p>Tendance du lien : " + cxTrend(s) + "</p><p><b>Ce que ça veut dire pour une position :</b> " + use + "</p>" +
+      "<h3>Corrélation sur 60 séances, au fil de l'année</h3><div class=\"uchart\" id=\"cxRoll\"></div><p class=\"hint\">Au-dessus de 0 : ils bougent ensemble ; en dessous : en sens inverse. Une courbe qui change de côté = la relation s'est inversée.</p>" +
+      "<h3>Les deux marchés sur 6 mois</h3><div class=\"uchart\" id=\"cxPa\"></div><div class=\"uchart\" id=\"cxPb\"></div>" +
+      '<p class="hint">Variations quotidiennes de clôture (Yahoo, via le robot), dernière séance commune le ' + shortD(s.last) + ". Ce n'est pas un conseil d'investissement.</p>";
+    openDetail({ t: cxName(a) + " et " + cxName(b), val: (r > 0 ? "+" : "") + (r === null ? "–" : fmt(r, 2)), sub: "corrélation sur 60 séances · " + cxForce(r)[0], extra: h, src: "Corrélations" });
+    setTimeout(function () {
+      var e1 = $("cxRoll"); if (e1 && roll.length) anaChart(e1, [{ main: true, label: "Corrélation 60 j", color: "#f2b01e", width: 2, pts: roll }], { h: 180, dec: 2, tags: true });
+      var pa = (D.P[a] || []).slice(-126), pb = (D.P[b] || []).slice(-126);
+      if ($("cxPa") && pa.length) anaChart($("cxPa"), [{ main: true, label: cxName(a), color: "#5aa9e6", width: 1.8, pts: pa }], { h: 140, dec: 2, tags: true });
+      if ($("cxPb") && pb.length) anaChart($("cxPb"), [{ main: true, label: cxName(b), color: "#e5586c", width: 1.8, pts: pb }], { h: 140, dec: 2, tags: true });
+    }, 80);
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-cxtab],[data-cxp]"); if (!t) return; e.preventDefault();
+    if (t.dataset.cxtab) { CX.tab = t.dataset.cxtab; try { localStorage.setItem("mf-cx-tab", CX.tab); } catch (x) { /* facultatif */ } cxRender(); return; }
+    var q = t.dataset.cxp.split("|"); cxPairOpen(q[0], q[1]);
+  });
+  document.addEventListener("change", function (e) { var t = e.target; if (!t.dataset) return;
+    if (t.dataset.cxa) { CX.a = t.value; try { localStorage.setItem("mf-cx-a", CX.a); } catch (x) { /* facultatif */ } cxRender(); }
+    else if (t.dataset.cxw) { CX.w = +t.value; cxRender(); } else if (t.dataset.cxmw) { CX.mw = +t.value; cxRender(); } });
   /* ---------- Fiche d'un dossier ---------- */
   function gxOpen(id) {
     var o = gxBuild().filter(function (x) { return x.d.id === id; })[0]; if (!o) return; var d = o.d, G = geoData(), C = o.C, c = C[0];
@@ -9388,7 +9482,7 @@
   }
   /* ---------- Rendu groupé ---------- */
   function renderTerminal() { renderScore(); renderDesk(); renderDiff(); renderCal(); renderCons(); renderCom(); renderPM(); renderSent(); drawMap(); }
-  function renderFx2() { renderHeat(); renderCorr(); renderVol(); renderPiv(); conv(); }
+  function renderFx2() { renderHeat(); renderPiv(); conv(); }
   Array.prototype.forEach.call(document.querySelectorAll(".seg button[data-hw]"), function (b, i, all) {
     b.addEventListener("click", function () {
       hmWin = parseInt(b.getAttribute("data-hw"), 10);
@@ -9729,6 +9823,7 @@
     function () { renderGeo2(); },
     function () { if (curBr === "geo") renderGeoX(); },
     function () { if (curBr === "drivers") dxRender(); },
+    function () { if (curBr === "correl") cxRender(); },
     function () { if (WMAP && ["geo", "gpr", "adv"].indexOf(MAPIND[+$("mapInd").value][0]) >= 0) drawMap(); },
     function () { renderAnalyses(); },
     function () { renderRetail(); },
