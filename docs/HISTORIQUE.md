@@ -214,3 +214,9 @@ Avant d'ajouter des indicateurs, **rechercher sur le web et citer des sources** 
 - Panne corrigée : `var GX_MT` (carte MarineTraffic) écrasait `GX_MT` (types de mesures) → page vide sans erreur visible ; renommé GX_MTZ (mémoire appjs-var-collision).
 - Nouvelle rubrique « Actualité et drivers » (`gxTabDrivers`) : 6 thèmes classés (titres 24 h vs moyenne 7 j, faits confirmés), ton escalade/apaisement 48 h (`GX_ESC`/`GX_DESC`), mécanisme de marché, actifs concernés, flux physiques.
 - Pistes demandées par l'utilisateur, non commencées : alertes instantanées, réaction des marchés par événement, navires sous sanctions OFAC, thermomètre du risque, porte-avions USNI, calendrier officiel, fret, ACLED, OPEP+ (EIA).
+
+### 30 nov. 2026 (matin) — Tout cliquable, réaction des marchés, thermomètre, alertes, sanctions, porte-avions
+- Fiche d'un fait (`gxFactOpen`, `gxFA` sur tous les titres ; `gxFI` pour un titre seul) : sources, dossiers, pays, infrastructures/passages, mécanisme, réaction des marchés (relais `/h` : avant, +1 h, +4 h, +24 h, depuis), publications économiques ±3 h, faits proches.
+- Fiche d'un actif (`gxAssetOpen`, `gxAL`) ; porte-avions et navires sanctionnés → position sur la carte (`data-gxll`) ; pays cliquables dans Mesures et Énergie.
+- Robot : `do_sdn_vessels` (OFAC SDN, 1 570 navires, croisés avec l'AIS par MMSI/OMI), `do_usni` (porte-avions, zone citée), `do_riskthermo` (OVX, GVZ, VIX, GPR, titres : rang centile 1 an), `do_alerts` (ntfy.sh, sujet `macroforex-geo-k7q2v9`, dédoublonnage en cache), Comtrade 40 pays/passage.
+- « À vérifier » supprimé : statut « une seule source », situations des gazoducs confirmées par la mesure ENTSOG, « rien à signaler (72 h) ».
