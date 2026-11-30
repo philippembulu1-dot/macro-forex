@@ -1721,22 +1721,115 @@
   }
 
   var COTN = { XAU: "Or", EUR: "Euro", GBP: "Livre", JPY: "Yen", CHF: "Franc suisse", AUD: "Dollar australien", CAD: "Dollar canadien", NZD: "Dollar néo-zélandais" };
-  function renderCot() {
-    var b = $("cotBody"), c = AUTO && AUTO.cot;
-    if (!c || !Object.keys(c).length) { b.innerHTML = '<p class="note pad">Pas encore de données COT. Voir « Fraîcheur des données ».</p>'; $("cotMeta").textContent = "robot : en attente"; return; }
-    var newest = "", rows = Object.keys(COTN).filter(function (k) { return c[k]; }).map(function (k) {
-      var x = c[k]; if (x.date > newest) newest = x.date;
-      var dl = x.prev_net != null ? x.net - x.prev_net : null, tot = x.long + x.short, pl = tot ? x.long / tot * 100 : 0;
-      var sp = x.hist && x.hist.length > 3 ? spark(x.hist.map(function (v) { return { v: v }; })) : "";
-      var ni = function (n) { return (n >= 0 ? "+" : "−") + Math.abs(n).toLocaleString("fr-FR"); };
-      return '<tr data-det="cot:' + k + '"><td><b>' + k + "</b> <small>" + COTN[k] + '</small><span class="more">›</span></td><td class="r num ' + cls(x.net) + '">' + ni(x.net) + '</td><td class="r num ' + (dl === null ? "" : cls(dl)) + '">' + (dl === null ? "–" : ni(dl)) + '</td><td class="r num">' + pl.toFixed(0) + ' %</td><td class="r num ' + (typeof x.comm_net === "number" ? cls(x.comm_net) : "") + '">' + (typeof x.comm_net === "number" ? ni(x.comm_net) : "–") + "</td><td>" + sp + "</td></tr>";
-    }).join("");
-    b.innerHTML = '<div class="tbl"><table><thead><tr><th>Marché</th><th class="r">Net</th><th class="r">Var. semaine</th><th class="r">% acheteur</th><th class="r">Net commerciaux</th><th>12 sem.</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
-      '<p class="note">Fonds spéculatifs (non commerciaux), contrats à terme. Les commerciaux (producteurs, banques : « smart money » de couverture) prennent souvent le côté opposé aux fonds. Net = positions acheteuses − vendeuses : positif = pari haussier sur la devise (ou l\'or) face au dollar. Rapport publié le vendredi pour le mardi précédent. Un positionnement extrême peut précéder un retournement, mais ce n\'est pas un signal d\'entrée.</p>';
-    var pub = new Date(parseD(newest).getTime() + 3 * 864e5);
-    $("cotMeta").textContent = "positions du mar. " + shortD(newest) + " · publiées le ven. " + shortD(iso(pub));
+  function renderCot() { if (curBr === "cot") cqRender(); }
+  /* ---------- COT (réécrit le 30 nov. 2026) : qui achète et qui vend sur les contrats à terme, en clair ---------- */
+  var CQ = { tab: "vue", a: "XAU" };
+  try { CQ.tab = localStorage.getItem("mf-cq-tab") || "vue"; CQ.a = localStorage.getItem("mf-cq-a") || "XAU"; } catch (x) { /* facultatif */ }
+  /* marché COT → [nom, série de prix quotidienne du robot, sens (+1 : acheter le contrat = le prix affiché monte), nom du prix] */
+  var CQ_M = { XAU: ["Or", "gold", 1, "Or (XAU/USD)"], XAG: ["Argent", "silver", 1, "Argent"], WTI: ["Pétrole WTI", "oil", 1, "Pétrole WTI"], EUR: ["Euro", "eur", 1, "EUR/USD"], GBP: ["Livre sterling", "gbp", 1, "GBP/USD"],
+    JPY: ["Yen", "jpy", -1, "USD/JPY"], CHF: ["Franc suisse", "chf", -1, "USD/CHF"], AUD: ["Dollar australien", "aud", 1, "AUD/USD"], CAD: ["Dollar canadien", "cad", -1, "USD/CAD"], NZD: ["Dollar néo-zélandais", "nzd", 1, "NZD/USD"],
+    DXY: ["Dollar (DXY)", "dxy", 1, "Dollar (DXY)"], SPX: ["S&P 500", "es", 1, "S&P 500"], NAS: ["Nasdaq 100", "nq", 1, "Nasdaq 100"], DOW: ["Dow Jones", "dow", 1, "Dow Jones"], US10: ["Obligation US 10 ans", "us10", -1, "Taux US 10 ans"], BTC: ["Bitcoin", "btc", 1, "Bitcoin"] };
+  var CQ_G = { mm: ["Fonds gérés (hedge funds, CTA)", "spéculent : suivent la tendance"], prod: ["Producteurs et négociants", "couvrent leur production : vendent quand le prix monte"], swap: ["Banques (swap dealers)", "contreparties de leurs clients"],
+    am: ["Gérants d'actifs (fonds de pension, assureurs)", "investissent à long terme"], lev: ["Fonds à effet de levier (hedge funds)", "spéculent : rapides, suivent la tendance"], dealer: ["Banques (dealers)", "contreparties de leurs clients"] };
+  function cqAll() { var C = (AUTO && AUTO.cot) || {}; return Object.keys(CQ_M).filter(function (k) { return C[k]; }).map(function (k) { return { k: k, x: C[k], m: CQ_M[k] }; }); }
+  function cqN(v) { return v === null || v === undefined ? "–" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(Math.round(v)).toLocaleString("fr-FR"); }
+  function cqLvl(ix) { if (ix === null || ix === undefined) return ["–", "#8d877a"]; return ix >= 90 ? ["au plus haut", "#3ddc97"] : ix >= 75 ? ["haute", "#8fd9b6"] : ix <= 10 ? ["au plus bas", "#ff5c4f"] : ix <= 25 ? ["basse", "#f29a90"] : ["dans la moyenne", "#bdb6a6"]; }
+  function cqWeek(x) { var d = x.prev_net === null || x.prev_net === undefined ? null : x.net - x.prev_net; if (d === null) return ["–", ""];
+    return x.net >= 0 ? (d >= 0 ? ["achètent davantage", "up"] : ["allègent leurs achats", "down"]) : (d <= 0 ? ["vendent davantage", "down"] : ["rachètent une partie de leurs ventes", "up"]); }
+  function cqStreak(x) { var H = x.hist || []; if (H.length < 3) return 0; var s = 0, dir = 0; for (var i = H.length - 1; i > 0; i--) { var d = H[i] - H[i - 1], g = d > 0 ? 1 : d < 0 ? -1 : 0; if (!g) break; if (!dir) dir = g; if (g !== dir) break; s += g; } return s; }
+  function cqPx(key) { var D = (AUTO && AUTO.daily && AUTO.daily[key]) || null; return D && D.c ? D.c : []; }
+  function cqPxAt(P, d) { var v = null; for (var i = 0; i < P.length && P[i][0] <= d; i++) v = P[i][1]; return v; }
+  function cqNext(d) { var t = parseD(d).getTime() + 10 * 864e5, nx = iso(new Date(parseD(d).getTime() + 7 * 864e5));
+    return t >= Date.now() - 864e5 ? "Prochain rapport : <b>" + shortD(iso(new Date(t))) + "</b> <small>(positions du " + shortD(nx) + ")</small>" : "Rapport des positions du <b>" + shortD(nx) + "</b> : <b>attendu</b> <small>(en retard sur le vendredi habituel, souvent à cause d'un jour férié américain)</small>"; }
+  /* position contre prix sur 4 semaines : les fonds suivent-ils le prix ou s'en écartent-ils ? */
+  function cqDiv(r) { var H = r.x.h52 || [], P = cqPx(r.m[1]); if (H.length < 5 || !P.length || r.m[1] === "us10") return null; var a = H[H.length - 5], b = H[H.length - 1], pa = cqPxAt(P, a[0]), pb = cqPxAt(P, b[0]); if (!pa || !pb) return null;
+    var dn = (b[1] - b[2]) - (a[1] - a[2]), am = (pb / pa - 1) * 100 * r.m[2]; return { dn: dn, am: am, same: (dn > 0) === (am > 0) }; }
+  function cqRender() {
+    var box = $("cqx"); if (!box) return;
+    var L = cqAll(); if (!L.length) { box.innerHTML = '<section class="gxsec"><p class="hint">Rapport COT en attente du robot.</p></section>'; return; }
+    var dt = L.map(function (r) { return r.x.date; }).sort().pop(), pub = iso(new Date(parseD(dt).getTime() + 3 * 864e5));
+    var tabs = [["vue", "Vue d'ensemble"], ["marche", "Par marché"], ["banques", "Banques"], ["comprendre", "Comprendre"]];
+    var head = '<div class="gxhead"><div class="seg gxtabs" role="group" aria-label="Vue">' + tabs.map(function (t) { return '<button type="button" data-cqtab="' + t[0] + '" aria-pressed="' + (CQ.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + '</div><div class="gxfresh"><span>Positions du <b>' + shortD(dt) + "</b> " + badge(fresh(dt, "weekly")) + ' <small>CFTC, publiées le ' + shortD(pub) + '</small></span><span>' + cqNext(dt) + "</span></div></div>" +
+      '<p class="cxclair"><b>En clair :</b> chaque vendredi, le régulateur américain (CFTC) publie qui achète et qui vend sur les contrats à terme (or, devises, indices…) au mardi précédent. On suit surtout les <b>spéculateurs</b> (fonds) : quand ils sont massivement acheteurs, beaucoup ont déjà acheté, et il reste peu d\'acheteurs pour pousser le prix ; au record, le risque de retournement augmente.</p>';
+    var T = CQ.tab, body = T === "marche" ? cqTabMkt() : T === "banques" ? cqTabBank() : T === "comprendre" ? cqTabLearn() : cqTabAll(L);
+    box.innerHTML = head + body + '<p class="gxfoot">Source : CFTC (rapports « Legacy », « Disaggregated » pour les métaux et le pétrole, « Traders in Financial Futures » pour les devises et les indices, « Bank Participation » mensuel), relevés par le robot. Contrats à terme américains seulement. Ce n\'est pas un conseil d\'investissement.</p>';
+    if (T === "marche") setTimeout(cqCharts, 60);
   }
-
+  function cqTabAll(L) {
+    L = L.slice().sort(function (a, b) { return Math.abs((b.x.idx3y === undefined ? 50 : b.x.idx3y) - 50) - Math.abs((a.x.idx3y === undefined ? 50 : a.x.idx3y) - 50); });
+    var ext = L.filter(function (r) { return r.x.idx3y >= 90 || r.x.idx3y <= 10; });
+    var mv = L.map(function (r) { return { r: r, p: r.x.oi && r.x.prev_net !== null && r.x.prev_net !== undefined ? (r.x.net - r.x.prev_net) / r.x.oi * 100 : 0 }; }).sort(function (a, b) { return Math.abs(b.p) - Math.abs(a.p); }).slice(0, 3).filter(function (z) { return Math.abs(z.p) >= 1; });
+    var dv = L.map(function (r) { return { r: r, d: cqDiv(r) }; }).filter(function (z) { return z.d && !z.d.same && Math.abs(z.d.am) >= 1; });
+    var sum = "<ul class=\"gxlist\">" + (ext.length ? "<li><b>Positions extrêmes (3 ans) :</b> " + ext.map(function (r) { return '<button type="button" class="gxlink" data-cqa="' + r.k + '">' + esc(r.m[0]) + "</button> (" + (r.x.idx3y >= 90 ? "au plus haut : " + (r.x.net >= 0 ? "jamais aussi acheteurs" : "jamais aussi peu vendeurs") : "au plus bas : " + (r.x.net <= 0 ? "jamais aussi vendeurs" : "jamais aussi peu acheteurs")) + ")"; }).join(", ") + " : beaucoup de monde du même côté, le risque de retournement augmente.</li>" : "<li>Aucun marché n'a de position extrême par rapport aux 3 dernières années.</li>") +
+      (mv.length ? "<li><b>Plus gros changements de la semaine :</b> " + mv.map(function (z) { return esc(z.r.m[0]) + " (" + cqWeek(z.r.x)[0] + ", " + (z.p > 0 ? "+" : "−") + fmt(Math.abs(z.p), 1) + " % des contrats ouverts)"; }).join(", ") + ".</li>" : "") +
+      (dv.length ? "<li><b>Les fonds vont contre le prix (4 semaines) :</b> " + dv.map(function (z) { return esc(z.r.m[0]) + " (en " + (z.d.am > 0 ? "hausse" : "baisse") + " de " + fmt(Math.abs(z.d.am), 1) + " %, mais les spéculateurs en " + (z.d.dn > 0 ? "achètent" : "vendent") + ")"; }).join(", ") + " : signe que le mouvement manque de soutien ou qu'il se retourne.</li>" : "") + "</ul>";
+    return '<section class="gxsec"><h3>Ce qui ressort cette semaine</h3>' + sum + "</section>" +
+      '<section class="gxsec"><h3>Les spéculateurs, marché par marché</h3><div class="tbl"><table class="gxt"><thead><tr><th>Marché</th><th>Ils sont…</th><th class="r">Acheteurs</th><th>Cette semaine</th><th class="r">Semaines de suite</th><th>Position comparée à 3 ans</th><th>12 semaines</th></tr></thead><tbody>' +
+      L.map(function (r) { var x = r.x, pl = x.long / Math.max(1, x.long + x.short) * 100, w = cqWeek(x), lv = cqLvl(x.idx3y), st = cqStreak(x);
+        return '<tr><td><button type="button" class="gxlink" data-cqa="' + r.k + '">' + esc(r.m[0]) + '</button></td><td><b class="' + (x.net >= 0 ? "up" : "down") + '">' + (x.net >= 0 ? "acheteurs nets" : "vendeurs nets") + '</b><br><small class="num muted">' + cqN(x.net) + ' contrats</small></td><td class="r num">' + fmt(pl, 0) + ' %</td><td><span class="' + w[1] + '">' + w[0] + '</span><br><small class="num muted">' + cqN(x.prev_net === null || x.prev_net === undefined ? null : x.net - x.prev_net) + "</small></td>" +
+          '<td class="r num">' + (st ? (st > 0 ? "▲ " : "▼ ") + Math.abs(st) : "–") + '</td><td><div class="cqgauge"><i style="left:' + (x.idx3y === undefined ? 50 : x.idx3y) + '%;background:' + lv[1] + '"></i></div><small style="color:' + lv[1] + '">' + lv[0] + ' <span class="num muted">' + (x.idx3y === undefined ? "" : x.idx3y + "/100") + "</span></small></td><td>" + (x.hist && x.hist.length > 3 ? geoSpark(x.hist, 100, 22) : "") + "</td></tr>"; }).join("") +
+      '</tbody></table></div><p class="hint">Spéculateurs = fonds non commerciaux. « Acheteurs » = part des positions acheteuses. Niveau sur 3 ans : 0 = la position la plus vendeuse des 3 dernières années, 100 = la plus acheteuse. « Semaines de suite » : nombre de semaines où la position nette va dans le même sens (▲ achats, ▼ ventes). Pour le yen, le franc suisse, le dollar canadien et l\'obligation à 10 ans, acheter le contrat fait baisser USD/JPY, USD/CHF, USD/CAD et le taux. Touchez un marché pour sa fiche.</p></section>';
+  }
+  function cqTabMkt() {
+    var C = (AUTO && AUTO.cot) || {}, k = C[CQ.a] ? CQ.a : "XAU", x = C[k], m = CQ_M[k]; if (!x) return '<section class="gxsec"><p class="hint">Marché indisponible.</p></section>';
+    var opts = cqAll().map(function (r) { return '<option value="' + r.k + '"' + (r.k === k ? " selected" : "") + ">" + esc(r.m[0]) + "</option>"; }).join("");
+    var lv = cqLvl(x.idx3y), w = cqWeek(x), pl = x.long / Math.max(1, x.long + x.short) * 100, dv = cqDiv({ x: x, m: m });
+    var txt = "Les spéculateurs sont <b class=\"" + (x.net >= 0 ? "up" : "down") + "\">" + (x.net >= 0 ? "acheteurs nets" : "vendeurs nets") + "</b> (" + fmt(pl, 0) + " % de leurs positions sont acheteuses) et cette semaine ils <b>" + w[0] + "</b>. Comparée aux 3 dernières années, leur position est <b style=\"color:" + lv[1] + "\">" + lv[0] + "</b>" + (x.idx3y === undefined ? "" : " (" + x.idx3y + " sur 100)") + "." +
+      (dv ? " Sur 4 semaines : " + esc(m[0]) + " en " + (dv.am >= 0 ? "hausse" : "baisse") + " de " + fmt(Math.abs(dv.am), 1) + " %" + (m[2] < 0 ? " (" + esc(m[3]) + " en sens inverse)" : "") + ", et les spéculateurs en ont " + (dv.dn > 0 ? "acheté" : "vendu") + " : " + (dv.same ? "ils accompagnent le mouvement." : "<b>ils vont contre le prix</b>, le mouvement manque de soutien.") : "") +
+      (x.idx3y >= 90 ? " <b>Attention :</b> position au plus haut, beaucoup de monde du même côté ; une mauvaise nouvelle peut provoquer des ventes en cascade." : x.idx3y <= 10 ? " <b>Attention :</b> position au plus bas ; une bonne nouvelle peut provoquer des rachats rapides." : "");
+    var g = x.g || {}, rows = [["spec", "Spéculateurs (fonds)", "parient sur la direction"], ["comm", "Commerciaux (entreprises, banques)", "se couvrent : souvent à l'opposé des spéculateurs"], ["small", "Petits porteurs", "positions trop petites pour être déclarées"]];
+    var who = '<div class="tbl"><table class="gxt"><thead><tr><th>Qui</th><th class="r">Acheteurs</th><th class="r">Vendeurs</th><th class="r">Net</th><th class="r">% acheteurs</th><th class="r">Sur la semaine (net)</th></tr></thead><tbody>' + rows.map(function (c) { var y = g[c[0]]; if (!y) return ""; var p = y.long / Math.max(1, y.long + y.short) * 100;
+      return "<tr><td><b>" + c[1] + '</b><br><small class="muted">' + c[2] + '</small></td><td class="r num">' + cqN(y.long).replace("+", "") + '</td><td class="r num">' + cqN(y.short).replace("+", "") + '</td><td class="r num ' + (y.long >= y.short ? "up" : "down") + '">' + cqN(y.long - y.short) + '</td><td class="r num">' + fmt(p, 0) + ' %</td><td class="r num ' + (y.dl - y.ds >= 0 ? "up" : "down") + '">' + cqN(y.dl - y.ds) + "</td></tr>"; }).join("") + "</tbody></table></div>";
+    var c2 = ((AUTO && AUTO.cot2) || {})[k === "DXY" ? "USD" : k], det = "";
+    if (c2 && c2.g) det = '<section class="gxsec"><h3>Le détail par type d\'acteur</h3><div class="tbl"><table class="gxt"><thead><tr><th>Acteur</th><th class="r">Net</th><th class="r">Sur la semaine</th><th class="r">Sur 4 semaines</th><th>Niveau (1 an)</th><th>Niveau (3 ans)</th><th>6 mois</th></tr></thead><tbody>' +
+      Object.keys(c2.g).map(function (q) { var y = c2.g[q], nm = CQ_G[q] || [q, ""], l1 = cqLvl(y.idx1y), l3 = cqLvl(y.pct3y);
+        return "<tr><td><b>" + nm[0] + '</b><br><small class="muted">' + nm[1] + '</small></td><td class="r num ' + (y.net >= 0 ? "up" : "down") + '">' + cqN(y.net) + '</td><td class="r num">' + cqN(y.prev === null || y.prev === undefined ? null : y.net - y.prev) + '</td><td class="r num">' + cqN(y.net4 === null || y.net4 === undefined ? null : y.net - y.net4) + '</td><td><small style="color:' + l1[1] + '">' + l1[0] + ' <span class="num muted">' + (y.idx1y === undefined || y.idx1y === null ? "" : y.idx1y) + '</span></small></td><td><small style="color:' + l3[1] + '">' + l3[0] + ' <span class="num muted">' + (y.pct3y === undefined || y.pct3y === null ? "" : y.pct3y) + "</span></small></td><td>" + (y.hist && y.hist.length > 3 ? geoSpark(y.hist, 100, 22) : "") + "</td></tr>"; }).join("") +
+      '</tbody></table></div><p class="hint">Rapport détaillé de la CFTC (positions du ' + shortD(c2.date) + "). Niveau : 0 = position la plus vendeuse de la période, 100 = la plus acheteuse.</p></section>";
+    var H = (x.h52 || []).slice().reverse().slice(0, 26), P = cqPx(m[1]);
+    var wk = '<div class="tbl"><table class="gxt"><thead><tr><th>Semaine (mardi)</th><th class="r">Acheteurs</th><th class="r">Vendeurs</th><th class="r">Net</th><th class="r">Variation</th><th class="r">' + esc(m[3]) + " ce jour-là</th></tr></thead><tbody>" +
+      H.map(function (h, i) { var n = h[1] - h[2], nx = H[i + 1], d = nx ? n - (nx[1] - nx[2]) : null, px = cqPxAt(P, h[0]);
+        return "<tr><td>" + shortD(h[0]) + '</td><td class="r num">' + h[1].toLocaleString("fr-FR") + '</td><td class="r num">' + h[2].toLocaleString("fr-FR") + '</td><td class="r num ' + (n >= 0 ? "up" : "down") + '">' + cqN(n) + '</td><td class="r num ' + (d === null ? "" : d >= 0 ? "up" : "down") + '">' + cqN(d) + '</td><td class="r num">' + (px === null ? "–" : fmt(px, px > 100 ? 1 : 4)) + "</td></tr>"; }).join("") + "</tbody></table></div>";
+    var gold = k === "XAU" ? cqGoldFlows() : "";
+    return '<section class="gxsec"><div class="gxfil"><label>Marché <select data-cqsel="1">' + opts + "</select></label></div><h3>" + esc(m[0]) + " : la position des spéculateurs</h3><p>" + txt + '</p><div class="uchart" id="cqNet"></div><div class="uchart" id="cqPx"></div><p class="hint">En haut : position nette des spéculateurs chaque mardi (au-dessus de 0 : acheteurs). En bas : ' + esc(m[3]) + " (clôtures quotidiennes, un an)." + (m[2] < 0 ? " Ici acheter le contrat fait baisser " + esc(m[3]) + " : les deux courbes vont normalement en sens inverse." : "") + "</p></section>" +
+      '<section class="gxsec"><h3>Qui détient quoi</h3>' + who + "</section>" + det + gold +
+      '<section class="gxsec"><h3>Semaine par semaine (6 mois)</h3>' + wk + "</section>";
+  }
+  function cqCharts() {
+    var C = (AUTO && AUTO.cot) || {}, k = C[CQ.a] ? CQ.a : "XAU", x = C[k], m = CQ_M[k]; if (!x) return;
+    var N = (x.h52 || []).map(function (h) { return [h[0], h[1] - h[2]]; }), P = cqPx(m[1]);
+    if ($("cqNet") && N.length) anaChart($("cqNet"), [{ main: true, label: "Net spéculateurs", color: "#f2b01e", width: 2, pts: N }], { h: 170, dec: 0, tags: true });
+    if ($("cqPx") && P.length) anaChart($("cqPx"), [{ main: true, label: m[3], color: "#5aa9e6", width: 1.8, pts: P.slice(-260) }], { h: 140, dec: P[P.length - 1][1] > 100 ? 1 : 4, tags: true });
+  }
+  function cqGoldFlows() {
+    var ef = function (t) { var f = typeof etfFlows === "function" ? etfFlows(t) : null; if (!f) return null; var lim = new Date(Date.now() - 28 * 864e5).toISOString().slice(0, 10), sum = 0; f.flows.forEach(function (p) { if (p[0] >= lim) sum += p[1]; }); return { sum: sum, since: f.flows.length ? f.flows[0][0] : null }; };
+    var g1 = ef("GLD"), g2 = ef("IAU"), tot = (g1 ? g1.sum : 0) + (g2 ? g2.sum : 0), W = typeof WGC !== "undefined" ? WGC : [], w0 = W[0];
+    return '<section class="gxsec"><h3>Les autres acheteurs d\'or</h3><ul class="gxlist"><li><b>Fonds cotés (ETF GLD et IAU), 4 dernières semaines :</b> ' + (g1 || g2 ? '<b class="num ' + (tot >= 0 ? "up" : "down") + '">' + (tot >= 0 ? "+" : "−") + fmt(Math.abs(tot), 2) + " Md $</b> " + (tot >= 0 ? "d'entrées (les investisseurs achètent)" : "de sorties (les investisseurs vendent)") + (g1 && g1.since && ageDays(g1.since) < 28 ? ' <small class="muted">(relevé depuis le ' + shortD(g1.since) + " seulement)</small>" : "") : "en attente du robot") + "</li>" +
+      "<li><b>Banques centrales :</b> " + (w0 ? '<b class="num">' + fmt(w0.cb, 0) + " tonnes</b> achetées au " + esc(w0.q) + ' <small class="muted">(World Gold Council, publié le ' + shortD(w0.pub) + ')</small> <a href="' + esc(w0.src) + '" target="_blank" rel="noopener">source</a>' : "non relevé") + ". Aucun rapport public ne donne leurs positions sur les contrats à terme.</li></ul></section>";
+  }
+  function cqTabBank() {
+    var B = AUTO && AUTO.bank_cot && AUTO.bank_cot.m; if (!B || !Object.keys(B).length) return '<section class="gxsec"><p class="hint">Rapport des banques pas encore relevé par le robot.</p></section>';
+    var ds = Object.keys(B).sort(), dl = ds[ds.length - 1], last = ds.slice(-6);
+    var NM = { or: "Or", argent: "Argent", EUR: "Euro", JPY: "Yen", GBP: "Livre sterling", CHF: "Franc suisse", AUD: "Dollar australien", CAD: "Dollar canadien", NZD: "Dollar néo-zélandais", UST10: "Obligation US 10 ans", UST2: "Obligation US 2 ans" };
+    var K = Object.keys(NM).filter(function (k) { return B[dl][k]; });
+    var big = K.map(function (k) { return { k: k, p: B[dl][k].net_pct }; }).filter(function (z) { return z.p !== null && Math.abs(z.p) >= 25; });
+    return '<section class="gxsec"><h3>Les banques sur les contrats à terme</h3><p>Rapport mensuel de la CFTC (« Bank Participation »), positions au <b>' + shortD(dl) + "</b> " + badge(ageDays(dl) <= 45 ? "ok" : "old") + ". Les banques servent surtout de contrepartie à leurs clients : quand elles sont très vendeuses, c'est souvent que leurs clients sont très acheteurs. " + (big.length ? "Positions les plus marquées : " + big.map(function (z) { return NM[z.k] + " (" + (z.p > 0 ? "acheteuses" : "vendeuses") + ", " + fmt(Math.abs(z.p), 0) + " % des contrats ouverts)"; }).join(", ") + "." : "") + "</p>" +
+      '<div class="tbl"><table class="gxt"><thead><tr><th>Marché</th><th class="r">Banques américaines</th><th class="r">Banques étrangères</th><th class="r">Toutes (net)</th>' + last.map(function (d) { return '<th class="r">' + shortD(d) + "</th>"; }).join("") + '</tr></thead><tbody>' +
+      K.map(function (k) { var x = B[dl][k];
+        return "<tr><td><b>" + NM[k] + '</b></td><td class="r num">' + cqN(x.us_l - x.us_s) + '</td><td class="r num">' + cqN(x.nus_l - x.nus_s) + '</td><td class="r num ' + (x.net >= 0 ? "up" : "down") + '"><b>' + cqN(x.net) + "</b></td>" + last.map(function (d) { var y = B[d] && B[d][k]; return '<td class="r num ' + (y && y.net_pct >= 0 ? "up" : "down") + '">' + (y && y.net_pct !== null ? (y.net_pct > 0 ? "+" : "") + fmt(y.net_pct, 0) + " %" : "–") + "</td>"; }).join("") + "</tr>"; }).join("") +
+      '</tbody></table></div><p class="hint">Colonnes de dates : position nette des banques en % des contrats ouverts, mois par mois (premier mardi du mois).</p></section>';
+  }
+  function cqTabLearn() {
+    return '<section class="gxsec"><h3>Le rapport COT en 4 points</h3><ul class="gxlist"><li><b>Ce que c\'est :</b> la liste officielle des positions sur les contrats à terme américains, par type d\'acteur, chaque mardi, publiée le vendredi à 21 h 30 (heure de Kinshasa).</li><li><b>Spéculateurs :</b> fonds qui parient sur la direction. Ils suivent la tendance : leurs achats poussent le prix, mais quand ils sont tous du même côté, il n\'y a plus personne pour continuer.</li><li><b>Commerciaux :</b> producteurs, entreprises et banques qui se couvrent. Ils vendent quand le prix monte (pour protéger leurs ventes futures) : ils sont souvent à l\'opposé des spéculateurs.</li><li><b>Niveau sur 3 ans :</b> on compare la position d\'aujourd\'hui à celles des 3 dernières années. Au-dessus de 90 ou en dessous de 10, c\'est un extrême.</li></ul></section>' +
+      '<section class="gxsec"><h3>Comment s\'en servir</h3><ul class="gxlist"><li><b>Suivre la tendance tant qu\'elle n\'est pas extrême :</b> spéculateurs qui achètent de plus en plus et prix qui monte = mouvement soutenu.</li><li><b>Se méfier des records :</b> à un extrême, une mauvaise nouvelle peut déclencher des ventes en chaîne (et l\'inverse pour un record vendeur).</li><li><b>Repérer les désaccords :</b> prix qui monte alors que les fonds vendent = hausse fragile.</li><li><b>Ce n\'est pas un signal d\'entrée :</b> le rapport a 3 jours de retard et les extrêmes peuvent durer des semaines ; il complète les drivers et l\'analyse technique.</li></ul></section>' +
+      '<section class="gxsec"><h3>Les limites</h3><ul class="gxlist"><li>Seulement les contrats à terme américains : le marché des changes au comptant (le plus gros) n\'y est pas.</li><li>Positions du mardi, publiées le vendredi : elles peuvent avoir changé depuis.</li><li>Le rapport des banques est mensuel.</li></ul></section>';
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-cqtab],[data-cqa]"); if (!t) return; e.preventDefault();
+    if (t.dataset.cqtab) CQ.tab = t.dataset.cqtab; else { CQ.a = t.dataset.cqa; CQ.tab = "marche"; try { localStorage.setItem("mf-cq-a", CQ.a); } catch (x) { /* facultatif */ } }
+    try { localStorage.setItem("mf-cq-tab", CQ.tab); } catch (x) { /* facultatif */ }
+    cqRender(); if (t.dataset.cqa) { var b = $("cqx"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); }
+  });
+  document.addEventListener("change", function (e) { var t = e.target; if (t.dataset && t.dataset.cqsel) { CQ.a = t.value; try { localStorage.setItem("mf-cq-a", CQ.a); } catch (x) { /* facultatif */ } cqRender(); } });
   function renderNews() {
     var b = $("newsBody"), n = AUTO && AUTO.news;
     if (!n || !n.length) { b.innerHTML = '<p class="note pad">Pas encore de communiqués. Voir « Fraîcheur des données ».</p>'; return; }
@@ -2051,56 +2144,6 @@
 
 
   /* ---------- Étape 1.9 du guide : COT et flux ; COT des banques ---------- */
-  function renderE19() {
-    var T = $("e19Tbl"); if (!T || !AUTO) return;
-    var C2 = AUTO.cot2 || {}, C1 = AUTO.cot || {}, rows = [], dates = [];
-    var nn = function (v) { return v === null || v === undefined ? "–" : (v >= 0 ? "+" : "−") + Math.abs(Math.round(v)).toLocaleString("fr-FR"); };
-    var pc = function (g) { return g && g.pct3y !== null && g.pct3y !== undefined ? g.pct3y : null; };
-    var pcell = function (p) { return p === null ? "–" : '<span class="' + (p >= 90 ? "down" : p <= 20 ? "up" : "") + '">' + p + "<sup>e</sup></span>"; };
-    var row = function (lab, g, read, src, d) {
-      if (d) dates.push(d);
-      rows.push("<tr><td><b>" + lab + "</b><small class=\"ih\">" + src + '</small></td><td class="r num">' + (g ? nn(g.net) + (g.prev !== null && g.prev !== undefined ? '<br><small>' + nn(g.net - g.prev) + " sur 1 sem.</small>" : "") : "–") + '</td><td class="r num">' + (g ? pcell(pc(g)) : "–") + "</td><td><small>" + read + "</small></td></tr>");
-    };
-    var X = C2.XAU && C2.XAU.g, E = C2.EUR && C2.EUR.g, U = C2.USD && C2.USD.g;
-    var mm = X && X.mm, p1 = pc(mm);
-    row("Or (COMEX) : gestionnaires de fonds (managed money)", mm, p1 === null ? "Percentile en cours de calcul." : p1 <= 20 ? "Sous le 20<sup>e</sup> percentile : <b class=\"up\">soutien</b> (peu de vendeurs restants)." : p1 >= 90 ? "Au-dessus du 90<sup>e</sup> percentile : <b class=\"down\">pression</b> (positionnement chargé, risque de retournement)." : "Entre le 20<sup>e</sup> et le 90<sup>e</sup> percentile : pas d'extrême.", "CFTC, rapport désagrégé", C2.XAU && C2.XAU.date);
-    var pr = X && X.prod, sw = X && X.swap, com = pr && sw ? { net: pr.net + sw.net, prev: pr.prev !== null && sw.prev !== null ? pr.prev + sw.prev : null, pct3y: null } : null;
-    row("Or : commerciaux (producteurs, négociants et banques de swap)", com, "Lecture inverse des spéculateurs : ils couvrent leur activité et vendent quand le prix monte." + (pr ? " Producteurs et négociants seuls : " + nn(pr.net) + "." : ""), "CFTC, rapport désagrégé", C2.XAU && C2.XAU.date);
-    var ul = U && U.lev;
-    row("Dollar (contrats DXY, ICE) : fonds spéculatifs à effet de levier", ul, ul ? (pc(ul) !== null && (pc(ul) >= 90 || pc(ul) <= 10) ? "<b>Extrême</b> " + (pc(ul) >= 90 ? "acheteur" : "vendeur") + " en percentile : risque de retournement du dollar." : "Pas d'extrême en percentile.") : "Disponible au prochain passage du robot (ajouté le 2 nov.).", "CFTC, rapport des contrats financiers (TFF)", C2.USD && C2.USD.date);
-    var el = E && E.lev, ea = E && E.am;
-    row("Euro (CME) : fonds à effet de levier", el, el && pc(el) !== null && (pc(el) >= 90 || pc(el) <= 10) ? "<b>Extrême</b> " + (pc(el) >= 90 ? "acheteur" : "vendeur") + " en percentile." : "Pas d'extrême en percentile.", "CFTC, TFF", C2.EUR && C2.EUR.date);
-    row("Euro : gérants d'actifs (asset managers)", ea, "Positionnement de fond, plus lent : il donne la tendance de long terme.", "CFTC, TFF", null);
-    /* ETF */
-    var ef = function (t) { var f = typeof etfFlows === "function" ? etfFlows(t) : null; if (!f) return null; var lim = new Date(Date.now() - 28 * 864e5).toISOString().slice(0, 10), sum = 0, n = 0; f.flows.forEach(function (x) { if (x[0] >= lim) { sum += x[1]; n++; } }); return { sum: sum, days: f.days, since: (AUTO.goldetf.snap[t + "_nq"][0] || {}).d }; };
-    var g1 = ef("GLD"), g2 = ef("IAU");
-    rows.push("<tr><td><b>ETF d'or GLD et IAU : entrées ou sorties sur 4 semaines</b><small class=\"ih\">encours relevés chaque jour (Nasdaq)</small></td><td class=\"r num\">" + (g1 || g2 ? ((g1 ? g1.sum : 0) + (g2 ? g2.sum : 0) >= 0 ? "+" : "−") + fmt(Math.abs((g1 ? g1.sum : 0) + (g2 ? g2.sum : 0)), 2) + " Md $" : "–") + '</td><td class="r">–</td><td><small>' + (g1 && g1.since && ageDays(g1.since) < 28 ? "Historique relevé depuis le " + longD(g1.since) + " seulement : le cumul sur 4 semaines complètes sera disponible vers le " + longD(new Date(Date.parse(g1.since) + 28 * 864e5).toISOString().slice(0, 10)) + "." : "Entrées = demande d'investissement (soutien) ; sorties = pression.") + "</small></td></tr>");
-    /* Banques centrales */
-    var W = typeof WGC !== "undefined" ? WGC : [], w0 = W[0], avg = W.length > 1 ? mean(W.map(function (x) { return x.cb; }).filter(function (v) { return v; })) : null;
-    rows.push("<tr><td><b>Achats d'or des banques centrales</b><small class=\"ih\">série nommée : World Gold Council, Gold Demand Trends</small></td><td class=\"r num\">" + (w0 ? fmt(w0.cb, 0) + " t" : "–") + '</td><td class="r">–</td><td><small>' + (w0 ? w0.q + ", publié le " + longD(w0.pub) + (avg ? " ; moyenne des " + W.length + " derniers trimestres relevés : " + fmt(avg, 0) + " t, soit " + (w0.cb >= avg ? "<b class=\"up\">au-dessus</b>" : "<b class=\"down\">en dessous</b>") + " de la moyenne." : "") + ' <a href="' + esc(w0.src) + '" target="_blank" rel="noopener">source</a>' : "") + "</small></td></tr>");
-    rows.push('<tr><td><b>Prime de Shanghai contre Londres</b><small class="ih">demande physique chinoise</small></td><td class="r">–</td><td class="r">–</td><td><small><span class="pill">non disponible gratuitement en automatique</span> Lecture mensuelle : <a href="https://www.gold.org/goldhub/gold-focus" target="_blank" rel="noopener">WGC, mises à jour du marché chinois</a>.</small></td></tr>');
-    rows.push('<tr><td><b>Décote ou prime en Inde</b><small class="ih">demande physique indienne</small></td><td class="r">–</td><td class="r">–</td><td><small><span class="pill">non disponible gratuitement en automatique</span> Lecture mensuelle : <a href="https://www.gold.org/goldhub/gold-focus" target="_blank" rel="noopener">WGC, marché indien</a>.</small></td></tr>');
-    T.innerHTML = '<thead><tr><th>Quoi regarder</th><th class="r">Position nette</th><th class="r">Percentile 3 ans</th><th>Lecture</th></tr></thead><tbody>' + rows.join("") + "</tbody>";
-    /* Cohérence or / dollar / euro */
-    var sg = function (g) { return g ? (g.net > 0 ? 1 : g.net < 0 ? -1 : 0) : null; };
-    var o = sg(mm), e = el && ea ? (el.net + ea.net > 0 ? 1 : -1) : sg(el), d = sg(ul), parts = [];
-    if (o !== null) parts.push("or " + (o > 0 ? "acheteur" : "vendeur")); if (e !== null) parts.push("euro " + (e > 0 ? "acheteur" : "vendeur")); if (d !== null) parts.push("dollar " + (d > 0 ? "acheteur" : "vendeur"));
-    var coh = o !== null && e !== null && d !== null ? (o > 0 && e > 0 && d < 0 ? "<b class=\"up\">cohérent</b> (or acheteur + euro acheteur + dollar vendeur)" : o < 0 && e < 0 && d > 0 ? "<b>cohérent dans l'autre sens</b> (dollar fort)" : "<b class=\"down\">pas cohérent</b> : cherchez la cause (taux, géopolitique, flux propres à l'or)") : "incomplet (dollar disponible au prochain passage du robot)";
-    $("e19Coh").innerHTML = "Cohérence or / dollar / euro : " + (parts.length ? parts.join(", ") + " → " : "") + coh + ". Euro = fonds à levier + gérants d'actifs.";
-    dates.sort(); $("e19Meta").innerHTML = dates.length ? "COT du " + longD(dates[dates.length - 1]) + " " + badge(fresh(dates[dates.length - 1], "weekly")) : "robot";
-    /* COT des banques */
-    var B = AUTO.bank_cot && AUTO.bank_cot.m, bt = $("bankTbl");
-    if (!B || !Object.keys(B).length) { bt.innerHTML = '<tbody><tr><td>Rapport des banques pas encore relevé par le robot (ajouté le 2 nov., lu une fois par jour).</td></tr></tbody>'; return; }
-    var ds = Object.keys(B).sort(), dl = ds[ds.length - 1], dp = ds.length > 1 ? ds[ds.length - 2] : null;
-    var NAMES = { or: "Or (COMEX)", argent: "Argent (COMEX)", EUR: "Euro", JPY: "Yen", GBP: "Livre", CHF: "Franc suisse", AUD: "Dollar australien", CAD: "Dollar canadien", NZD: "Dollar néo-zélandais", UST10: "T-Note 10 ans", UST2: "T-Note 2 ans" };
-    bt.innerHTML = '<thead><tr><th>Marché</th><th class="r">Banques US (net)</th><th class="r">Banques étrangères (net)</th><th class="r">Toutes banques (net)</th><th class="r">% de l\'intérêt ouvert</th><th class="r">Sur 1 mois</th></tr></thead><tbody>' +
-      Object.keys(NAMES).filter(function (k) { return B[dl][k]; }).map(function (k) {
-        var x = B[dl][k], pv = dp && B[dp][k] ? B[dp][k].net : null;
-        return "<tr><td><b>" + NAMES[k] + '</b></td><td class="r num">' + nn(x.us_l - x.us_s) + '</td><td class="r num">' + nn(x.nus_l - x.nus_s) + '</td><td class="r num"><b>' + nn(x.net) + '</b></td><td class="r num">' + (x.net_pct === null ? "–" : fmt(x.net_pct, 1) + " %") + '</td><td class="r num">' + (pv === null ? "–" : nn(x.net - pv)) + "</td></tr>";
-      }).join("") + '</tbody><caption style="caption-side:bottom;text-align:left;padding:6px 12px;font-size:11px;color:var(--muted)">Positions au ' + longD(dl) + " " + badge(ageDays(dl) <= 45 ? "ok" : "old") + "</caption>";
-  }
-
-
   /* ---------- Tableaux du guide (zone euro, étapes 3.4 / 3.5 / 3.7) : une ligne = un indicateur, fiche au clic, copie ---------- */
   var GT = {};
   function tvEU(cc, rx) {
@@ -3388,7 +3431,7 @@
     { id: "taux", grp: "MACRO", t: "Taux et courbes", ic: "%", d: "Pricing de la Fed, règle de Taylor, courbes US et zone euro, taux réels, VIX et dollar, écarts entre pays", p: ["pricing", "taylor", "courbe", "taux", "ezone", "ecarts"], g: { pricing: "Fed : où vont les taux", courbe: "Courbes et taux réels", ezone: "Zone euro et écarts" } },
     { id: "courbes", grp: "MACRO", t: "Courbes", ic: "∿", d: "Toutes les courbes : or, dollar, taux, volatilité, inflation, emploi, devises, positionnement COT (3 mois à maximum)", p: ["courbes"] },
     { id: "saison", grp: "MACRO", t: "Saisonnalité", ic: "◔", d: "Ce que font l'or, les devises, le dollar et les indices chaque mois depuis 20 ans, en clair : ce mois-ci, année par année, semaine par semaine", p: ["snx", "saison"] },
-    { id: "cot", grp: "POSITIONNEMENT", t: "COT", ic: "⚖", d: "16 actifs : extrêmes sur 3 ans, direction par catégorie, résumé ; flux de l'or, de l'euro et du dollar ; COT des banques", blocks: ["cot"], p: ["e19", "cot"] },
+    { id: "cot", grp: "POSITIONNEMENT", t: "COT", ic: "⚖", d: "Qui achète et qui vend sur les contrats à terme, en clair : 16 marchés, records sur 3 ans, fiche par marché avec l'historique, banques", blocks: [], p: ["cqx", "e19", "cot"] },
     { id: "dmx", grp: "POSITIONNEMENT", t: "Particuliers", ic: "☺", d: "Sentiment des particuliers : répartition, prix moyens, pips latents, extrêmes", blocks: ["dmx"], p: ["sentiment"] },
     { id: "correl", grp: "POSITIONNEMENT", t: "Corrélations", ic: "≈", d: "Quels marchés bougent ensemble ou en sens inverse, en clair : par actif, matrice des grands marchés, relations qui changent, fiche de chaque couple", blocks: [], p: ["cxr", "correl", "vola"] },
     { id: "conf", grp: "POSITIONNEMENT", t: "Confluences", ic: "✓", d: "Faits haussiers et baissiers tirés de tous les outils, pour chaque paire et pour l'or", blocks: ["conf"], p: [] },
@@ -3423,7 +3466,7 @@
   };
 
   /* Panneaux ouverts d'office dans chaque branche (les autres sont repliés) */
-  var ESS = { matin: ["ia", "matin", "scenarios"], direct: ["marches"], or: ["or", "scorecard"], drivers: ["moteurs", "fstr"], analyse: [], guide: [], calendrier: ["calendrier"], actus: ["analyses"], geo: [], macro: ["indicateurs", "bce34"], carte: ["monde"], banques: ["banques", "probas", "probasx", "cbpath", "fedspeak"], taux: ["pricing", "courbe"], saison: ["saison"], courbes: ["courbes"], cot: ["e19"], dmx: ["sentiment"], correl: ["correl"], conf: [], alertes: [], outils: ["calc", "check"], donnees: ["robot"] };
+  var ESS = { matin: ["ia", "matin", "scenarios"], direct: ["marches"], or: ["or", "scorecard"], drivers: ["moteurs", "fstr"], analyse: [], guide: [], calendrier: ["calendrier"], actus: ["analyses"], geo: [], macro: ["indicateurs", "bce34"], carte: ["monde"], banques: ["banques", "probas", "probasx", "cbpath", "fedspeak"], taux: ["pricing", "courbe"], saison: ["saison"], courbes: ["courbes"], cot: ["cqx"], dmx: ["sentiment"], correl: ["correl"], conf: [], alertes: [], outils: ["calc", "check"], donnees: ["robot"] };
   function setFold(el, folded) {
     el.classList.toggle("fold", folded);
     var b = el.querySelector(":scope > .ph > .foldbtn"); if (b) { b.textContent = folded ? "Afficher ▾" : "Replier ▴"; b.setAttribute("aria-expanded", folded ? "false" : "true"); }
@@ -3563,6 +3606,7 @@
       if (id === "drivers") dxRender();
       if (id === "correl") cxRender();
       if (id === "saison") snRender();
+      if (id === "cot") cqRender();
       if (id === "matin") loadIA(); /* l'analyse IA n'est téléchargée qu'à l'ouverture de cette branche : zéro coût au démarrage */
       var bb = BR.filter(function (x) { return x.id === id; })[0]; if (bb && bb.blocks) setTimeout(function () { bb.blocks.forEach(renderDashBlock); }, 0);
       if (id === "taux") renderPricing();
@@ -9912,7 +9956,6 @@
     function () { renderFlux(); },
     function () { renderMulti(); },
     function () { renderSignaux(); },
-    function () { renderE19(); },
     function () { renderBce(); },
     function () { renderScenarios(); },
     function () { renderGoldFut(); },

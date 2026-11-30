@@ -1574,3 +1574,9 @@ body.rdon .drawer, body.rdon .dback { visibility: hidden; }
 .snwk i { font: 500 10px var(--font-mono); font-style: normal; color: #ddd7c9; text-align: center; padding: 6px 0; border-radius: 4px; border: 1px solid #1f1d19; }
 .snwk i.cur { outline: 2px solid #f2b01e; }
 @media (max-width: 700px) { .snwk { grid-template-columns: repeat(13, minmax(0, 1fr)); } .snbars { gap: 2px; } }
+
+/* COT (30 nov. 2026) */
+#br-cot > .panel, #br-cot > .brblk, #br-cot > .bgrp, #br-cot .panel#e19, #br-cot .panel#cot { display: none !important; }
+#cqx { display: grid; gap: 16px; min-width: 0; grid-column: 1 / -1; }
+.cqgauge { position: relative; height: 6px; width: 110px; border-radius: 3px; background: linear-gradient(90deg, rgba(255,92,79,.55), #2a2618 30%, #2a2618 70%, rgba(61,220,151,.55)); margin: 4px 0 3px; }
+.cqgauge i { position: absolute; top: -3px; width: 4px; height: 12px; margin-left: -2px; border-radius: 2px; }
