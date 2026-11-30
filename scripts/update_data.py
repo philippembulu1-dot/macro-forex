@@ -4157,9 +4157,9 @@ def do_drivers(data):
             if sc is not None:
                 ev.append({"k": "thermo", "t": "Thermomètre du risque géopolitique : %s/100" % sc, "d": NOW.strftime("%Y-%m-%dT%H:%MZ"), "w": 0})
         if T["id"] == "oil":  # information nouvelle = titres sur l'offre de pétrole (OPEP+, sanctions, blocages), pas le seul mouvement du prix
-            ol = [x for x in ((data.get("geo_journal") or {}).get("it") or [])[:400] if (x.get("ts") or "") >= (NOW - timedelta(hours=36)).strftime("%Y-%m-%dT%H:%MZ") and re.search(r"\b(opec\+?|oil (supply|output|exports?|production)|crude (exports?|supply)|refinery|pipeline|tanker)\b", x.get("t") or "", re.I)]
+            ol = [x for x in ((data.get("geo_journal") or {}).get("it") or [])[:400] if (x.get("ts") or "") >= (NOW - timedelta(hours=36)).strftime("%Y-%m-%dT%H:%MZ") and re.search(r"\b(opec\+?|output (cut|cuts|hike|increase)|production (cut|halt|outage)|supply (disruption|outage|cut)|exports? (halt|ban|resum\w*)|refinery (attack|fire|outage|strike)|pipeline (attack|explosion|halt|shut\w*)|oil (embargo|sanctions?))\b", x.get("t") or "", re.I)]
             if len(ol) >= 2:
-                w = min(1.0, 0.2 + 0.1 * len(ol))
+                w = min(0.8, 0.15 * len(ol))
                 imp += w
                 sgn_imp += w * (1 if zc1 >= 0 else -1)
                 age_h = 12
