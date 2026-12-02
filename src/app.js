@@ -1755,7 +1755,7 @@
       '<p class="cxclair"><b>En clair :</b> chaque vendredi, le régulateur américain (CFTC) publie qui achète et qui vend sur les contrats à terme (or, devises, indices…) au mardi précédent. On suit surtout les <b>spéculateurs</b> (fonds) : quand ils sont massivement acheteurs, beaucoup ont déjà acheté, et il reste peu d\'acheteurs pour pousser le prix ; au record, le risque de retournement augmente.</p>';
     var T = CQ.tab, body = T === "marche" ? cqTabMkt() : T === "banques" ? cqTabBank() : T === "comprendre" ? cqTabLearn() : cqTabAll(L);
     box.innerHTML = head + body + '<p class="gxfoot">Source : CFTC (rapports « Legacy », « Disaggregated » pour les métaux et le pétrole, « Traders in Financial Futures » pour les devises et les indices, « Bank Participation » mensuel), relevés par le robot. Contrats à terme américains seulement. Ce n\'est pas un conseil d\'investissement.</p>';
-    if (T === "marche") setTimeout(cqCharts, 60);
+    setTimeout(cqCharts, 60);
   }
   /* verdict en une phrase, pour un débutant : que font les fonds et qu'est-ce que ça veut dire pour le prix */
   var CQ_INV = { JPY: "USD/JPY", CHF: "USD/CHF", CAD: "USD/CAD", US10: "le taux à 10 ans" };
@@ -1779,7 +1779,8 @@
     var cards = main.filter(function (k) { return byk[k]; }).map(function (k) { var r = byk[k], v = cqVerdict(r);
       return '<button type="button" class="vcard" data-cqa="' + k + '"><span class="vn">' + esc(r.m[0]) + "</span>" + cqPill(v) + "<small>" + v.s + "</small></button>"; }).join("");
     var dv = L.map(function (r) { return { r: r, d: cqDiv(r) }; }).filter(function (z) { return z.d && !z.d.same && Math.abs(z.d.am) >= 1; });
-    return '<section class="gxsec"><h3>En un coup d\'œil : les principaux marchés</h3><p class="hint">Chaque carte dit, en une phrase, ce que font les gros investisseurs (les fonds) et ce que ça veut dire pour le prix. Touchez une carte pour le détail.</p><div class="vcards">' + cards + "</div>" +
+    var fk = byk[CQ.a] ? CQ.a : "XAU", chips = '<div class="gxfil"><div class="seg" role="group" aria-label="Marché">' + main.filter(function (k) { return byk[k]; }).map(function (k) { return '<button type="button" data-cqv="' + k + '" aria-pressed="' + (k === fk) + '">' + esc(byk[k].m[0]) + "</button>"; }).join("") + "</div></div>";
+    return chips + cqBlock(fk) + '<section class="gxsec"><h3>En un coup d\'œil : les principaux marchés</h3><p class="hint">Chaque carte dit, en une phrase, ce que font les gros investisseurs (les fonds) et ce que ça veut dire pour le prix. Touchez une carte pour le détail.</p><div class="vcards">' + cards + "</div>" +
       (dv.length ? '<p><b>Désaccord prix / fonds :</b> ' + dv.map(function (z) { return '<button type="button" class="gxlink" data-cqa="' + z.r.k + '">' + esc(z.r.m[0]) + "</button> " + (z.d.am > 0 ? "monte" : "baisse") + " (" + fmt(Math.abs(z.d.am), 1) + " % en 4 semaines) alors que les fonds " + (z.d.dn > 0 ? "achètent" : "vendent"); }).join(" ; ") + ". Quand le prix va dans un sens et les fonds dans l'autre, le mouvement est fragile.</p>" : "") + "</section>" +
       '<section class="gxsec"><h3>Tous les marchés</h3><div class="tbl"><table class="gxt"><thead><tr><th>Marché</th><th>Les fonds parient sur…</th><th>Cette semaine</th><th>Comparé aux 3 dernières années</th><th>Ce que ça veut dire</th><th>12 semaines</th></tr></thead><tbody>' +
       L.map(function (r) { var x = r.x, pl = x.long / Math.max(1, x.long + x.short) * 100, w = cqWeek(x), lv = cqLvl(x.idx3y), st = cqStreak(x), v = cqVerdict(r), up = x.net >= 0;
@@ -1852,6 +1853,7 @@
     var C = (AUTO && AUTO.cot) || {}, k = C[CQ.a] ? CQ.a : "XAU", x = C[k], m = CQ_M[k]; if (!x) return;
     var H = (x.h52 || []).slice(-(CQ.w || 52)), P = cqPx(m[1]), d0 = H.length ? H[0][0] : "";
     var D = function (f) { return H.map(function (h) { return [h[0], f(h)]; }); };
+    if ($("cqvLS") && (x.h52 || []).length) kInterDraw("cqvLS", [{ main: true, label: "Achats", color: "#3ddc97", width: 2, pts: x.h52.map(function (h) { return [h[0], h[1]]; }) }, { main: true, label: "Ventes", color: "#ff5c4f", width: 2, pts: x.h52.map(function (h) { return [h[0], h[2]]; }) }], { maN: 4, dec: 0, h: 200 });
     if ($("cqLS") && H.length) kInterDraw("cqLS", [{ main: true, label: "Achats", color: "#3ddc97", width: 2, pts: D(function (h) { return h[1]; }) }, { main: true, label: "Ventes", color: "#ff5c4f", width: 2, pts: D(function (h) { return h[2]; }) }], { maN: 4, dec: 0 });
     if ($("cqNet") && H.length) kInterDraw("cqNet", [{ main: true, label: "Net", color: "#f2b01e", width: 2, pts: D(function (h) { return h[1] - h[2]; }) }], { maN: 4, dec: 0, h: 190 });
     if ($("cqPct") && H.length) kInterDraw("cqPct", [{ main: true, label: "% hausse", color: "#c9a0ff", width: 2, pts: D(function (h) { return h[1] / Math.max(1, h[1] + h[2]) * 100; }) }], { maN: 4, dec: 1, h: 170, unit: " %" });
@@ -1899,6 +1901,38 @@
     if (t.dataset.kma) { KMA[id] = !KMA[id]; t.setAttribute("aria-pressed", String(!!KMA[id])); }
     kInterDraw(id, k.s, k.o);
   });
+  /* Jauge générique (même dessin que celle des particuliers) : o = { lo, hi (étiquettes des extrémités), sub (sous le chiffre), unit, zone, col, bar, note } */
+  function kGauge(val, o) {
+    var cx = 160, cy = 150, R = 118, r = 92, pt = function (v, rad) { var a = Math.PI * (1 - v / 100); return [cx + rad * Math.cos(a), cy - rad * Math.sin(a)]; };
+    var arc = function (a, b, col, op) { var p1 = pt(a, R), p2 = pt(b, R), p3 = pt(b, r), p4 = pt(a, r);
+      return '<path d="M' + p1[0].toFixed(1) + " " + p1[1].toFixed(1) + " A" + R + " " + R + " 0 0 1 " + p2[0].toFixed(1) + " " + p2[1].toFixed(1) + " L" + p3[0].toFixed(1) + " " + p3[1].toFixed(1) + " A" + r + " " + r + " 0 0 0 " + p4[0].toFixed(1) + " " + p4[1].toFixed(1) + ' Z" fill="' + col + '" opacity="' + op + '"/>'; };
+    var v = Math.max(0, Math.min(100, val)), z = arc(0, o.z1 - 0.4, o.c1, 0.9) + arc(o.z1 + 0.4, o.z2 - 0.4, "#3a352b", 0.9) + arc(o.z2 + 0.4, 100, o.c2, 0.9) + arc(0, Math.max(0.5, v), "#f2b01e", 0.18);
+    var ticks = [0, o.z1, 50, o.z2, 100].map(function (t) { var a = pt(t, R + 8), b = pt(t, R + 20); return '<line x1="' + a[0].toFixed(1) + '" y1="' + a[1].toFixed(1) + '" x2="' + pt(t, R + 2)[0].toFixed(1) + '" y2="' + pt(t, R + 2)[1].toFixed(1) + '" stroke="#5a5448"/><text x="' + b[0].toFixed(1) + '" y="' + (b[1] + 4).toFixed(1) + '" text-anchor="middle" class="ksvt">' + t + "</text>"; }).join("");
+    var n = pt(v, R - 6), col = o.col;
+    return '<div class="kgauge"><svg viewBox="0 0 320 178" role="img">' + z + ticks +
+      '<text x="' + (cx - R) + '" y="172" text-anchor="middle" class="kgl" fill="' + o.c1 + '">' + o.lo + '</text><text x="' + (cx + R) + '" y="172" text-anchor="middle" class="kgl" fill="' + o.c2 + '">' + o.hi + "</text>" +
+      '<line x1="' + cx + '" y1="' + cy + '" x2="' + n[0].toFixed(1) + '" y2="' + n[1].toFixed(1) + '" stroke="' + col + '" stroke-width="4" stroke-linecap="round"/><circle cx="' + cx + '" cy="' + cy + '" r="9" fill="' + col + '"/><circle cx="' + cx + '" cy="' + cy + '" r="4" fill="#0d0c0b"/>' +
+      '<text x="' + cx + '" y="' + (cy - 34) + '" text-anchor="middle" class="kgv" fill="' + col + '">' + Math.round(val) + (o.unit || "") + '</text><text x="' + cx + '" y="' + (cy - 16) + '" text-anchor="middle" class="kgs">' + o.sub + "</text></svg>" +
+      '<div class="kgside"><div class="kgz" style="color:' + col + '">' + o.zone + "</div>" + (o.pill || "") + o.bar + '<small class="muted">' + o.note + "</small></div></div>";
+  }
+  /* Bloc illustré du COT pour un marché : jauge (position comparée à 3 ans), paris hausse / baisse, ce qui a changé, courbes */
+  function cqBlock(k, pre) {
+    var C = (AUTO && AUTO.cot) || {}, x = C[k], m = CQ_M[k]; if (!x) return "";
+    var H = x.h52 || [], ix = x.idx3y === undefined || x.idx3y === null ? 50 : x.idx3y, pl = x.long / Math.max(1, x.long + x.short) * 100, v = cqVerdict({ k: k, x: x, m: m });
+    var col = ix >= 90 ? "#ff5c4f" : ix <= 10 ? "#3ddc97" : "#f2b01e";
+    var zone = ix >= 90 ? "jamais aussi acheteurs depuis 3 ans : risque de retournement à la baisse" : ix <= 10 ? "jamais aussi vendeurs depuis 3 ans : risque de rachats (hausse)" : ix >= 75 ? "très acheteurs par rapport à 3 ans" : ix <= 25 ? "très vendeurs par rapport à 3 ans" : "position dans la moyenne des 3 ans";
+    var bar = '<div class="kgbar"><i style="width:' + pl + '%"></i><span class="up">' + Math.round(pl) + ' % des paris à la hausse</span><span class="down">' + Math.round(100 - pl) + " % à la baisse</span></div>";
+    var g = kGauge(ix, { z1: 10, z2: 90, c1: "#3ddc97", c2: "#ff5c4f", lo: "au plus bas", hi: "au plus haut", sub: "sur 100 (3 ans)", zone: zone, col: col, pill: cqPill(v), bar: bar,
+      note: "L'aiguille compare la position des fonds aux 3 dernières années : 0 = jamais autant parié sur la baisse, 100 = jamais autant parié sur la hausse. Aux extrémités, presque tout le monde est déjà placé : le mouvement peut se retourner." + (m[2] < 0 ? " Ici, sens inverse pour " + esc(m[3]) + "." : "") });
+    var N = H.map(function (h) { return h[1] - h[2]; }), P = H.map(function (h) { return h[1] / Math.max(1, h[1] + h[2]) * 100; }), L = N.length;
+    var ch = function (w) { if (L <= w) return ""; var dn = N[L - 1] - N[L - 1 - w], dp = P[L - 1] - P[L - 1 - w]; return (w === 1 ? "en une semaine" : "en " + w + " semaines") + ", les fonds ont " + (dn >= 0 ? "<b class=\"up\">acheté " + Math.round(dn).toLocaleString("fr-FR") + "</b>" : "<b class=\"down\">vendu " + Math.round(-dn).toLocaleString("fr-FR") + "</b>") + " contrats nets (paris à la hausse : " + fmt(P[L - 1 - w], 0) + " % → " + fmt(P[L - 1], 0) + " %)"; };
+    var dv = cqDiv({ x: x, m: m });
+    var txt = L > 1 ? "<p><b>Ce qui a changé :</b> " + ch(1) + (L > 4 ? " ; " + ch(4) : "") + "." + (dv ? " Pendant ce temps (4 semaines), " + esc(m[0].toLowerCase()) + " est en " + (dv.am >= 0 ? "hausse" : "baisse") + " de " + fmt(Math.abs(dv.am), 1) + " % : " + (dv.same ? "les fonds accompagnent le mouvement." : "<b>les fonds vont contre le prix</b>, le mouvement est fragile.") : "") + "</p>" : "";
+    var T = H.map(function (h) { return shortD(h[0]); }), w = Math.min(26, L);
+    return '<section class="gxsec"><h3>' + esc(m[0]) + " · " + (pre || "la position des fonds") + "</h3>" + '<div class="kwho">' + g + "</div>" + txt +
+      (w >= 2 ? "<h4>Part des paris des fonds à la hausse (vert) et à la baisse (rouge), semaine par semaine</h4>" + kStack(T.slice(-w), P.slice(-w), { h: 210, zoomY: true, lu: "paris à la hausse", ld: "paris à la baisse" }) : "") +
+      kInterHtml("cqvLS", "Contrats d’achat (vert) et de vente (rouge) des fonds, 1 an", 4) + "</section>";
+  }
   /* Jauge du sentiment (2 déc. 2026) : aiguille sur un demi-cercle. À gauche la foule vend, à droite elle achète ;
      les extrémités (moins de 25 % ou plus de 75 % d'acheteurs) sont les zones de signal, lues à l'envers. */
   function kPeople(lp) {
@@ -1929,11 +1963,11 @@
     gv.forEach(function (v) { g += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="' + (v === 50 ? "#f2b01e" : "rgba(255,255,255,.12)") + '"' + (v % 50 ? ' stroke-dasharray="2 5"' : v === 50 ? ' stroke-dasharray="6 5"' : "") + '/><text x="' + (pl - 5) + '" y="' + (Y(v) + 3) + '" text-anchor="end" class="ksvt">' + v + "%</text>"; });
     var last = V[n - 1], lab = (n === 1 ? [0] : [0, Math.floor((n - 1) / 2), n - 1]).map(function (i) { return '<text x="' + X(i).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="' + (n > 1 && i === 0 ? "start" : n > 1 && i === n - 1 ? "end" : "middle") + '" class="ksvt">' + T[i] + "</text>"; }).join("");
     var vl = n <= 14 ? V.map(function (v, i) { return i === n - 1 ? "" : '<rect x="' + (X(i) - 22).toFixed(1) + '" y="' + (Y(v) - 27).toFixed(1) + '" width="44" height="18" rx="5" fill="#0d0c0b" stroke="#3a352b"/><text x="' + X(i).toFixed(1) + '" y="' + (Y(v) - 14).toFixed(1) + '" text-anchor="middle" class="kgt2">' + Math.round(v) + " %</text>"; }).join("") : "";
-    var dots = n <= 40 ? vl + V.map(function (v, i) { return '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="' + (n <= 14 ? 5 : 2.5) + '" fill="#f6f1e6" stroke="#0d0c0b" stroke-width="2"><title>' + T[i] + " : " + Math.round(v) + " % achètent, " + Math.round(100 - v) + " % vendent</title></circle>"; }).join("") : "";
+    var dots = n <= 40 ? vl + V.map(function (v, i) { return '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="' + (n <= 14 ? 5 : 2.5) + '" fill="#f6f1e6" stroke="#0d0c0b" stroke-width="2"><title>' + T[i] + " : " + Math.round(v) + " % " + (opt.lu || "achètent") + ", " + Math.round(100 - v) + " % " + (opt.ld || "vendent") + "</title></circle>"; }).join("") : "";
     return '<svg class="ksvg kstack" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" role="img"><defs><linearGradient id="' + id + 'g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ddc97" stop-opacity=".75"/><stop offset="1" stop-color="#3ddc97" stop-opacity=".25"/></linearGradient><linearGradient id="' + id + 'r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5c4f" stop-opacity=".25"/><stop offset="1" stop-color="#ff5c4f" stop-opacity=".7"/></linearGradient></defs>' +
       '<path d="' + red + '" fill="url(#' + id + 'r)"/><path d="' + green + '" fill="url(#' + id + 'g)"/>' + g + '<path d="' + line + '" fill="none" stroke="#f6f1e6" stroke-width="' + (n <= 14 ? 3 : 2) + '" stroke-linejoin="round"/>' + dots +
       '<circle cx="' + X(n - 1).toFixed(1) + '" cy="' + Y(last).toFixed(1) + '" r="4.5" fill="#f2b01e"/><rect x="' + (W - pr + 4) + '" y="' + (Y(last) - 10).toFixed(1) + '" width="50" height="20" rx="6" fill="#f2b01e"/><text x="' + (W - pr + 29) + '" y="' + (Y(last) + 4).toFixed(1) + '" text-anchor="middle" class="kgt">' + Math.round(last) + " %</text>" + lab + "</svg>" +
-      '<p class="klegend"><span><i style="background:#3ddc97"></i>part qui achète (sous la ligne)</span><span><i style="background:#ff5c4f"></i>part qui vend (au-dessus)</span><span><i style="background:#f2b01e"></i>50 % : autant d\'acheteurs que de vendeurs</span>' + (opt.zoomY && (lo > 0 || hi < 100) ? '<span class="muted">échelle resserrée de ' + lo + ' à ' + hi + ' % pour mieux voir les variations</span>' : '') + '</p>';
+      '<p class="klegend"><span><i style="background:#3ddc97"></i>' + (opt.lu || "part qui achète") + ' (sous la ligne)</span><span><i style="background:#ff5c4f"></i>' + (opt.ld || "part qui vend") + ' (au-dessus)</span><span><i style="background:#f2b01e"></i>50 % : autant d\'acheteurs que de vendeurs</span>' + (opt.zoomY && (lo > 0 || hi < 100) ? '<span class="muted">échelle resserrée de ' + lo + ' à ' + hi + ' % pour mieux voir les variations</span>' : '') + '</p>';
   }
   function pqSC(k, x) {
     var w = PQ.w || 48, H = ((pqR().h || {})[k] || []), last = H[H.length - 1];
@@ -1991,6 +2025,7 @@
       '<section class="gxsec"><h3>Les limites</h3><ul class="gxlist"><li>Seulement les contrats à terme américains : le marché des changes au comptant (le plus gros) n\'y est pas.</li><li>Positions du mardi, publiées le vendredi : elles peuvent avoir changé depuis.</li><li>Le rapport des banques est mensuel.</li></ul></section>';
   }
   document.addEventListener("click", function (e) {
+    var cv = e.target.closest && e.target.closest("[data-cqv]"); if (cv) { e.preventDefault(); CQ.a = cv.dataset.cqv; try { localStorage.setItem("mf-cq-a", CQ.a); } catch (x) { /* facultatif */ } cqRender(); return; }
     var t = e.target.closest && e.target.closest("[data-cqtab],[data-cqa]"); if (!t) return; e.preventDefault();
     if (t.dataset.cqtab) CQ.tab = t.dataset.cqtab; else { CQ.a = t.dataset.cqa; CQ.tab = "marche"; try { localStorage.setItem("mf-cq-a", CQ.a); } catch (x) { /* facultatif */ } }
     try { localStorage.setItem("mf-cq-tab", CQ.tab); } catch (x) { /* facultatif */ }
@@ -10333,7 +10368,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-02.7";
+  var APP_BUILD = "2026-12-02.8"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

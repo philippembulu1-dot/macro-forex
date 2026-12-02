@@ -3,13 +3,14 @@
 // Nouveautés 2.0 (30 nov. 2026) : icône dans la barre des tâches (zone de notification), lancement avec Windows,
 // toujours au premier plan, zoom mémorisé, dernière page rouverte, menu clic droit, alertes du terminal en notifications,
 // vidage automatique de l'ancien cache à chaque nouvelle version, avis de mise à jour de l'application, reconnexion automatique.
-const { app, BrowserWindow, shell, Menu, Tray, ipcMain, net, session, Notification, nativeImage, clipboard } = require("electron");
+const { app, BrowserWindow, shell, Menu, Tray, ipcMain, net, session, Notification, nativeImage, clipboard, dialog } = require("electron");
 const path = require("path");
 const fs = require("fs");
 
 const SITE = "https://philippembulu1-dot.github.io/macro-forex/";
 const RELEASE_API = "https://api.github.com/repos/philippembulu1-dot/macro-forex/releases/tags/app-windows";
 const RELEASE_PAGE = "https://github.com/philippembulu1-dot/macro-forex/releases/tag/app-windows";
+const INSTALLER = "https://github.com/philippembulu1-dot/macro-forex/releases/download/app-windows/Macro-Forex-Installation.exe";
 const ICON = path.join(__dirname, "icon.png");
 app.setAppUserModelId("com.macroforex.bureau"); // nom correct dans les notifications Windows
 
@@ -132,7 +133,7 @@ function creer() {
     if (i.type !== "keyDown") return;
     const k = i.key.toLowerCase();
     if (i.key === "F5" || (i.control && k === "r")) { win.webContents.reload(); e.preventDefault(); }
-    else if (i.control && i.shift && k === "r") { session.defaultSession.clearCache().then(() => win.webContents.reloadIgnoringCache()); e.preventDefault(); }
+    else if (i.control && i.shift && k === "r") { viderEtRecharger(); e.preventDefault(); }
     else if (i.key === "F11") { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); }
     else if (i.control && (k === "+" || k === "=")) { zoom(win, 0.1); e.preventDefault(); }
     else if (i.control && k === "-") { zoom(win, -0.1); e.preventDefault(); }
@@ -150,6 +151,7 @@ function menuTray() {
     { label: "Ouvrir Macro Forex", click: montrer },
     { label: "Accueil du terminal", click: () => { montrer(); win && win.loadURL(SITE); } },
     { label: "Recharger", click: () => { montrer(); win && win.webContents.reload(); } },
+    { label: "Vérifier les mises à jour du terminal", click: () => { montrer(); verifierSite(true); } },
     { type: "separator" },
     { label: "Toujours au premier plan", type: "checkbox", checked: !!P.top, click: (m) => { P.top = m.checked; save(); win && win.setAlwaysOnTop(P.top); } },
     { label: "Lancer avec Windows", type: "checkbox", checked: login, click: (m) => { app.setLoginItemSettings({ openAtLogin: m.checked }); menuTray(); } },
@@ -168,6 +170,31 @@ function creerTray() {
   } catch (e) { tray = null; }
 }
 
+/* ---- Mise à jour du terminal (2.1, 2 déc. 2026) : le site porte un numéro de version (APP_BUILD) ;
+   l'application relit ce numéro en ligne toutes les 3 minutes et le compare à celui de la page affichée.
+   S'il est plus récent, une fenêtre propose « Mettre à jour » : mémoires vidées puis rechargement (le code d'accès est gardé). ---- */
+let siteLater = 0, siteAsking = false;
+async function viderEtRecharger() {
+  try { await session.defaultSession.clearStorageData({ storages: ["serviceworkers", "cachestorage"] }); await session.defaultSession.clearCache(); } catch (e) { /* sans importance */ }
+  if (win) win.webContents.reloadIgnoringCache();
+}
+async function verifierSite(manuel) {
+  if (!win || siteAsking || (!manuel && Date.now() - siteLater < 30 * 6e4)) return;
+  try {
+    const r = await net.fetch(SITE + "src/app.js?b=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return;
+    const m = /var APP_BUILD = "([^"]+)"/.exec(await r.text()); if (!m) return;
+    if (!interne(win.webContents.getURL())) return;
+    const ici = String(await win.webContents.executeJavaScript("window.MF_BUILD || ''", true).catch(() => ""));
+    if (ici && ici >= m[1]) { if (manuel) dialog.showMessageBox(win, { type: "info", title: "Macro Forex", message: "Le terminal est à jour.", detail: "Version " + ici + "." }); return; }
+    siteAsking = true;
+    const rep = await dialog.showMessageBox(win, { type: "info", buttons: ["Mettre à jour maintenant", "Plus tard"], defaultId: 0, cancelId: 1, title: "Macro Forex",
+      message: "Nouvelle version du terminal disponible", detail: "Version " + m[1] + (ici ? " (affichée : " + ici + ")" : "") + ". La mise à jour prend quelques secondes ; votre code d'accès et vos réglages sont gardés." });
+    siteAsking = false;
+    if (rep.response === 0) viderEtRecharger(); else siteLater = Date.now();
+  } catch (e) { siteAsking = false; }
+}
+
 /* ---- Mise à jour de l'application : on compare la version installée à celle publiée sur GitHub ---- */
 const plusRecente = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 async function verifierMaj() {
@@ -177,7 +204,8 @@ async function verifierMaj() {
     const j = await r.json(), m = /v(\d+\.\d+\.\d+)/.exec((j.name || "") + " " + (j.body || ""));
     if (m && plusRecente(m[1], app.getVersion())) {
       update = m[1]; menuTray();
-      if (Notification.isSupported()) { const n = new Notification({ title: "Macro Forex " + m[1] + " disponible", body: "Cliquez pour télécharger la nouvelle version de l'application.", icon: ICON }); n.on("click", () => shell.openExternal(RELEASE_PAGE)); n.show(); }
+      if (win) { const rep = await dialog.showMessageBox(win, { type: "info", buttons: ["Télécharger la nouvelle application", "Plus tard"], defaultId: 0, cancelId: 1, title: "Macro Forex", message: "Application Macro Forex " + m[1] + " disponible", detail: "Vous avez la version " + app.getVersion() + ". Le fichier d'installation va se télécharger : ouvrez-le pour installer par-dessus." });
+        if (rep.response === 0) shell.openExternal(INSTALLER); }
     }
   } catch (e) { /* hors ligne : on réessaiera */ }
 }
@@ -185,15 +213,16 @@ async function verifierMaj() {
 app.on("second-instance", montrer);
 app.whenReady().then(async () => {
   // Nouvelle version installée : on vide l'ancien cache du site (sinon une ancienne page peut s'afficher). Le code d'accès est gardé.
-  if (P.version !== app.getVersion()) {
-    try { await session.defaultSession.clearStorageData({ storages: ["serviceworkers", "cachestorage"] }); await session.defaultSession.clearCache(); } catch (e) { /* sans importance */ }
-    P.version = app.getVersion(); save();
-  }
+  // À chaque lancement : anciennes mémoires du site vidées, pour toujours ouvrir la dernière version (le code d'accès est gardé).
+  try { await session.defaultSession.clearStorageData({ storages: ["serviceworkers", "cachestorage"] }); await session.defaultSession.clearCache(); } catch (e) { /* sans importance */ }
+  if (P.version !== app.getVersion()) { P.version = app.getVersion(); save(); }
   // Notifications du terminal (alertes de prix, alertes géopolitiques) autorisées pour le site seulement ; le reste est refusé.
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb, d) => cb((perm === "notifications" || perm === "clipboard-sanitized-write") && interne(d.requestingUrl || wc.getURL())));
   creerTray();
   creer();
   setTimeout(verifierMaj, 15000);
+  setTimeout(() => verifierSite(false), 20000);
+  setInterval(() => verifierSite(false), 3 * 6e4);
   setInterval(verifierMaj, 6 * 36e5);
 });
 app.on("before-quit", () => { quitting = true; });
