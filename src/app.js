@@ -2746,7 +2746,7 @@
   }
   /* ---------- Saisonnalité (réécrite le 30 nov. 2026) : ce mois-ci, par actif année par année, comprendre ---------- */
   var SN = { tab: "mois", a: "GOLD" };
-  try { SN.tab = localStorage.getItem("mf-sn-tab") || "mois"; SN.a = localStorage.getItem("mf-sn-a") || "GOLD"; } catch (x) { /* facultatif */ }
+  try { SN.tab = localStorage.getItem("mf-sn-tab2") || "courbe"; SN.a = localStorage.getItem("mf-sn-a") || "GOLD"; } catch (x) { /* facultatif */ }
   var SN_A = [["GOLD", "Or (XAU/USD)"], ["EURUSD", "EUR/USD"], ["GBPUSD", "GBP/USD"], ["USDJPY", "USD/JPY"], ["USDCHF", "USD/CHF"], ["AUDUSD", "AUD/USD"], ["USDCAD", "USD/CAD"], ["NZDUSD", "NZD/USD"], ["DXY", "Dollar (DXY)"], ["SPX", "S&P 500"], ["NDX", "Nasdaq 100"]];
   var MOISL = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
   function snSer(k) { var S = (SEAS && SEAS.series) || {}; return k === "GOLD" ? S.GOLD || S.XAUUSD : S[k]; }
@@ -2770,13 +2770,194 @@
     var box = $("snx"); if (!box) return;
     if (!SEAS || !SEAS.series) { box.innerHTML = '<section class="gxsec"><p class="hint">' + (seasErr ? "Fichier de saisonnalité indisponible (" + esc(seasErr) + ")." : "Chargement de la saisonnalité…") + "</p></section>"; return; }
     if (!snSer(SN.a)) SN.a = (snList()[0] || [""])[0];
-    var tabs = [["mois", "Ce mois-ci"], ["actif", "Par actif, année par année"], ["comprendre", "Comprendre"]], age = ageDays(SEAS.generated.slice(0, 10));
+    var tabs = [["courbe", "Courbe saisonnière"], ["mois", "Ce mois-ci"], ["actif", "Par actif, année par année"], ["comprendre", "Comprendre"]], age = ageDays(SEAS.generated.slice(0, 10));
     var head = '<div class="gxhead"><div class="seg gxtabs" role="group" aria-label="Vue">' + tabs.map(function (t) { return '<button type="button" data-sntab="' + t[0] + '" aria-pressed="' + (SN.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + '</div><div class="gxfresh"><span>Calculé le <b>' + shortD(SEAS.generated.slice(0, 10)) + "</b> " + badge(age <= 10 ? "ok" : age <= 30 ? "old" : "ko") + ' <small>robot, recalcul chaque semaine</small></span><span>Période : <b>' + SEAS.years[0] + "–" + SEAS.years[1] + "</b> <small>20 années complètes</small></span></div></div>" +
       '<p class="cxclair"><b>En clair :</b> la saisonnalité regarde ce qu\'un marché a fait le même mois chaque année depuis 20 ans. Si l\'or a monté en janvier 15 années sur 20, janvier est un mois « souvent en hausse » pour l\'or. C\'est une habitude passée, pas une prévision : elle dit si le calendrier joue pour ou contre une idée de trade.</p>';
-    var T = SN.tab, body = T === "actif" ? snTabAsset() : T === "comprendre" ? snTabLearn() : snTabMonth();
+    var T = SN.tab, body = T === "courbe" ? snTabCurve() : T === "actif" ? snTabAsset() : T === "comprendre" ? snTabLearn() : snTabMonth();
     box.innerHTML = head + body + '<p class="gxfoot">Variation d\'un mois = dernière clôture du mois contre dernière clôture du mois précédent. Sources : Fed (série H.10) pour les paires, Yahoo pour l\'or (contrat à terme), le dollar DXY et les indices ; mois en cours provisoire. Une saisonnalité décrit le passé ; ce n\'est pas un conseil d\'investissement.</p>';
   }
   function renderSeas() { if (curBr === "saison") snRender(); }
+  /* ---------- Courbe saisonnière (2 déc. 2026) : clôtures quotidiennes longues (data/sd-*.json, robot), fenêtre glissable,
+     statistiques de la fenêtre, rendement année par année, meilleures fenêtres. Tout est calculé ici, à partir des vraies clôtures. ---------- */
+  var SD = { W: 900, a: "GOLD", lb: 20, w0: null, w1: null, bf: { all: 0, dir: 1, len: "15-35", hz: 30 }, idx: null, cache: {}, cat: "" };
+  try { var sdS = JSON.parse(localStorage.getItem("mf-sd") || "{}"); if (sdS.a) SD.a = sdS.a; if (sdS.lb) SD.lb = sdS.lb; } catch (x) { /* facultatif */ }
+  function sdSave() { try { localStorage.setItem("mf-sd", JSON.stringify({ a: SD.a, lb: SD.lb })); } catch (x) { /* facultatif */ } }
+  var SD_CUM = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+  function sdDoy(m, d) { return SD_CUM[m] + Math.min(d, m === 1 ? 28 : 31) - 1; } /* 0..364, le 29 février compte comme le 28 */
+  function sdLabel(i) { var m = 11; while (m > 0 && SD_CUM[m] > i) m--; return (i - SD_CUM[m] + 1) + " " + MOIS[m]; }
+  function sdToday() { var n = new Date(); return sdDoy(n.getMonth(), n.getDate()); }
+  function sdUrl(f) { return AUTO_URLS.map(function (u) { return u.replace("macro.json", f); }); }
+  function sdGet(f) { var p = Promise.reject(new Error("start")); sdUrl(f).forEach(function (u) { p = p.catch(function () { return getJson(u).then(function (j) { if (!j) throw new Error("vide"); return j; }); }); }); return p; }
+  function sdIndex() { if (SD.idx) return Promise.resolve(SD.idx); return sdGet("sd-index.json").then(function (j) { SD.idx = j; return j; }); }
+  /* une série → par année : 365 clôtures (dernier cours connu reporté sur les jours sans cotation) + clôture de fin de l'année précédente */
+  function sdPrep(j) {
+    var t = Date.parse(j.t0 + "T00:00:00Z"), Y = {}, last = null, lastY = null, base = {};
+    for (var i = 0; i < j.o.length; i++) {
+      t += j.o[i] * 864e5; var d = new Date(t), y = d.getUTCFullYear(), c = j.c[i];
+      if (y !== lastY) { if (last !== null) base[y] = last; Y[y] = new Array(365).fill(null); lastY = y; }
+      Y[y][sdDoy(d.getUTCMonth(), d.getUTCDate())] = c; last = c;
+    }
+    Object.keys(Y).forEach(function (y) { var A = Y[y], v = base[y] === undefined ? null : base[y]; for (var k = 0; k < 365; k++) { if (A[k] !== null) v = A[k]; else A[k] = v; } });
+    var cy = new Date().getUTCFullYear(), full = Object.keys(Y).map(Number).filter(function (y) { return y < cy && base[y] !== undefined && Y[y][9] !== null; }).sort(function (a, b) { return a - b; });
+    return { j: j, Y: Y, base: base, full: full, cy: cy };
+  }
+  function sdLoad(k) { if (SD.cache[k]) return Promise.resolve(SD.cache[k]); return sdGet("sd-" + k + ".json").then(function (j) { if (!j || !j.o) throw new Error("format"); SD.cache[k] = sdPrep(j); return SD.cache[k]; }); }
+  function sdYears(P) { var f = P.full; return SD.lb === "max" ? f.slice() : f.slice(-SD.lb); }
+  function sdStart(P, y, a) { return a === 0 ? P.base[y] : P.Y[y][a - 1]; }
+  function sdRet(P, y, a, b) { var s = sdStart(P, y, a), e = P.Y[y] && P.Y[y][b]; return s && e ? e / s - 1 : null; }
+  function sdStats(P, a, b, yrs) {
+    var R = []; yrs.forEach(function (y) { var r = sdRet(P, y, a, b); if (r !== null) R.push([y, r]); });
+    if (!R.length) return null;
+    var v = R.map(function (x) { return x[1]; }), n = v.length, mean = v.reduce(function (s, x) { return s + x; }, 0) / n, so = v.slice().sort(function (p, q) { return p - q; }), med = n % 2 ? so[(n - 1) / 2] : (so[n / 2 - 1] + so[n / 2]) / 2;
+    var sd = Math.sqrt(v.reduce(function (s, x) { return s + (x - mean) * (x - mean); }, 0) / Math.max(1, n - 1)), G = v.filter(function (x) { return x > 0; }), L = v.filter(function (x) { return x <= 0; });
+    var best = R.reduce(function (p, q) { return q[1] > p[1] ? q : p; }), worst = R.reduce(function (p, q) { return q[1] < p[1] ? q : p; }), days = b - a + 1;
+    return { R: R, n: n, up: G.length, hit: G.length / n, mean: mean, med: med, sd: sd, ag: G.length ? G.reduce(function (s, x) { return s + x; }, 0) / G.length : null, al: L.length ? L.reduce(function (s, x) { return s + x; }, 0) / L.length : null, best: best, worst: worst, ann: Math.pow(1 + mean, 365 / days) - 1, rr: sd ? mean / sd : null, days: days };
+  }
+  function sdP(v, d) { return v === null || v === undefined || isNaN(v) ? "–" : (v > 0 ? "+" : v < 0 ? "−" : "") + fmt(Math.abs(v * 100), d === undefined ? 2 : d) + " %"; }
+  function sdCol(v) { return v > 0 ? "up" : v < 0 ? "down" : ""; }
+  /* courbe moyenne (en % depuis le 1er janvier) et courbe de l'année en cours */
+  function sdCurves(P, yrs) {
+    var avg = new Array(365).fill(0), cnt = new Array(365).fill(0);
+    yrs.forEach(function (y) { var b = P.base[y], A = P.Y[y]; for (var i = 0; i < 365; i++) if (A[i] !== null) { avg[i] += A[i] / b - 1; cnt[i]++; } });
+    avg = avg.map(function (s, i) { return cnt[i] ? s / cnt[i] : null; });
+    var td = sdToday(), cur = null, cb = P.base[P.cy], CA = P.Y[P.cy];
+    if (cb && CA) cur = CA.map(function (v, i) { return i <= td && v !== null ? v / cb - 1 : null; });
+    return { avg: avg, cur: cur, td: td };
+  }
+  function sdChartSvg(C, a, b) {
+    var W = SD.W, H = 300, pl = 44, pr = 70, pt = 16, pb = 26, all = [];
+    C.avg.forEach(function (v) { if (v !== null) all.push(v); }); if (C.cur) C.cur.forEach(function (v) { if (v !== null) all.push(v); });
+    var lo = Math.min.apply(null, all.concat([0])), hi = Math.max.apply(null, all.concat([0])), pad = (hi - lo) * 0.1 || 0.01; lo -= pad; hi += pad;
+    var X = function (i) { return pl + i / 364 * (W - pl - pr); }, Y = function (v) { return pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb); };
+    var path = function (A) { var d = "", on = false; A.forEach(function (v, i) { if (v === null) { on = false; return; } d += (on ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1); on = true; }); return d; };
+    var step = (hi - lo) > 0.2 ? 0.05 : (hi - lo) > 0.08 ? 0.02 : 0.01, g = "";
+    for (var q0 = Math.ceil(lo / step); q0 * step <= hi; q0++) { var q = Math.abs(q0) < 1e-9 ? 0 : q0 * step; g += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(q).toFixed(1) + '" y2="' + Y(q).toFixed(1) + '" stroke="' + (Math.abs(q) < 1e-9 ? "rgba(255,255,255,.25)" : "rgba(255,255,255,.06)") + '"/><text x="' + (pl - 6) + '" y="' + (Y(q) + 3).toFixed(1) + '" text-anchor="end" class="ksvt">' + (q > 0 ? "+" : "") + fmt(q * 100, step < 0.02 ? 0 : 0) + " %</text>"; }
+    var mx = SD_CUM.map(function (c, m) { return '<text x="' + X(c + 14).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" class="ksvt">' + MOIS[m].replace(".", "") + "</text>"; }).join("");
+    var la = C.avg[364] !== null ? C.avg[364] : 0, lc = C.cur ? C.cur[Math.min(C.td, 364)] : null;
+    var tags = '<rect x="' + (W - pr + 6) + '" y="' + (Y(la) - 10).toFixed(1) + '" width="60" height="20" rx="6" fill="#f6f1e6"/><text x="' + (W - pr + 36) + '" y="' + (Y(la) + 4).toFixed(1) + '" text-anchor="middle" class="kgt">' + sdP(la, 1) + "</text>" +
+      (lc !== null && lc !== undefined ? '<rect x="' + (X(C.td) + 6).toFixed(1) + '" y="' + (Y(lc) - 10).toFixed(1) + '" width="64" height="20" rx="6" fill="#f2b01e"/><text x="' + (X(C.td) + 38).toFixed(1) + '" y="' + (Y(lc) + 4).toFixed(1) + '" text-anchor="middle" class="kgt">' + new Date().getFullYear() + " " + sdP(lc, 1) + "</text>" : "");
+    return '<svg class="sdsvg" id="sdSvg" viewBox="0 0 ' + W + " " + H + '" data-lo="' + lo + '" data-hi="' + hi + '">' + g + mx +
+      '<rect id="sdWin" x="' + X(a).toFixed(1) + '" y="' + pt + '" width="' + Math.max(1, X(b) - X(a)).toFixed(1) + '" height="' + (H - pt - pb) + '" fill="rgba(242,176,30,.16)" stroke="rgba(242,176,30,.6)"/>' +
+      '<line id="sdH0" x1="' + X(a).toFixed(1) + '" x2="' + X(a).toFixed(1) + '" y1="' + pt + '" y2="' + (H - pb) + '" stroke="#f2b01e" stroke-width="3"/><line id="sdH1" x1="' + X(b).toFixed(1) + '" x2="' + X(b).toFixed(1) + '" y1="' + pt + '" y2="' + (H - pb) + '" stroke="#f2b01e" stroke-width="3"/>' +
+      '<text id="sdL0" x="' + X(a).toFixed(1) + '" y="12" text-anchor="middle" class="sdhl">' + sdLabel(a) + '</text><text id="sdL1" x="' + X(b).toFixed(1) + '" y="12" text-anchor="middle" class="sdhl">' + sdLabel(b) + "</text>" +
+      '<line x1="' + X(C.td).toFixed(1) + '" x2="' + X(C.td).toFixed(1) + '" y1="' + pt + '" y2="' + (H - pb) + '" stroke="rgba(255,255,255,.35)" stroke-dasharray="3 4"/><text x="' + (X(C.td) - 4).toFixed(1) + '" y="' + (H - pb - 4) + '" text-anchor="end" class="ksvt">aujourd\'hui</text>' +
+      '<path d="' + path(C.avg) + '" fill="none" stroke="#f6f1e6" stroke-width="2.4"/>' + (C.cur ? '<path d="' + path(C.cur) + '" fill="none" stroke="#f2b01e" stroke-width="1.8"/>' : "") + tags +
+      '<line id="sdCx" x1="0" x2="0" y1="' + pt + '" y2="' + (H - pb) + '" stroke="rgba(255,255,255,.4)" style="display:none"/></svg><div class="sdtip" id="sdTip"></div>';
+  }
+  function sdYearBars(S, P) {
+    if (!S) return "";
+    var R = S.R.slice(), cyR = sdRet(P, P.cy, SD.w0, Math.min(SD.w1, sdToday())), W = SD.W, H = 220, pl = 44, pr = 10, pt = 14, pb = 30;
+    if (cyR !== null && SD.w0 <= sdToday()) R.push([P.cy, cyR, 1]);
+    var mx = Math.max.apply(null, R.map(function (x) { return Math.abs(x[1]); }).concat([0.001])), n = R.length, bw = (W - pl - pr) / n;
+    var Y = function (v) { return pt + (1 - (v + mx) / (2 * mx)) * (H - pt - pb); };
+    var bars = R.map(function (x, i) { var y0 = Y(0), y1 = Y(x[1]), c = x[2] ? "#f2b01e" : x[1] > 0 ? "#3ddc97" : "#ff5c4f";
+      return '<rect x="' + (pl + i * bw + 1).toFixed(1) + '" y="' + Math.min(y0, y1).toFixed(1) + '" width="' + Math.max(1, bw - 2).toFixed(1) + '" height="' + Math.max(1, Math.abs(y1 - y0)).toFixed(1) + '" rx="2" fill="' + c + '"><title>' + x[0] + (x[2] ? " (en cours)" : "") + " : " + sdP(x[1]) + "</title></rect>" +
+        (n <= 30 || i % Math.ceil(n / 25) === 0 ? '<text x="' + (pl + i * bw + bw / 2).toFixed(1) + '" y="' + (H - 10) + '" text-anchor="middle" class="ksvt">' + String(x[0]).slice(2) + "</text>" : ""); }).join("");
+    var g = [-mx, -mx / 2, 0, mx / 2, mx].map(function (v) { return '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="' + (v === 0 ? "rgba(255,255,255,.3)" : "rgba(255,255,255,.06)") + '"/><text x="' + (pl - 6) + '" y="' + (Y(v) + 3).toFixed(1) + '" text-anchor="end" class="ksvt">' + sdP(v, 1) + "</text>"; }).join("");
+    var avgY = Y(S.mean);
+    return '<svg class="sdsvg sdbars" viewBox="0 0 ' + W + " " + H + '">' + g + bars + '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + avgY.toFixed(1) + '" y2="' + avgY.toFixed(1) + '" stroke="#f6f1e6" stroke-dasharray="5 4"/><text x="' + (W - pr - 4) + '" y="' + (avgY - 5).toFixed(1) + '" text-anchor="end" class="ksvt">moyenne ' + sdP(S.mean) + "</text></svg>" +
+      '<p class="klegend"><span><i style="background:#3ddc97"></i>année en hausse</span><span><i style="background:#ff5c4f"></i>année en baisse</span><span><i style="background:#f2b01e"></i>' + P.cy + " (en cours)</span><span>Survolez une barre pour le chiffre.</span></p>";
+  }
+  function sdRing(h) { var r = 34, c = 2 * Math.PI * r, col = h >= 0.7 ? "#3ddc97" : h <= 0.3 ? "#ff5c4f" : "#f2b01e";
+    return '<svg viewBox="0 0 90 90" class="sdring"><circle cx="45" cy="45" r="' + r + '" fill="none" stroke="#26231e" stroke-width="9"/><circle cx="45" cy="45" r="' + r + '" fill="none" stroke="' + col + '" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + (c * h).toFixed(1) + " " + c.toFixed(1) + '" transform="rotate(-90 45 45)"/><text x="45" y="47" text-anchor="middle" class="sdrv">' + Math.round(h * 100) + '%</text><text x="45" y="61" text-anchor="middle" class="ksvt">réussite</text></svg>'; }
+  function sdPreset(p) {
+    var n = new Date(), td = sdToday(), m = n.getMonth();
+    if (p === "mois") { SD.w0 = SD_CUM[m]; SD.w1 = m === 11 ? 364 : SD_CUM[m + 1] - 1; }
+    else if (p === "next") { var m2 = (m + 1) % 12; SD.w0 = SD_CUM[m2]; SD.w1 = m2 === 11 ? 364 : SD_CUM[m2 + 1] - 1; }
+    else if (p === "30") { SD.w0 = td; SD.w1 = Math.min(364, td + 29); }
+    else if (p === "trim") { var q = Math.floor(m / 3); SD.w0 = SD_CUM[q * 3]; SD.w1 = q === 3 ? 364 : SD_CUM[q * 3 + 3] - 1; }
+    else if (p === "fin") { SD.w0 = td; SD.w1 = 364; }
+    else if (p === "an") { SD.w0 = 0; SD.w1 = 364; }
+  }
+  /* meilleures fenêtres : départ dans les H prochains jours, durée choisie, classées par taux de réussite puis par rendement moyen */
+  function sdBest(Ps, dir, lr, hz) {
+    var td = sdToday(), L = lr.split("-").map(Number), out = [];
+    Ps.forEach(function (P) { var yrs = sdYears(P); if (yrs.length < 5) return;
+      for (var s = td; s <= Math.min(364 - L[0], td + hz); s++) for (var l = L[0]; l <= L[1]; l += (L[1] - L[0] > 20 ? 2 : 1)) { var e = s + l - 1; if (e > 364) break;
+        var up = 0, n = 0, sum = 0; for (var i = 0; i < yrs.length; i++) { var r = sdRet(P, yrs[i], s, e); if (r === null) continue; n++; sum += r; if (r > 0) up++; }
+        if (n < 5) continue; var hit = dir > 0 ? up / n : (n - up) / n, mean = sum / n; if (mean * dir <= 0) continue;
+        out.push({ k: P.j.k, n: P.j.n, s: s, e: e, hit: hit, mean: mean, yrs: n, up: dir > 0 ? up : n - up }); } });
+    out.sort(function (p, q) { return q.hit - p.hit || Math.abs(q.mean) - Math.abs(p.mean); });
+    var res = [], seen = {}; out.forEach(function (o) { var key = o.k + ":" + Math.round(o.s / 7); if (seen[key] || res.length >= 12) return; seen[key] = 1; res.push(o); });
+    return res;
+  }
+  function sdBestHtml(list) {
+    if (!list) return '<p class="hint">Calcul en cours…</p>';
+    if (!list.length) return '<p class="hint">Aucune fenêtre nette trouvée avec ces réglages.</p>';
+    return '<div class="tbl"><table class="gxt"><thead><tr><th>Marché</th><th>Fenêtre</th><th class="r">Durée</th><th class="r">Réussite</th><th class="r">Moyenne</th><th></th></tr></thead><tbody>' + list.map(function (o) {
+      return "<tr><td>" + esc(o.n) + "</td><td>" + sdLabel(o.s) + " → " + sdLabel(o.e) + '</td><td class="r num">' + (o.e - o.s + 1) + ' j</td><td class="r num"><b>' + Math.round(o.hit * 100) + ' %</b> <small class="muted">' + o.up + "/" + o.yrs + '</small></td><td class="r num ' + sdCol(o.mean) + '">' + sdP(o.mean) + '</td><td><button type="button" class="kbtn" data-sdgo="' + o.k + "|" + o.s + "|" + o.e + '">Voir</button></td></tr>'; }).join("") + "</tbody></table></div>";
+  }
+  function snTabCurve() {
+    var box = '<div id="sdBox"><section class="gxsec"><p class="hint">Chargement des clôtures quotidiennes…</p></section></div>';
+    setTimeout(sdDraw, 0); return box;
+  }
+  function sdDraw() {
+    var host = $("sdBox"); if (!host) return;
+    sdIndex().then(function (I) { return sdLoad(I.a.some(function (x) { return x.k === SD.a; }) ? SD.a : (SD.a = I.a[0].k)).then(function (P) { return [I, P]; }); }).then(function (r) {
+      var I = r[0], P = r[1], host2 = $("sdBox"); if (!host2) return; SD.W = Math.max(320, Math.round((host2.clientWidth || 940) - 42));
+      if (SD.w0 === null) sdPreset("30");
+      var yrs = sdYears(P), C = sdCurves(P, yrs), S = sdStats(P, SD.w0, SD.w1, yrs), td = C.td, nm = P.j.n;
+      var cats = []; I.a.forEach(function (x) { if (cats.indexOf(x.cat) < 0) cats.push(x.cat); });
+      var catSel = SD.cat || (I.a.filter(function (x) { return x.k === SD.a; })[0] || {}).cat || cats[0];
+      var head = '<section class="gxsec"><div class="sdpick"><div class="seg">' + cats.map(function (c) { return '<button type="button" data-sdcat="' + esc(c) + '" aria-pressed="' + (c === catSel) + '">' + esc(c) + "</button>"; }).join("") + '</div><div class="sdassets">' +
+        I.a.filter(function (x) { return x.cat === catSel; }).map(function (x) { return '<button type="button" class="kbtn" data-sda="' + x.k + '" aria-pressed="' + (x.k === SD.a) + '">' + esc(x.n) + "</button>"; }).join("") + "</div></div>";
+      var ytd = C.cur ? C.cur[Math.min(td, 364)] : null, avgTd = C.avg[td], toEnd = null;
+      var se = sdStats(P, Math.min(td + 1, 364), 364, yrs); if (se) toEnd = se.mean;
+      head += '<div class="ksts">' + kTile(P.cy + " depuis le 1er janv.", sdP(ytd), "au " + shortD((P.j.asof || "")), sdCol(ytd)) + kTile("Moyenne saisonnière", sdP(avgTd), "même date, " + yrs.length + " ans", sdCol(avgTd)) +
+        kTile("Écart à la moyenne", ytd === null || avgTd === null ? "–" : (ytd - avgTd > 0 ? "+" : "−") + fmt(Math.abs(ytd - avgTd) * 100, 2) + " pts", P.cy + " contre moyenne", ytd - avgTd > 0 ? "up" : "down") + kTile("D'ici au 31 déc.", sdP(toEnd), "moyenne historique", sdCol(toEnd)) + "</div></section>";
+      var lbs = [[5, "5 ans"], [10, "10 ans"], [15, "15 ans"], [20, "20 ans"], [25, "25 ans"], ["max", "Max"]];
+      var sent = S ? "Sur " + S.n + " ans, " + esc(nm) + " a <b>" + (S.up >= S.n / 2 ? "monté " + S.up : "baissé " + (S.n - S.up)) + " fois</b> entre le " + sdLabel(SD.w0) + " et le " + sdLabel(SD.w1) + ', avec <b class="' + sdCol(S.mean) + '">' + sdP(S.mean) + "</b> en moyenne (médiane " + sdP(S.med) + ")." : "Pas assez d'années pour cette fenêtre.";
+      var cyR = sdRet(P, P.cy, SD.w0, Math.min(SD.w1, td));
+      if (cyR !== null && SD.w0 <= td) sent += " En " + P.cy + " : <b class=\"" + sdCol(cyR) + "\">" + sdP(cyR) + "</b>" + (SD.w1 > td ? " depuis le début de la fenêtre (en cours)." : " sur la fenêtre.");
+      var presets = [["mois", "Ce mois-ci"], ["next", "Mois prochain"], ["30", "30 prochains jours"], ["trim", "Trimestre en cours"], ["fin", "Fin d'année"], ["an", "Toute l'année"], ["reg", "La plus régulière"]];
+      var y0 = new Date().getFullYear(), di = function (i) { var m = 11; while (m > 0 && SD_CUM[m] > i) m--; return y0 + "-" + String(m + 1).padStart(2, "0") + "-" + String(i - SD_CUM[m] + 1).padStart(2, "0"); };
+      var main = '<section class="gxsec"><div class="sdhead"><h3>Courbe saisonnière · ' + esc(nm) + ' <small class="muted">' + (yrs[0] || "") + "–" + (yrs[yrs.length - 1] || "") + ", depuis le 1er janv.</small></h3>" + kSeg("data-sdlb", SD.lb, lbs) + "</div><p>" + sent + "</p>" +
+        '<div class="sdpre">' + presets.map(function (p) { return '<button type="button" class="kbtn" data-sdpre="' + p[0] + '">' + p[1] + "</button>"; }).join("") + '<span class="sddates">du <input type="date" id="sdD0" value="' + di(SD.w0) + '"> au <input type="date" id="sdD1" value="' + di(SD.w1) + '"></span></div>' +
+        '<div class="sdwrap">' + sdChartSvg(C, SD.w0, SD.w1) + "</div>" +
+        '<p class="klegend"><span><i style="background:#f6f1e6"></i>moyenne ' + yrs.length + ' ans</span><span><i style="background:#f2b01e"></i>' + P.cy + '</span><span><i style="background:rgba(242,176,30,.35)"></i>fenêtre étudiée</span><span>Glissez sur la courbe pour choisir une période, ou tirez les poignées orange.</span></p></section>';
+      var st = S ? '<section class="gxsec"><div class="sdhead"><h3>Statistiques de la fenêtre <small class="muted">' + sdLabel(SD.w0) + " → " + sdLabel(SD.w1) + " · " + S.days + " jours</small></h3></div>" +
+        '<div class="sdstat">' + sdRing(S.hit) + "<div><b>" + S.up + " hausses sur " + S.n + " années</b><br><small class=\"muted\">" + esc(nm) + ", du " + sdLabel(SD.w0) + " au " + sdLabel(SD.w1) + ", de " + S.R[0][0] + " à " + S.R[S.R.length - 1][0] + ".</small></div></div><div class=\"ksts\">" +
+        kTile("Rendement moyen", sdP(S.mean), "", sdCol(S.mean)) + kTile("Rendement médian", sdP(S.med), "la moitié des années au-dessus", sdCol(S.med)) + kTile("Annualisé", sdP(S.ann), "si répété toute l'année", sdCol(S.ann)) + kTile("Écart-type", fmt(S.sd * 100, 2) + " %", "dispersion d'une année à l'autre") +
+        kTile("Gains", S.up + " années", "gain moyen " + sdP(S.ag), "up") + kTile("Pertes", (S.n - S.up) + " années", "perte moyenne " + sdP(S.al), "down") + kTile("Meilleure année", sdP(S.best[1]), String(S.best[0]), "up") + kTile("Pire année", sdP(S.worst[1]), String(S.worst[0]), "down") +
+        kTile("Rendement / risque", S.rr === null ? "–" : fmt(S.rr, 2), Math.abs(S.rr || 0) >= 0.5 ? "habitude assez régulière" : "habitude peu fiable") + "</div></section>" : "";
+      var yb = S ? '<section class="gxsec"><h3>Rendement de la fenêtre, année par année <small class="muted">' + sdLabel(SD.w0) + " → " + sdLabel(SD.w1) + "</small></h3>" + sdYearBars(S, P) + "</section>" : "";
+      var bf = SD.bf, bw = '<section class="gxsec"><div class="sdhead"><h3>Meilleures fenêtres à venir</h3></div><div class="sdpre">' + kSeg("data-sdbfa", bf.all, [[0, "Ce marché"], [1, "Tous les marchés"]]) + kSeg("data-sdbfd", bf.dir, [[1, "Hausse"], [-1, "Baisse"]]) +
+        kSeg("data-sdbfl", bf.len, [["5-10", "5–10 j"], ["15-35", "15–35 j"], ["30-60", "30–60 j"]]) + kSeg("data-sdbfh", bf.hz, [[7, "dans 7 j"], [30, "dans 30 j"], [90, "dans 90 j"]]) + '</div><div id="sdBest"><p class="hint">Calcul en cours…</p></div><p class="hint">Fenêtres qui commencent dans la période choisie, classées par taux de réussite sur ' + (SD.lb === "max" ? "tout l'historique" : SD.lb + " ans") + " puis par rendement moyen. « Voir » les ouvre dans la courbe.</p></section>";
+      host2.innerHTML = head + main + st + yb + bw + '<p class="gxfoot">Clôtures quotidiennes Yahoo relevées par le robot (' + esc(P.j.sym) + ", depuis " + P.j.t0.slice(0, 4) + ", dernière le " + shortD(P.j.asof) + "). Le 29 février compte comme le 28. Une saisonnalité décrit le passé ; ce n'est pas un conseil d'investissement.</p>";
+      sdBind(C, P, yrs);
+      setTimeout(function () { var go = function (Ps) { var el = $("sdBest"); if (el) el.innerHTML = sdBestHtml(sdBest(Ps, bf.dir, bf.len, bf.hz)); };
+        if (bf.all) Promise.all(I.a.map(function (x) { return sdLoad(x.k).catch(function () { return null; }); })).then(function (L) { go(L.filter(Boolean)); }); else go([P]); }, 30);
+    }).catch(function (e) { var h = $("sdBox"); if (h) h.innerHTML = '<section class="gxsec"><p class="hint">Clôtures quotidiennes pas encore publiées par le robot (' + esc(String(e && e.message || e)) + "). Elles arrivent au prochain passage ; les onglets « Ce mois-ci » et « Par actif » restent disponibles.</p></section>"; });
+  }
+  /* glisser sur la courbe : nouvelle fenêtre ; tirer une poignée : la déplacer ; survol : valeurs du jour */
+  function sdBind(C, P, yrs) {
+    var svg = $("sdSvg"), tip = $("sdTip"); if (!svg) return;
+    var W = SD.W, pl = 44, pr = 70, idxOf = function (ev) { var r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * W; return Math.max(0, Math.min(364, Math.round((x - pl) / (W - pl - pr) * 364))); };
+    var Xp = function (i) { return pl + i / 364 * (W - pl - pr); }, mode = null, anchor = 0;
+    var show = function (a, b) { var w = $("sdWin"), h0 = $("sdH0"), h1 = $("sdH1"), l0 = $("sdL0"), l1 = $("sdL1"); w.setAttribute("x", Xp(a)); w.setAttribute("width", Math.max(1, Xp(b) - Xp(a))); h0.setAttribute("x1", Xp(a)); h0.setAttribute("x2", Xp(a)); h1.setAttribute("x1", Xp(b)); h1.setAttribute("x2", Xp(b)); l0.setAttribute("x", Xp(a)); l0.textContent = sdLabel(a); l1.setAttribute("x", Xp(b)); l1.textContent = sdLabel(b); };
+    svg.addEventListener("pointerdown", function (ev) { var i = idxOf(ev); ev.preventDefault(); svg.setPointerCapture(ev.pointerId);
+      if (Math.abs(i - SD.w0) <= 4) { mode = "h0"; } else if (Math.abs(i - SD.w1) <= 4) { mode = "h1"; } else { mode = "new"; anchor = i; SD.w0 = i; SD.w1 = i; } show(SD.w0, SD.w1); });
+    svg.addEventListener("pointermove", function (ev) { var i = idxOf(ev), cx = $("sdCx");
+      if (mode) { if (mode === "h0") SD.w0 = Math.min(i, SD.w1 - 1); else if (mode === "h1") SD.w1 = Math.max(i, SD.w0 + 1); else { SD.w0 = Math.min(anchor, i); SD.w1 = Math.max(anchor, i); } show(SD.w0, SD.w1); }
+      cx.style.display = ""; cx.setAttribute("x1", Xp(i)); cx.setAttribute("x2", Xp(i));
+      var r = svg.getBoundingClientRect(); tip.style.display = "block"; tip.style.left = Math.min(r.width - 170, Math.max(0, ev.clientX - r.left + 12)) + "px";
+      tip.innerHTML = "<em>" + sdLabel(i) + "</em><div>moyenne " + yrs.length + " ans <b>" + sdP(C.avg[i]) + "</b></div>" + (C.cur && C.cur[i] !== null ? "<div>" + P.cy + " <b>" + sdP(C.cur[i]) + "</b></div>" : ""); });
+    svg.addEventListener("pointerleave", function () { tip.style.display = "none"; $("sdCx").style.display = "none"; });
+    var end = function () { if (!mode) return; mode = null; if (SD.w1 - SD.w0 < 1) SD.w1 = Math.min(364, SD.w0 + 1); sdDraw(); };
+    svg.addEventListener("pointerup", end); svg.addEventListener("pointercancel", end);
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-sda],[data-sdcat],[data-sdlb],[data-sdpre],[data-sdgo],[data-sdbfa],[data-sdbfd],[data-sdbfl],[data-sdbfh]"); if (!t) return; e.preventDefault(); var d = t.dataset;
+    if (d.sda) { SD.a = d.sda; SD.cat = ""; sdSave(); }
+    else if (d.sdcat) SD.cat = d.sdcat;
+    else if (d.sdlb) { SD.lb = d.sdlb === "max" ? "max" : +d.sdlb; sdSave(); }
+    else if (d.sdpre) { if (d.sdpre === "reg") { var P = SD.cache[SD.a]; if (P) { var b = sdBest([P], 1, "15-35", 60).concat(sdBest([P], -1, "15-35", 60)).sort(function (p, q) { return q.hit - p.hit; })[0]; if (b) { SD.w0 = b.s; SD.w1 = b.e; } } } else sdPreset(d.sdpre); }
+    else if (d.sdgo) { var q = d.sdgo.split("|"); SD.a = q[0]; SD.w0 = +q[1]; SD.w1 = +q[2]; SD.cat = ""; sdSave(); var bx = $("sdBox"); if (bx) bx.scrollIntoView({ block: "start" }); }
+    else if (d.sdbfa !== undefined) SD.bf.all = +d.sdbfa; else if (d.sdbfd !== undefined) SD.bf.dir = +d.sdbfd; else if (d.sdbfl) SD.bf.len = d.sdbfl; else if (d.sdbfh) SD.bf.hz = +d.sdbfh;
+    sdDraw();
+  });
+  document.addEventListener("change", function (e) { var t = e.target; if (t.id !== "sdD0" && t.id !== "sdD1") return; var v = t.value; if (!/^\d{4}-\d\d-\d\d$/.test(v)) return; var i = sdDoy(+v.slice(5, 7) - 1, +v.slice(8, 10));
+    if (t.id === "sdD0") SD.w0 = Math.min(i, SD.w1 - 1); else SD.w1 = Math.max(i, SD.w0 + 1); sdDraw(); });
   function snTabMonth() {
     var mo = new Date().getMonth(), nx = (mo + 1) % 12, L = snList().map(function (a) { var s = snSer(a[0]), x = s.monthly[mo]; return { k: a[0], s: s, x: x, r: snRead(x), nr: snRead(s.monthly[nx]), bw: snBW(s, mo), cur: s.cur ? s.cur[mo] : null }; });
     L.sort(function (a, b) { return Math.abs(((b.x || {}).win || 50) - 50) - Math.abs(((a.x || {}).win || 50) - 50); });
@@ -2832,7 +3013,7 @@
   document.addEventListener("click", function (e) {
     var t = e.target.closest && e.target.closest("[data-sntab],[data-sna]"); if (!t) return; e.preventDefault();
     if (t.dataset.sntab) SN.tab = t.dataset.sntab; else { SN.a = t.dataset.sna; SN.tab = "actif"; try { localStorage.setItem("mf-sn-a", SN.a); } catch (x) { /* facultatif */ } }
-    try { localStorage.setItem("mf-sn-tab", SN.tab); } catch (x) { /* facultatif */ }
+    try { localStorage.setItem("mf-sn-tab2", SN.tab); } catch (x) { /* facultatif */ }
     snRender(); if (t.dataset.sna) { var b = $("snx"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); }
   });
   document.addEventListener("change", function (e) { var t = e.target; if (t.dataset && t.dataset.snsel) { SN.a = t.value; try { localStorage.setItem("mf-sn-a", SN.a); } catch (x) { /* facultatif */ } snRender(); } });
@@ -10368,7 +10549,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-02.8"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-02.9"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

@@ -4529,6 +4529,74 @@ def week_stats(wrets, years):
     return out
 
 
+
+# ---------------------------------------------------------------- Saisonnalité quotidienne (2 déc. 2026)
+# Un fichier par marché (data/sd-<CLE>.json) : clôtures quotidiennes depuis 1971 au plus (Yahoo, range=max), pour la courbe
+# saisonnière, la fenêtre glissable et la recherche des meilleures fenêtres du site. Recalcul une fois par jour.
+SD_LIST = [("GOLD", "GC=F", "Or", "Métaux"), ("SILVER", "SI=F", "Argent", "Métaux"), ("DXY", "DX-Y.NYB", "Dollar (DXY)", "Dollar"),
+           ("EURUSD", "EURUSD=X", "EUR/USD", "Majeures"), ("GBPUSD", "GBPUSD=X", "GBP/USD", "Majeures"), ("USDJPY", "JPY=X", "USD/JPY", "Majeures"),
+           ("USDCHF", "CHF=X", "USD/CHF", "Majeures"), ("AUDUSD", "AUDUSD=X", "AUD/USD", "Majeures"), ("USDCAD", "CAD=X", "USD/CAD", "Majeures"),
+           ("NZDUSD", "NZDUSD=X", "NZD/USD", "Majeures"), ("EURJPY", "EURJPY=X", "EUR/JPY", "Croisées"), ("GBPJPY", "GBPJPY=X", "GBP/JPY", "Croisées"),
+           ("EURGBP", "EURGBP=X", "EUR/GBP", "Croisées"), ("AUDJPY", "AUDJPY=X", "AUD/JPY", "Croisées"), ("SPX", "^GSPC", "S&P 500", "Indices"),
+           ("NDX", "^NDX", "Nasdaq 100", "Indices"), ("DJI", "^DJI", "Dow Jones", "Indices"), ("DAX", "^GDAXI", "DAX", "Indices"),
+           ("NIKKEI", "^N225", "Nikkei 225", "Indices"), ("OIL", "CL=F", "Pétrole WTI", "Matières premières"), ("BTC", "BTC-USD", "Bitcoin", "Crypto")]
+
+
+def do_seas_daily(data):
+    idx_path = os.path.join(ROOT, "data", "sd-index.json")
+    try:
+        with open(idx_path, encoding="utf-8") as f:
+            old = json.load(f)
+        if old.get("day") == TODAY and os.environ.get("MF_SEAS_FORCE") != "1":
+            note("seasd", "Saisonnalité quotidienne (%d marchés)" % len(old.get("a", [])), "daily", True, TODAY)
+            return
+    except Exception:
+        old = {}
+    idx, bad = [], []
+    for key, sym, nm, cat in SD_LIST:
+        try:
+            url = "https://query1.finance.yahoo.com/v8/finance/chart/%s?interval=1d&period1=31536000&period2=%d" % (urllib.parse.quote(sym), int(time.time()))  # range=max renvoie des barres mensuelles
+            r = json.loads(http("sd_%s.json" % key, url, tries=2, timeout=60))["chart"]["result"][0]
+            off = (r.get("meta") or {}).get("gmtoffset") or 0
+            pts = {}
+            for t_, c in zip(r.get("timestamp") or [], r["indicators"]["quote"][0].get("close") or []):
+                if c and c > 0:
+                    d = datetime.fromtimestamp(t_ + off, timezone.utc).date()
+                    if d.year >= 1971:
+                        pts[d] = c
+            ds = sorted(pts)
+            if len(ds) < 750:
+                raise ValueError("historique trop court (%d jours)" % len(ds))
+            # garde-fou : on retire les points aberrants (saut de plus de 25 % aller-retour, fréquent dans les vieux cours de change)
+            clean = [ds[0]]
+            for i in range(1, len(ds) - 1):
+                a, b, c2 = pts[clean[-1]], pts[ds[i]], pts[ds[i + 1]]
+                if abs(b / a - 1) > 0.25 and abs(c2 / a - 1) < 0.1:
+                    continue
+                clean.append(ds[i])
+            clean.append(ds[-1])
+            d0, o, cl, prev = clean[0], [], [], clean[0]
+            for d in clean:
+                o.append((d - prev).days)
+                prev = d
+                v = pts[d]
+                cl.append(float("%.6g" % v))
+            out = {"k": key, "n": nm, "sym": sym, "c0": cat, "t0": d0.isoformat(), "asof": clean[-1].isoformat(), "o": o, "c": cl}
+            with open(os.path.join(ROOT, "data", "sd-%s.json" % key), "w", encoding="utf-8") as f:
+                json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+            idx.append({"k": key, "n": nm, "cat": cat, "sym": sym, "y0": clean[0].year, "asof": clean[-1].isoformat()})
+        except Exception as e:
+            bad.append(key)
+            DIAG["seasd_" + key] = fr_err(e)[:100]
+            prev_i = [a for a in old.get("a", []) if a.get("k") == key]
+            if prev_i and os.path.exists(os.path.join(ROOT, "data", "sd-%s.json" % key)):
+                idx.append(prev_i[0])
+    if idx:
+        with open(idx_path, "w", encoding="utf-8") as f:
+            json.dump({"day": TODAY, "src": "Yahoo Finance (clôtures quotidiennes, via le robot)", "a": idx}, f, ensure_ascii=False, separators=(",", ":"))
+    note("seasd", "Saisonnalité quotidienne : %d marchés" % (len(idx)) + (" (en panne : " + ", ".join(bad) + ")" if bad else ""), "daily", bool(idx), TODAY if idx else None,
+         err=None if idx else "aucun marché relevé")
+
 def do_seasonal(force=False):
     """Recalcule data/seasonal.json au plus une fois par semaine (les historiques bougent peu)."""
     if not force and os.path.exists(OUT_SEAS):
@@ -7477,6 +7545,7 @@ def main():
     print("Blocs à ce passage : %d ; gardés du passage précédent : %d (%s)" % (len(todo), len(skipped), ", ".join(skipped)), flush=True)
     if want("seasonal"):
         todo.append(("seasonal", lambda d: do_seasonal(force=os.environ.get("MF_SEAS_FORCE") == "1")))
+        todo.append(("seasd", do_seas_daily))
     if want("history"):
         def hist(d):
             try:
