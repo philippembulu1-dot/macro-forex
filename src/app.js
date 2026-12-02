@@ -1868,27 +1868,51 @@
     var lab = [0, Math.floor((n - 1) / 2), n - 1].map(function (i) { return '<text x="' + X(i).toFixed(1) + '" y="' + (Hh - 6) + '" text-anchor="' + (i === 0 ? "start" : i === n - 1 ? "end" : "middle") + '" class="ksvt">' + T[i] + "</text>"; }).join("");
     return '<svg class="ksvg" viewBox="0 0 ' + W + " " + Hh + '" preserveAspectRatio="none" role="img">' + g + lines + lab + "</svg>";
   }
+  /* 100 petits traders en personnages : vert = achètent, rouge = vendent (1 personnage = 5 %) */
+  function kPeople(lp) {
+    var n = Math.round(lp / 5), h = "";
+    for (var i = 0; i < 20; i++) { var c = i < n ? "#3ddc97" : "#ff5c4f", x = i * 34 + 17;
+      h += '<circle cx="' + x + '" cy="10" r="7" fill="' + c + '"/><path d="M' + (x - 11) + " 42 Q" + (x - 11) + " 21 " + x + " 21 Q" + (x + 11) + " 21 " + (x + 11) + ' 42 Z" fill="' + c + '"/>'; }
+    return '<svg class="kpeople" viewBox="0 0 680 44" role="img" aria-label="' + Math.round(lp) + ' % achètent">' + h + "</svg>";
+  }
+  /* barres empilées : chaque barre = 100 % des petits traders, vert en bas (achètent), rouge en haut (vendent) */
+  function kStack(T, V, opt) {
+    opt = opt || {}; var W = 720, H = opt.h || 190, pl = 34, pr = 8, pt = 8, pb = 24, n = V.length; if (!n) return "";
+    var bw = (W - pl - pr) / n, Y = function (v) { return pt + (1 - v / 100) * (H - pt - pb); }, g = "";
+    [0, 25, 50, 75, 100].forEach(function (v) { g += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="' + (v === 50 ? "#f2b01e" : "#26231e") + '"' + (v === 50 ? ' stroke-dasharray="5 4"' : "") + '/><text x="' + (pl - 4) + '" y="' + (Y(v) + 3) + '" text-anchor="end" class="ksvt">' + v + "%</text>"; });
+    var b = V.map(function (v, i) { var x = pl + i * bw, w = Math.max(1, bw - (bw > 6 ? 2 : 0.5));
+      return '<rect x="' + x.toFixed(1) + '" y="' + Y(100).toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + (Y(v) - Y(100)).toFixed(1) + '" fill="#ff5c4f" opacity=".85"><title>' + T[i] + " : " + Math.round(100 - v) + ' % vendent</title></rect><rect x="' + x.toFixed(1) + '" y="' + Y(v).toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + (Y(0) - Y(v)).toFixed(1) + '" fill="#3ddc97" opacity=".85"><title>' + T[i] + " : " + Math.round(v) + " % achètent</title></rect>"; }).join("");
+    var lab = (n === 1 ? [0] : [0, Math.floor((n - 1) / 2), n - 1]).map(function (i) { return '<text x="' + (pl + i * bw + bw / 2).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="' + (n > 1 && i === 0 ? "start" : n > 1 && i === n - 1 ? "end" : "middle") + '" class="ksvt">' + T[i] + "</text>"; }).join("");
+    return '<svg class="ksvg kstack" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" role="img">' + b + g + lab + "</svg>" +
+      '<p class="klegend"><span><i style="background:#3ddc97"></i>achètent</span><span><i style="background:#ff5c4f"></i>vendent</span><span><i style="background:#f2b01e"></i>ligne des 50 % (autant d\'acheteurs que de vendeurs)</span></p>';
+  }
   function pqSC(k, x) {
     var w = PQ.w || 48, H = ((pqR().h || {})[k] || []), last = H[H.length - 1];
     if (!last) return "";
     var lim = new Date(Date.parse(last[0] + ":00Z") - w * 36e5).toISOString().slice(0, 13), W = H.filter(function (p) { return p[0] >= lim; });
-    var V = W.map(function (p) { return p[1]; }), mx = Math.max.apply(null, V), mn = Math.min.apply(null, V), avg = V.reduce(function (s, v) { return s + v; }, 0) / V.length;
-    var hasP = W.filter(function (p) { return p.length >= 4 && p[2] !== null; }), tl = hasP.length > 1 ? hasP[hasP.length - 1][2] - hasP[0][2] : null, ts = hasP.length > 1 ? hasP[hasP.length - 1][3] - hasP[0][3] : null;
-    var c24 = pqChg(k, 24), c7 = pqChg(k, 168), pl = pqPL(k, x), tot = (x.lpos || 0) + (x.spos || 0);
-    var lbl = w >= 168 ? "7 jours" : w + " h";
-    var tiles = kTile("Petits traders acheteurs", fmt(x.long, 0) + " %", fmt(x.short, 0) + " % vendeurs", x.long >= 50 ? "up" : "down") +
-      kTile("Sur 24 h", c24 === null ? "–" : (c24 > 0 ? "+" : c24 < 0 ? "−" : "") + fmt(Math.abs(c24), 0) + " pt", "part d'acheteurs") + kTile("Sur 7 jours", c7 === null ? "–" : (c7 > 0 ? "+" : c7 < 0 ? "−" : "") + fmt(Math.abs(c7), 0) + " pt", c7 === null ? "historique en cours" : "part d'acheteurs") +
-      kTile("Plus haut (" + lbl + ")", fmt(mx, 0) + " %", "acheteurs") + kTile("Plus bas (" + lbl + ")", fmt(mn, 0) + " %", "acheteurs") + kTile("Moyenne (" + lbl + ")", fmt(avg, 0) + " %", "aujourd'hui " + (x.long >= avg ? "au-dessus" : "en dessous")) +
-      kTile("Positions ouvertes", tot.toLocaleString("fr-FR"), (x.lpos || 0).toLocaleString("fr-FR") + " achat · " + (x.spos || 0).toLocaleString("fr-FR") + " vente") +
-      kTile("Achats ouverts (" + lbl + ")", tl === null ? "–" : (tl >= 0 ? "+" : "−") + Math.abs(tl).toLocaleString("fr-FR"), "positions", tl >= 0 ? "up" : "down") + kTile("Ventes ouvertes (" + lbl + ")", ts === null ? "–" : (ts >= 0 ? "+" : "−") + Math.abs(ts).toLocaleString("fr-FR"), "positions", ts >= 0 ? "down" : "up") +
-      (pl ? kTile("Acheteurs", (pl.l >= 0 ? "+" : "−") + fmt(Math.abs(pl.l), 1) + " %", pl.l >= 0 ? "en gain" : "en perte", pl.l >= 0 ? "up" : "down") + kTile("Vendeurs", (pl.s >= 0 ? "+" : "−") + fmt(Math.abs(pl.s), 1) + " %", pl.s >= 0 ? "en gain" : "en perte", pl.s >= 0 ? "up" : "down") : "");
+    var lbl = w >= 168 ? "7 jours" : w + " h", lblL = w >= 168 ? "7 jours" : w + " heures";
     var T = W.map(function (p) { var dt = new Date(Date.parse(p[0] + ":00Z") + 36e5); return dt.getUTCDate() + "/" + (dt.getUTCMonth() + 1) + " " + String(dt.getUTCHours()).padStart(2, "0") + "h"; });
-    var ch1 = W.length >= 2 ? kSvg(T, [{ v: V, c: "#f2b01e" }], { h: 140 }) : '<p class="hint">Un seul relevé pour l\'instant : la courbe apparaît au relevé suivant (environ une heure).</p>';
-    var ch2 = hasP.length >= 2 ? kSvg(T.slice(W.length - hasP.length), [{ v: hasP.map(function (p) { return p[2] - hasP[0][2]; }), c: "#3ddc97" }, { v: hasP.map(function (p) { return p[3] - hasP[0][3]; }), c: "#ff5c4f" }], { h: 150 }) : '<p class="hint">Le nombre de positions est relevé depuis le 30 nov. 2026 au soir : la courbe apparaît dès le deuxième relevé.</p>';
-    return '<section class="gxsec"><h3>Statistiques et courbes heure par heure</h3><div class="gxfil">' + kSeg("data-pqw", w, [[24, "24 h"], [48, "48 h"], [168, "7 jours"]]) + '</div><div class="ksts">' + tiles + "</div>" +
-      '<h4><span class="pqkey" style="background:#f2b01e"></span>Part des petits traders qui achètent (%), heure par heure</h4>' + ch1 +
-      '<h4><span class="pqkey" style="background:#3ddc97"></span>Positions d\'achat <span class="pqkey" style="background:#ff5c4f;margin-left:10px"></span>Positions de vente : ouvertes (+) ou fermées (−) depuis le début de la période</h4>' + ch2 +
-      '<p class="hint">Heures de Kinshasa. Relevés du robot (Myfxbook), environ toutes les heures ; l\'historique se remplit depuis le 30 nov. 2026 et couvrira 45 jours.</p></section>';
+    var V = W.map(function (p) { return p[1]; }), v0 = V[0], v1 = x.long, dv = v1 - v0;
+    var hasP = W.filter(function (p) { return p.length >= 4 && p[2] !== null; }), tl = hasP.length > 1 ? hasP[hasP.length - 1][2] - hasP[0][2] : null, ts = hasP.length > 1 ? hasP[hasP.length - 1][3] - hasP[0][3] : null;
+    var pl = pqPL(k, x), tot = (x.lpos || 0) + (x.spos || 0), rd = pqRead(x);
+    /* 1) l'illustration : sur 100 petits traders */
+    var who = '<div class="kwho"><p class="kbig"><b class="up">' + Math.round(x.long) + '</b> achètent · <b class="down">' + Math.round(x.short) + "</b> vendent <small>sur 100 petits traders</small></p>" + kPeople(x.long) +
+      '<p>' + (Math.abs(x.long - 50) < 10 ? "La foule est <b>partagée</b> : pas de signal." : x.long > 50 ? "La foule <b>achète</b> plus qu'elle ne vend." : "La foule <b>vend</b> plus qu'elle n'achète.") + (rd.s ? " " + rd.t.replace(/^./, function (c) { return c.toUpperCase(); }) + "." : "") + "</p></div>";
+    /* 2) ce qui a changé sur la période, en une phrase */
+    var chg = W.length < 2 ? "" : "<p><b>Ce qui a changé en " + lblL + " :</b> " + Math.round(v0) + " % achetaient au début, " + Math.round(v1) + " % maintenant. " +
+      (Math.abs(dv) < 2 ? "Presque rien n'a bougé." : dv < 0 ? "Les petits traders sont devenus <b>plus vendeurs</b> (" + fmt(Math.abs(dv), 0) + " points de moins chez les acheteurs)." : "Les petits traders sont devenus <b>plus acheteurs</b> (" + fmt(dv, 0) + " points de plus chez les acheteurs).") +
+      (tl !== null ? " En nombre : " + (tl >= 0 ? "<b class=\"up\">" + tl.toLocaleString("fr-FR") + "</b> positions d'achat ouvertes" : "<b class=\"down\">" + Math.abs(tl).toLocaleString("fr-FR") + "</b> positions d'achat fermées") + " et " + (ts >= 0 ? "<b class=\"down\">" + ts.toLocaleString("fr-FR") + "</b> positions de vente ouvertes" : "<b class=\"up\">" + Math.abs(ts).toLocaleString("fr-FR") + "</b> positions de vente fermées") + "." : "") +
+      (Math.abs(dv) >= 3 ? " Lu à l'envers (la foule se trompe souvent) : " + (dv < 0 ? "plutôt un signe de <b class=\"up\">hausse</b>." : "plutôt un signe de <b class=\"down\">baisse</b>.") : "") + "</p>";
+    var tiles = kTile("Positions ouvertes", tot.toLocaleString("fr-FR"), (x.lpos || 0).toLocaleString("fr-FR") + " achat · " + (x.spos || 0).toLocaleString("fr-FR") + " vente") +
+      kTile("Achats (" + lbl + ")", tl === null ? "–" : (tl >= 0 ? "+" : "−") + Math.abs(tl).toLocaleString("fr-FR"), tl === null ? "" : tl >= 0 ? "positions ouvertes" : "positions fermées", tl >= 0 ? "up" : "down") +
+      kTile("Ventes (" + lbl + ")", ts === null ? "–" : (ts >= 0 ? "+" : "−") + Math.abs(ts).toLocaleString("fr-FR"), ts === null ? "" : ts >= 0 ? "positions ouvertes" : "positions fermées", ts >= 0 ? "down" : "up") +
+      (pl ? kTile("Ceux qui achètent", (pl.l >= 0 ? "+" : "−") + fmt(Math.abs(pl.l), 1) + " %", pl.l >= 0 ? "gagnent en moyenne" : "perdent en moyenne", pl.l >= 0 ? "up" : "down") + kTile("Ceux qui vendent", (pl.s >= 0 ? "+" : "−") + fmt(Math.abs(pl.s), 1) + " %", pl.s >= 0 ? "gagnent en moyenne" : "perdent en moyenne", pl.s >= 0 ? "up" : "down") : "");
+    var ch2 = hasP.length >= 2 ? kSvg(T.slice(W.length - hasP.length), [{ v: hasP.map(function (p) { return p[2] - hasP[0][2]; }), c: "#3ddc97" }, { v: hasP.map(function (p) { return p[3] - hasP[0][3]; }), c: "#ff5c4f" }], { h: 150 }) +
+      "<p class=\"hint\">Les deux courbes partent de 0 au début de la période. Courbe <b class=\"up\">verte</b> qui monte : des petits traders ouvrent des achats ; qui descend : ils ferment leurs achats. Courbe <b class=\"down\">rouge</b> qui monte : ils ouvrent des ventes. Quand la rouge passe au-dessus de la verte, ils vendent plus qu'ils n'achètent.</p>" : '<p class="hint">Le nombre de positions est relevé depuis le 30 nov. 2026 au soir : la courbe apparaît dès le deuxième relevé.</p>';
+    return '<section class="gxsec"><h3>Qui achète, qui vend : maintenant et ' + (w >= 168 ? "sur 7 jours" : "sur " + w + " heures") + '</h3><div class="gxfil">' + kSeg("data-pqw", w, [[24, "24 h"], [48, "48 h"], [168, "7 jours"]]) + "</div>" + who + chg +
+      "<h4>La part des acheteurs et des vendeurs, heure par heure</h4>" + (W.length >= 2 ? kStack(T, V) + '<p class="hint">Chaque barre = 100 % des petits traders à cette heure (heure de Kinshasa). Plus la partie <b class="up">verte</b> est haute, plus ils achètent. Si le vert dépasse 75 % (ou descend sous 25 %), la foule est presque toute du même côté : c\'est là qu\'il y a un signal, à lire à l\'envers. Survolez une barre pour le chiffre.</p>' : '<p class="hint">Un seul relevé pour l\'instant : les barres apparaissent au relevé suivant.</p>') +
+      '<div class="ksts">' + tiles + "</div>" +
+      '<h4><span class="pqkey" style="background:#3ddc97"></span>Achats <span class="pqkey" style="background:#ff5c4f;margin-left:10px"></span>Ventes : positions ouvertes (+) ou fermées (−) depuis le début de la période</h4>' + ch2 + "</section>";
   }
   document.addEventListener("click", function (e) {
     var t = e.target.closest && e.target.closest("[data-cqw],[data-pqw]"); if (!t) return; e.preventDefault();
@@ -3432,7 +3456,7 @@
       '<p class="hint num">' + (x.lpos || 0).toLocaleString("fr-FR") + " positions acheteuses (" + fmt(x.lvol || 0, 0) + " lots) · " + (x.spos || 0).toLocaleString("fr-FR") + " positions vendeuses (" + fmt(x.svol || 0, 0) + " lots)</p>" + (lvl ? "<h4>Où sont entrés les petits traders</h4>" + lvl : "") + "</section>" +
       pqSC(k, x) + pqDay(k) +
       '<section class="gxsec"><h3>Le prix et la foule</h3>' + both + '<h4><span class="pqkey" style="background:#5aa9e6"></span>Courbe bleue : le prix de ' + pqName(k) + ' (clôtures quotidiennes)</h4><div class="uchart" id="pqP"></div>' +
-      '<h4><span class="pqkey" style="background:#f2b01e"></span>Courbe orange : part des petits traders qui achètent (%)</h4>' + (D.length >= 2 ? '<div class="uchart" id="pqH"></div>' : '<p class="hint">Cette courbe se construit : le robot relève le sentiment chaque heure depuis le 30 nov. 2026 et trace un point par jour, elle apparaîtra dès demain. En attendant, le tableau jour par jour ci-dessous et la section « Pendant la journée » donnent l\'évolution.</p>') + hist + "</section>";
+      '<h4>Acheteurs et vendeurs, jour par jour</h4>' + (D.length ? kStack(D.slice().reverse().map(function (dd) { return shortD(dd); }), D.slice().reverse().map(function (dd) { return days[dd]; }), { h: 150 }) : "") + hist + "</section>";
   }
   /* achats et ventes des petits traders pendant la journée (relevé horaire du robot : part d'acheteurs et nombre de positions) */
   function pqDay(k) {
@@ -3455,7 +3479,6 @@
   function pqCharts() {
     var S = pqR().s, k = S[PQ.a] ? PQ.a : "XAUUSD", H = (pqR().h || {})[k] || [], p = pqPx(k);
     var dd = {}; H.forEach(function (q) { dd[q[0].slice(0, 10)] = q[1]; }); var P = Object.keys(dd).sort().map(function (d) { return [d, dd[d]]; });
-    if ($("pqH") && P.length >= 2) anaChart($("pqH"), [{ main: true, label: "% acheteurs", color: "#f2b01e", width: 2, pts: P }], { h: 160, dec: 0, tags: true });
     if ($("pqP") && p && p.pts.length) anaChart($("pqP"), [{ main: true, label: pqName(k), color: "#5aa9e6", width: 1.8, pts: p.pts.slice(-130) }], { h: 140, dec: pqDec(k), tags: true });
   }
   function pqTabLearn() {
