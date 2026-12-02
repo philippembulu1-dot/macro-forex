@@ -88,7 +88,7 @@ async function intraday(req) {
   const h = { "Access-Control-Allow-Origin": ORIGIN, "Vary": "Origin", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "max-age=60" };
   const ip = req.headers.get("CF-Connecting-IP") || "?";
   if (!count("i:" + ip, 3600e3, 600)) return new Response(JSON.stringify({ error: "trop de demandes" }), { status: 429, headers: h });
-  const u = new URL(req.url), rg = ({ "1d": ["5m", "1d"], "5d": ["15m", "5d"], "1mo": ["60m", "1mo"] })[u.searchParams.get("r") || "1d"] || ["5m", "1d"];
+  const u = new URL(req.url), rg = ({ "1d": ["5m", "1d"], "5d": ["15m", "5d"], "1mo": ["60m", "1mo"], "3mo": ["1d", "3mo"], "1y": ["1d", "1y"] })[u.searchParams.get("r") || "1d"] || ["5m", "1d"];
   const syms = (u.searchParams.get("s") || "").split(",").filter(x => YQ[x]).slice(0, 12), out = {};
   await Promise.all(syms.map(async x => {
     try {
