@@ -1078,7 +1078,7 @@
     opt = opt || {}; if (!box) return;
     loadUplot().then(function (uPlot) {
       if (!document.body.contains(box)) return;
-      var toT = function (d) { var t = Date.parse(String(d).slice(0, 10) + "T00:00:00Z"); return isNaN(t) ? null : t / 1000; };
+      var toT = function (d) { var t = opt.hourly ? Date.parse(String(d)) : Date.parse(String(d).slice(0, 10) + "T00:00:00Z"); return isNaN(t) ? null : t / 1000; };
       var xs = {}; series.forEach(function (s) { s.pts.forEach(function (p) { var t = toT(p[0]); if (t !== null && p[1] !== null && p[1] !== undefined) xs[t] = 1; }); });
       var X = Object.keys(xs).map(Number).sort(function (a, b) { return a - b; });
       if (X.length < (opt.spark ? 2 : 2)) { box.innerHTML = '<p class="anaempty">' + (opt.empty || "Pas assez de publications relevées pour tracer cette courbe.") + "</p>"; return; }
@@ -1104,6 +1104,8 @@
             ctx.fillStyle = "#0b0a09"; ctx.fillText(g.t, x + 7 * pr, g.y + .5 * pr); });
           ctx.restore();
         },
+        setScale: function (u, k) { if (k === "x" && opt.onRange) opt.onRange(u); },
+        ready: function (u) { if (opt.onRange) opt.onRange(u); },
         init: function (u) { u.over.appendChild(tip); },
         setCursor: function (u) {
           var i = u.cursor.idx; if (i === null || i === undefined) { tip.style.display = "none"; return; }
@@ -1111,20 +1113,20 @@
           for (var s = 1; s < u.series.length; s++) { var col = u.data[s], j = i; while (j >= 0 && (col[j] === null || col[j] === undefined)) j--; if (j < 0 || (opt.exact && j !== i)) continue;
             h += '<div><i style="background:' + series[s - 1].color + '"></i>' + esc(series[s - 1].label) + "<b>" + fv(col[j]) + "</b></div>"; }
           if (!h) { tip.style.display = "none"; return; }
-          tip.innerHTML = "<em>" + new Date(u.data[0][i] * 1e3).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) + "</em>" + h;
+          tip.innerHTML = "<em>" + (opt.hourly ? new Date(u.data[0][i] * 1e3).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kinshasa" }) + " (Kinshasa)" : new Date(u.data[0][i] * 1e3).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })) + "</em>" + h;
           tip.style.display = "block"; var L = u.cursor.left, W = u.over.clientWidth, tw = tip.offsetWidth;
           tip.style.left = (L + 14 + tw > W ? Math.max(0, L - tw - 14) : L + 14) + "px"; tip.style.top = Math.max(0, (u.cursor.top || 0) - 10) + "px";
         } } };
       var ax = { stroke: "#8f897b", grid: { stroke: "rgba(255,255,255,.055)", width: 1 }, ticks: { show: false }, font: "12px IBM Plex Sans, system-ui, sans-serif" };
       var u = new uPlot({ width: Math.max(200, box.clientWidth), height: opt.h || 300, plugins: [plug], legend: { show: false }, padding: [14, opt.tags ? (box.clientWidth < 500 ? 96 : 124) : 12, 0, 0],
-        fmtDate: function (tpl) { return uPlot.fmtDate(tpl, UFR); }, tzDate: function (ts) { return uPlot.tzDate(new Date(ts * 1e3), "UTC"); },
-        cursor: { drag: { x: false, y: false }, points: { size: 7 }, y: false }, scales: { x: { time: true } },
+        fmtDate: function (tpl) { return uPlot.fmtDate(tpl, UFR); }, tzDate: function (ts) { return uPlot.tzDate(new Date(ts * 1e3), opt.hourly ? "Africa/Kinshasa" : "UTC"); },
+        cursor: { drag: opt.zoom ? { x: true, y: false, setScale: true } : { x: false, y: false }, points: { size: 7 }, y: false }, scales: { x: { time: true } },
         series: [{}].concat(series.map(function (s) {
           var o = { label: s.label, stroke: s.color, width: s.width || 1.6, spanGaps: true, points: { show: !!s.dots, size: 4, fill: s.color } };
           if (s.dash) o.dash = s.dash; if (s.fill) o.fill = s.fill;
           if (s.bars) { o.paths = uPlot.paths.bars({ size: [0.55, 22] }); o.fill = s.color; o.fillTo = 0; o.points = { show: false }; o.width = 0; }
           return o; })),
-        axes: opt.spark ? [{ show: false }, { show: false }] : [Object.assign({}, ax), Object.assign({ size: 54, values: function (u, v) { return v.map(function (x) { return x == null ? "" : anaNum(x, dec) + unit; }); } }, ax)] }, [X].concat(cols), box);
+        axes: opt.spark ? [{ show: false }, { show: false }] : [Object.assign({}, ax, opt.hourly ? { values: function (u, v) { return v.map(function (t) { var d = new Date(t * 1e3 + 36e5), h = d.getUTCHours(); return h === 0 ? d.getUTCDate() + "/" + (d.getUTCMonth() + 1) : String(h).padStart(2, "0") + "h"; }); } } : {}), Object.assign({ size: 54, values: function (u, v) { return v.map(function (x) { return x == null ? "" : anaNum(x, dec) + unit; }); } }, ax)] }, [X].concat(cols), box);
       if (window.ResizeObserver) { var ro = new ResizeObserver(function () { var w = box.clientWidth; if (w && Math.abs(w - u.width) > 2) u.setSize({ width: w, height: opt.h || 300 }); }); ro.observe(box); anaRO.push(ro); }
     }).catch(function () { box.innerHTML = '<p class="anaempty">Graphique indisponible : la bibliothèque uPlot n\'a pas pu être chargée.</p>'; });
   }
@@ -1843,17 +1845,16 @@
       kTile(esc(m[3]) + " sur la période", p0 && p1 ? (p1 >= p0 ? "+" : "−") + fmt(Math.abs(p1 / p0 - 1) * 100, 1) + " %" : "–", "", p0 && p1 ? (p1 >= p0 ? "up" : "down") : "") +
       kTile("Fonds et prix", cr === null ? "–" : (cr > 0 ? "+" : "") + fmt(cr, 2), cr === null ? "" : (cr * m[2] >= 0.3 ? "le prix suit les achats des fonds" : cr * m[2] <= -0.3 ? "le prix va contre les fonds" : "lien faible cette période"));
     return '<div class="gxfil">' + kSeg("data-cqw", w, [[13, "3 mois"], [26, "6 mois"], [52, "1 an"]]) + '</div><div class="ksts">' + tiles + "</div>" +
-      '<h4><span class="pqkey" style="background:#3ddc97"></span>Contrats d\'achat <span class="pqkey" style="background:#ff5c4f;margin-left:10px"></span>Contrats de vente des fonds</h4><div class="uchart" id="cqLS"></div>' +
-      '<h4><span class="pqkey" style="background:#f2b01e"></span>Position nette (achats − ventes) ; au-dessus de 0 : ils parient sur la hausse</h4><div class="uchart" id="cqNet"></div>' +
-      '<h4><span class="pqkey" style="background:#c9a0ff"></span>Part des paris à la hausse (%)</h4><div class="uchart" id="cqPct"></div>' +
+      kInterHtml("cqLS", "Contrats d’achat (vert) et de vente (rouge) des fonds", 4) + kInterHtml("cqNet", "Position nette des fonds (achats − ventes) : au-dessus de 0, ils parient sur la hausse", 4) + kInterHtml("cqPct", "Part des paris à la hausse (%)", 4) + '' +
       '<h4><span class="pqkey" style="background:#5aa9e6"></span>Le prix : ' + esc(m[3]) + "</h4><div class=\"uchart\" id=\"cqPx\"></div>";
   }
   function cqCharts() {
     var C = (AUTO && AUTO.cot) || {}, k = C[CQ.a] ? CQ.a : "XAU", x = C[k], m = CQ_M[k]; if (!x) return;
     var H = (x.h52 || []).slice(-(CQ.w || 52)), P = cqPx(m[1]), d0 = H.length ? H[0][0] : "";
-    if ($("cqLS") && H.length) anaChart($("cqLS"), [{ main: true, label: "Achats", color: "#3ddc97", width: 2, pts: H.map(function (h) { return [h[0], h[1]]; }) }, { label: "Ventes", color: "#ff5c4f", width: 2, pts: H.map(function (h) { return [h[0], h[2]]; }) }], { h: 170, dec: 0, tags: true });
-    if ($("cqNet") && H.length) anaChart($("cqNet"), [{ main: true, label: "Net", color: "#f2b01e", width: 2, pts: H.map(function (h) { return [h[0], h[1] - h[2]]; }) }], { h: 150, dec: 0, tags: true });
-    if ($("cqPct") && H.length) anaChart($("cqPct"), [{ main: true, label: "% hausse", color: "#c9a0ff", width: 2, pts: H.map(function (h) { return [h[0], h[1] / Math.max(1, h[1] + h[2]) * 100]; }) }], { h: 130, dec: 0, tags: true });
+    var D = function (f) { return H.map(function (h) { return [h[0], f(h)]; }); };
+    if ($("cqLS") && H.length) kInterDraw("cqLS", [{ main: true, label: "Achats", color: "#3ddc97", width: 2, pts: D(function (h) { return h[1]; }) }, { main: true, label: "Ventes", color: "#ff5c4f", width: 2, pts: D(function (h) { return h[2]; }) }], { maN: 4, dec: 0 });
+    if ($("cqNet") && H.length) kInterDraw("cqNet", [{ main: true, label: "Net", color: "#f2b01e", width: 2, pts: D(function (h) { return h[1] - h[2]; }) }], { maN: 4, dec: 0, h: 190 });
+    if ($("cqPct") && H.length) kInterDraw("cqPct", [{ main: true, label: "% hausse", color: "#c9a0ff", width: 2, pts: D(function (h) { return h[1] / Math.max(1, h[1] + h[2]) * 100; }) }], { maN: 4, dec: 1, h: 170, unit: " %" });
     if ($("cqPx") && P.length) anaChart($("cqPx"), [{ main: true, label: m[3], color: "#5aa9e6", width: 1.8, pts: P.filter(function (p) { return p[0] >= d0; }) }], { h: 140, dec: P[P.length - 1][1] > 100 ? 1 : 4, tags: true });
   }
   /* courbe heure par heure (SVG simple : uPlot ne garde qu'un point par jour) */
@@ -1868,6 +1869,36 @@
     var lab = [0, Math.floor((n - 1) / 2), n - 1].map(function (i) { return '<text x="' + X(i).toFixed(1) + '" y="' + (Hh - 6) + '" text-anchor="' + (i === 0 ? "start" : i === n - 1 ? "end" : "middle") + '" class="ksvt">' + T[i] + "</text>"; }).join("");
     return '<svg class="ksvg" viewBox="0 0 ' + W + " " + Hh + '" preserveAspectRatio="none" role="img">' + g + lines + lab + "</svg>";
   }
+  /* ---------- Graphique d'analyse interactif (2 déc. 2026) ----------
+     Survol : valeurs exactes ; glisser sur le graphique : zoomer sur une période ; double-clic : tout revoir ;
+     bouton « moyenne mobile » ; sous le graphique, la variation de chaque courbe sur la zone affichée. */
+  var KMA = {};
+  function kInterHtml(id, title, maN) {
+    return '<div class="kint"><div class="kinth"><b>' + title + '</b><span><button type="button" class="kbtn" data-kma="' + id + '" aria-pressed="' + !!KMA[id] + '">Moyenne mobile (' + maN + ')</button><button type="button" class="kbtn" data-kreset="' + id + '">Tout revoir</button></span></div>' +
+      '<div class="uchart" id="' + id + '"></div><p class="kread" id="' + id + 'R"></p><p class="hint">Survolez la courbe pour lire chaque point ; glissez de gauche à droite pour zoomer sur une période ; double-cliquez (ou « Tout revoir ») pour revenir à l\'ensemble.</p></div>';
+  }
+  function kMA(pts, n) { var o = []; for (var i = 0; i < pts.length; i++) { if (i < n - 1) continue; var s = 0; for (var j = i - n + 1; j <= i; j++) s += pts[j][1]; o.push([pts[i][0], s / n]); } return o; }
+  var KINT = {};
+  function kInterDraw(id, series, opt) {
+    var box = $(id); if (!box) return; var kf = function (v) { return (opt.dec || 0) === 0 ? Math.round(v).toLocaleString("fr-FR") : fmt(v, opt.dec); }; KINT[id] = { s: series, o: opt };
+    var S = series.slice(); if (KMA[id]) series.forEach(function (x) { if (x.pts.length > opt.maN) S.push({ label: "moy. " + x.label, color: x.color, width: 1.2, dash: [5, 4], pts: kMA(x.pts, opt.maN), noTag: true }); });
+    var fmtX = function (t) { return opt.hourly ? new Date(t * 1e3).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kinshasa" }) : new Date(t * 1e3).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }); };
+    anaChart(box, S, Object.assign({ h: opt.h || 220, dec: opt.dec || 0, tags: true, zoom: true, hourly: opt.hourly, onRange: function (u) {
+      var rd = $(id + "R"); if (!rd) return; var X = u.data[0], lo = u.scales.x.min, hi = u.scales.x.max, i0 = 0, i1 = X.length - 1;
+      while (i0 < X.length - 1 && X[i0] < lo) i0++; while (i1 > 0 && X[i1] > hi) i1--; if (i1 <= i0) { rd.innerHTML = ""; return; }
+      var parts = series.map(function (x, k) { var col = u.data[k + 1], a = null, b = null, mn = Infinity, mx = -Infinity;
+        for (var i = i0; i <= i1; i++) { var v = col[i]; if (v === null || v === undefined) continue; if (a === null) a = v; b = v; mn = Math.min(mn, v); mx = Math.max(mx, v); }
+        if (a === null) return ""; var d = b - a, u2 = opt.unit || "";
+        return '<span><i style="background:' + x.color + '"></i>' + esc(x.label) + ' : <b class="num ' + (d > 0 ? "up" : d < 0 ? "down" : "") + '">' + (d > 0 ? "+" : d < 0 ? "−" : "") + kf(Math.abs(d)) + u2 + "</b> <small>(de " + kf(a) + " à " + kf(b) + u2 + " ; plus bas " + kf(mn) + ", plus haut " + kf(mx) + ")</small></span>"; });
+      rd.innerHTML = "<b>Sur la zone affichée</b> (" + fmtX(X[i0]) + " → " + fmtX(X[i1]) + ") : " + parts.filter(Boolean).join("");
+    } }, opt.extra || {}));
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-kma],[data-kreset]"); if (!t) return; e.preventDefault();
+    var id = t.dataset.kma || t.dataset.kreset, k = KINT[id]; if (!k) return;
+    if (t.dataset.kma) { KMA[id] = !KMA[id]; t.setAttribute("aria-pressed", String(!!KMA[id])); }
+    kInterDraw(id, k.s, k.o);
+  });
   /* Jauge du sentiment (2 déc. 2026) : aiguille sur un demi-cercle. À gauche la foule vend, à droite elle achète ;
      les extrémités (moins de 25 % ou plus de 75 % d'acheteurs) sont les zones de signal, lues à l'envers. */
   function kPeople(lp) {
@@ -1887,18 +1918,22 @@
   }
   /* Courbe en aires : vert en bas = part qui achète, rouge au-dessus = part qui vend ; lignes des 25, 50 et 75 % */
   function kStack(T, V, opt) {
-    opt = opt || {}; var W = 720, H = opt.h || 190, pl = 34, pr = 58, pt = 10, pb = 24, n = V.length; if (!n) return "";
-    var X = function (i) { return pl + (n === 1 ? 0.5 : i / (n - 1)) * (W - pl - pr); }, Y = function (v) { return pt + (1 - v / 100) * (H - pt - pb); };
+    opt = opt || {}; var W = 720, H = opt.h || 190, pl = 34, pr = 58, pt = V.length <= 14 ? 30 : 10, pb = 24, n = V.length; if (!n) return "";
+    var lo = 0, hi = 100;
+    if (opt.zoomY) { var mn = Math.min.apply(null, V), mx = Math.max.apply(null, V); lo = Math.max(0, Math.floor((Math.min(mn, 50) - 6) / 5) * 5); hi = Math.min(100, Math.ceil((Math.max(mx, 50) + 6) / 5) * 5); if (hi - lo < 20) { hi = Math.min(100, lo + 20); } }
+    var X = function (i) { return pl + (n === 1 ? 0.5 : i / (n - 1)) * (W - pl - pr); }, Y = function (v) { return pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb); };
     var top = V.map(function (v, i) { return X(i).toFixed(1) + " " + Y(v).toFixed(1); });
-    var line = "M" + top.join(" L"), green = line + " L" + X(n - 1).toFixed(1) + " " + Y(0) + " L" + X(0).toFixed(1) + " " + Y(0) + " Z", red = line + " L" + X(n - 1).toFixed(1) + " " + Y(100) + " L" + X(0).toFixed(1) + " " + Y(100) + " Z";
+    var line = "M" + top.join(" L"), green = line + " L" + X(n - 1).toFixed(1) + " " + Y(lo) + " L" + X(0).toFixed(1) + " " + Y(lo) + " Z", red = line + " L" + X(n - 1).toFixed(1) + " " + Y(hi) + " L" + X(0).toFixed(1) + " " + Y(hi) + " Z";
     var id = "kg" + Math.random().toString(36).slice(2, 7), g = "";
-    [0, 25, 50, 75, 100].forEach(function (v) { g += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="' + (v === 50 ? "#f2b01e" : "rgba(255,255,255,.12)") + '"' + (v % 50 ? ' stroke-dasharray="2 5"' : v === 50 ? ' stroke-dasharray="6 5"' : "") + '/><text x="' + (pl - 5) + '" y="' + (Y(v) + 3) + '" text-anchor="end" class="ksvt">' + v + "%</text>"; });
+    var gv = []; for (var q = lo; q <= hi; q += (hi - lo > 60 ? 25 : hi - lo > 30 ? 10 : 5)) gv.push(q); if (gv.indexOf(50) < 0 && lo < 50 && hi > 50) gv.push(50);
+    gv.forEach(function (v) { g += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="' + (v === 50 ? "#f2b01e" : "rgba(255,255,255,.12)") + '"' + (v % 50 ? ' stroke-dasharray="2 5"' : v === 50 ? ' stroke-dasharray="6 5"' : "") + '/><text x="' + (pl - 5) + '" y="' + (Y(v) + 3) + '" text-anchor="end" class="ksvt">' + v + "%</text>"; });
     var last = V[n - 1], lab = (n === 1 ? [0] : [0, Math.floor((n - 1) / 2), n - 1]).map(function (i) { return '<text x="' + X(i).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="' + (n > 1 && i === 0 ? "start" : n > 1 && i === n - 1 ? "end" : "middle") + '" class="ksvt">' + T[i] + "</text>"; }).join("");
-    var dots = n <= 40 ? V.map(function (v, i) { return '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="2.5" fill="#f6f1e6"><title>' + T[i] + " : " + Math.round(v) + " % achètent, " + Math.round(100 - v) + " % vendent</title></circle>"; }).join("") : "";
+    var vl = n <= 14 ? V.map(function (v, i) { return i === n - 1 ? "" : '<rect x="' + (X(i) - 22).toFixed(1) + '" y="' + (Y(v) - 27).toFixed(1) + '" width="44" height="18" rx="5" fill="#0d0c0b" stroke="#3a352b"/><text x="' + X(i).toFixed(1) + '" y="' + (Y(v) - 14).toFixed(1) + '" text-anchor="middle" class="kgt2">' + Math.round(v) + " %</text>"; }).join("") : "";
+    var dots = n <= 40 ? vl + V.map(function (v, i) { return '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="' + (n <= 14 ? 5 : 2.5) + '" fill="#f6f1e6" stroke="#0d0c0b" stroke-width="2"><title>' + T[i] + " : " + Math.round(v) + " % achètent, " + Math.round(100 - v) + " % vendent</title></circle>"; }).join("") : "";
     return '<svg class="ksvg kstack" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" role="img"><defs><linearGradient id="' + id + 'g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ddc97" stop-opacity=".75"/><stop offset="1" stop-color="#3ddc97" stop-opacity=".25"/></linearGradient><linearGradient id="' + id + 'r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5c4f" stop-opacity=".25"/><stop offset="1" stop-color="#ff5c4f" stop-opacity=".7"/></linearGradient></defs>' +
-      '<path d="' + red + '" fill="url(#' + id + 'r)"/><path d="' + green + '" fill="url(#' + id + 'g)"/>' + g + '<path d="' + line + '" fill="none" stroke="#f6f1e6" stroke-width="2"/>' + dots +
+      '<path d="' + red + '" fill="url(#' + id + 'r)"/><path d="' + green + '" fill="url(#' + id + 'g)"/>' + g + '<path d="' + line + '" fill="none" stroke="#f6f1e6" stroke-width="' + (n <= 14 ? 3 : 2) + '" stroke-linejoin="round"/>' + dots +
       '<circle cx="' + X(n - 1).toFixed(1) + '" cy="' + Y(last).toFixed(1) + '" r="4.5" fill="#f2b01e"/><rect x="' + (W - pr + 4) + '" y="' + (Y(last) - 10).toFixed(1) + '" width="50" height="20" rx="6" fill="#f2b01e"/><text x="' + (W - pr + 29) + '" y="' + (Y(last) + 4).toFixed(1) + '" text-anchor="middle" class="kgt">' + Math.round(last) + " %</text>" + lab + "</svg>" +
-      '<p class="klegend"><span><i style="background:#3ddc97"></i>part qui achète (sous la ligne)</span><span><i style="background:#ff5c4f"></i>part qui vend (au-dessus)</span><span><i style="background:#f2b01e"></i>50 % : autant d\'acheteurs que de vendeurs</span></p>';
+      '<p class="klegend"><span><i style="background:#3ddc97"></i>part qui achète (sous la ligne)</span><span><i style="background:#ff5c4f"></i>part qui vend (au-dessus)</span><span><i style="background:#f2b01e"></i>50 % : autant d\'acheteurs que de vendeurs</span>' + (opt.zoomY && (lo > 0 || hi < 100) ? '<span class="muted">échelle resserrée de ' + lo + ' à ' + hi + ' % pour mieux voir les variations</span>' : '') + '</p>';
   }
   function pqSC(k, x) {
     var w = PQ.w || 48, H = ((pqR().h || {})[k] || []), last = H[H.length - 1];
@@ -1921,12 +1956,12 @@
       kTile("Achats (" + lbl + ")", tl === null ? "–" : (tl >= 0 ? "+" : "−") + Math.abs(tl).toLocaleString("fr-FR"), tl === null ? "" : tl >= 0 ? "positions ouvertes" : "positions fermées", tl >= 0 ? "up" : "down") +
       kTile("Ventes (" + lbl + ")", ts === null ? "–" : (ts >= 0 ? "+" : "−") + Math.abs(ts).toLocaleString("fr-FR"), ts === null ? "" : ts >= 0 ? "positions ouvertes" : "positions fermées", ts >= 0 ? "down" : "up") +
       (pl ? kTile("Ceux qui achètent", (pl.l >= 0 ? "+" : "−") + fmt(Math.abs(pl.l), 1) + " %", pl.l >= 0 ? "gagnent en moyenne" : "perdent en moyenne", pl.l >= 0 ? "up" : "down") + kTile("Ceux qui vendent", (pl.s >= 0 ? "+" : "−") + fmt(Math.abs(pl.s), 1) + " %", pl.s >= 0 ? "gagnent en moyenne" : "perdent en moyenne", pl.s >= 0 ? "up" : "down") : "");
-    var ch2 = hasP.length >= 2 ? kSvg(T.slice(W.length - hasP.length), [{ v: hasP.map(function (p) { return p[2] - hasP[0][2]; }), c: "#3ddc97" }, { v: hasP.map(function (p) { return p[3] - hasP[0][3]; }), c: "#ff5c4f" }], { h: 150 }) +
+    var ch2 = hasP.length >= 2 ? kInterHtml("pqPos", "Achats (vert) et ventes (rouge) : positions ouvertes (+) ou fermées (−) depuis le début de la période", 6) +
       "<p class=\"hint\">Les deux courbes partent de 0 au début de la période. Courbe <b class=\"up\">verte</b> qui monte : des petits traders ouvrent des achats ; qui descend : ils ferment leurs achats. Courbe <b class=\"down\">rouge</b> qui monte : ils ouvrent des ventes. Quand la rouge passe au-dessus de la verte, ils vendent plus qu'ils n'achètent.</p>" : '<p class="hint">Le nombre de positions est relevé depuis le 30 nov. 2026 au soir : la courbe apparaît dès le deuxième relevé.</p>';
     return '<section class="gxsec"><h3>Qui achète, qui vend : maintenant et ' + (w >= 168 ? "sur 7 jours" : "sur " + w + " heures") + '</h3><div class="gxfil">' + kSeg("data-pqw", w, [[24, "24 h"], [48, "48 h"], [168, "7 jours"]]) + "</div>" + who + chg +
       "<h4>La part des acheteurs et des vendeurs, heure par heure</h4>" + (W.length >= 2 ? kStack(T, V) + '<p class="hint">La hauteur de la partie <b class="up">verte</b> = part des petits traders qui achètent à chaque heure (heure de Kinshasa) ; la partie <b class="down">rouge</b> = part qui vend. Si la ligne blanche monte au-dessus de 75 % (ou descend sous 25 %), la foule est presque toute du même côté : c\'est là qu\'il y a un signal, à lire à l\'envers. Survolez la courbe pour les chiffres.</p>' : '<p class="hint">Un seul relevé pour l\'instant : les barres apparaissent au relevé suivant.</p>') +
       '<div class="ksts">' + tiles + "</div>" +
-      '<h4><span class="pqkey" style="background:#3ddc97"></span>Achats <span class="pqkey" style="background:#ff5c4f;margin-left:10px"></span>Ventes : positions ouvertes (+) ou fermées (−) depuis le début de la période</h4>' + ch2 + "</section>";
+      ch2 + "</section>";
   }
   document.addEventListener("click", function (e) {
     var t = e.target.closest && e.target.closest("[data-cqw],[data-pqw]"); if (!t) return; e.preventDefault();
@@ -3403,7 +3438,7 @@
       '<p class="cxclair"><b>En clair :</b> on regarde ce que font les traders particuliers (des comptes réels reliés à Myfxbook). Ils perdent de l\'argent en majorité et ont tendance à acheter quand le prix baisse et à vendre quand il monte. On les lit donc <b>à l\'envers</b> : quand plus de 75 % sont acheteurs, c\'est plutôt un signe de baisse à venir, et inversement.</p>';
     var T = PQ.tab, body = T === "paire" ? pqTabPair() : T === "comprendre" ? pqTabLearn() : pqTabAll();
     box.innerHTML = head + body + '<p class="gxfoot">Source : Myfxbook Community Outlook (comptes de particuliers reliés au site), relevé par le robot. Prix de référence : dernière clôture quotidienne relevée par le robot (Yahoo ; l\'or et l\'argent via le contrat à terme, proche du comptant). Ce n\'est pas un conseil d\'investissement.</p>';
-    if (T === "paire") setTimeout(pqCharts, 60);
+    setTimeout(pqCharts, 60);
   }
   /* verdict en une phrase pour un débutant */
   function pqVerdict(k, x) {
@@ -3471,7 +3506,7 @@
       '<p class="hint num">' + (x.lpos || 0).toLocaleString("fr-FR") + " positions acheteuses (" + fmt(x.lvol || 0, 0) + " lots) · " + (x.spos || 0).toLocaleString("fr-FR") + " positions vendeuses (" + fmt(x.svol || 0, 0) + " lots)</p>" + (lvl ? "<h4>Où sont entrés les petits traders</h4>" + lvl : "") + "</section>" +
       pqSC(k, x) + pqDay(k) +
       '<section class="gxsec"><h3>Le prix et la foule</h3>' + both + '<h4><span class="pqkey" style="background:#5aa9e6"></span>Courbe bleue : le prix de ' + pqName(k) + ' (clôtures quotidiennes)</h4><div class="uchart" id="pqP"></div>' +
-      '<h4>Acheteurs et vendeurs, jour par jour</h4>' + (D.length ? kStack(D.slice().reverse().map(function (dd) { return shortD(dd); }), D.slice().reverse().map(function (dd) { return days[dd]; }), { h: 150 }) : "") + hist + "</section>";
+      '<h4>Acheteurs et vendeurs, jour par jour</h4>' + (D.length ? kStack(D.slice().reverse().map(function (dd) { return shortD(dd); }), D.slice().reverse().map(function (dd) { return days[dd]; }), { h: 210, zoomY: true }) : "") + hist + "</section>";
   }
   /* achats et ventes des petits traders pendant la journée (relevé horaire du robot : part d'acheteurs et nombre de positions) */
   function pqDay(k) {
@@ -3494,6 +3529,8 @@
   function pqCharts() {
     var S = pqR().s, k = S[PQ.a] ? PQ.a : "XAUUSD", H = (pqR().h || {})[k] || [], p = pqPx(k);
     var dd = {}; H.forEach(function (q) { dd[q[0].slice(0, 10)] = q[1]; }); var P = Object.keys(dd).sort().map(function (d) { return [d, dd[d]]; });
+    if ($("pqPos")) { var w = PQ.w || 48, last = H[H.length - 1], lim = last ? new Date(Date.parse(last[0] + ":00Z") - w * 36e5).toISOString().slice(0, 13) : "", Q = H.filter(function (q) { return q[0] >= lim && q.length >= 4 && q[2] !== null; });
+      if (Q.length >= 2) kInterDraw("pqPos", [{ main: true, label: "Achats", color: "#3ddc97", width: 2, pts: Q.map(function (q) { return [q[0] + ":00:00Z", q[2] - Q[0][2]]; }) }, { main: true, label: "Ventes", color: "#ff5c4f", width: 2, pts: Q.map(function (q) { return [q[0] + ":00:00Z", q[3] - Q[0][3]]; }) }], { hourly: true, maN: 6, dec: 0 }); }
     if ($("pqP") && p && p.pts.length) anaChart($("pqP"), [{ main: true, label: pqName(k), color: "#5aa9e6", width: 1.8, pts: p.pts.slice(-130) }], { h: 140, dec: pqDec(k), tags: true });
   }
   function pqTabLearn() {
@@ -10296,7 +10333,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-02.5";
+  var APP_BUILD = "2026-12-02.7";
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
