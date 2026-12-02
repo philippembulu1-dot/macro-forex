@@ -2100,6 +2100,14 @@
   ];
   var RATE_MINIS = [{ t: "US 2 ans", s: "US2Y", d: 3, u: " %" }, { t: "Allemagne 2 ans", s: "DE2Y-DE", d: 3, u: " %" }, { t: "US 10 ans", s: "US10Y", d: 3, u: " %" }, { t: "Allemagne 10 ans", s: "DE10Y-DE", d: 3, u: " %" }];
   var CHARTS = {}, MINI_BOXES = [];
+  /* clôtures quotidiennes du robot pour les mini-graphiques, quand le relais ne donne pas l'historique */
+  function miniDaily(sym) {
+    var k = { ".VIX": "vix", ".SPX": "es", "XAU=": "gold", "US10Y": "us10", ".DXY": "dxy", "EUR=": "eur", ".NDX": "nq" }[sym], D = AUTO && AUTO.daily;
+    if (k && D && D[k] && D[k].c) return D[k].c.map(function (p) { return [p[0], p[1]]; });
+    if (sym === "AUDJPY=" && typeof corrSeries === "function") { var m = corrSeries().audjpy; if (m) return Object.keys(m).sort().map(function (d) { return [d, m[d]]; }); }
+    var mv = AUTO && AUTO.move; if (sym === ".MOVE" && mv && (mv.hist || mv.h)) return (mv.hist || mv.h).map(function (p) { return [p[0], p[1]]; });
+    return [];
+  }
   function cnbcHist(sym) {
     var c = CHARTS[sym]; if (c && (c.p || Date.now() - c.at < 15 * 6e4)) return c.p || Promise.resolve(c.rows);
     var ctl = typeof AbortController === "function" ? new AbortController() : null, tm = setTimeout(function () { if (ctl) ctl.abort(); }, 12000);
@@ -2107,12 +2115,13 @@
     var p = fetch("https://macro-agent.philippembulu1.workers.dev/i?r=1y&s=" + encodeURIComponent(sym), ctl ? { signal: ctl.signal, cache: "no-store" } : { cache: "no-store" })
       .then(function (r) { clearTimeout(tm); if (!r.ok) throw new Error("http " + r.status); return r.json(); })
       .then(function (j) {
-        var I = j && j.q && j.q[sym], rows = I && I.t ? I.t.map(function (t, i) { return [new Date(t * 1e3).toISOString().slice(0, 10), I.c[i]]; }).filter(function (x) { return typeof x[1] === "number"; }) : [];
+        var I = j && j.r === "1y" && j.q && j.q[sym], rows = I && I.t ? I.t.map(function (t, i) { return [new Date(t * 1e3).toISOString().slice(0, 10), I.c[i]]; }).filter(function (x) { return typeof x[1] === "number"; }) : [];
+        if (rows.length < 10) rows = miniDaily(sym); /* secours : clôtures quotidiennes déjà relevées par le robot */
         if (rows.length < 10) throw new Error("historique vide");
         CHARTS[sym] = { rows: rows, at: Date.now() }; return rows;
       });
     CHARTS[sym] = { p: p, at: Date.now() };
-    p.catch(function () { CHARTS[sym] = { rows: null, at: Date.now() }; });
+    p.catch(function () { var r = miniDaily(sym); CHARTS[sym] = { rows: r.length >= 10 ? r : null, at: Date.now() }; });
     return p;
   }
   function drawMini(box) {
@@ -10713,7 +10722,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-02T18:34:32"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-02T18:56:56"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
