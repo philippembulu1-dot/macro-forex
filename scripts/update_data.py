@@ -6864,6 +6864,7 @@ def do_frag(data):
             raise ValueError("SovCISS zone euro absent")
         F["grids"], F["full_d"] = grids, (TODAY if full else prevF.get("full_d"))
         note("ecb.ciss", "Stress souverain SovCISS + CISS, zone euro et %d pays (BCE, quotidien)" % len(F["cc"]), "daily", True, F["sov"]["d"], url="https://data.ecb.europa.eu/data/datasets/CISS")
+        F.pop("stale", None)
     except Exception as e:
         note("ecb.ciss", "Stress souverain SovCISS + CISS (BCE, quotidien)", "daily", False, err=e, url="https://data.ecb.europa.eu/data/datasets/CISS")
         for k in ("sov", "ciss", "cc", "grids", "full_d"):

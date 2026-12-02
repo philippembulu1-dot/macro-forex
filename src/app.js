@@ -10257,7 +10257,7 @@
     var sv = F.sov, ci = F.ciss, cc = F.cc || {};
     if (sv) {
       var order = Object.keys(cc).sort(function (a, b) { return (cc[b].p || 0) - (cc[a].p || 0); });
-      $("ezSov").innerHTML = '<div class="tiles"><div class="tile" data-det="sov:U2"><small>SovCISS zone euro <span class="more">›</span></small><b>' + fmt(sv.v, 3) + '</b><span class="dl">rang ' + rk(sv.p) + " depuis " + (sv.since || "2008").slice(0, 4) + '</span><span class="asof">au ' + shortD(sv.d) + " " + badge(F.stale ? "old" : fresh(sv.d, "daily")) + "</span></div>" +
+      $("ezSov").innerHTML = '<div class="tiles"><div class="tile" data-det="sov:U2"><small>SovCISS zone euro <span class="more">›</span></small><b>' + fmt(sv.v, 3) + '</b><span class="dl">rang ' + rk(sv.p) + " depuis " + (sv.since || "2008").slice(0, 4) + '</span><span class="asof">au ' + shortD(sv.d) + " " + badge(fresh(sv.d, "daily")) + "</span></div>" +
         (ci ? '<div class="tile" data-det="sov:CISS"><small>Stress systémique CISS <span class="more">›</span></small><b>' + fmt(ci.v, 3) + '</b><span class="dl">rang ' + rk(ci.p) + '</span><span class="asof">au ' + shortD(ci.d) + "</span></div>" : "") +
         order.slice(0, 6).map(function (k) { var x = cc[k]; return '<div class="tile" data-det="sov:' + k + '"><small>' + esc(EZFR[k] || k) + ' <span class="more">›</span></small><b class="' + ((x.p || 0) >= 90 ? "down" : (x.p || 0) >= 75 ? "amb" : "") + '">' + fmt(x.v, 3) + '</b><span class="dl">rang ' + rk(x.p) + '</span><span class="asof">au ' + shortD(x.d) + "</span></div>"; }).join("") + "</div>" +
         '<p class="hint pad">Indice de stress souverain de la BCE (0 = aucun stress, 1 = stress maximal) : il combine rendements, écarts, volatilité et liquidité des obligations d\'État. Le rang compare la valeur actuelle à tout l\'historique depuis 2008 (crise de la dette 2011-2012 comprise). Rang ≥ 90 = stress rare.</p>';
@@ -10722,7 +10722,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-02T18:56:56"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-02T19:30:28"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
