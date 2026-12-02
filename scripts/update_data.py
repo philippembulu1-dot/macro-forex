@@ -7665,7 +7665,8 @@ def main():
             have = set(x["id"] for x in SOURCES)
             alive = set("fl." + re.sub(r"\W", "", f[0]).lower() for f in FLASH_FEEDS) | set("an." + re.sub(r"\W", "", f[0]).lower() for f in ANALYSIS_FEEDS)
             SOURCES.extend(x for x in (PREVIOUS.get("sources") or []) if x.get("id") not in have and not str(x.get("id", "")).startswith("robot.")
-                           and not (str(x.get("id", "")).startswith(("fl.", "an.")) and x.get("id") not in alive))  # flux retirés : plus affichés
+                           and not (str(x.get("id", "")).startswith(("fl.", "an.")) and x.get("id") not in alive)  # flux retirés : plus affichés
+                           and not (str(x.get("id", "")).startswith("maroff.") and not MAROFF_DIRECT))  # accès directs retirés le 2 déc. 2026
         for k, v in (PREVIOUS.get("diag") or {}).items():
             DIAG.setdefault(k, v)
     # Même nettoyage après la fusion avec l'état précédent (sinon d'anciennes pannes FRED reviennent)
