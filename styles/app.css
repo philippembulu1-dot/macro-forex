@@ -1681,3 +1681,15 @@ body.rdon .drawer, body.rdon .dback { visibility: hidden; }
 .sdmbar { height: 5px; background: rgba(255,92,79,.5); border-radius: 3px; overflow: hidden; } .sdmbar i { display: block; height: 100%; background: #3ddc97; }
 .sdmc small { font-size: 11.5px; }
 .sdheat tr.sdavg td { border-top: 1px solid #3a352b; font-weight: 600; color: #ddd7c9; }
+
+/* COT plus lisible (2 déc. 2026) */
+.cqweeks { display: grid; gap: 6px; }
+.cqwk { display: grid; grid-template-columns: 140px minmax(80px, 1fr) minmax(170px, 1.2fr) 130px; gap: 10px; align-items: center; padding: 6px 10px; background: #0d0c0b; border: 1px solid #1f1d19; border-radius: 10px; font-size: 13px; }
+.cqwd { color: #bdb6a6; } .cqwbar { height: 8px; background: #1a1814; border-radius: 4px; overflow: hidden; } .cqwbar i { display: block; height: 100%; border-radius: 4px; } .cqwbar i.up { background: #3ddc97; } .cqwbar i.dn { background: #ff5c4f; }
+.cqwp { text-align: right; color: #bdb6a6; font-size: 12px; }
+@media (max-width: 640px) { .cqwk { grid-template-columns: 1fr 1fr; } .cqwp { text-align: left; } }
+.cqwho { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 14px; color: #ddd7c9; }
+.cqmore summary { cursor: pointer; font: 600 14px var(--font-body); color: #f2b01e; }
+.cqmorein { display: grid; gap: 10px; margin-top: 10px; }
+#cqx .gxfil .seg, #pqx .gxfil .seg { flex-wrap: wrap; max-width: 100%; width: auto; }
+#cqx, #cqx > * { min-width: 0; max-width: 100%; }
