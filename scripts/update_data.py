@@ -341,7 +341,35 @@ def do_fred(data):
 
 
 # ---------------------------------------------------------------- Secours officiels quand FRED ne répond pas
+# Correspondance colonnes du Trésor -> séries FRED (mêmes chiffres, publiés par la Fed de Saint-Louis à partir du Trésor).
+# 2 déc. 2026 : l'ancien fichier CSV du Trésor renvoie « introuvable » (site refait) ; FRED prend le relais.
+UST_FRED = {"1 MO": "DGS1MO", "3 MO": "DGS3MO", "6 MO": "DGS6MO", "1 YR": "DGS1", "2 YR": "DGS2", "3 YR": "DGS3", "5 YR": "DGS5", "7 YR": "DGS7",
+            "10 YR": "DGS10", "20 YR": "DGS20", "30 YR": "DGS30"}
+UST_FRED_REAL = {"5 YR": "DFII5", "7 YR": "DFII7", "10 YR": "DFII10", "20 YR": "DFII20", "30 YR": "DFII30"}
+
+
 def treasury(kind, cols):
+    """Taux du Trésor américain : CSV du Trésor, sinon les mêmes séries via FRED."""
+    try:
+        return treasury_csv(kind, cols)
+    except Exception as e:
+        DIAG["ust_csv"] = fr_err(e)[:80]
+    mp = UST_FRED_REAL if "real" in kind else UST_FRED
+    start = "%d-01-01" % (NOW.year - 1)
+    out = {}
+    for c in cols:
+        sid = mp.get(c.upper())
+        if sid:
+            try:
+                out[c] = fred(sid, start)
+            except Exception:
+                pass
+    if not out:
+        raise ValueError("Trésor et FRED indisponibles")
+    return out
+
+
+def treasury_csv(kind, cols):
     """Trésor américain : CSV quotidien sans clé. kind = daily_treasury_yield_curve ou daily_treasury_real_yield_curve."""
     obs = {}
     for yr in (NOW.year - 1, NOW.year):
@@ -2613,6 +2641,10 @@ def parse_feed(txt):
     txt = txt.lstrip()
     if not txt.startswith("<"):
         raise ValueError("pas du XML")
+    # Bing met l'adresse de la recherche (avec des caractères non échappés) dans un attribut xmlns:News : on le retire (2 déc. 2026)
+    txt = re.sub(r'\sxmlns:News="[^"]*"', "", txt, count=1)
+    if "News:" in txt and "xmlns:News" not in txt:
+        txt = txt.replace("<rss ", '<rss xmlns:News="urn:bing-news" ', 1)
     root = ET.fromstring(txt.encode("utf-8"))
     out = []
     for it in list(root.iter("item")) + list(root.iter(ATOM + "entry")) + list(root.iter("{http://purl.org/rss/1.0/}item")):
@@ -3505,7 +3537,12 @@ def do_navwarn(data):
 
 # ---------------------------------------------------------------- Incidents maritimes officiels (UKMTO, MARAD, CENTCOM) — 29 nov. 2026
 # Appels simples (aucun contournement de protection) : si le site refuse les serveurs de GitHub, c'est noté en échec.
+MAROFF_DIRECT = False  # 2 déc. 2026 : ces trois sites refusent toujours les serveurs de GitHub (403) ; leurs titres arrivent par Google Actualités (geogn.*)
+
+
 def do_mar_official(data):
+    if not MAROFF_DIRECT:
+        return
     out = []
     def ukmto():
         j = json.loads(http("ukmto_all.json", "https://sc.royalnavy.mod.uk/api/ukmto/all", timeout=30, tries=1))
@@ -4934,9 +4971,9 @@ def do_curves(data):
         c["hist2"] = sb["2A"][-130:]
         c["hist10"] = sb["10A"][-130:]
         C["us"] = c
-        note("curve.us", "Courbe des taux US (Trésor américain)", "daily", True, c["now"]["d"], url="https://home.treasury.gov/resource-center/data-chart-center/interest-rates")
+        note("curve.us", "Courbe des taux US (Trésor américain, via FRED si besoin)", "daily", True, c["now"]["d"], url="https://home.treasury.gov/resource-center/data-chart-center/interest-rates")
     except Exception as e:
-        note("curve.us", "Courbe des taux US (Trésor américain)", "daily", False, err=e, url="https://home.treasury.gov/resource-center/data-chart-center/interest-rates")
+        note("curve.us", "Courbe des taux US (Trésor américain, via FRED si besoin)", "daily", False, err=e, url="https://home.treasury.gov/resource-center/data-chart-center/interest-rates")
     try:
         key = "B.U2.EUR.4F.G_N_A.SV_C_YM." + "+".join(x[0] for x in EU_TENORS)
         url = "https://data-api.ecb.europa.eu/service/data/YC/%s?format=csvdata&lastNObservations=135" % key
