@@ -1664,3 +1664,11 @@ body.rdon .drawer, body.rdon .dback { visibility: hidden; }
 .sdtip em { font-style: normal; color: #f2b01e; display: block; margin-bottom: 2px; } .sdtip b { font-family: var(--font-mono); margin-left: 4px; }
 .sdstat { display: flex; gap: 14px; align-items: center; } .sdring { width: 92px; height: 92px; flex: none; } .sdrv { font: 600 17px var(--font-mono); fill: #f6f1e6; }
 .kbtn[data-sda][aria-pressed="true"] { background: #f2b01e; color: #060607; border-color: #f2b01e; }
+
+.sdper { display: grid; gap: 6px; } .sdexl { font-size: 12.5px; color: #bdb6a6; }
+.sddates select { background: #0d0c0b; color: #f6f1e6; border: 1px solid #3a352b; border-radius: 8px; padding: 4px 8px; font: 500 12.5px var(--font-mono); }
+.sdyrs { display: flex; flex-wrap: wrap; gap: 4px; }
+.sdy { background: rgba(61,220,151,.12); color: #ddd7c9; border: 1px solid #2f5a45; border-radius: 6px; padding: 2px 7px; font: 500 11.5px var(--font-mono); cursor: pointer; }
+.sdy.off { background: transparent; color: #5a5448; border-color: #2a2618; text-decoration: line-through; }
+.sddates select, .sddates input { width: auto !important; min-width: 0; }
+.sdper .sddates { margin-left: 0; }
