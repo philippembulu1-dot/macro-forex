@@ -82,6 +82,26 @@ async function quotes(req) {
   }));
   return new Response(JSON.stringify({ at: Date.now(), src: "Yahoo Finance (via le relais)", q: out }), { headers: h });
 }
+// Cours intrajournaliers (2 déc. 2026) : pour les mini-graphiques et la fiche de la rubrique « En direct ».
+// r=1d : bougies de 5 min ; r=5d : 15 min ; r=1mo : 1 h. Réponse gardée 60 s en cache (au plus 12 marchés par appel).
+async function intraday(req) {
+  const h = { "Access-Control-Allow-Origin": ORIGIN, "Vary": "Origin", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "max-age=60" };
+  const ip = req.headers.get("CF-Connecting-IP") || "?";
+  if (!count("i:" + ip, 3600e3, 600)) return new Response(JSON.stringify({ error: "trop de demandes" }), { status: 429, headers: h });
+  const u = new URL(req.url), rg = ({ "1d": ["5m", "1d"], "5d": ["15m", "5d"], "1mo": ["60m", "1mo"] })[u.searchParams.get("r") || "1d"] || ["5m", "1d"];
+  const syms = (u.searchParams.get("s") || "").split(",").filter(x => YQ[x]).slice(0, 12), out = {};
+  await Promise.all(syms.map(async x => {
+    try {
+      const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(YQ[x]) + "?interval=" + rg[0] + "&range=" + rg[1], { headers: { "User-Agent": "Mozilla/5.0" }, cf: { cacheTtl: 60, cacheEverything: true } });
+      if (!r.ok) return;
+      const j = await r.json(), R = j && j.chart && j.chart.result && j.chart.result[0]; if (!R) return;
+      const m = R.meta || {}, q = (R.indicators && R.indicators.quote && R.indicators.quote[0]) || {}, T = R.timestamp || [], t = [], c = [], hi = [], lo = [];
+      T.forEach((v, i) => { const cl = q.close && q.close[i]; if (typeof cl === "number") { t.push(v); c.push(Math.round(cl * 1e5) / 1e5); hi.push(q.high && typeof q.high[i] === "number" ? q.high[i] : cl); lo.push(q.low && typeof q.low[i] === "number" ? q.low[i] : cl); } });
+      out[x] = { t: t, c: c, hi: Math.max.apply(null, hi.length ? hi : [0]), lo: Math.min.apply(null, lo.length ? lo : [0]), v: m.regularMarketPrice, p: typeof m.chartPreviousClose === "number" ? m.chartPreviousClose : m.previousClose, dl: m.exchangeDataDelayedBy || 0, tz: m.exchangeTimezoneName || "" };
+    } catch (e) { /* un marché en panne n'arrête pas les autres */ }
+  }));
+  return new Response(JSON.stringify({ at: Date.now(), r: rg[1], src: "Yahoo Finance (via le relais)", q: out }), { headers: h });
+}
 // Réaction des marchés à un événement (30 nov. 2026) : cours juste avant l'heure du fait, puis 1 h, 4 h, 24 h après et maintenant (Yahoo, côté serveur).
 const HQ = ["GC=F", "BZ=F", "CL=F", "DX-Y.NYB", "^TNX", "2YY=F", "EURUSD=X", "JPY=X", "^GSPC", "^VIX", "TTF=F", "BTC-USD", "CHF=X"];
 async function history(req) {
@@ -153,6 +173,7 @@ export default {
     if (req.method === "GET" && new URL(req.url).pathname === "/r") return retail(req, env, ctx);
     if (req.method === "GET" && new URL(req.url).pathname === "/q") return quotes(req);
     if (req.method === "GET" && new URL(req.url).pathname === "/h") return history(req);
+    if (req.method === "GET" && new URL(req.url).pathname === "/i") return intraday(req);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors() });
     if (req.method !== "POST") return reply({ error: "Méthode non autorisée." }, 405);
     if (req.headers.get("Origin") !== ORIGIN) return reply({ error: "Origine refusée." }, 403);
