@@ -10468,9 +10468,11 @@
       o = { mv: m / n, rg: nr ? rg / nr : null }; }
     return (LV.D[r[0]] = o);
   }
-  function lvQ(k) { var q = LIVE && LIVE.q && LIVE.q[k], I = LV.I[k]; var v = q && typeof q.v === "number" ? q.v : I && I.v, p = q && q.p !== undefined && q.p !== null ? q.p : I && I.p; return v === undefined || v === null ? null : { v: v, p: p, t: q && q.t, dl: q ? q.dl : I && I.dl }; }
+  function lvQ(k) { var q = LIVE && LIVE.q && LIVE.q[k], I = LV.I[k]; var v = q && typeof q.v === "number" ? q.v : I && I.v, p = q && q.p !== undefined && q.p !== null ? q.p : I && I.p; if (v === undefined || v === null) return null;
+    var t = q && q.t ? q.t : I && I.t && I.t.length ? I.t[I.t.length - 1] * 1e3 : null, st = !!t && Date.now() - t > 3 * 36e5 + ((q && q.dl) || 0) * 1e3; return { v: v, p: p, t: t, dl: q ? q.dl : I && I.dl, st: st }; }
+  function lvI(k) { var I = LV.I[k]; return I && I.c && I.c.length >= 2 ? I : null; }
   function lvChg(r, q) { if (!q || q.p === null || q.p === undefined) return null; return r[6] ? (q.v - q.p) * 100 : (q.v / q.p - 1) * 100; } /* taux : en points de base */
-  function lvMove(r, ch) { var u = lvUsual(r); if (!u || ch === null) return null; var z = Math.abs(ch) / (r[6] ? u.mv * 100 : u.mv * 100); return { z: z, t: z >= 2.5 ? "exceptionnel" : z >= 1.5 ? "fort" : z >= 0.6 ? "normal" : "calme", c: z >= 2.5 ? "#ff5c4f" : z >= 1.5 ? "#f2b01e" : z >= 0.6 ? "#bdb6a6" : "#8d877a" }; }
+  function lvMove(r, ch, q) { var u = lvUsual(r); if (!u || ch === null || (q && q.st)) return null; var z = Math.abs(ch) / (r[6] ? u.mv * 100 : u.mv * 100); return { z: z, t: z >= 2.5 ? "exceptionnel" : z >= 1.5 ? "fort" : z >= 0.6 ? "normal" : "calme", c: z >= 2.5 ? "#ff5c4f" : z >= 1.5 ? "#f2b01e" : z >= 0.6 ? "#bdb6a6" : "#8d877a" }; }
   function lvSpark(I, p) {
     if (!I || !I.c || I.c.length < 2) return '<span class="lvsp muted">–</span>';
     var c = I.c, lo = Math.min.apply(null, c.concat(p ? [p] : [])), hi = Math.max.apply(null, c.concat(p ? [p] : [])), W = 120, H = 30, X = function (i) { return (i / (c.length - 1) * W).toFixed(1); }, Y = function (v) { return (H - 2 - (v - lo) / ((hi - lo) || 1) * (H - 4)).toFixed(1); };
@@ -10484,7 +10486,7 @@
   function lvRender() {
     var box = $("lvx"); if (!box) return;
     var rows = LV_L.filter(function (r) { return LV.cat === "Tout" || r[2] === LV.cat; });
-    var all = LV_L.map(function (r) { var q = lvQ(r[0]), ch = lvChg(r, q); return { r: r, q: q, ch: ch, mv: lvMove(r, ch) }; });
+    var all = LV_L.map(function (r) { var q = lvQ(r[0]), ch = lvChg(r, q); return { r: r, q: q, ch: ch, mv: lvMove(r, ch, q) }; });
     var movers = all.filter(function (x) { return x.mv && x.mv.z >= 1.5; }).sort(function (a, b) { return b.mv.z - a.mv.z; }).slice(0, 5);
     var open = typeof SESS_UTC !== "undefined" ? SESS_UTC.filter(function (s) { var h = new Date().getUTCHours(); return s[1] < s[2] ? h >= s[1] && h < s[2] : h >= s[1] || h < s[2]; }).map(function (s) { return s[0]; }) : [];
     var wk = new Date().getUTCDay(), closed = wk === 6 || (wk === 0 && new Date().getUTCHours() < 21) || (wk === 5 && new Date().getUTCHours() >= 22);
@@ -10493,23 +10495,23 @@
       (movers.length ? "Ce qui bouge le plus par rapport à d'habitude : " + movers.map(function (x) { return '<button type="button" class="gxlink" data-lvsel="' + x.r[0] + '">' + esc(x.r[1]) + "</button> " + '<b class="' + (x.ch >= 0 ? "up" : "down") + '">' + lvChgTxt(x.r, x.ch) + "</b> (" + x.mv.t + ")"; }).join(", ") + "." : "Aucun mouvement inhabituel pour l'instant : les marchés bougent dans leur rythme normal.") + "</p>" +
       '<div class="seg lvcats">' + LV_CATS.map(function (c) { return '<button type="button" data-lvcat="' + c + '" aria-pressed="' + (c === LV.cat) + '">' + c + "</button>"; }).join("") + "</div>" +
       '<div class="tbl"><table class="gxt lvt"><thead><tr><th>Marché</th><th class="r">Dernier</th><th class="r">Aujourd\'hui</th><th>Depuis la clôture d\'hier</th><th>Plage du jour</th><th>Mouvement</th></tr></thead><tbody>' +
-      rows.map(function (r) { var q = lvQ(r[0]), ch = lvChg(r, q), mv = lvMove(r, ch), I = LV.I[r[0]];
-        return '<tr class="lvr' + (r[0] === LV.sel ? " on" : "") + '" data-lvsel="' + r[0] + '"><td><b>' + esc(r[1]) + "</b>" + (q && q.dl ? ' <small class="muted">différé ' + Math.round(q.dl / 60) + " min</small>" : "") + '</td><td class="r num lvv">' + lvFmt(r, q && q.v) + (r[4] && r[4] !== "$" ? " " + r[4] : "") + '</td><td class="r"><span class="lvch ' + (ch > 0 ? "up" : ch < 0 ? "dn" : "") + '">' + lvChgTxt(r, ch) + "</span></td><td>" + lvSpark(I, q && q.p) + "</td><td>" + lvRange(I, q && q.v) + "</td><td>" + (mv ? '<small style="color:' + mv.c + '">' + mv.t + "</small>" : '<small class="muted">–</small>') + "</td></tr>"; }).join("") +
+      rows.map(function (r) { var q = lvQ(r[0]), ch = lvChg(r, q), mv = lvMove(r, ch, q), I = lvI(r[0]);
+        return '<tr class="lvr' + (r[0] === LV.sel ? " on" : "") + '" data-lvsel="' + r[0] + '"><td><b>' + esc(r[1]) + "</b>" + (q && q.dl ? ' <small class="muted">différé ' + Math.round(q.dl / 60) + " min</small>" : "") + '</td><td class="r num lvv">' + lvFmt(r, q && q.v) + (r[4] && r[4] !== "$" ? " " + r[4] : "") + '</td><td class="r"><span class="lvch ' + (q && q.st ? "" : ch > 0 ? "up" : ch < 0 ? "dn" : "") + '">' + lvChgTxt(r, ch) + "</span>" + (q && q.st ? '<br><small class="muted">dernière séance</small>' : "") + "</td><td>" + (q && q.st ? '<small class="muted">pas encore ouvert aujourd\'hui</small>' : lvSpark(I, q && q.p)) + "</td><td>" + (q && q.st ? '<small class="muted">–</small>' : lvRange(I, q && q.v)) + "</td><td>" + (mv ? '<small style="color:' + mv.c + '">' + mv.t + "</small>" : '<small class="muted">–</small>') + "</td></tr>"; }).join("") +
       '</tbody></table></div><p class="hint">« Depuis la clôture d\'hier » : mini-graphique de la journée (5 min), la ligne pointillée est la clôture d\'hier. « Plage du jour » : où se trouve le cours entre le plus bas (à gauche) et le plus haut (à droite) du jour. « Mouvement » : la variation du jour comparée à la variation moyenne des 60 dernières séances (calme, normal, fort, exceptionnel). Les taux sont en points de base (0,01 %). Touchez un marché pour sa fiche.</p></section>';
     box.innerHTML = head + lvDetail();
     setTimeout(lvChart, 30);
   }
   function lvDetail() {
-    var r = lvRow(LV.sel) || LV_L[0], q = lvQ(r[0]), ch = lvChg(r, q), I = LV.I[r[0]], u = lvUsual(r), mv = lvMove(r, ch);
+    var r = lvRow(LV.sel) || LV_L[0], q = lvQ(r[0]), ch = lvChg(r, q), I = q && q.st ? null : lvI(r[0]), u = lvUsual(r), mv = lvMove(r, ch, q);
     var dayRg = I && I.hi > I.lo ? I.hi - I.lo : null, rgP = dayRg !== null && q ? (r[6] ? dayRg * 100 : dayRg / q.v * 100) : null, uR = u && u.rg !== null ? (r[6] ? u.rg * 100 : u.rg * 100) : null;
     var pos = I && dayRg && q ? (q.v - I.lo) / dayRg : null;
     var open0 = I && I.c && I.c.length ? I.c[0] : null, fromOpen = open0 && q ? (r[6] ? (q.v - open0) * 100 : (q.v / open0 - 1) * 100) : null;
-    var txt = esc(r[1]) + " est " + (ch === null ? "sans variation connue" : ch >= 0 ? '<b class="up">en hausse de ' + lvChgTxt(r, ch).replace("+", "") + "</b>" : '<b class="down">en baisse de ' + lvChgTxt(r, ch).replace("−", "") + "</b>") + " depuis la clôture d'hier" +
+    var txt = (q && q.st ? '<b>Ce marché n\'a pas encore coté aujourd\'hui</b> (ou il est fermé) : chiffres de la dernière séance, ' + (q.t ? "cours du " + new Date(q.t).toLocaleString("fr-FR", { weekday: "long", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kinshasa" }) : "") + ". " : "") + esc(r[1]) + (q && q.st ? " a fini " : " est ") + (ch === null ? "sans variation connue" : ch >= 0 ? '<b class="up">en hausse de ' + lvChgTxt(r, ch).replace("+", "") + "</b>" : '<b class="down">en baisse de ' + lvChgTxt(r, ch).replace("−", "") + "</b>") + (q && q.st ? " sur cette séance" : " depuis la clôture d'hier") +
       (mv ? ", un mouvement <b style=\"color:" + mv.c + "\">" + mv.t + "</b> (" + fmt(mv.z, 1) + " fois la variation moyenne)" : "") + "." +
       (pos !== null ? " Le cours est " + (pos >= 0.8 ? "<b>près du plus haut du jour</b>" : pos <= 0.2 ? "<b>près du plus bas du jour</b>" : "au milieu de sa plage du jour") + "." : "") +
       (rgP !== null && uR ? " La plage du jour (" + (r[6] ? fmt(rgP, 1) + " pb" : fmt(rgP, 2) + " %") + ") représente " + Math.round(rgP / uR * 100) + " % de la plage moyenne d'une journée : " + (rgP / uR >= 1 ? "la journée a déjà bougé plus que d'habitude." : "il reste de la marge par rapport à une journée normale.") : "");
     var tiles = kTile("Dernier cours", lvFmt(r, q && q.v), q && q.t ? "à " + new Date(q.t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kinshasa" }) + " (Kinshasa)" : "") +
-      kTile("Clôture d'hier", lvFmt(r, q && q.p), "") + kTile("Variation du jour", lvChgTxt(r, ch), mv ? mv.t : "", ch > 0 ? "up" : ch < 0 ? "down" : "") +
+      kTile(q && q.st ? "Clôture précédente" : "Clôture d'hier", lvFmt(r, q && q.p), "") + kTile(q && q.st ? "Variation de la dernière séance" : "Variation du jour", lvChgTxt(r, ch), mv ? mv.t : "", ch > 0 ? "up" : ch < 0 ? "down" : "") +
       kTile("Plus haut du jour", I ? lvFmt(r, I.hi) : "–", "") + kTile("Plus bas du jour", I ? lvFmt(r, I.lo) : "–", "") +
       kTile("Plage du jour", rgP === null ? "–" : r[6] ? fmt(rgP, 1) + " pb" : fmt(rgP, 2) + " %", uR ? "moyenne " + (r[6] ? fmt(uR, 1) + " pb" : fmt(uR, 2) + " %") : "") +
       kTile("Depuis le 1er cours du jour", fromOpen === null ? "–" : lvChgTxt(r, fromOpen), I && I.t && I.t.length ? "depuis " + new Date(I.t[0] * 1e3).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kinshasa" }) : "", fromOpen > 0 ? "up" : fromOpen < 0 ? "down" : "") +
@@ -10520,7 +10522,7 @@
   var LV_CH = {};
   function lvChart() {
     var r = lvRow(LV.sel) || LV_L[0], key = r[0] + "|" + LV.rg, el = $("lvCh"); if (!el) return;
-    var draw = function (I) { if (!I || !I.t || I.t.length < 2) { el.innerHTML = '<p class="anaempty">Pas de cours intrajournaliers pour ce marché pour l\'instant.</p>'; return; }
+    var draw = function (I) { if (!I || !I.t || I.t.length < 2) { if (LV.rg === "1d") { el.innerHTML = '<p class="anaempty">Pas encore de cours aujourd\'hui pour ce marché : choisissez « 5 jours » pour voir les dernières séances.</p>'; return; } el.innerHTML = '<p class="anaempty">Pas de cours intrajournaliers pour ce marché pour l\'instant.</p>'; return; }
       var pts = I.t.map(function (t, i) { return [new Date(t * 1e3).toISOString(), I.c[i]]; }), S = [{ main: true, label: r[1], color: "#5aa9e6", width: 1.8, pts: pts }];
       if (I.p && LV.rg === "1d") S.push({ label: "clôture d'hier", color: "#8d877a", width: 1, dash: [4, 4], pts: [[pts[0][0], I.p], [pts[pts.length - 1][0], I.p]], noTag: true });
       kInterDraw("lvCh", S, { hourly: true, maN: 12, dec: r[3], h: 260 }); };
@@ -10710,7 +10712,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-02T13:26:25"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-02T13:29:27"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
