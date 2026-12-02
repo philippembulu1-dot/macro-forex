@@ -2651,7 +2651,13 @@ def parse_feed(txt):
     txt = re.sub(r'\sxmlns:News="[^"]*"', "", txt, count=1)
     if "News:" in txt and "xmlns:News" not in txt:
         txt = txt.replace("<rss ", '<rss xmlns:News="urn:bing-news" ', 1)
-    root = ET.fromstring(txt.encode("utf-8"))
+    try:
+        root = ET.fromstring(txt.encode("utf-8"))
+    except ET.ParseError:
+        # variante reçue par les serveurs de GitHub : en-tête <rss> et « & » non échappés ; on assainit puis on relit
+        txt = re.sub(r"<rss[^>]*>", '<rss version="2.0" xmlns:News="urn:bing-news">', txt, count=1)
+        txt = re.sub(r"&(?!(?:[a-zA-Z][a-zA-Z0-9]*|#\d+|#x[0-9a-fA-F]+);)", "&amp;", txt)
+        root = ET.fromstring(txt.encode("utf-8"))
     out = []
     for it in list(root.iter("item")) + list(root.iter(ATOM + "entry")) + list(root.iter("{http://purl.org/rss/1.0/}item")):
         def g(*tags):
