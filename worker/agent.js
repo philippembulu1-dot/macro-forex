@@ -82,7 +82,7 @@ async function quotes(req) {
   }));
   return new Response(JSON.stringify({ at: Date.now(), src: "Yahoo Finance (via le relais)", q: out }), { headers: h });
 }
-// Cours intrajournaliers (2 déc. 2026) : pour les mini-graphiques et la fiche de la rubrique « En direct ».
+// Cours intrajournaliers (2 déc. 2026) : pour les mini-graphiques, la fiche de la rubrique « En direct » et l'humeur des marchés.
 // r=1d : bougies de 5 min ; r=5d : 15 min ; r=1mo : 1 h. Réponse gardée 60 s en cache (au plus 12 marchés par appel).
 async function intraday(req) {
   const h = { "Access-Control-Allow-Origin": ORIGIN, "Vary": "Origin", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "max-age=60" };
