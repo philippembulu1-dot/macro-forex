@@ -21,6 +21,7 @@ Historique complet du projet (sources vérifiées, pièges, décisions, détail 
 
 ## Façon de travailler
 - Un changement = un commit clair en français ; tester en local avant de pousser.
+- **Avant chaque envoi qui modifie le site : `python scripts/bump_build.py`** (numéro `APP_BUILD`) : sinon l'utilisateur ne reçoit pas l'avis « Nouvelle version disponible ».
 - Test local : serveur `python -m http.server 8765` (`.claude/launch.json` « site-local ») ; débloquer en copiant `h` de `data/acces.json` dans `localStorage["mf-acces"]` ; **désinscrire le service worker et recharger `src/app.js` / `styles/app.css` avec `fetch(..., {cache: "reload"})`** sinon l'ancienne version s'affiche.
 - Git est dans `C:\Program Files\Git\cmd` ; Node n'est pas installé (vérifier la syntaxe JS dans le navigateur).
 - Fin de chaque étape : ce qui marche, ce qui est en échec (source et cause), étape suivante proposée.

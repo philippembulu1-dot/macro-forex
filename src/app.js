@@ -10279,6 +10279,37 @@
   initCmd(); initCal(); initCalViews(); initEz(); initMap(); initGeo(); initPop(); initConv(); initSearch(); initTaylor(); loadSurp(); loadReact();
   setTimeout(initTV, 3500); refreshGold(); renderAuto(); loadCalF(); loadAuto(); loadSeas(); loadMap(); setInterval(function () { if (!document.hidden) loadAuto(); }, 5 * 60 * 1000); pollLive(); setInterval(function () { if (!document.hidden) pollLive(); }, 60000); setTimeout(pollNews, 3000); setInterval(function () { if (!document.hidden) pollNews(); }, 60000); setInterval(function () { if (!document.hidden) renderTicker(); }, 60000); setInterval(function () { if (!document.hidden) renderBrStatus(); }, 15000);
   setInterval(function () { if (!document.hidden) refreshGold(); }, 30000);
+  /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
+     Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
+     un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
+  var APP_BUILD = "2026-12-02.4";
+  function mfUpdNow() {
+    var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
+    var jobs = [];
+    try { if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); })); } catch (x) { /* facultatif */ }
+    try { if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); })); } catch (x) { /* facultatif */ }
+    ["./", "index.html", "src/app.js", "styles/app.css"].forEach(function (u) { jobs.push(fetch(u, { cache: "reload" }).catch(function () { })); });
+    try { sessionStorage.setItem("mf-swr", "1"); } catch (x) { /* facultatif */ }
+    Promise.all(jobs).catch(function () { }).then(function () { location.reload(); });
+  }
+  function mfUpdShow(v) {
+    if (document.getElementById("mfUpd")) return;
+    var b = document.createElement("div"); b.id = "mfUpd"; b.setAttribute("role", "status");
+    b.style.cssText = "position:fixed;left:12px;right:12px;bottom:12px;z-index:99999;background:#131316;color:#ece8dc;border:1px solid #f2b01e;border-radius:12px;padding:12px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;font:14px var(--font-body,system-ui);box-shadow:0 10px 30px rgba(0,0,0,.5)";
+    b.innerHTML = '<span><b style="color:#f2b01e">Nouvelle version du terminal disponible</b> (' + v + "). Touchez « Mettre à jour » pour l'afficher.</span><span style=\"display:flex;gap:8px\"><button type=\"button\" style=\"background:#f2b01e;color:#060607;border:0;border-radius:8px;padding:8px 16px;font:inherit;font-weight:600;cursor:pointer\">Mettre à jour</button><a href=\"#\" style=\"color:#8d877a;align-self:center\">plus tard</a></span>";
+    b.querySelector("button").addEventListener("click", mfUpdNow);
+    b.querySelector("a").addEventListener("click", function (e) { e.preventDefault(); b.remove(); mfUpdLater = Date.now(); });
+    document.body.appendChild(b);
+  }
+  var mfUpdLater = 0;
+  function mfUpdCheck() {
+    if (document.hidden || Date.now() - mfUpdLater < 15 * 6e4 || !/^https?:$/.test(location.protocol)) return;
+    fetch("src/app.js?b=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) {
+      var m = /var APP_BUILD = "([^"]+)"/.exec(t || ""); if (m && m[1] > APP_BUILD) mfUpdShow(m[1]);
+    }).catch(function () { });
+  }
+  setTimeout(mfUpdCheck, 8000); setInterval(mfUpdCheck, 2 * 6e4);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) mfUpdCheck(); });
   /* Application installable : mémoire de l'appareil (sw.js) + prévenir quand du neuf est arrivé */
   (function () {
     if (!("serviceWorker" in navigator) || !/^(https:|http:)$/.test(location.protocol) || (location.protocol === "http:" && location.hostname !== "localhost")) return;
