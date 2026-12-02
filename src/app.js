@@ -2773,7 +2773,7 @@
     var tabs = [["courbe", "Courbe saisonnière"], ["mois", "Ce mois-ci"], ["actif", "Par actif, année par année"], ["comprendre", "Comprendre"]], age = ageDays(SEAS.generated.slice(0, 10));
     var head = '<div class="gxhead"><div class="seg gxtabs" role="group" aria-label="Vue">' + tabs.map(function (t) { return '<button type="button" data-sntab="' + t[0] + '" aria-pressed="' + (SN.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + '</div><div class="gxfresh"><span>Calculé le <b>' + shortD(SEAS.generated.slice(0, 10)) + "</b> " + badge(age <= 10 ? "ok" : age <= 30 ? "old" : "ko") + ' <small>robot, recalcul chaque semaine</small></span><span>Période : <b>' + SEAS.years[0] + "–" + SEAS.years[1] + "</b> <small>20 années complètes</small></span></div></div>" +
       '<p class="cxclair"><b>En clair :</b> la saisonnalité regarde ce qu\'un marché a fait le même mois chaque année depuis 20 ans. Si l\'or a monté en janvier 15 années sur 20, janvier est un mois « souvent en hausse » pour l\'or. C\'est une habitude passée, pas une prévision : elle dit si le calendrier joue pour ou contre une idée de trade.</p>';
-    var T = SN.tab, body = T === "courbe" ? snTabCurve() : T === "actif" ? snTabAsset() : T === "comprendre" ? snTabLearn() : snTabMonth();
+    var T = SN.tab, body = T === "courbe" ? snTabCurve() : T === "actif" ? sdTabAsset() : T === "comprendre" ? snTabLearn() : snTabMonth();
     box.innerHTML = head + body + '<p class="gxfoot">Variation d\'un mois = dernière clôture du mois contre dernière clôture du mois précédent. Sources : Fed (série H.10) pour les paires, Yahoo pour l\'or (contrat à terme), le dollar DXY et les indices ; mois en cours provisoire. Une saisonnalité décrit le passé ; ce n\'est pas un conseil d\'investissement.</p>';
   }
   function renderSeas() { if (curBr === "saison") snRender(); }
@@ -2960,21 +2960,78 @@
     svg.addEventListener("pointerup", end); svg.addEventListener("pointercancel", end);
   }
   document.addEventListener("click", function (e) {
+    var mo = e.target.closest && e.target.closest("[data-sdmo]"); if (mo) { e.preventDefault(); var mm = +mo.dataset.sdmo; SD.w0 = SD_CUM[mm]; SD.w1 = sdMonthEnd(mm); SN.tab = "courbe"; try { localStorage.setItem("mf-sn-tab2", SN.tab); } catch (x) { /* facultatif */ } snRender(); var bx = $("snx"); if (bx) bx.scrollIntoView({ block: "start" }); return; }
     var t = e.target.closest && e.target.closest("[data-sda],[data-sdcat],[data-sdlb],[data-sdpre],[data-sdgo],[data-sdbfa],[data-sdbfd],[data-sdbfl],[data-sdbfh],[data-sdex],[data-sdexr]"); if (!t) return; e.preventDefault(); var d = t.dataset;
-    if (d.sdex) { var yy = +d.sdex, ix = SD.ex.indexOf(yy); if (ix >= 0) SD.ex.splice(ix, 1); else SD.ex.push(yy); sdSave(); sdDraw(); return; }
-    if (d.sdexr) { SD.ex = []; sdSave(); sdDraw(); return; }
+    if (d.sdex) { var yy = +d.sdex, ix = SD.ex.indexOf(yy); if (ix >= 0) SD.ex.splice(ix, 1); else SD.ex.push(yy); sdSave(); sdRedraw(); return; }
+    if (d.sdexr) { SD.ex = []; sdSave(); sdRedraw(); return; }
     if (d.sda) { SD.a = d.sda; SD.cat = ""; sdSave(); }
     else if (d.sdcat) SD.cat = d.sdcat;
     else if (d.sdlb) { SD.lb = d.sdlb === "max" || d.sdlb === "perso" ? d.sdlb : +d.sdlb; sdSave(); }
     else if (d.sdpre) { if (d.sdpre === "reg") { var P = SD.cache[SD.a]; if (P) { var b = sdBest([P], 1, "15-35", 60).concat(sdBest([P], -1, "15-35", 60)).sort(function (p, q) { return q.hit - p.hit; })[0]; if (b) { SD.w0 = b.s; SD.w1 = b.e; } } } else sdPreset(d.sdpre); }
     else if (d.sdgo) { var q = d.sdgo.split("|"); SD.a = q[0]; SD.w0 = +q[1]; SD.w1 = +q[2]; SD.cat = ""; sdSave(); var bx = $("sdBox"); if (bx) bx.scrollIntoView({ block: "start" }); }
     else if (d.sdbfa !== undefined) SD.bf.all = +d.sdbfa; else if (d.sdbfd !== undefined) SD.bf.dir = +d.sdbfd; else if (d.sdbfl) SD.bf.len = d.sdbfl; else if (d.sdbfh) SD.bf.hz = +d.sdbfh;
-    sdDraw();
+    sdRedraw();
   });
   document.addEventListener("change", function (e) { var t = e.target;
-    if (t.id === "sdY0" || t.id === "sdY1") { var a0 = +$("sdY0").value, a1 = +$("sdY1").value; SD.y0 = Math.min(a0, a1); SD.y1 = Math.max(a0, a1); sdSave(); sdDraw(); return; }
+    if (t.id === "sdY0" || t.id === "sdY1") { var a0 = +$("sdY0").value, a1 = +$("sdY1").value; SD.y0 = Math.min(a0, a1); SD.y1 = Math.max(a0, a1); sdSave(); sdRedraw(); return; }
     if (t.id !== "sdD0" && t.id !== "sdD1") return; var v = t.value; if (!/^\d{4}-\d\d-\d\d$/.test(v)) return; var i = sdDoy(+v.slice(5, 7) - 1, +v.slice(8, 10));
     if (t.id === "sdD0") SD.w0 = Math.min(i, SD.w1 - 1); else SD.w1 = Math.max(i, SD.w0 + 1); sdDraw(); });
+  /* ---------- « Par actif, année par année » (refait le 2 déc. 2026) : mêmes clôtures quotidiennes, même marché et même période
+     que la courbe saisonnière ; l'année type mois par mois, le tableau année × mois, le détail de chaque mois. ---------- */
+  function sdMonthEnd(m) { return m === 11 ? 364 : SD_CUM[m + 1] - 1; }
+  function sdPickHtml(I) {
+    var cats = []; I.a.forEach(function (x) { if (cats.indexOf(x.cat) < 0) cats.push(x.cat); });
+    var catSel = SD.cat || (I.a.filter(function (x) { return x.k === SD.a; })[0] || {}).cat || cats[0];
+    return '<div class="sdpick"><div class="seg">' + cats.map(function (c) { return '<button type="button" data-sdcat="' + esc(c) + '" aria-pressed="' + (c === catSel) + '">' + esc(c) + "</button>"; }).join("") + '</div><div class="sdassets">' +
+      I.a.filter(function (x) { return x.cat === catSel; }).map(function (x) { return '<button type="button" class="kbtn" data-sda="' + x.k + '" aria-pressed="' + (x.k === SD.a) + '">' + esc(x.n) + "</button>"; }).join("") + "</div></div>";
+  }
+  function sdTabAsset() { setTimeout(sdDrawAsset, 0); return '<div id="sdBox2"><section class="gxsec"><p class="hint">Chargement des clôtures quotidiennes…</p></section></div>'; }
+  function sdDrawAsset() {
+    if (!$("sdBox2")) return;
+    sdIndex().then(function (I) { return sdLoad(I.a.some(function (x) { return x.k === SD.a; }) ? SD.a : (SD.a = I.a[0].k)).then(function (P) { return [I, P]; }); }).then(function (r) {
+      var I = r[0], P = r[1], host = $("sdBox2"); if (!host) return; SD.W = Math.max(320, Math.round((host.clientWidth || 940) - 42));
+      var yrs = sdYears(P), nm = P.j.n, mo = new Date().getMonth(), td = sdToday();
+      var M = MOISL.map(function (x, m) { return sdStats(P, SD_CUM[m], sdMonthEnd(m), yrs); });
+      var cur = MOISL.map(function (x, m) { return SD_CUM[m] <= td ? sdRet(P, P.cy, SD_CUM[m], Math.min(sdMonthEnd(m), td)) : null; });
+      var rd = function (S) { if (!S || S.n < 5) return { t: "trop peu d'années", c: "#8d877a", s: 0 }; var h = S.hit;
+        return h >= 0.7 && S.med > 0 ? { t: "souvent en hausse", c: "#3ddc97", s: 2 } : h <= 0.3 && S.med < 0 ? { t: "souvent en baisse", c: "#ff5c4f", s: -2 } : h >= 0.6 && S.med > 0 ? { t: "plutôt en hausse", c: "#8fd9b6", s: 1 } : h <= 0.4 && S.med < 0 ? { t: "plutôt en baisse", c: "#f29a90", s: -1 } : { t: "pas de tendance nette", c: "#8d877a", s: 0 }; };
+      /* l'année type en une phrase */
+      var ups = [], dns = []; M.forEach(function (S, m) { var q = rd(S); if (q.s >= 1) ups.push([m, S]); if (q.s <= -1) dns.push([m, S]); });
+      ups.sort(function (a, b) { return b[1].hit - a[1].hit; }); dns.sort(function (a, b) { return a[1].hit - b[1].hit; });
+      var lst = function (L, up) { return L.slice(0, 3).map(function (x) { return "<b>" + MOISL[x[0]] + "</b> (" + (up ? x[1].up : x[1].n - x[1].up) + "/" + x[1].n + ")"; }).join(", "); };
+      var ok = 0, tot = 0; cur.forEach(function (v, m) { var q = rd(M[m]); if (v === null || !q.s || m === mo) return; tot++; if ((v > 0) === (q.s > 0)) ok++; });
+      var sent = "Sur " + yrs.length + " ans (" + (yrs[0] || "") + "–" + (yrs[yrs.length - 1] || "") + "), " + esc(nm) + " : " + (ups.length ? "mois favorables " + lst(ups, 1) : "aucun mois nettement favorable") + " ; " + (dns.length ? "mois défavorables " + lst(dns, 0) : "aucun mois nettement défavorable") + "." +
+        (tot ? " En " + P.cy + ", l'habitude a été respectée <b>" + ok + " fois sur " + tot + "</b> (mois en cours exclu)." : "");
+      /* 12 cartes : un mois chacune, on touche pour l'étudier dans la courbe */
+      var cards = '<div class="sdmcards">' + M.map(function (S, m) { var q = rd(S);
+        return '<button type="button" class="sdmc' + (m === mo ? " cur" : "") + '" data-sdmo="' + m + '" style="border-color:' + (q.s ? q.c : "#26231e") + '"><span class="sdmn">' + MOISL[m] + '</span><b class="num ' + sdCol(S && S.mean) + '">' + sdP(S && S.mean, 2) + '</b><span class="sdmh">' + (S ? S.up + "/" + S.n + " en hausse" : "–") + '</span><span class="sdmbar"><i style="width:' + (S ? Math.round(S.hit * 100) : 0) + '%"></i></span><small style="color:' + q.c + '">' + q.t + "</small>" +
+          (cur[m] !== null ? '<small class="num ' + sdCol(cur[m]) + '">' + P.cy + " : " + sdP(cur[m], 1) + (m === mo ? " (en cours)" : "") + "</small>" : "") + "</button>"; }).join("") + "</div>";
+      /* barres : moyenne (barre) et médiane (point) de chaque mois */
+      var W = SD.W, H = 230, pl = 46, pr = 10, pt = 16, pb = 30, mx = Math.max.apply(null, M.map(function (S) { return S ? Math.max(Math.abs(S.mean), Math.abs(S.med)) : 0; }).concat([0.002]));
+      var bw = (W - pl - pr) / 12, Y = function (v) { return pt + (1 - (v + mx) / (2 * mx)) * (H - pt - pb); };
+      var bars = M.map(function (S, m) { if (!S) return ""; var x = pl + m * bw, y0 = Y(0), y1 = Y(S.mean);
+        return (m === mo ? '<rect x="' + x.toFixed(1) + '" y="' + pt + '" width="' + bw.toFixed(1) + '" height="' + (H - pt - pb) + '" fill="rgba(242,176,30,.07)"/>' : "") +
+          '<rect x="' + (x + bw * 0.18).toFixed(1) + '" y="' + Math.min(y0, y1).toFixed(1) + '" width="' + (bw * 0.64).toFixed(1) + '" height="' + Math.max(1, Math.abs(y1 - y0)).toFixed(1) + '" rx="3" fill="' + (S.mean >= 0 ? "#3ddc97" : "#ff5c4f") + '" opacity=".85"><title>' + MOISL[m] + " : moyenne " + sdP(S.mean) + ", médiane " + sdP(S.med) + ", " + S.up + "/" + S.n + " en hausse</title></rect>" +
+          '<circle cx="' + (x + bw / 2).toFixed(1) + '" cy="' + Y(S.med).toFixed(1) + '" r="4" fill="#f6f1e6" stroke="#0b0a09" stroke-width="2"/>' +
+          '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (H - 16) + '" text-anchor="middle" class="ksvt"' + (m === mo ? ' fill="#f2b01e"' : "") + ">" + MOIS[m].replace(".", "") + '</text><text x="' + (x + bw / 2).toFixed(1) + '" y="' + (H - 4) + '" text-anchor="middle" class="ksvt">' + S.up + "/" + S.n + "</text>"; }).join("");
+      var gl = [-mx, -mx / 2, 0, mx / 2, mx].map(function (v) { return '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="' + (v === 0 ? "rgba(255,255,255,.3)" : "rgba(255,255,255,.06)") + '"/><text x="' + (pl - 6) + '" y="' + (Y(v) + 3).toFixed(1) + '" text-anchor="end" class="ksvt">' + sdP(v, 1) + "</text>"; }).join("");
+      var chart = '<svg class="sdsvg sdbars" viewBox="0 0 ' + W + " " + H + '">' + gl + bars + "</svg>" + '<p class="klegend"><span><i style="background:#3ddc97"></i>moyenne positive</span><span><i style="background:#ff5c4f"></i>moyenne négative</span><span><i style="background:#f6f1e6;border-radius:50%"></i>médiane (la moitié des années au-dessus)</span><span>sous chaque mois : années en hausse / années</span></p>';
+      /* tableau année × mois */
+      var rows = yrs.slice().reverse(); if (P.Y[P.cy]) rows.unshift(P.cy);
+      var cell = function (y, m) { if (y === P.cy && SD_CUM[m] > td) return null; return sdRet(P, y, SD_CUM[m], y === P.cy ? Math.min(sdMonthEnd(m), td) : sdMonthEnd(m)); };
+      var all = []; rows.forEach(function (y) { for (var m = 0; m < 12; m++) { var v = cell(y, m); if (v !== null) all.push(Math.abs(v)); } }); all.sort(function (a, b) { return a - b; }); var hm = all.length ? all[Math.floor(all.length * 0.9)] : 0.01;
+      var col = function (v) { if (v === null) return "transparent"; var a = Math.min(1, Math.abs(v) / hm); return (v >= 0 ? "rgba(61,220,151," : "rgba(255,92,79,") + (0.1 + 0.62 * a).toFixed(2) + ")"; };
+      var heat = '<div class="tbl"><table class="gxt snheat sdheat"><thead><tr><th>Année</th>' + MOIS.map(function (x, m) { return '<th class="r' + (m === mo ? " cur" : "") + '">' + x.replace(".", "") + "</th>"; }).join("") + '<th class="r">Année</th></tr></thead><tbody>' +
+        rows.map(function (y) { var yr = y === P.cy ? sdRet(P, y, 0, td) : sdRet(P, y, 0, 364), off = SD.ex.indexOf(y) >= 0;
+          return "<tr" + (y === P.cy ? ' class="snnow"' : "") + "><td>" + y + (y === P.cy ? " <small>en cours</small>" : "") + "</td>" + MOISL.map(function (x, m) { var v = cell(y, m); return '<td class="r num" style="background:' + col(v) + '" title="' + MOISL[m] + " " + y + (v === null ? "" : " : " + sdP(v)) + '">' + (v === null ? "" : fmt(v * 100, 1)) + "</td>"; }).join("") + '<td class="r num ' + sdCol(yr) + '"><b>' + sdP(yr, 1) + "</b></td></tr>"; }).join("") +
+        '<tr class="sdavg"><td>Moyenne</td>' + M.map(function (S) { return '<td class="r num ' + sdCol(S && S.mean) + '">' + (S ? fmt(S.mean * 100, 1) : "") + "</td>"; }).join("") + '<td class="r num">' + sdP((sdStats(P, 0, 364, yrs) || {}).mean, 1) + '</td></tr><tr class="sdavg"><td>En hausse</td>' + M.map(function (S) { return '<td class="r num">' + (S ? Math.round(S.hit * 100) + "%" : "") + "</td>"; }).join("") + "<td></td></tr></tbody></table></div>";
+      host.innerHTML = '<section class="gxsec">' + sdPickHtml(I) + '<div class="sdhead"><h3>' + esc(nm) + " : l'année type, mois par mois</h3>" + kSeg("data-sdlb", SD.lb, [[5, "5 ans"], [10, "10 ans"], [15, "15 ans"], [20, "20 ans"], [25, "25 ans"], ["max", "Max"], ["perso", "Choisir"]]) + "</div>" + sdPeriodHtml(P, yrs) + "<p>" + sent + "</p>" + cards + '<p class="hint">Touchez un mois pour l\'étudier jour par jour dans la courbe saisonnière (statistiques, année par année).</p></section>' +
+        '<section class="gxsec"><h3>Moyenne et médiane de chaque mois</h3>' + chart + "</section>" +
+        '<section class="gxsec"><h3>Année par année <small class="muted">variation de chaque mois en %</small></h3>' + heat + '<p class="hint">Vert : mois en hausse, rouge : en baisse ; plus la couleur est forte, plus le mouvement est grand. Dernière colonne : variation sur l\'année. Les deux dernières lignes résument la période choisie (années exclues non comptées). Survolez une case pour le détail.</p></section>' +
+        '<p class="gxfoot">Variation d\'un mois = dernière clôture du mois contre dernière clôture du mois précédent. Clôtures quotidiennes Yahoo relevées par le robot (' + esc(P.j.sym) + ", depuis " + P.j.t0.slice(0, 4) + ", dernière le " + shortD(P.j.asof) + "). Ce n'est pas un conseil d'investissement.</p>";
+    }).catch(function (e) { var h = $("sdBox2"); if (h) h.innerHTML = '<section class="gxsec"><p class="hint">Clôtures quotidiennes indisponibles (' + esc(String(e && e.message || e)) + ").</p></section>"; });
+  }
+  function sdRedraw() { sdDraw(); sdDrawAsset(); }
   function snTabMonth() {
     var mo = new Date().getMonth(), nx = (mo + 1) % 12, L = snList().map(function (a) { var s = snSer(a[0]), x = s.monthly[mo]; return { k: a[0], s: s, x: x, r: snRead(x), nr: snRead(s.monthly[nx]), bw: snBW(s, mo), cur: s.cur ? s.cur[mo] : null }; });
     L.sort(function (a, b) { return Math.abs(((b.x || {}).win || 50) - 50) - Math.abs(((a.x || {}).win || 50) - 50); });
@@ -2985,38 +3042,6 @@
       L.map(function (z) { var x = z.x || {};
         return '<tr><td><button type="button" class="gxlink" data-sna="' + z.k + '">' + esc(snName(z.k)) + '</button></td><td class="r num ' + (x.avg >= 0 ? "up" : "down") + '">' + snPct(x.avg) + '</td><td class="r num">' + (x.n ? z.r.up + " / " + x.n : "–") + '</td><td><span style="color:' + z.r.c + '">' + z.r.t + '</span></td><td class="r num">' + (z.bw ? '<span class="up">' + snPct(z.bw.best[1], 1) + '</span> <small class="muted">' + z.bw.best[0] + "</small>" : "–") + '</td><td class="r num">' + (z.bw ? '<span class="down">' + snPct(z.bw.worst[1], 1) + '</span> <small class="muted">' + z.bw.worst[0] + "</small>" : "–") + '</td><td class="r num ' + (z.cur > 0 ? "up" : z.cur < 0 ? "down" : "") + '">' + snPct(z.cur) + '</td><td><small style="color:' + z.nr.c + '">' + MOISL[nx] + " : " + z.nr.t + "</small></td></tr>"; }).join("") +
       '</tbody></table></div><p class="hint">« Souvent » = au moins 7 années sur 10 dans le même sens ; « plutôt » = 6 sur 10. La moyenne peut être tirée par une seule année extrême : regardez surtout le nombre d\'années en hausse. Touchez un marché pour son détail année par année.</p></section>';
-  }
-  function snTabAsset() {
-    var a = SN.a, s = snSer(a), mo = new Date().getMonth(), yr = new Date().getFullYear(); if (!s) return '<section class="gxsec"><p class="hint">Série indisponible.</p></section>';
-    var opts = snList().map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === a ? " selected" : "") + ">" + esc(x[1]) + "</option>"; }).join("");
-    var M = s.monthly.map(function (x, i) { return { i: i, x: x, r: snRead(x) }; }).filter(function (z) { return z.x; });
-    var ups = M.filter(function (z) { return z.r.s >= 1; }).sort(function (p, q) { return q.x.win - p.x.win; }), dns = M.filter(function (z) { return z.r.s <= -1; }).sort(function (p, q) { return p.x.win - q.x.win; });
-    var txt = (ups.length ? "Mois favorables : <b>" + ups.slice(0, 3).map(function (z) { return MOISL[z.i] + " (" + z.r.up + " années sur " + z.x.n + " en hausse)"; }).join(", ") + "</b>. " : "Aucun mois nettement favorable. ") +
-      (dns.length ? "Mois défavorables : <b>" + dns.slice(0, 3).map(function (z) { return MOISL[z.i] + " (" + (z.x.n - z.r.up) + " années sur " + z.x.n + " en baisse)"; }).join(", ") + "</b>. " : "Aucun mois nettement défavorable. ");
-    var cr = snRead(s.monthly[mo]);
-    txt += "Ce mois-ci (" + MOISL[mo] + ") : <b style=\"color:" + cr.c + "\">" + cr.t + "</b>.";
-    /* l'année en cours a-t-elle suivi l'habitude ? (seulement les mois qui ont une tendance, mois en cours exclu) */
-    var ok = 0, tot = 0; (s.cur || []).forEach(function (v, i) { var r = snRead(s.monthly[i]); if (v === null || v === undefined || !r.s || i === mo) return; tot++; if ((v > 0) === (r.s > 0)) ok++; });
-    var mx = Math.max.apply(null, s.monthly.map(function (x) { return x ? Math.abs(x.avg) : 0; })) || 1;
-    var bars = '<div class="snbars">' + s.monthly.map(function (x, i) { if (!x) return '<div class="snb"></div>'; var h = Math.abs(x.avg) / mx * 46, r = snRead(x);
-      return '<div class="snb' + (i === mo ? " cur" : "") + '" title="' + MOISL[i] + " : " + snPct(x.avg) + " en moyenne, en hausse " + r.up + " années sur " + x.n + '"><div class="snup">' + (x.avg >= 0 ? '<i style="height:' + h.toFixed(1) + 'px;background:#3ddc97"></i>' : "") + '</div><div class="sndn">' + (x.avg < 0 ? '<i style="height:' + h.toFixed(1) + 'px;background:#ff5c4f"></i>' : "") + '</div><small class="num">' + r.up + "/" + x.n + "</small><span>" + MOIS[i].replace(".", "") + "</span></div>"; }).join("") + "</div>";
-    var Y = s.ym || {}, yrs = Object.keys(Y).map(Number).filter(function (y) { return Y[y].some(function (v) { return v !== null; }); }).sort(function (p, q) { return q - p; }), all = [];
-    yrs.forEach(function (y) { Y[y].forEach(function (v) { if (v !== null) all.push(Math.abs(v)); }); }); all.sort(function (p, q) { return p - q; }); var hm = all.length ? all[Math.floor(all.length * 0.9)] : 1;
-    var heat = yrs.length ? '<div class="tbl"><table class="gxt snheat"><thead><tr><th>Année</th>' + MOISL.map(function (m, i) { return '<th class="r' + (i === mo ? " cur" : "") + '">' + MOIS[i].replace(".", "") + "</th>"; }).join("") + '<th class="r">Sur l\'année</th></tr></thead><tbody>' +
-      yrs.map(function (y) { var t = 1, has = 0; Y[y].forEach(function (v) { if (v !== null) { t *= 1 + v / 100; has = 1; } });
-        return "<tr" + (y === yr ? ' class="snnow"' : "") + "><td>" + y + (y === yr ? " <small>en cours</small>" : "") + "</td>" + Y[y].map(function (v) { return '<td class="r num" style="background:' + snHeatCol(v, hm) + '">' + (v === null ? "" : fmt(v, 1)) + "</td>"; }).join("") + '<td class="r num ' + (t >= 1 ? "up" : "down") + '">' + (has ? snPct((t - 1) * 100, 1) : "") + "</td></tr>"; }).join("") +
-      "</tbody></table></div>" : '<p class="hint">Détail année par année en attente du prochain calcul du robot.</p>';
-    var tbl = '<div class="tbl"><table class="gxt"><thead><tr><th>Mois</th><th class="r">Moyenne</th><th class="r">Médiane</th><th class="r">Années en hausse</th><th>Lecture</th><th class="r">Meilleure</th><th class="r">Pire</th><th class="r">' + yr + "</th></tr></thead><tbody>" +
-      s.monthly.map(function (x, i) { if (!x) return ""; var r = snRead(x), bw = snBW(s, i), c = s.cur ? s.cur[i] : null;
-        return "<tr" + (i === mo ? ' class="snnow"' : "") + "><td>" + MOISL[i] + '</td><td class="r num ' + (x.avg >= 0 ? "up" : "down") + '">' + snPct(x.avg) + '</td><td class="r num ' + (x.med >= 0 ? "up" : "down") + '">' + snPct(x.med) + '</td><td class="r num">' + r.up + " / " + x.n + '</td><td><span style="color:' + r.c + '">' + r.t + '</span></td><td class="r num">' + (bw ? snPct(bw.best[1], 1) + ' <small class="muted">' + bw.best[0] + "</small>" : "–") + '</td><td class="r num">' + (bw ? snPct(bw.worst[1], 1) + ' <small class="muted">' + bw.worst[0] + "</small>" : "–") + '</td><td class="r num ' + (c > 0 ? "up" : c < 0 ? "down" : "") + '">' + snPct(c) + "</td></tr>"; }).join("") + "</tbody></table></div>";
-    var wk = "";
-    if (s.weekly) { var cw = isoWeek(new Date()), wm = Math.max.apply(null, s.weekly.map(function (x) { return x ? Math.abs(x.avg) : 0; })) || 1;
-      wk = '<section class="gxsec"><h3>Semaine par semaine</h3><p class="hint">Chaque case est une semaine de l\'année (1 à 52) ; vert : semaine en moyenne positive, rouge : négative ; la semaine actuelle (' + cw + ") est encadrée. Survolez une case pour le détail.</p><div class=\"snwk\">" +
-        s.weekly.map(function (x, i) { return '<i class="' + (i + 1 === cw ? "cur" : "") + '" style="background:' + (x ? snHeatCol(x.avg, wm) : "transparent") + '" title="Semaine ' + (i + 1) + (x ? " : " + snPct(x.avg) + " en moyenne, positive " + x.win + " % des années" : "") + '">' + (i + 1) + "</i>"; }).join("") + "</div></section>"; }
-    return '<section class="gxsec"><div class="gxfil"><label>Marché <select data-snsel="1">' + opts + "</select></label></div><h3>" + esc(snName(a)) + " : l'année type</h3><p>" + txt + "</p>" + bars +
-      '<p class="hint">Barres : variation moyenne de chaque mois ; chiffre sous la barre : nombre d\'années en hausse. ' + (tot ? "En " + yr + ", l'habitude a été respectée <b>" + ok + " fois sur " + tot + "</b> (mois qui ont une tendance, mois en cours exclu)." : "") + '</p><p class="hint">Base : ' + esc(s.basis) + " · dernier point " + esc(s.asof) + "</p></section>" +
-      '<section class="gxsec"><h3>Mois par mois</h3>' + tbl + "</section>" +
-      '<section class="gxsec"><h3>Année par année</h3><p class="hint">Variation de chaque mois, en %. Vert : hausse, rouge : baisse ; plus la couleur est forte, plus le mouvement est grand. La dernière colonne donne la variation sur l\'année.</p>' + heat + "</section>" + wk;
   }
   function snTabLearn() {
     var best = null;
@@ -3029,7 +3054,7 @@
   }
   document.addEventListener("click", function (e) {
     var t = e.target.closest && e.target.closest("[data-sntab],[data-sna]"); if (!t) return; e.preventDefault();
-    if (t.dataset.sntab) SN.tab = t.dataset.sntab; else { SN.a = t.dataset.sna; SN.tab = "actif"; try { localStorage.setItem("mf-sn-a", SN.a); } catch (x) { /* facultatif */ } }
+    if (t.dataset.sntab) SN.tab = t.dataset.sntab; else { SN.a = t.dataset.sna; SD.a = t.dataset.sna; SD.cat = ""; sdSave(); SN.tab = "actif"; try { localStorage.setItem("mf-sn-a", SN.a); } catch (x) { /* facultatif */ } }
     try { localStorage.setItem("mf-sn-tab2", SN.tab); } catch (x) { /* facultatif */ }
     snRender(); if (t.dataset.sna) { var b = $("snx"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); }
   });
@@ -10566,7 +10591,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-02T12:53:03"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-02T12:58:47"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

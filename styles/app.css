@@ -1672,3 +1672,12 @@ body.rdon .drawer, body.rdon .dback { visibility: hidden; }
 .sdy.off { background: transparent; color: #5a5448; border-color: #2a2618; text-decoration: line-through; }
 .sddates select, .sddates input { width: auto !important; min-width: 0; }
 .sdper .sddates { margin-left: 0; }
+
+/* Par actif, refait (2 déc. 2026) */
+.sdmcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.sdmc { all: unset; cursor: pointer; display: grid; gap: 3px; background: #0d0c0b; border: 1px solid #26231e; border-radius: 12px; padding: 10px 11px; }
+.sdmc:hover, .sdmc:focus-visible { background: #15130f; } .sdmc.cur { box-shadow: 0 0 0 2px rgba(242,176,30,.5); }
+.sdmn { font: 600 13px var(--font-body); color: #f6f1e6; text-transform: capitalize; } .sdmc b { font-size: 18px; } .sdmh { font-size: 11.5px; color: #bdb6a6; }
+.sdmbar { height: 5px; background: rgba(255,92,79,.5); border-radius: 3px; overflow: hidden; } .sdmbar i { display: block; height: 100%; background: #3ddc97; }
+.sdmc small { font-size: 11.5px; }
+.sdheat tr.sdavg td { border-top: 1px solid #3a352b; font-weight: 600; color: #ddd7c9; }
