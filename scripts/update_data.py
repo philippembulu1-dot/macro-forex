@@ -356,14 +356,20 @@ def treasury(kind, cols):
         DIAG["ust_csv"] = fr_err(e)[:80]
     mp = UST_FRED_REAL if "real" in kind else UST_FRED
     start = "%d-01-01" % (NOW.year - 1)
-    out = {}
+    out, key = {}, os.environ.get("FRED_API_KEY", "").strip()
     for c in cols:
         sid = mp.get(c.upper())
-        if sid:
-            try:
+        if not sid:
+            continue
+        try:
+            if key:  # API officielle avec la clé (fiable depuis GitHub)
+                url = "https://api.stlouisfed.org/fred/series/observations?" + urllib.parse.urlencode({"series_id": sid, "api_key": key, "file_type": "json", "observation_start": start})
+                j = json.loads(http("fredapi_%s.json" % sid, url, tries=2, timeout=30))
+                out[c] = [(o["date"], num(o["value"])) for o in j.get("observations", []) if num(o.get("value")) is not None]
+            else:
                 out[c] = fred(sid, start)
-            except Exception:
-                pass
+        except Exception as e:
+            DIAG["ust_fred_" + sid] = fr_err(e)[:60]
     if not out:
         raise ValueError("Trésor et FRED indisponibles")
     return out
