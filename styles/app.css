@@ -1628,3 +1628,13 @@ body.rdon .drawer, body.rdon .dback { visibility: hidden; }
 .kstack { height: 190px; }
 .klegend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 4px 0 0; font-size: 12px; color: #bdb6a6; }
 .klegend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 6px; }
+
+/* Jauge du sentiment et courbe en aires (2 déc. 2026) */
+.kgauge { display: grid; grid-template-columns: minmax(220px, 320px) 1fr; gap: 14px 22px; align-items: center; }
+.kgauge svg { width: 100%; height: auto; display: block; }
+.kgv { font: 600 34px var(--font-mono); } .kgs { font: 500 12px var(--font-body); fill: #bdb6a6; } .kgl { font: 600 11px var(--font-body); } .kgt { font: 600 12px var(--font-mono); fill: #060607; }
+.kgside { display: grid; gap: 10px; } .kgz { font: 600 17px var(--font-body); }
+.kgbar { position: relative; height: 30px; border-radius: 999px; background: linear-gradient(90deg, rgba(255,92,79,.25), rgba(255,92,79,.75)); overflow: hidden; display: flex; justify-content: space-between; align-items: center; padding: 0 12px; }
+.kgbar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, rgba(61,220,151,.55), #3ddc97); border-radius: 999px 0 0 999px; }
+.kgbar span { position: relative; font: 600 12.5px var(--font-mono); color: #060607; } .kgbar span.down { color: #fff; }
+@media (max-width: 640px) { .kgauge { grid-template-columns: 1fr; } .kgauge svg { max-width: 320px; margin: 0 auto; } }

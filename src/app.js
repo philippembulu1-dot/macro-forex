@@ -1868,23 +1868,37 @@
     var lab = [0, Math.floor((n - 1) / 2), n - 1].map(function (i) { return '<text x="' + X(i).toFixed(1) + '" y="' + (Hh - 6) + '" text-anchor="' + (i === 0 ? "start" : i === n - 1 ? "end" : "middle") + '" class="ksvt">' + T[i] + "</text>"; }).join("");
     return '<svg class="ksvg" viewBox="0 0 ' + W + " " + Hh + '" preserveAspectRatio="none" role="img">' + g + lines + lab + "</svg>";
   }
-  /* 100 petits traders en personnages : vert = achètent, rouge = vendent (1 personnage = 5 %) */
+  /* Jauge du sentiment (2 déc. 2026) : aiguille sur un demi-cercle. À gauche la foule vend, à droite elle achète ;
+     les extrémités (moins de 25 % ou plus de 75 % d'acheteurs) sont les zones de signal, lues à l'envers. */
   function kPeople(lp) {
-    var n = Math.round(lp / 5), h = "";
-    for (var i = 0; i < 20; i++) { var c = i < n ? "#3ddc97" : "#ff5c4f", x = i * 34 + 17;
-      h += '<circle cx="' + x + '" cy="10" r="7" fill="' + c + '"/><path d="M' + (x - 11) + " 42 Q" + (x - 11) + " 21 " + x + " 21 Q" + (x + 11) + " 21 " + (x + 11) + ' 42 Z" fill="' + c + '"/>'; }
-    return '<svg class="kpeople" viewBox="0 0 680 44" role="img" aria-label="' + Math.round(lp) + ' % achètent">' + h + "</svg>";
+    var cx = 160, cy = 150, R = 118, r = 92, pt = function (v, rad) { var a = Math.PI * (1 - v / 100); return [cx + rad * Math.cos(a), cy - rad * Math.sin(a)]; };
+    var arc = function (a, b, col, op) { var p1 = pt(a, R), p2 = pt(b, R), p3 = pt(b, r), p4 = pt(a, r);
+      return '<path d="M' + p1[0].toFixed(1) + " " + p1[1].toFixed(1) + " A" + R + " " + R + " 0 0 1 " + p2[0].toFixed(1) + " " + p2[1].toFixed(1) + " L" + p3[0].toFixed(1) + " " + p3[1].toFixed(1) + " A" + r + " " + r + " 0 0 0 " + p4[0].toFixed(1) + " " + p4[1].toFixed(1) + ' Z" fill="' + col + '" opacity="' + op + '"/>'; };
+    var z = arc(0, 24.6, "#3ddc97", 0.9) + arc(25.4, 74.6, "#3a352b", 0.9) + arc(75.4, 100, "#ff5c4f", 0.9) + arc(0, Math.max(0.5, Math.min(100, lp)), "#f2b01e", 0.18);
+    var ticks = [0, 25, 50, 75, 100].map(function (v) { var a = pt(v, R + 8), b = pt(v, R + 20); return '<line x1="' + a[0].toFixed(1) + '" y1="' + a[1].toFixed(1) + '" x2="' + pt(v, R + 2)[0].toFixed(1) + '" y2="' + pt(v, R + 2)[1].toFixed(1) + '" stroke="#5a5448"/><text x="' + b[0].toFixed(1) + '" y="' + (b[1] + 4).toFixed(1) + '" text-anchor="middle" class="ksvt">' + v + "</text>"; }).join("");
+    var n = pt(lp, R - 6), col = lp >= 75 ? "#ff5c4f" : lp <= 25 ? "#3ddc97" : "#f2b01e";
+    var zone = lp >= 75 ? "foule très acheteuse : signal plutôt baissier" : lp <= 25 ? "foule très vendeuse : signal plutôt haussier" : lp >= 65 ? "foule plutôt acheteuse" : lp <= 35 ? "foule plutôt vendeuse" : "foule partagée : pas de signal";
+    return '<div class="kgauge"><svg viewBox="0 0 320 178" role="img" aria-label="' + Math.round(lp) + ' % des petits traders achètent">' + z + ticks +
+      '<text x="' + (cx - R) + '" y="172" text-anchor="middle" class="kgl" fill="#3ddc97">signal hausse</text><text x="' + (cx + R) + '" y="172" text-anchor="middle" class="kgl" fill="#ff5c4f">signal baisse</text>' +
+      '<line x1="' + cx + '" y1="' + cy + '" x2="' + n[0].toFixed(1) + '" y2="' + n[1].toFixed(1) + '" stroke="' + col + '" stroke-width="4" stroke-linecap="round"/><circle cx="' + cx + '" cy="' + cy + '" r="9" fill="' + col + '"/><circle cx="' + cx + '" cy="' + cy + '" r="4" fill="#0d0c0b"/>' +
+      '<text x="' + cx + '" y="' + (cy - 34) + '" text-anchor="middle" class="kgv" fill="' + col + '">' + Math.round(lp) + ' %</text><text x="' + cx + '" y="' + (cy - 16) + '" text-anchor="middle" class="kgs">achètent</text></svg>' +
+      '<div class="kgside"><div class="kgz" style="color:' + col + '">' + zone + '</div><div class="kgbar"><i style="width:' + lp + '%"></i><span class="up">' + Math.round(lp) + ' % achètent</span><span class="down">' + Math.round(100 - lp) + " % vendent</span></div>" +
+      '<small class="muted">L\'aiguille montre la part des petits traders qui achètent. Au milieu (25 à 75 %), rien à en tirer ; dans le vert ou le rouge, la foule est presque toute du même côté : on parie plutôt contre elle.</small></div></div>';
   }
-  /* barres empilées : chaque barre = 100 % des petits traders, vert en bas (achètent), rouge en haut (vendent) */
+  /* Courbe en aires : vert en bas = part qui achète, rouge au-dessus = part qui vend ; lignes des 25, 50 et 75 % */
   function kStack(T, V, opt) {
-    opt = opt || {}; var W = 720, H = opt.h || 190, pl = 34, pr = 8, pt = 8, pb = 24, n = V.length; if (!n) return "";
-    var bw = (W - pl - pr) / n, Y = function (v) { return pt + (1 - v / 100) * (H - pt - pb); }, g = "";
-    [0, 25, 50, 75, 100].forEach(function (v) { g += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="' + (v === 50 ? "#f2b01e" : "#26231e") + '"' + (v === 50 ? ' stroke-dasharray="5 4"' : "") + '/><text x="' + (pl - 4) + '" y="' + (Y(v) + 3) + '" text-anchor="end" class="ksvt">' + v + "%</text>"; });
-    var b = V.map(function (v, i) { var x = pl + i * bw, w = Math.max(1, bw - (bw > 6 ? 2 : 0.5));
-      return '<rect x="' + x.toFixed(1) + '" y="' + Y(100).toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + (Y(v) - Y(100)).toFixed(1) + '" fill="#ff5c4f" opacity=".85"><title>' + T[i] + " : " + Math.round(100 - v) + ' % vendent</title></rect><rect x="' + x.toFixed(1) + '" y="' + Y(v).toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + (Y(0) - Y(v)).toFixed(1) + '" fill="#3ddc97" opacity=".85"><title>' + T[i] + " : " + Math.round(v) + " % achètent</title></rect>"; }).join("");
-    var lab = (n === 1 ? [0] : [0, Math.floor((n - 1) / 2), n - 1]).map(function (i) { return '<text x="' + (pl + i * bw + bw / 2).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="' + (n > 1 && i === 0 ? "start" : n > 1 && i === n - 1 ? "end" : "middle") + '" class="ksvt">' + T[i] + "</text>"; }).join("");
-    return '<svg class="ksvg kstack" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" role="img">' + b + g + lab + "</svg>" +
-      '<p class="klegend"><span><i style="background:#3ddc97"></i>achètent</span><span><i style="background:#ff5c4f"></i>vendent</span><span><i style="background:#f2b01e"></i>ligne des 50 % (autant d\'acheteurs que de vendeurs)</span></p>';
+    opt = opt || {}; var W = 720, H = opt.h || 190, pl = 34, pr = 58, pt = 10, pb = 24, n = V.length; if (!n) return "";
+    var X = function (i) { return pl + (n === 1 ? 0.5 : i / (n - 1)) * (W - pl - pr); }, Y = function (v) { return pt + (1 - v / 100) * (H - pt - pb); };
+    var top = V.map(function (v, i) { return X(i).toFixed(1) + " " + Y(v).toFixed(1); });
+    var line = "M" + top.join(" L"), green = line + " L" + X(n - 1).toFixed(1) + " " + Y(0) + " L" + X(0).toFixed(1) + " " + Y(0) + " Z", red = line + " L" + X(n - 1).toFixed(1) + " " + Y(100) + " L" + X(0).toFixed(1) + " " + Y(100) + " Z";
+    var id = "kg" + Math.random().toString(36).slice(2, 7), g = "";
+    [0, 25, 50, 75, 100].forEach(function (v) { g += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="' + (v === 50 ? "#f2b01e" : "rgba(255,255,255,.12)") + '"' + (v % 50 ? ' stroke-dasharray="2 5"' : v === 50 ? ' stroke-dasharray="6 5"' : "") + '/><text x="' + (pl - 5) + '" y="' + (Y(v) + 3) + '" text-anchor="end" class="ksvt">' + v + "%</text>"; });
+    var last = V[n - 1], lab = (n === 1 ? [0] : [0, Math.floor((n - 1) / 2), n - 1]).map(function (i) { return '<text x="' + X(i).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="' + (n > 1 && i === 0 ? "start" : n > 1 && i === n - 1 ? "end" : "middle") + '" class="ksvt">' + T[i] + "</text>"; }).join("");
+    var dots = n <= 40 ? V.map(function (v, i) { return '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="2.5" fill="#f6f1e6"><title>' + T[i] + " : " + Math.round(v) + " % achètent, " + Math.round(100 - v) + " % vendent</title></circle>"; }).join("") : "";
+    return '<svg class="ksvg kstack" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" role="img"><defs><linearGradient id="' + id + 'g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ddc97" stop-opacity=".75"/><stop offset="1" stop-color="#3ddc97" stop-opacity=".25"/></linearGradient><linearGradient id="' + id + 'r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5c4f" stop-opacity=".25"/><stop offset="1" stop-color="#ff5c4f" stop-opacity=".7"/></linearGradient></defs>' +
+      '<path d="' + red + '" fill="url(#' + id + 'r)"/><path d="' + green + '" fill="url(#' + id + 'g)"/>' + g + '<path d="' + line + '" fill="none" stroke="#f6f1e6" stroke-width="2"/>' + dots +
+      '<circle cx="' + X(n - 1).toFixed(1) + '" cy="' + Y(last).toFixed(1) + '" r="4.5" fill="#f2b01e"/><rect x="' + (W - pr + 4) + '" y="' + (Y(last) - 10).toFixed(1) + '" width="50" height="20" rx="6" fill="#f2b01e"/><text x="' + (W - pr + 29) + '" y="' + (Y(last) + 4).toFixed(1) + '" text-anchor="middle" class="kgt">' + Math.round(last) + " %</text>" + lab + "</svg>" +
+      '<p class="klegend"><span><i style="background:#3ddc97"></i>part qui achète (sous la ligne)</span><span><i style="background:#ff5c4f"></i>part qui vend (au-dessus)</span><span><i style="background:#f2b01e"></i>50 % : autant d\'acheteurs que de vendeurs</span></p>';
   }
   function pqSC(k, x) {
     var w = PQ.w || 48, H = ((pqR().h || {})[k] || []), last = H[H.length - 1];
@@ -1896,8 +1910,8 @@
     var hasP = W.filter(function (p) { return p.length >= 4 && p[2] !== null; }), tl = hasP.length > 1 ? hasP[hasP.length - 1][2] - hasP[0][2] : null, ts = hasP.length > 1 ? hasP[hasP.length - 1][3] - hasP[0][3] : null;
     var pl = pqPL(k, x), tot = (x.lpos || 0) + (x.spos || 0), rd = pqRead(x);
     /* 1) l'illustration : sur 100 petits traders */
-    var who = '<div class="kwho"><p class="kbig"><b class="up">' + Math.round(x.long) + '</b> achètent · <b class="down">' + Math.round(x.short) + "</b> vendent <small>sur 100 petits traders</small></p>" + kPeople(x.long) +
-      '<p>' + (Math.abs(x.long - 50) < 10 ? "La foule est <b>partagée</b> : pas de signal." : x.long > 50 ? "La foule <b>achète</b> plus qu'elle ne vend." : "La foule <b>vend</b> plus qu'elle n'achète.") + (rd.s ? " " + rd.t.replace(/^./, function (c) { return c.toUpperCase(); }) + "." : "") + "</p></div>";
+    var who = '<div class="kwho">' + kPeople(x.long) +
+      "</div>";
     /* 2) ce qui a changé sur la période, en une phrase */
     var chg = W.length < 2 ? "" : "<p><b>Ce qui a changé en " + lblL + " :</b> " + Math.round(v0) + " % achetaient au début, " + Math.round(v1) + " % maintenant. " +
       (Math.abs(dv) < 2 ? "Presque rien n'a bougé." : dv < 0 ? "Les petits traders sont devenus <b>plus vendeurs</b> (" + fmt(Math.abs(dv), 0) + " points de moins chez les acheteurs)." : "Les petits traders sont devenus <b>plus acheteurs</b> (" + fmt(dv, 0) + " points de plus chez les acheteurs).") +
@@ -1910,7 +1924,7 @@
     var ch2 = hasP.length >= 2 ? kSvg(T.slice(W.length - hasP.length), [{ v: hasP.map(function (p) { return p[2] - hasP[0][2]; }), c: "#3ddc97" }, { v: hasP.map(function (p) { return p[3] - hasP[0][3]; }), c: "#ff5c4f" }], { h: 150 }) +
       "<p class=\"hint\">Les deux courbes partent de 0 au début de la période. Courbe <b class=\"up\">verte</b> qui monte : des petits traders ouvrent des achats ; qui descend : ils ferment leurs achats. Courbe <b class=\"down\">rouge</b> qui monte : ils ouvrent des ventes. Quand la rouge passe au-dessus de la verte, ils vendent plus qu'ils n'achètent.</p>" : '<p class="hint">Le nombre de positions est relevé depuis le 30 nov. 2026 au soir : la courbe apparaît dès le deuxième relevé.</p>';
     return '<section class="gxsec"><h3>Qui achète, qui vend : maintenant et ' + (w >= 168 ? "sur 7 jours" : "sur " + w + " heures") + '</h3><div class="gxfil">' + kSeg("data-pqw", w, [[24, "24 h"], [48, "48 h"], [168, "7 jours"]]) + "</div>" + who + chg +
-      "<h4>La part des acheteurs et des vendeurs, heure par heure</h4>" + (W.length >= 2 ? kStack(T, V) + '<p class="hint">Chaque barre = 100 % des petits traders à cette heure (heure de Kinshasa). Plus la partie <b class="up">verte</b> est haute, plus ils achètent. Si le vert dépasse 75 % (ou descend sous 25 %), la foule est presque toute du même côté : c\'est là qu\'il y a un signal, à lire à l\'envers. Survolez une barre pour le chiffre.</p>' : '<p class="hint">Un seul relevé pour l\'instant : les barres apparaissent au relevé suivant.</p>') +
+      "<h4>La part des acheteurs et des vendeurs, heure par heure</h4>" + (W.length >= 2 ? kStack(T, V) + '<p class="hint">La hauteur de la partie <b class="up">verte</b> = part des petits traders qui achètent à chaque heure (heure de Kinshasa) ; la partie <b class="down">rouge</b> = part qui vend. Si la ligne blanche monte au-dessus de 75 % (ou descend sous 25 %), la foule est presque toute du même côté : c\'est là qu\'il y a un signal, à lire à l\'envers. Survolez la courbe pour les chiffres.</p>' : '<p class="hint">Un seul relevé pour l\'instant : les barres apparaissent au relevé suivant.</p>') +
       '<div class="ksts">' + tiles + "</div>" +
       '<h4><span class="pqkey" style="background:#3ddc97"></span>Achats <span class="pqkey" style="background:#ff5c4f;margin-left:10px"></span>Ventes : positions ouvertes (+) ou fermées (−) depuis le début de la période</h4>' + ch2 + "</section>";
   }
@@ -10282,7 +10296,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-02.4";
+  var APP_BUILD = "2026-12-02.5";
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
