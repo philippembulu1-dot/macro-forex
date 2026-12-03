@@ -1787,3 +1787,12 @@ svg path.dr { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.3s cu
 .fzt tbody tr.on { background: rgba(242,176,30,.12); }
 .fzt tbody tr.on td:first-child { box-shadow: inset 3px 0 0 #f2b01e; }
 .tcdet { margin: 6px 0 10px; } .tcdet summary { cursor: pointer; color: #f2b01e; font-size: 13px; }
+
+.bcordre { margin: 6px 2px 0; font-size: 12px; }
+.bccols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+.bccol { background: var(--panel2, #121110); border: 1px solid var(--line2, #26231a); border-radius: 10px; padding: 10px; }
+.bccol h4 { margin: 0 0 8px; } .bccol h4 small { color: var(--muted, #8d877a); font-weight: 400; }
+.bcchip { display: inline-block; border: 1px solid; border-radius: 999px; padding: 3px 10px; margin: 0 6px 6px 0; font-size: 13px; }
+.bclean { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: rgba(255,255,255,.06); margin: 8px 0 3px; }
+.bclh { display: block; height: 100%; }
+@media (max-width: 640px) { .bccols { grid-template-columns: 1fr; } }

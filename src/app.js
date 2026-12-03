@@ -10630,8 +10630,8 @@
   function bcRender() {
     var box = $("bcx"); if (!box) return;
     if (!AUTO) { box.innerHTML = '<section class="gxsec"><p class="hint">Données du robot en attente.</p></section>'; return; }
-    var tabs = [["vue", "Vue d'ensemble"], ["banque", "Une banque en détail"], ["fed", "Membres de la Fed"], ["pari", "Paris sur la Fed"], ["proj", "Prévisions Fed et BCE"], ["neutre", "Taux neutre"], ["liq", "Liquidité"], ["votes", "Votes BoE"], ["ze", "Zone euro"], ["jp", "Japon : interventions"], ["comprendre", "Comprendre"]];
-    var head = '<div class="gxhead"><div class="seg gxtabs" role="group">' + tabs.map(function (t) { return '<button type="button" data-bctab="' + t[0] + '" aria-pressed="' + (BC.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div></div>" +
+    var tabs = [["vue", "1. Vue d'ensemble"], ["banque", "2. Une banque en détail"], ["fed", "3. Membres de la Fed"], ["pari", "4. Paris sur la Fed"], ["votes", "5. Votes BoE"], ["proj", "6. Prévisions Fed et BCE"], ["neutre", "7. Taux neutre"], ["liq", "8. Liquidité"], ["ze", "9. Zone euro"], ["jp", "10. Japon"], ["comprendre", "Comprendre"]];
+    var head = '<div class="gxhead"><div class="seg gxtabs" role="group">' + tabs.map(function (t) { return '<button type="button" data-bctab="' + t[0] + '" aria-pressed="' + (BC.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + '</div><p class="hint bcordre">Ordre de lecture : où en sont les banques (1-2) → ce que disent les membres avant la réunion (3) → ce que le marché parie (4) → la décision et les votes (5) → les prévisions publiées après (6) → les outils de fond (7-10).</p></div>' +
       '<p class="cxclair"><b>En clair :</b> une banque centrale fixe le taux d\'intérêt de sa monnaie. Quand elle monte ses taux (ou que le marché s\'attend à ce qu\'elle les monte), sa monnaie devient plus attirante et a tendance à monter ; quand elle les baisse, sa monnaie a tendance à baisser, et l\'or à monter. Ce qui compte surtout : ce que le marché <b>attend</b>, et la comparaison avec la Fed.</p>';
     var TB = { banque: bcTabBank, fed: bcTabFed, pari: bcTabPari, proj: bcTabProj, neutre: bcTabNeutre, liq: bcTabLiq, votes: bcTabVotes, ze: bcTabZe, jp: bcTabJp, comprendre: bcTabLearn };
     box.innerHTML = head + (TB[BC.tab] || bcTabAll)() + '<p class="gxfoot">Sources : taux directeurs (sources officielles, BRI), anticipations (Central Bank Watch, calculées sur les contrats à terme de taux courts), inflation (BLS, Eurostat, offices nationaux), calendriers officiels. Ce n\'est pas un conseil d\'investissement.</p>';
@@ -10688,14 +10688,41 @@
   /* Membres de la Fed : ton de leurs déclarations (faucon = veut des taux plus hauts, colombe = plus bas) */
   function bcTabFed() {
     var F = AUTO.fedspeak; if (!F || !F.m) return '<section class="gxsec"><p class="hint">Déclarations des membres de la Fed en attente du robot.</p></section>';
-    var M = F.m.map(function (m) { var sc = m.score === null || m.score === undefined ? null : m.score; return { m: m, sc: sc, lab: sc === null ? ["pas de déclaration tranchée", "#8d877a"] : sc > 0.2 ? ["faucon (veut des taux plus hauts)", "#ff5c4f"] : sc < -0.2 ? ["colombe (veut des taux plus bas)", "#3ddc97"] : ["mitigé", "#bdb6a6"] }; });
-    var V = M.filter(function (x) { return x.m.voter; }), hk = V.filter(function (x) { return x.sc > 0.2; }).length, dv = V.filter(function (x) { return x.sc < -0.2; }).length;
-    var sent = "Parmi les <b>" + V.length + " votants</b> du comité de la Fed, <b class=\"down\">" + hk + " faucon" + (hk > 1 ? "s" : "") + "</b> et <b class=\"up\">" + dv + " colombe" + (dv > 1 ? "s" : "") + "</b> d'après leurs déclarations des 3 dernières semaines : " + (hk > dv + 1 ? "le comité penche vers <b>des taux plus hauts</b> (bon pour le dollar, pèse sur l'or)." : dv > hk + 1 ? "le comité penche vers <b>des taux plus bas</b> (pèse sur le dollar, soutient l'or)." : "le comité est <b>partagé</b>.");
+    /* tendance de chacun d'après ses déclarations récentes : nombre de messages fermes (faucon) contre souples (colombe) */
+    var lean = function (m) { var h = m.hawk || 0, d = m.dove || 0, n = h + d; if (n < 1) return { k: 0, s: null, lab: "pas d'avis récent", col: "#8d877a", f: "" };
+      var s = (h - d) / n, f = n >= 4 ? "fort" : "léger";
+      return s > 0.3 ? { k: 1, s: s, lab: "faucon", col: "#ff5c4f", f: f } : s < -0.3 ? { k: -1, s: s, lab: "colombe", col: "#3ddc97", f: f } : { k: 0, s: s, lab: "neutre", col: "#bdb6a6", f: "" }; };
+    var M = F.m.map(function (m) { return { m: m, l: lean(m) }; }), V = M.filter(function (x) { return x.m.voter; }), N = M.filter(function (x) { return !x.m.voter; });
+    var hk = V.filter(function (x) { return x.l.k > 0; }), dv = V.filter(function (x) { return x.l.k < 0; }), nt = V.filter(function (x) { return x.l.k === 0; });
+    /* ce que le marché attend pour la prochaine réunion (contrats à terme fed funds) */
+    var FW = typeof fedWatchCalc === "function" ? fedWatchCalc() : null, nx = FW && FW.res[0], pu = 0, ph = 0, pd = 0;
+    if (nx) nx.single.forEach(function (x) { if (x.s > 0) pu += x.p; else if (x.s < 0) pd += x.p; else ph += x.p; });
+    var exp = !nx ? null : pu > Math.max(ph, pd) ? "hike" : pd > Math.max(ph, pu) ? "cut" : "hold", P = function (v) { return Math.round(v * 100) + " %"; };
+    var expTxt = !nx ? "" : exp === "hike" ? "une <b>hausse</b> (" + P(pu) + ")" : exp === "cut" ? "une <b>baisse</b> (" + P(pd) + ")" : "un <b>maintien</b> (" + P(ph) + ")";
+    /* qui pourrait voter contre ce que le marché attend : c'est de là que vient la surprise */
+    var against = exp === "hike" ? dv : exp === "cut" ? hk : hk.concat(dv), nm = function (L) { return L.map(function (x) { return esc(x.m.last || x.m.n); }).join(", "); };
+    var side = hk.length > dv.length + 2 ? 1 : dv.length > hk.length + 2 ? -1 : 0;
+    var surp = !nx ? "Pricing du marché indisponible : impossible de mesurer le risque de surprise." :
+      exp === "hike" && side > 0 ? "Le comité penche du même côté que le marché : <b>une hausse ne serait pas une surprise</b>. La surprise viendrait plutôt d'un <b>maintien</b> (baisse du dollar) ou d'un discours encore plus ferme que prévu (hausse du dollar)." :
+      exp === "hike" ? "Le marché attend une hausse mais le comité n'est <b>pas clairement faucon</b> : risque de <b>surprise souple</b> (maintien), qui ferait baisser le dollar et monter l'or." :
+      exp === "cut" && side < 0 ? "Le comité penche du même côté que le marché : <b>une baisse ne serait pas une surprise</b>. La surprise viendrait d'un <b>maintien</b> (hausse du dollar)." :
+      exp === "cut" ? "Le marché attend une baisse mais le comité n'est <b>pas clairement colombe</b> : risque de <b>surprise ferme</b> (maintien), qui ferait monter le dollar." :
+      side > 0 ? "Le marché attend un maintien alors que le comité <b>penche faucon</b> : risque de <b>surprise ferme</b> (hausse ou ton plus dur), favorable au dollar." :
+      side < 0 ? "Le marché attend un maintien alors que le comité <b>penche colombe</b> : risque de <b>surprise souple</b> (baisse ou ton plus doux), défavorable au dollar." : "Le comité est partagé et le marché attend un maintien : la surprise dépendra surtout des chiffres publiés d'ici la réunion.";
+    var sent = (nx ? "Prochaine réunion de la Fed le <b>" + bcDY(nx.d) + "</b> : le marché attend " + expTxt + ". " : "") + "Parmi les <b>" + V.length + " membres qui votent</b> cette année : <b class=\"down\">" + hk.length + " faucon" + (hk.length > 1 ? "s" : "") + "</b> (veulent des taux plus hauts), <b class=\"up\">" + dv.length + " colombe" + (dv.length > 1 ? "s" : "") + "</b> (veulent des taux plus bas), " + nt.length + " neutre" + (nt.length > 1 ? "s" : "") + " ou sans avis récent.";
+    var chip = function (x) { return '<span class="bcchip" style="border-color:' + x.l.col + '"><b>' + esc(x.m.last || x.m.n) + "</b>" + (x.l.f ? ' <small style="color:' + x.l.col + '">' + x.l.f + "</small>" : "") + "</span>"; };
+    var col = function (t, L, c) { return '<div class="bccol"><h4 style="color:' + c + '">' + t + " <small>(" + L.length + ")</small></h4>" + (L.length ? L.map(chip).join("") : '<p class="hint">personne</p>') + "</div>"; };
+    var bar = function (x) { var h = x.m.hawk || 0, d = x.m.dove || 0, n = Math.max(1, h + d); return '<div class="bclean"><span class="bclh" style="width:' + Math.round(d / n * 100) + '%;background:#3ddc97"></span><span class="bclh" style="width:' + Math.round(h / n * 100) + '%;background:#ff5c4f"></span></div><small class="muted">' + d + " message" + (d > 1 ? "s" : "") + " souple" + (d > 1 ? "s" : "") + " · " + h + " ferme" + (h > 1 ? "s" : "") + "</small>"; };
     var card = function (x) { var m = x.m, it = (m.items || [])[0];
-      return '<div class="bcmem"><div class="bch"><b>' + esc(m.n) + "</b>" + (m.voter ? '<span class="vpill" style="color:#f2b01e;border-color:#f2b01e">votant</span>' : '<small class="muted">non votant cette année</small>') + '</div><small class="muted">' + esc(m.role || "") + '</small><span style="color:' + x.lab[1] + ';font-weight:600">' + x.lab[0] + "</span>" + (m.hawk || m.dove ? '<small class="muted">' + (m.hawk || 0) + " déclaration(s) faucon, " + (m.dove || 0) + " colombe</small>" : "") +
+      return '<div class="bcmem"><div class="bch"><b>' + esc(m.n) + "</b>" + (m.voter ? '<span class="vpill" style="color:#f2b01e;border-color:#f2b01e">vote en ' + esc(String(F.year || "")) + "</span>" : '<small class="muted">ne vote pas cette année</small>') + '</div><small class="muted">' + esc(m.role || "") + '</small><div><span class="vpill" style="color:' + x.l.col + ";border-color:" + x.l.col + '">' + x.l.lab + (x.l.f ? " " + x.l.f : "") + "</span></div>" + bar(x) +
         (it ? '<p><small class="muted">' + (it.d ? shortD(String(it.d).slice(0, 10)) + " · " : "") + esc(it.src || "") + "</small><br>" + (typeof gxFI === "function" ? gxFI({ t: it.t, l: it.l, ts: it.d }) : esc(it.t)) + "</p>" : '<p class="hint">Aucune déclaration relevée sur la période.</p>') + "</div>"; };
-    M.sort(function (a, b) { return (b.m.voter - a.m.voter) || ((b.sc || 0) - (a.sc || 0)); });
-    return '<section class="gxsec"><h3>Membres de la Fed : qui veut quoi ?</h3><p>' + sent + '</p><div class="bcmems">' + M.map(card).join("") + '</div><p class="hint">Ton calculé automatiquement sur les titres des discours officiels et de la presse (mots comme « hausse », « inflation trop forte » contre « baisse », « ralentissement ») : une indication, pas une certitude. Source : ' + esc(F.src || "") + ".</p></section>";
+    var ord = function (a, b) { return (b.l.k - a.l.k) || (((b.m.hawk || 0) - (b.m.dove || 0)) - ((a.m.hawk || 0) - (a.m.dove || 0))); };
+    return '<section class="gxsec"><h3>Membres de la Fed : qui vote et dans quel sens ?</h3><p>' + sent + '</p><div class="bccols">' + col("Colombes", dv, "#3ddc97") + col("Neutres ou sans avis", nt, "#bdb6a6") + col("Faucons", hk, "#ff5c4f") + "</div></section>" +
+      '<section class="gxsec"><h3>D\'où peut venir la surprise ?</h3><p>' + surp + "</p>" + (nx && against.length ? '<p>Votants qui pourraient voter <b>contre</b> ce que le marché attend (« dissidence ») : <b>' + nm(against) + "</b>. Une ou plusieurs dissidences annoncent souvent un changement de cap aux réunions suivantes.</p>" : nx ? "<p>Aucun votant ne penche clairement contre ce que le marché attend : <b>décision probablement unanime</b>.</p>" : "") +
+      '<p class="hint">Règle simple : le marché réagit à l\'écart entre ce qu\'il attend et ce qui est décidé ou dit. Une décision ou un ton <b>plus ferme</b> qu\'attendu fait monter le dollar et baisser l\'or ; <b>plus souple</b>, l\'inverse.</p></section>' +
+      '<section class="gxsec"><h3>Les votants, un par un</h3><div class="bcmems">' + V.slice().sort(ord).map(card).join("") + "</div></section>" +
+      '<section class="gxsec"><h3>Les autres membres (ne votent pas cette année)</h3><p class="hint">Ils participent aux débats et leurs discours comptent, mais ils ne votent pas. Les présidents des Fed régionales votent par rotation.</p><div class="bcmems">' + N.slice().sort(ord).map(card).join("") + "</div>" +
+      '<p class="hint">Tendance calculée automatiquement sur les titres des discours officiels et de la presse des ' + (F.since ? "messages depuis le " + shortD(F.since) : "3 dernières semaines") + ' : un message « ferme » parle de hausse, d\'inflation trop forte, de ne pas baisser ; « souple », de baisse ou de ralentissement. « Fort » = au moins 4 messages dans le même sens. Sources : ' + esc(F.src || "Fed, presse") + ", relevé du " + shortD(String(F.fetched || "").slice(0, 10)) + ".</p></section>";
   }
   /* Votes de la Banque d'Angleterre : un comité partagé annonce souvent un changement */
   function bcTabVotes() {
@@ -10806,7 +10833,7 @@
   var FZ = { j: null, err: "", busy: false, timer: null, cmp: "d1", sel: null, memo: null };
   try { var fzq = JSON.parse(localStorage.getItem("mf-fz") || "{}"); if (fzq.cmp) FZ.cmp = fzq.cmp; } catch (x) { /* facultatif */ }
   function fzSave() { try { localStorage.setItem("mf-fz", JSON.stringify({ cmp: FZ.cmp })); } catch (x) { /* facultatif */ } }
-  function fzOn() { return curBr === "taux" && TC.tab === "courbes" && !document.hidden; }
+  function fzOn() { return curBr === "taux" && TC.tab === "pricing" && !document.hidden; }
   function fzPoll() {
     if (FZ.busy) return; FZ.busy = true;
     fetch("https://macro-agent.philippembulu1.workers.dev/z", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) { FZ.busy = false; if (j && j.z && Object.keys(j.z).length >= 4) { FZ.j = j; FZ.err = ""; FZ.memo = null; } else FZ.err = "relais sans cotations"; if (fzOn()) fzDraw(); })
@@ -10888,13 +10915,14 @@
   document.addEventListener("visibilitychange", function () { if (fzOn()) fzPoll(); });
   function tcRender() {
     var box = $("tcx"); if (!box) return; if (!AUTO) { box.innerHTML = '<section class="gxsec"><p class="hint">Données du robot en attente.</p></section>'; return; }
-    var tabs = [["now", "Les taux maintenant"], ["courbes", "Courbes des taux"], ["taylor", "Règle de Taylor"], ["ze", "Zone euro : écarts"], ["ecarts", "Écarts avec le dollar"], ["comprendre", "Comprendre"]];
-    var T = { courbes: tcTabCurves, taylor: tcTabTaylor, ze: tcTabZe, ecarts: tcTabGap, comprendre: tcTabLearn };
-    box.innerHTML = '<div class="gxhead"><div class="seg gxtabs" role="group">' + tabs.map(function (t) { return '<button type="button" data-tctab="' + t[0] + '" aria-pressed="' + (TC.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div></div>" +
+    var tabs = [["now", "1. Les taux maintenant"], ["pricing", "2. Pricing de la Fed"], ["courbes", "3. Courbes des taux"], ["ecarts", "4. Écarts avec le dollar"], ["ze", "5. Zone euro : écarts"], ["taylor", "6. Règle de Taylor"], ["comprendre", "Comprendre"]];
+    var T = { pricing: function () { return fzHtml(); }, courbes: tcTabCurves, taylor: tcTabTaylor, ze: tcTabZe, ecarts: tcTabGap, comprendre: tcTabLearn };
+    box.innerHTML = '<div class="gxhead"><div class="seg gxtabs" role="group">' + tabs.map(function (t) { return '<button type="button" data-tctab="' + t[0] + '" aria-pressed="' + (TC.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + '</div><p class="hint bcordre">Ordre de lecture : les taux du jour (1) → ce que le marché attend de la Fed (2) → la forme des courbes (3) → l\'effet sur les devises (4-5) → le repère de fond (6).</p></div>' +
       '<p class="cxclair"><b>En clair :</b> les taux d\'intérêt des obligations d\'État disent combien coûte l\'argent. Quand les taux américains montent, le dollar a tendance à monter et l\'or à baisser (l\'or ne rapporte pas d\'intérêts). Le taux à 2 ans suit surtout la Fed ; le taux à 10 ans, la croissance et l\'inflation attendues.</p>' +
       (T[TC.tab] || tcTabNow)() + '<p class="gxfoot">Sources : Trésor américain et FRED (taux US, taux réels, inflation attendue), BCE (courbe de la zone euro), cotations du moment (relais du terminal), Bundesbank et CNBC (taux européens). Ce n\'est pas un conseil d\'investissement.</p>';
     if (TC.tab === "now") setTimeout(tcChartsNow, 40);
-    if (TC.tab === "courbes") { setTimeout(function () { fzCharts(); tcChartsCurves(); }, 40); fzStart(); }
+    if (TC.tab === "pricing") { setTimeout(fzCharts, 40); fzStart(); }
+    if (TC.tab === "courbes") setTimeout(tcChartsCurves, 40);
   }
   function tcTabNow() {
     var us = tcCv("us"), L = function (k) { var q = LIVE && LIVE.q && LIVE.q[k]; return q && typeof q.v === "number" && typeof liveFresh === "function" && liveFresh(q) ? q.v : null; };
@@ -10960,7 +10988,7 @@
     var tools = '<section class="gxsec tctools"><div class="tchd"><span class="muted">Comparer aujourd\'hui avec</span>' + tcSeg("data-tccmp", TC.cmp, [["w1", "1 semaine"], ["m1", "1 mois"], ["m3", "3 mois"], ["all", "les trois"]]) + '</div><div class="tchd"><span class="muted">Historique sur</span>' + tcSeg("data-tcper", TC.per, [[30, "1 mois"], [91, "3 mois"], [182, "6 mois"]]) + "</div></section>";
     var blk = function (c, id, nm, title, hint) { return '<section class="gxsec"><h3>' + title + "</h3><p>" + tcRead(c, nm) + "</p>" + tcCurveSvg(c, id) + '<p class="hint">' + hint + "</p>" + tcTbl(c) + '<h4>Ce qui a bougé depuis ' + TC_NM[tcRef()].replace("il y a ", "") + ' (en points de base)</h4><p>' + tcMoveRead(c) + "</p>" + tcMoveSvg(c) + '<p class="hint">Orange = le taux a monté, bleu = il a baissé (1 pb = 0,01 %).</p>' +
       (c.hist2 && c.hist10 ? '<h4>Taux à 2 et 10 ans dans le temps</h4><div class="uchart" id="tch-' + id + '"></div><h4>Écart 10 ans − 2 ans (la pente)</h4><div class="uchart" id="tcs-' + id + '"></div><p class="hint">Sous zéro = courbe inversée. Glissez sur un graphique pour zoomer ; double-clic pour revenir.</p>' : "") + "</section>"; };
-    return fzHtml() + tools + (us ? blk(us, "us", "États-Unis", "Courbe des taux américains", "Chaque point = le taux d'une obligation du Trésor selon sa durée (au " + shortD(us.now.d) + "). Normalement, plus c'est long, plus le taux est haut.") : "") +
+    return tools + (us ? blk(us, "us", "États-Unis", "Courbe des taux américains", "Chaque point = le taux d'une obligation du Trésor selon sa durée (au " + shortD(us.now.d) + "). Normalement, plus c'est long, plus le taux est haut.") : "") +
       (eu ? blk(eu, "eu", "Zone euro", "Courbe des taux de la zone euro", "Courbe des obligations notées AAA de la zone euro calculée par la BCE (au " + shortD(eu.now.d) + ").") : "");
   }
   function tcChartsCurves() {
@@ -11275,7 +11303,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-03T17:19:28"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-03T17:29:05"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
