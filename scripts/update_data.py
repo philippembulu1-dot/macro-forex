@@ -1786,7 +1786,28 @@ def do_fedspeak(data):
         return mb
     with ThreadPoolExecutor(6) as ex:
         members = list(ex.map(one, members))
-    data["fedspeak"] = {"year": year, "m": members, "since": since, "fetched": NOW.strftime("%Y-%m-%dT%H:%MZ"),
+    # 3 déc. 2026 : posture de chacun (faucon / neutre / colombe) gardée d'un relevé à l'autre ; un changement est daté et signalé.
+    # Sans déclaration sur la période, on garde la dernière posture connue (ce n'est pas un changement).
+    opost = old.get("post") or {}
+    chg = [c for c in (old.get("chg") or []) if (c.get("d") or "") >= (NOW - timedelta(days=60)).strftime("%Y-%m-%d")]
+    post = {}
+    for mb in members:
+        h_, d_ = mb.get("hawk") or 0, mb.get("dove") or 0
+        prev = opost.get(mb["last"]) or {}
+        if h_ + d_ >= 1:
+            s_ = (h_ - d_) / (h_ + d_)
+            lab = "faucon" if s_ > 0.3 else "colombe" if s_ < -0.3 else "neutre"
+            cur = {"p": lab, "f": "fort" if h_ + d_ >= 4 else "léger", "since": prev.get("since") if prev.get("p") == lab else TODAY, "prev": prev.get("p") if prev.get("p") != lab else prev.get("prev"), "seen": TODAY}
+            if prev.get("p") and prev.get("p") != lab:
+                chg.insert(0, {"n": mb["n"], "last": mb["last"], "voter": mb["voter"], "from": prev["p"], "to": lab, "d": TODAY, "why": "%d message(s) ferme(s), %d souple(s) sur 3 semaines" % (h_, d_)})
+        elif prev.get("p"):
+            cur = dict(prev)
+            cur["old"] = True
+        else:
+            cur = {"p": None}
+        post[mb["last"]] = cur
+        mb["post"] = cur
+    data["fedspeak"] = {"year": year, "m": members, "since": since, "fetched": NOW.strftime("%Y-%m-%dT%H:%MZ"), "post": post, "chg": chg[:40],
                         "src": "liste officielle (federalreserve.gov), discours du Board, titres de presse (Google Actualités)"}
     note("fed.members", "Membres du FOMC (%d) et ton de leurs déclarations sur 21 jours" % len(members), "daily", True, TODAY,
          url="https://www.federalreserve.gov/monetarypolicy/fomc.htm")
@@ -3949,6 +3970,12 @@ def do_alerts(data):
     if de and de.get("dominant") != od and (de.get("dominant") or od):
         t_ = next((t for t in de.get("themes") or [] if t["id"] == de.get("dominant")), None)
         new.append(("drv|%s|%s" % (de.get("dominant"), TODAY), "Marché : changement de driver dominant", ("Nouveau driver dominant : %s (%s), score %d, confiance %d." % (t_["n"], t_["dirt"], t_["score"], t_["conf"])) if t_ else "Plus de driver dominant clairement confirmé.", "https://philippembulu1-dot.github.io/macro-forex/#/drivers", "3"))
+    FS_LAB = {"faucon": "faucon (veut des taux plus hauts)", "colombe": "colombe (veut des taux plus bas)", "neutre": "neutre"}
+    for c in ((data.get("fedspeak") or PREVIOUS.get("fedspeak") or {}).get("chg") or [])[:10]:
+        if c.get("d") == TODAY:
+            new.append(("fedpost|%s|%s|%s" % (c.get("last"), c.get("to"), c.get("d")), "Fed : un membre change de posture",
+                        "%s%s passe de %s à %s, d'après ses déclarations récentes (%s)." % (c.get("n"), " (votant)" if c.get("voter") else "", FS_LAB.get(c.get("from"), c.get("from")), FS_LAB.get(c.get("to"), c.get("to")), c.get("why")),
+                        "https://philippembulu1-dot.github.io/macro-forex/#/banques", "4" if c.get("voter") else "3"))
     rt = data.get("risk_thermo") or {}
     if (rt.get("score") or 0) >= 75 and ((PREVIOUS.get("risk_thermo") or {}).get("score") or 0) < 75:
         new.append(("thermo|" + TODAY, "Thermomètre du risque élevé", "Score %s/100 : volatilité et actualité géopolitique au-dessus de leur normale d'un an." % rt.get("score"), "https://philippembulu1-dot.github.io/macro-forex/#/geo", "4"))

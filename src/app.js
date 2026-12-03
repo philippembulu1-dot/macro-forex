@@ -10689,7 +10689,9 @@
   function bcTabFed() {
     var F = AUTO.fedspeak; if (!F || !F.m) return '<section class="gxsec"><p class="hint">Déclarations des membres de la Fed en attente du robot.</p></section>';
     /* tendance de chacun d'après ses déclarations récentes : nombre de messages fermes (faucon) contre souples (colombe) */
-    var lean = function (m) { var h = m.hawk || 0, d = m.dove || 0, n = h + d; if (n < 1) return { k: 0, s: null, lab: "pas d'avis récent", col: "#8d877a", f: "" };
+    var PC = { faucon: [1, "#ff5c4f"], colombe: [-1, "#3ddc97"], neutre: [0, "#bdb6a6"] };
+    var lean = function (m) { var q = m.post; if (q && q.p && PC[q.p]) return { k: PC[q.p][0], lab: q.p, col: PC[q.p][1], f: q.old ? "" : q.f || "", since: q.since, prev: q.prev, old: q.old, seen: q.seen };
+      var h = m.hawk || 0, d = m.dove || 0, n = h + d; if (n < 1) return { k: 0, s: null, lab: "pas d'avis récent", col: "#8d877a", f: "" };
       var s = (h - d) / n, f = n >= 4 ? "fort" : "léger";
       return s > 0.3 ? { k: 1, s: s, lab: "faucon", col: "#ff5c4f", f: f } : s < -0.3 ? { k: -1, s: s, lab: "colombe", col: "#3ddc97", f: f } : { k: 0, s: s, lab: "neutre", col: "#bdb6a6", f: "" }; };
     var M = F.m.map(function (m) { return { m: m, l: lean(m) }; }), V = M.filter(function (x) { return x.m.voter; }), N = M.filter(function (x) { return !x.m.voter; });
@@ -10714,15 +10716,23 @@
     var col = function (t, L, c) { return '<div class="bccol"><h4 style="color:' + c + '">' + t + " <small>(" + L.length + ")</small></h4>" + (L.length ? L.map(chip).join("") : '<p class="hint">personne</p>') + "</div>"; };
     var bar = function (x) { var h = x.m.hawk || 0, d = x.m.dove || 0, n = Math.max(1, h + d); return '<div class="bclean"><span class="bclh" style="width:' + Math.round(d / n * 100) + '%;background:#3ddc97"></span><span class="bclh" style="width:' + Math.round(h / n * 100) + '%;background:#ff5c4f"></span></div><small class="muted">' + d + " message" + (d > 1 ? "s" : "") + " souple" + (d > 1 ? "s" : "") + " · " + h + " ferme" + (h > 1 ? "s" : "") + "</small>"; };
     var card = function (x) { var m = x.m, it = (m.items || [])[0];
-      return '<div class="bcmem"><div class="bch"><b>' + esc(m.n) + "</b>" + (m.voter ? '<span class="vpill" style="color:#f2b01e;border-color:#f2b01e">vote en ' + esc(String(F.year || "")) + "</span>" : '<small class="muted">ne vote pas cette année</small>') + '</div><small class="muted">' + esc(m.role || "") + '</small><div><span class="vpill" style="color:' + x.l.col + ";border-color:" + x.l.col + '">' + x.l.lab + (x.l.f ? " " + x.l.f : "") + "</span></div>" + bar(x) +
+      return '<div class="bcmem"><div class="bch"><b>' + esc(m.n) + "</b>" + (m.voter ? '<span class="vpill" style="color:#f2b01e;border-color:#f2b01e">vote en ' + esc(String(F.year || "")) + "</span>" : '<small class="muted">ne vote pas cette année</small>') + '</div><small class="muted">' + esc(m.role || "") + '</small><div><span class="vpill" style="color:' + x.l.col + ";border-color:" + x.l.col + '">' + x.l.lab + (x.l.f ? " " + x.l.f : "") + "</span>" + (x.l.since ? ' <small class="muted">' + (x.l.old ? "dernière posture connue (vue le " + shortD(x.l.seen) + ")" : "depuis le " + shortD(x.l.since)) + (x.l.prev ? " · avant : " + esc(x.l.prev) : "") + "</small>" : "") + "</div>" + bar(x) +
         (it ? '<p><small class="muted">' + (it.d ? shortD(String(it.d).slice(0, 10)) + " · " : "") + esc(it.src || "") + "</small><br>" + (typeof gxFI === "function" ? gxFI({ t: it.t, l: it.l, ts: it.d }) : esc(it.t)) + "</p>" : '<p class="hint">Aucune déclaration relevée sur la période.</p>') + "</div>"; };
     var ord = function (a, b) { return (b.l.k - a.l.k) || (((b.m.hawk || 0) - (b.m.dove || 0)) - ((a.m.hawk || 0) - (a.m.dove || 0))); };
     return '<section class="gxsec"><h3>Membres de la Fed : qui vote et dans quel sens ?</h3><p>' + sent + '</p><div class="bccols">' + col("Colombes", dv, "#3ddc97") + col("Neutres ou sans avis", nt, "#bdb6a6") + col("Faucons", hk, "#ff5c4f") + "</div></section>" +
       '<section class="gxsec"><h3>D\'où peut venir la surprise ?</h3><p>' + surp + "</p>" + (nx && against.length ? '<p>Votants qui pourraient voter <b>contre</b> ce que le marché attend (« dissidence ») : <b>' + nm(against) + "</b>. Une ou plusieurs dissidences annoncent souvent un changement de cap aux réunions suivantes.</p>" : nx ? "<p>Aucun votant ne penche clairement contre ce que le marché attend : <b>décision probablement unanime</b>.</p>" : "") +
       '<p class="hint">Règle simple : le marché réagit à l\'écart entre ce qu\'il attend et ce qui est décidé ou dit. Une décision ou un ton <b>plus ferme</b> qu\'attendu fait monter le dollar et baisser l\'or ; <b>plus souple</b>, l\'inverse.</p></section>' +
-      '<section class="gxsec"><h3>Les votants, un par un</h3><div class="bcmems">' + V.slice().sort(ord).map(card).join("") + "</div></section>" +
+      bcChgHtml(F) + '<section class="gxsec"><h3>Les votants, un par un</h3><div class="bcmems">' + V.slice().sort(ord).map(card).join("") + "</div></section>" +
       '<section class="gxsec"><h3>Les autres membres (ne votent pas cette année)</h3><p class="hint">Ils participent aux débats et leurs discours comptent, mais ils ne votent pas. Les présidents des Fed régionales votent par rotation.</p><div class="bcmems">' + N.slice().sort(ord).map(card).join("") + "</div>" +
       '<p class="hint">Tendance calculée automatiquement sur les titres des discours officiels et de la presse des ' + (F.since ? "messages depuis le " + shortD(F.since) : "3 dernières semaines") + ' : un message « ferme » parle de hausse, d\'inflation trop forte, de ne pas baisser ; « souple », de baisse ou de ralentissement. « Fort » = au moins 4 messages dans le même sens. Sources : ' + esc(F.src || "Fed, presse") + ", relevé du " + shortD(String(F.fetched || "").slice(0, 10)) + ".</p></section>";
+  }
+  /* changements de posture relevés par le robot (aussi envoyés en alerte sur le téléphone) */
+  function bcChgHtml(F) {
+    var C = F.chg || [], nm = { faucon: "faucon", colombe: "colombe", neutre: "neutre" }, col = { faucon: "#ff5c4f", colombe: "#3ddc97", neutre: "#bdb6a6" };
+    var mv = function (c) { var o = { colombe: -1, neutre: 0, faucon: 1 }; return o[c.to] > o[c.from] ? ["plus ferme", "down", "favorable au dollar"] : ["plus souple", "up", "défavorable au dollar"]; };
+    return '<section class="gxsec"><h3>Changements de posture</h3>' + (C.length ? "<p>Quand un membre change de camp, surtout un votant, le comité peut basculer : c'est souvent le premier signe d'une surprise. Chaque changement est aussi envoyé en alerte sur votre téléphone (ntfy).</p>" + '<div class="tbl"><table class="gxt"><thead><tr><th>Date</th><th>Membre</th><th>Changement</th><th>Effet</th></tr></thead><tbody>' +
+      C.map(function (c) { var m = mv(c); return "<tr><td>" + shortD(c.d) + "</td><td><b>" + esc(c.n) + "</b>" + (c.voter ? ' <span class="vpill" style="color:#f2b01e;border-color:#f2b01e">votant</span>' : "") + '</td><td><span style="color:' + col[c.from] + '">' + nm[c.from] + '</span> → <b style="color:' + col[c.to] + '">' + nm[c.to] + '</b><br><small class="muted">' + esc(c.why || "") + '</small></td><td class="' + m[1] + '">' + m[0] + " : " + m[2] + "</td></tr>"; }).join("") + "</tbody></table></div>"
+      : '<p class="hint">Aucun changement de posture relevé pour l\'instant. Le robot compare la posture de chaque membre à chaque relevé (toutes les 2 heures environ) ; dès qu\'un membre change de camp, il apparaît ici et une alerte part sur votre téléphone.</p>') + "</section>";
   }
   /* Votes de la Banque d'Angleterre : un comité partagé annonce souvent un changement */
   function bcTabVotes() {
@@ -11303,7 +11313,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-03T17:29:05"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-03T17:32:05"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
