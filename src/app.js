@@ -4222,7 +4222,7 @@
         setFold(el, st !== "open");
       });
     });
-    Array.prototype.forEach.call(document.querySelectorAll(".main > .grid, .main > .tools, .main > .duo2"), function (x) { x.classList.add("oldwrap"); });
+    Array.prototype.forEach.call(document.querySelectorAll(".main > .grid, .main > .tools, .main > .duo2, .main > .panel, .main > .geox, .main > .duo"), function (x) { x.classList.add("oldwrap"); });
     var side = document.querySelector(".side-in");
     if (side) side.innerHTML = '<div class="brand"><span class="mark"></span>MACRO FOREX</div>' + SECT.map(function (s) { return '<a href="#/' + s.p[0] + '" data-sec="' + s.id + '">' + s.ic + " " + s.t + '<small class="secn">' + s.p.length + "</small></a>"; }).join("");
     $("fkeys").innerHTML = "";
@@ -11124,7 +11124,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-03T11:14:02"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-03T11:20:44"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

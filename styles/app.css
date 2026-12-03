@@ -1751,3 +1751,6 @@ body.rdon .drawer, body.rdon .dback { visibility: hidden; }
 .tcgap i{position:absolute;top:0;height:100%;border-radius:4px}
 .tcgap::after{content:"";position:absolute;left:50%;top:-2px;width:1px;height:12px;background:rgba(255,255,255,.3)}
 @media (max-width:600px){.tcbar{width:60px}.tcgap{width:80px}}
+#tcx { display: grid; gap: 16px; min-width: 0; grid-column: 1 / -1; }
+#tcx .gxtabs { flex-wrap: wrap; max-width: 100%; width: auto; }
+#cxr { grid-column: 1 / -1; min-width: 0; }
