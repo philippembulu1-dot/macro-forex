@@ -10608,10 +10608,10 @@
   function bcRender() {
     var box = $("bcx"); if (!box) return;
     if (!AUTO) { box.innerHTML = '<section class="gxsec"><p class="hint">Données du robot en attente.</p></section>'; return; }
-    var tabs = [["vue", "Vue d'ensemble"], ["banque", "Une banque en détail"], ["fed", "Membres de la Fed"], ["proj", "Prévisions Fed et BCE"], ["neutre", "Taux neutre"], ["liq", "Liquidité"], ["votes", "Votes BoE"], ["ze", "Zone euro"], ["jp", "Japon : interventions"], ["comprendre", "Comprendre"]];
+    var tabs = [["vue", "Vue d'ensemble"], ["banque", "Une banque en détail"], ["fed", "Membres de la Fed"], ["pari", "Paris sur la Fed"], ["proj", "Prévisions Fed et BCE"], ["neutre", "Taux neutre"], ["liq", "Liquidité"], ["votes", "Votes BoE"], ["ze", "Zone euro"], ["jp", "Japon : interventions"], ["comprendre", "Comprendre"]];
     var head = '<div class="gxhead"><div class="seg gxtabs" role="group">' + tabs.map(function (t) { return '<button type="button" data-bctab="' + t[0] + '" aria-pressed="' + (BC.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div></div>" +
       '<p class="cxclair"><b>En clair :</b> une banque centrale fixe le taux d\'intérêt de sa monnaie. Quand elle monte ses taux (ou que le marché s\'attend à ce qu\'elle les monte), sa monnaie devient plus attirante et a tendance à monter ; quand elle les baisse, sa monnaie a tendance à baisser, et l\'or à monter. Ce qui compte surtout : ce que le marché <b>attend</b>, et la comparaison avec la Fed.</p>';
-    var TB = { banque: bcTabBank, fed: bcTabFed, proj: bcTabProj, neutre: bcTabNeutre, liq: bcTabLiq, votes: bcTabVotes, ze: bcTabZe, jp: bcTabJp, comprendre: bcTabLearn };
+    var TB = { banque: bcTabBank, fed: bcTabFed, pari: bcTabPari, proj: bcTabProj, neutre: bcTabNeutre, liq: bcTabLiq, votes: bcTabVotes, ze: bcTabZe, jp: bcTabJp, comprendre: bcTabLearn };
     box.innerHTML = head + (TB[BC.tab] || bcTabAll)() + '<p class="gxfoot">Sources : taux directeurs (sources officielles, BRI), anticipations (Central Bank Watch, calculées sur les contrats à terme de taux courts), inflation (BLS, Eurostat, offices nationaux), calendriers officiels. Ce n\'est pas un conseil d\'investissement.</p>';
     if (BC.tab === "banque") setTimeout(bcCharts, 40); else if (/^(proj|neutre|liq|ze)$/.test(BC.tab)) setTimeout(bcCharts2, 40);
   }
@@ -10746,6 +10746,21 @@
       if (net.length > 2) kInterDraw("bcLiq", [{ main: true, label: "Liquidité nette", color: "#3ddc97", width: 2, pts: net }, { label: "Bilan de la Fed", color: "#5aa9e6", width: 1.4, pts: A }], { maN: 4, dec: 0, h: 240 }); }
     if ($("bcEstr") && G && G.estr && G.estr.hist) anaChart($("bcEstr"), [{ main: true, label: "€STR", color: "#5aa9e6", width: 1.8, pts: G.estr.hist }].concat(G.mro && G.mro.hist ? [{ label: "refinancement", color: "#f2b01e", width: 1.4, pts: G.mro.hist }] : []), { h: 180, dec: 3, unit: " %", tags: true });
     if ($("bcWage") && G && G.negwage && G.negwage.hist) anaChart($("bcWage"), [{ main: true, label: "salaires", color: "#ff5c4f", width: 2, dots: true, pts: G.negwage.hist.map(function (p) { return [srcDate(p[0]), p[1]]; }) }], { h: 170, dec: 2, unit: " %", tags: true });
+  }
+  /* Paris sur la Fed (Kalshi, marché de prédiction réglementé aux États-Unis) : décision attendue à chaque réunion */
+  function bcTabPari() {
+    var K = AUTO.markets && AUTO.markets.kalshi; if (!K || !K.length) return '<section class="gxsec"><p class="hint">Paris Kalshi en attente du robot.</p></section>';
+    var today = new Date().toISOString().slice(0, 10), ev = {};
+    K.forEach(function (x) { if (x.s === "KXFEDDECISION" && x.p !== null && (x.close || "") >= today) (ev[x.ev] = ev[x.ev] || []).push(x); });
+    var E = Object.keys(ev).sort(function (a, b) { return ev[a][0].close < ev[b][0].close ? -1 : 1; }).slice(0, 4);
+    if (!E.length) return '<section class="gxsec"><p class="hint">Aucun pari ouvert sur les prochaines réunions de la Fed.</p></section>';
+    var lab = function (o) { var t = String(o || ""); return /maintain|0bps/i.test(t) ? ["maintien", "#bdb6a6"] : /hike.*>\s*25|hike >25/i.test(t) ? ["hausse de plus de 0,25 pt", "#ff5c4f"] : /hike/i.test(t) ? ["hausse de 0,25 pt", "#f29a90"] : /cut.*>\s*25|cut >25/i.test(t) ? ["baisse de plus de 0,25 pt", "#3ddc97"] : /cut/i.test(t) ? ["baisse de 0,25 pt", "#8fd9b6"] : [typeof kalshiOut === "function" ? kalshiOut(t) : t, "#bdb6a6"]; };
+    var first = ev[E[0]].slice().sort(function (a, b) { return b.p - a.p; })[0];
+    var sent = "Pour la prochaine réunion de la Fed (vote le " + shortD(first.close) + "), les parieurs donnent <b>" + Math.round(first.p * 100) + " %</b> à <b>" + lab(first.o)[0] + "</b>. Ces probabilités viennent de paris en argent réel ; elles complètent celles calculées sur les contrats à terme (onglet « Une banque en détail »).";
+    return '<section class="gxsec"><h3>Fed : ce que parient les marchés de prédiction</h3><p>' + sent + "</p>" + E.map(function (k) { var L = ev[k].slice().sort(function (a, b) { return b.p - a.p; }).slice(0, 5);
+      return '<div class="bcpari"><h4>Réunion du ' + shortD(L[0].close) + '</h4>' + L.map(function (x) { var l = lab(x.o), pc = Math.round(x.p * 100);
+        return '<div class="bcpr"><span>' + esc(l[0]) + '</span><span class="bcpb"><i style="width:' + pc + "%;background:" + l[1] + '"></i></span><b class="num">' + pc + " %</b></div>"; }).join("") + "</div>"; }).join("") +
+      '<p class="hint">Source : Kalshi (marché de prédiction réglementé aux États-Unis), relevé par le robot. Prix moyen entre l\'offre et la demande ; un pari peu échangé peut être imprécis.</p></section>';
   }
   function bcTabLearn() {
     return '<section class="gxsec"><h3>Pourquoi les banques centrales comptent tant</h3><ul class="gxlist"><li><b>Le taux directeur</b> est le prix de l\'argent dans une monnaie. Plus il est haut, plus placer son argent dans cette monnaie rapporte : les capitaux arrivent, la monnaie monte.</li><li><b>Ce qui fait bouger le marché, c\'est la surprise</b> : une hausse déjà attendue à 99 % ne fait presque rien ; une décision inattendue fait bouger fortement la devise.</li><li><b>On compare toujours à la Fed</b> : EUR/USD dépend de l\'écart entre la BCE et la Fed. Si la BCE monte plus vite que la Fed, l\'euro a un avantage.</li><li><b>Pour l\'or</b> : des taux américains qui montent pèsent sur l\'or (il ne rapporte pas d\'intérêts) ; des baisses le soutiennent.</li></ul></section>' +
@@ -11022,7 +11037,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-03T11:00:42"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-03T11:07:42"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

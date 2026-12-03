@@ -1738,3 +1738,8 @@ body.rdon .drawer, body.rdon .dback { visibility: hidden; }
 .bcmem p { margin: 4px 0 0; font-size: 12.5px; color: #ddd7c9; } .bcmem .vpill { margin-left: auto; }
 .bcvote { display: block; width: 140px; height: 8px; border-radius: 4px; background: rgba(255,92,79,.55); overflow: hidden; } .bcvote i { display: block; height: 100%; background: #3ddc97; }
 #bcx .gxtabs { flex-wrap: wrap; width: auto; }
+
+.bcpari { display: grid; gap: 6px; background: #0d0c0b; border: 1px solid #26231e; border-radius: 14px; padding: 12px 14px; margin-top: 8px; }
+.bcpari h4 { margin: 0 0 4px; } .bcpr { display: grid; grid-template-columns: 200px 1fr 56px; gap: 10px; align-items: center; font-size: 13px; }
+.bcpb { height: 10px; border-radius: 5px; background: #1a1814; overflow: hidden; } .bcpb i { display: block; height: 100%; border-radius: 5px; } .bcpr b { text-align: right; }
+@media (max-width: 560px) { .bcpr { grid-template-columns: 1fr 50px; } .bcpr .bcpb { grid-column: 1 / -1; } }
