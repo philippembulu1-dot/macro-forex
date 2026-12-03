@@ -4066,7 +4066,7 @@
     { id: "direct", grp: "MARCHÉ", t: "En direct", ic: "◉", d: "Tous les marchés en direct, par catégorie : variation, graphique du jour, plage du jour, mouvement inhabituel, fiche détaillée ; Bloomberg TV, peur et avidité, multi-actifs, sessions", blocks: ["tv"], p: ["lvx", "marches", "multi", "sessions"], g: { marches: "Humeur des marchés", multi: "Multi-actifs et sessions" } },
     { id: "or", grp: "MARCHÉ", t: "Or", ic: "◆", d: "L'or maintenant : variations, graphique de 1 jour à tout l'historique, niveaux clés ; ce qui le fait bouger (6 piliers), flux (ETF, banques centrales, fonds), volatilité", p: ["ogx", "scorecard", "flux", "orvol"], g: { scorecard: "Ce qui fait bouger l'or", orvol: "Volatilité" } },
     { id: "drivers", grp: "MARCHÉ", t: "Drivers et devises", ic: "⇄", d: "Ce qui fait bouger le marché maintenant, régime de risque, drivers avec historique et composantes, force des devises, catalyseurs à venir", blocks: [], p: ["mkx", "moteurs", "fstr", "force", "heat", "paires", "selPanel", "~duo"], g: {} },
-    { id: "analyse", grp: "MARCHÉ", t: "Analyse technique", ic: "∿", d: "Graphique de chaque paire, de l'or et des indices avec moyennes mobiles 20/50/100, Bollinger, RSI, MACD ; indices des deux devises ; unités 1 h, 4 h, jour, semaine", blocks: ["ta"], p: [] },
+    { id: "analyse", grp: "MARCHÉ", t: "Analyse technique", ic: "∿", d: "Graphique TradingView de chaque paire, de l'or et des indices : indicateurs, outils de dessin, toutes les unités de temps", blocks: ["ta"], p: [] },
     { id: "calendrier", grp: "MARCHÉ", t: "Calendrier économique", ic: "▦", d: "Prochaines annonces avec compte à rebours, chiffres réels contre prévus, semaine passée, surprises et réactions du marché", blocks: ["next", "rel"], p: ["calendrier", "semaine", "surprises", "reactions"], g: { calendrier: "Calendrier complet", surprises: "Surprises et réactions" } },
     { id: "actus", grp: "MARCHÉ", t: "Actualités et analyses", ic: "✎", d: "Fil d'actualités avec urgences et mots-clés, notes des banques, consensus, communiqués, vidéos", blocks: ["essentiel", "jour", "fj", "flash", "articles"], p: ["analyses", "consensus", "actus", "videos"], g: { analyses: "Recherche des banques", actus: "Communiqués et vidéos" } },
     { id: "geo", grp: "MARCHÉ", t: "Géopolitique", ic: "⚑", d: "Veille mondiale : dossiers d'événements, confirmation des faits, flux physiques, mesures et sanctions", blocks: [], p: ["geox", "geopol", "maritime"], g: { geopol: "Détails techniques (pour aller plus loin)" } },
@@ -4651,7 +4651,8 @@
   var TA_LAST = null, taZoom = "120";
   /* Dessins : ancrés sur l'horodatage de la bougie et le prix, rangés par marché et unité de temps, gardés dans ce navigateur */
   var taView = "own", taTool = "cur", taPend = null, taForce = false, taDraws = {};
-  try { taView = localStorage.getItem("mf-taview") === "tv" ? "tv" : "own"; taDraws = JSON.parse(localStorage.getItem("mf-tadraw") || "{}") || {}; } catch (e) { taDraws = {}; }
+  taView = "tv"; /* 3 déc. 2026 : seul le graphique TradingView est gardé (demande de l'utilisateur) */
+  try { taDraws = JSON.parse(localStorage.getItem("mf-tadraw") || "{}") || {}; } catch (e) { taDraws = {}; }
   function taDrawSave() { try { var ks = Object.keys(taDraws); ks.forEach(function (k) { if (!taDraws[k].length) delete taDraws[k]; }); localStorage.setItem("mf-tadraw", JSON.stringify(taDraws)); } catch (e) { /* stockage indisponible */ } }
   function taKey() { return taSym + "|" + taTf; }
   function taList() { return taDraws[taKey()] || (taDraws[taKey()] = []); }
@@ -4795,7 +4796,7 @@
     var R = taCalc(taSym, taTf);
     var opts = '<optgroup label="Devises">' + TA_PAIRS.map(function (p) { return '<option value="' + p + '"' + (p === taSym ? " selected" : "") + ">" + taName(p) + "</option>"; }).join("") + '</optgroup><optgroup label="Autres marchés">' + Object.keys(TA_OTHER).map(function (p) { return '<option value="' + p + '"' + (p === taSym ? " selected" : "") + ">" + TA_OTHER[p][2] + "</option>"; }).join("") + "</optgroup>";
     var views = '<div class="taviews" role="group" aria-label="Type de graphique"><button type="button" data-taview="own" aria-pressed="' + (taView === "own") + '">Mon graphique</button><button type="button" data-taview="tv" aria-pressed="' + (taView === "tv") + '">TradingView complet</button></div>';
-    if (taView === "tv") { setTimeout(taMountTv, 0); return views + '<div class="tatvbox"></div><p class="tatvnote">Vrai graphique TradingView (gratuit) : outils de dessin à gauche, changement de paire et d\'unité de temps en haut. TradingView ne garde pas tes dessins ici sans compte : pour des dessins conservés, utilise « Mon graphique ».</p>'; }
+    if (taView === "tv") { setTimeout(taMountTv, 0); return '<div class="cfhead"><select data-tasym="1" aria-label="Marché">' + opts + '</select></div><div class="tatvbox"></div><p class="tatvnote">Graphique TradingView (gratuit) : choisissez le marché ci-dessus ou dans le graphique ; unité de temps, indicateurs (bouton « Indicateurs ») et outils de dessin (barre de gauche) sont dans le graphique. Sans compte TradingView, les dessins ne sont pas gardés d\'une visite à l\'autre.</p>'; }
     var head = views + '<div class="cfhead"><select data-tasym="1" aria-label="Marché">' + opts + '</select><div class="seg" role="group" aria-label="Unité de temps">' + TA_TF.map(function (t) { return '<button type="button" data-tatf="' + t[0] + '" aria-pressed="' + (taTf === t[0]) + '">' + t[1] + "</button>"; }).join("") + '</div><div class="seg" role="group" aria-label="Nombre de bougies">' + [["60", "60"], ["120", "120"], ["all", "Tout"]].map(function (z) { return '<button type="button" data-tazoom="' + z[0] + '" aria-pressed="' + (taZoom === z[0]) + '">' + z[1] + "</button>"; }).join("") + "</div></div>" +
       '<div class="tachips" role="group" aria-label="Indicateurs (graphique propre par défaut)"><small class="talab">Indicateurs (touchez pour afficher) :</small>' + TA_IND.map(function (i) { return '<button type="button" class="chip" data-taind="' + i[0] + '" title="' + i[3] + '" aria-pressed="' + !!taOn[i[0]] + '">' + (i[2] ? '<i style="background:' + i[2] + '"></i>' : "") + i[1] + "</button>"; }).join("") + "</div>" +
       '<div class="tatools" role="group" aria-label="Outils de dessin">' + TA_TOOLS.map(function (t) { return '<button type="button" class="chip" data-tatool="' + t[0] + '" title="' + t[2] + '" aria-pressed="' + (taTool === t[0]) + '">' + t[1] + "</button>"; }).join("") + '<button type="button" class="chip sec" data-taundo="1" title="Retire le dernier dessin">↶ Annuler</button><button type="button" class="chip sec" data-taclear="1" title="Efface tous les dessins de ce marché et de cette unité de temps">Tout effacer</button></div>';
@@ -4820,7 +4821,7 @@
     if (t.dataset.tatf) taTf = t.dataset.tatf; else if (t.dataset.tazoom) { taZoom = t.dataset.tazoom; try { localStorage.setItem("mf-tazoom", taZoom); } catch (x) { /* stockage indisponible */ } } else taOn[t.dataset.taind] = taOn[t.dataset.taind] ? 0 : 1;
     taSave(); renderDashBlock("ta");
   });
-  document.addEventListener("change", function (e) { if (e.target.dataset && e.target.dataset.tasym) { taSym = e.target.value; taSave(); renderDashBlock("ta"); } });
+  document.addEventListener("change", function (e) { if (e.target.dataset && e.target.dataset.tasym) { taSym = e.target.value; taSave(); taForce = true; renderDashBlock("ta"); taForce = false; } });
   function taPoint(e) {
     var sv = e.target.closest && e.target.closest("[data-tachart]"); if (!sv || !TA_LAST) return;
     var r = sv.getBoundingClientRect(), vb = sv.viewBox.baseVal, x = (e.clientX - r.left) / r.width * vb.width, R = TA_LAST.R, G = TA_LAST.G, i = G.s0 + Math.floor((x - G.pl) / G.step);
@@ -10854,7 +10855,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-03T10:38:15"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-03T10:41:42"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
