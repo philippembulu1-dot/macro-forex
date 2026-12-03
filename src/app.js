@@ -7511,7 +7511,7 @@
     return out.length >= 3 ? out.join("") : "";
   }
   var RD_SVC = [
-    { id: "mf", u: function (x) { return MF_RELAY + "/a?u=" + encodeURIComponent(x); } },
+    { id: "mf", u: function (x) { return MF_RELAY + "/a?x=1&u=" + encodeURIComponent(x); } },
     { id: "jina", u: function (x) { return "https://r.jina.ai/" + x; }, md: 1, h: { "X-Retain-Images": "none", "X-Target-Selector": "article, [itemprop=articleBody], .ArticleBody-articleBody, .article-body, .wysiwyg, main", "X-Remove-Selector": "nav, header, footer, aside, figure, form, .newsletter, .related, .RelatedContent, .social, .share" } },
     { id: "relais", race: [{ id: "allorigins", u: function (x) { return "https://api.allorigins.win/raw?url=" + encodeURIComponent(x); } }, { id: "codetabs", u: function (x) { return "https://api.codetabs.com/v1/proxy/?quest=" + encodeURIComponent(x); } }] },
     { id: "jina2", u: function (x) { return "https://r.jina.ai/" + x; }, md: 1 }
@@ -7551,6 +7551,7 @@
     var show = function (h, how) { if (!$("rdFull") || $("reader")._it !== it) return; box.innerHTML = '<h4>Article complet</h4><div class="rdbody">' + h + '</div><p class="hint">' + how + "</p>"; box.hidden = false; var s = $("rdSum"); if (s) s.hidden = true; };
     if (LN.art[it.l]) return show(LN.art[it.l], "Mode lecture (texte de la page publique, traduit automatiquement).");
     var realU = typeof it.u === "string" && /^https?:/.test(it.u) ? it.u : ""; /* dans le fil, « u » signale une news urgente (vrai / faux), pas une adresse */
+    if (/news\.google\.com/.test(it.l) && !realU && !it.gnTry) { it.gnTry = 1; rdGn(it); return; }
     if (/news\.google\.com/.test(it.l) && !realU) { box.hidden = false; box.innerHTML = '<p class="hint">L\'adresse de cet article sera retrouvée au prochain passage du robot ; en attendant, la fiche ci-dessous résume la prévision.</p>'; return; }
     var url = realU || it.l, pw = RD_PW.test(rdHost(url)), alt = pw ? (it.alt && it.alt.l ? it.alt : rdAltLocal(it)) : null;
     /* abonnés : l'article public équivalent d'abord (rapide et lisible), la page d'origine ensuite */
@@ -7582,6 +7583,20 @@
     };
     step();
   }
+  /* 3 déc. 2026 : lien Google Actualités -> le relais retrouve l'article réel et renvoie son texte */
+  function rdGn(it) {
+    var box = $("rdFull"); box.hidden = false; box.innerHTML = '<div class="rdload"><i></i><i></i><i></i></div><p class="hint">Recherche de l\'article d\'origine…</p>';
+    rdFetchSvc(RD_SVC[0], it.l).then(function (h) { if ($("reader")._it !== it) return; LN.art[it.l] = h; rdReader(it, 0); }, function () { if ($("reader")._it === it) rdReader(it, 0); });
+  }
+  /* Préchargement : dès que le doigt ou la souris se pose sur un titre, le texte est demandé au relais ; au clic, il s'affiche tout de suite */
+  var RD_PRE = {};
+  function rdPrefetch(u) {
+    LN.art = LN.art || {}; if (!u || LN.art[u] || RD_PRE[u] || RD_PW.test(rdHost(u)) || /youtube|\/video/.test(u)) return;
+    RD_PRE[u] = 1; rdFetchSvc(RD_SVC[0], u).then(function (h) { if (!LN.art[u]) LN.art[u] = h; }, function () { /* le lecteur réessaiera au clic avec les autres services */ });
+  }
+  var rdPreT = null;
+  document.addEventListener("pointerdown", function (e) { var a = e.target.closest && e.target.closest('a[href^="http"]'); if (a && !a.dataset.ext && !/philippembulu1-dot\.github\.io/.test(a.href)) rdPrefetch(a.getAttribute("href")); }, true);
+  document.addEventListener("mouseover", function (e) { var a = e.target.closest && e.target.closest('a[href^="http"]'); clearTimeout(rdPreT); if (a && !a.dataset.ext && !/philippembulu1-dot\.github\.io/.test(a.href)) rdPreT = setTimeout(function () { rdPrefetch(a.getAttribute("href")); }, 180); }, true);
   function rdLoadFull(it) {
     var box = $("rdFull"); if (!box) return;
     var show = function (raw) { if (!$("rdFull") || $("reader")._it !== it) return; var h = rdFullHtml(raw); if (!h) return; box.innerHTML = '<h4>Article complet</h4><div class="rdbody">' + h + '</div><p class="hint">Texte complet publié par ' + esc(it.src) + " dans son propre fil d'actualité, affiché ici comme dans un lecteur de flux (traduit automatiquement).</p>"; box.hidden = false; var s = $("rdSum"); if (s) s.hidden = true; };
@@ -11463,7 +11478,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-03T18:21:47"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-03T18:41:57"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

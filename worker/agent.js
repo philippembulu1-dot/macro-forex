@@ -1,3 +1,4 @@
+// Relais du terminal Macro Forex (déploiement du 3 déc. 2026, lecteur d'articles v2)
 // Relais de l'agent IA du terminal macro-forex (Cloudflare Worker, offre gratuite).
 // Rôle : garder la clé Gemini secrète, vérifier le code d'accès, limiter l'usage, puis répondre à partir des données du terminal.
 // Secrets à créer dans Cloudflare (Settings > Variables and Secrets, type « Secret ») : GEMINI_API_KEY et AGENT_CODE.
