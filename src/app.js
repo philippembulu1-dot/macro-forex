@@ -10499,7 +10499,8 @@
     add("Plus haut 1 an", hiN(252), "an"); add("Plus bas 1 an", loN(252), "an");
     add("Moyenne 20 jours", ogSma(C, 20), "moyenne", "tendance courte"); add("Moyenne 50 jours", ogSma(C, 50), "moyenne", "tendance moyenne"); add("Moyenne 200 jours", ogSma(C, 200), "moyenne", "grande tendance");
     if (ath) add("Record (plus haute clôture)", ath, "record", shortD(athD));
-    var last = OHL[OHL.length - 1], cl = g && g.c ? g.c[g.c.length - 1][1] : null;
+    /* pivots : dernière séance terminée (pas la bougie du jour en cours) */
+    var today = new Date().toISOString().slice(0, 10), done = OHL.filter(function (x) { return x[0] < today; }), last = done[done.length - 1], clr = last && g && g.c ? g.c.filter(function (x) { return x[0] === last[0]; })[0] : null, cl = clr ? clr[1] : null;
     if (last && cl) { var Pp = (last[2] + last[3] + cl) / 3, Rg = last[2] - last[3]; add("Pivot du jour", Pp, "pivot", "calculé sur la séance du " + shortD(last[0])); add("Résistance 1 (pivot)", 2 * Pp - last[3], "pivot"); add("Support 1 (pivot)", 2 * Pp - last[2], "pivot"); add("Résistance 2 (pivot)", Pp + Rg, "pivot"); add("Support 2 (pivot)", Pp - Rg, "pivot"); }
     L.sort(function (a, b) { return b.v - a.v; });
     var up = L.filter(function (x) { return x.v > v; }), dn = L.filter(function (x) { return x.v <= v; }), nR = up[up.length - 1], nS = dn[0];
@@ -10805,7 +10806,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-03T10:20:00"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-03T10:21:47"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
