@@ -4093,7 +4093,7 @@
     { id: "macro", grp: "MACRO", t: "Données macro", ic: "▤", d: "Indicateurs des 8 économies, cycle américain, déficits et dettes, projections Fed et BCE, indicateurs des desks, guide de lecture", p: ["indicateurs", "desk", "bce34", "cycle", "deficits", "lecture"], g: { indicateurs: "Indicateurs", bce34: "Zone euro (étape 3.4)", cycle: "Cycle et finances publiques", lecture: "Guide" } },
     { id: "carte", grp: "MACRO", t: "Carte du monde", ic: "◍", d: "En direct : devise, bourse, taux à 10 ans, taux directeur, inflation, news et prochaine annonce de chaque pays ; G8 : inflation, taux, croissance, chômage, dette, PMI avec classement et comparaison ; carte mondiale détaillée ; réserves", blocks: ["wlive", "g8"], p: ["monde", "reserves"] },
     { id: "banques", grp: "MACRO", t: "Banques centrales", ic: "⌂", d: "Les 8 banques centrales en clair : taux, prochaine réunion, ce que le marché attend, effet sur la devise ; fiche par banque, membres de la Fed, prévisions, taux neutre, liquidité, votes, zone euro, Japon", blocks: [], p: ["bcx"] },
-    { id: "taux", grp: "MACRO", t: "Taux et courbes", ic: "%", d: "Les taux maintenant, courbes US et zone euro, règle de Taylor, écarts de la zone euro et avec le dollar", p: ["tcx"] },
+    { id: "taux", grp: "MACRO", t: "Taux et courbes", ic: "%", d: "Pricing de la Fed, règle de Taylor, courbes US et zone euro, taux réels, VIX et dollar, écarts entre pays", p: ["pricing", "taylor", "courbe", "taux", "ezone", "ecarts"], g: { pricing: "Fed : où vont les taux", courbe: "Courbes et taux réels", ezone: "Zone euro et écarts" } },
     { id: "courbes", grp: "MACRO", t: "Courbes", ic: "∿", d: "Toutes les courbes : or, dollar, taux, volatilité, inflation, emploi, devises, positionnement COT (3 mois à maximum)", p: ["courbes"] },
     { id: "saison", grp: "MACRO", t: "Saisonnalité", ic: "◔", d: "Ce que font l'or, les devises, le dollar et les indices chaque mois depuis 20 ans, en clair : ce mois-ci, année par année, semaine par semaine", p: ["snx", "saison"] },
     { id: "cot", grp: "POSITIONNEMENT", t: "COT", ic: "⚖", d: "Qui achète et qui vend sur les contrats à terme, en clair : 16 marchés, records sur 3 ans, fiche par marché avec l'historique, banques", blocks: [], p: ["cqx", "e19", "cot"] },
@@ -4266,7 +4266,6 @@
       if (id === "taux" && !rateMinisDone) { rateMinisDone = true; initRateMinis(); }
       if (id === "or") { initGoldSilver(); renderOrVol(); ogRender(); }
       if (id === "banques") bcRender();
-      if (id === "taux") tcRender();
       if (id === "analyse") loadTa();
       if (id === "courbes") renderCourbes();
       if (id === "geo") { loadGJ(); loadAIS(); renderGeoX(); }
@@ -8090,9 +8089,10 @@
     if (opts.zero && lo < 0 && hi > 0) h += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + sy(0).toFixed(1) + '" y2="' + sy(0).toFixed(1) + '" stroke="#4a4430"/>';
     (opts.xl || []).forEach(function (l, i) { if (l) h += '<text x="' + sx(i).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + esc(l) + "</text>"; });
     series.forEach(function (s) {
-      var d = "", started = false;
-      s.pts.forEach(function (p) { if (p[1] === null || p[1] === undefined) return; d += (started ? "L" : "M") + sx(p[0]).toFixed(1) + " " + sy(p[1]).toFixed(1); started = true; });
-      if (d) h += '<path d="' + d + '" fill="none" stroke="' + s.c + '" stroke-width="' + (s.w || 1.8) + '"' + (s.dash ? ' stroke-dasharray="5 4" class="fd"' : ' pathLength="1" class="dr"') + ' stroke-linejoin="round"/>';
+      var d = "", seg = [], last = null;
+      s.pts.concat([[0, null]]).forEach(function (p) { if (p[1] === null || p[1] === undefined) { if (seg.length) d += kSmooth(seg); seg = []; return; } seg.push([sx(p[0]), sy(p[1])]); last = seg[seg.length - 1]; });
+      if (d) h += '<path d="' + d + '" fill="none" stroke="' + s.c + '" stroke-width="' + (s.w || 1.8) + '"' + (s.dash ? ' stroke-dasharray="5 4" class="fd"' : ' pathLength="1" class="dr"') + ' stroke-linejoin="round" stroke-linecap="round"/>';
+      if (d && last && !s.dash && !s.dots) h += '<circle class="cvpulse" cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="2.6" fill="' + s.c + '"/><circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="2.6" fill="' + s.c + '" stroke="#060607" stroke-width="1"/>';
       if (s.dots) s.pts.forEach(function (p) { if (p[1] !== null) h += '<circle cx="' + sx(p[0]).toFixed(1) + '" cy="' + sy(p[1]).toFixed(1) + '" r="3" fill="' + s.c + '"/>'; });
     });
     svg.innerHTML = h;
@@ -11063,7 +11063,6 @@
     function () { if (curBr === "direct") { lvRender(); lvPollI(false); } },
     function () { if (curBr === "or") ogRender(); },
     function () { if (curBr === "banques") bcRender(); },
-    function () { if (curBr === "taux") tcRender(); },
     function () { if (WMAP && ["geo", "gpr", "adv"].indexOf(MAPIND[+$("mapInd").value][0]) >= 0) drawMap(); },
     function () { renderAnalyses(); },
     function () { renderRetail(); },
@@ -11146,7 +11145,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-03T11:27:16"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-03T11:30:00"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
