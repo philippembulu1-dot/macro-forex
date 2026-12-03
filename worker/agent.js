@@ -218,6 +218,10 @@ async function extractArticle(resp) {
   await rw.transform(new Response(html)).text();
   const out = [];
   paras.forEach(p => { const t = htmlDecode(p.t); if (!t) return; if (p.tag === "p" && t.length >= 40 && !/^(advertisement|subscribe|sign up|read more|related|share this|cookies?)/i.test(t)) out.push("<p>" + escH(t) + "</p>"); else if ((p.tag === "h2" || p.tag === "h3") && t.length > 3 && t.length < 120 && out.length) out.push("<h5>" + escH(t) + "</h5>"); });
+  if ((out.join("").match(/<p>/g) || []).length < 3) { /* texte en un ou deux très longs blocs (ReliefWeb) : découpé en paragraphes de 2 à 3 phrases */
+    const big = paras.map(p => htmlDecode(p.t)).filter(t => t.length >= 200);
+    if (big.join(" ").length >= 600) { out.length = 0; big.forEach(t => (t.match(/(?:[^.!?]+[.!?]+["»”]?\s*){1,3}/g) || [t]).forEach(x => out.push("<p>" + escH(x.trim()) + "</p>"))); }
+  }
   const pg = { html: out.join(""), how: "paragraphes" };
   return ab && ab.n >= pg.html.replace(/<[^>]+>/g, "").length ? ab : pg;
 }
