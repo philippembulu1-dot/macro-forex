@@ -227,7 +227,7 @@ async function extractArticle(resp) {
 }
 // Article réservé aux abonnés (Reuters, Bloomberg…) : la même information publiée librement par un autre média (3 déc. 2026).
 // Recherche du titre dans Bing Actualités, médias publics seulement, puis texte de la meilleure dépêche. Aucun contournement d'abonnement.
-const PAYWALL = /(^|\.)(bloomberg|bgov|businessweek|reuters|wsj|ft|barrons|marketwatch|nytimes|washingtonpost|economist|nikkei|businessinsider|theinformation|telegraph|thetimes)\./i;
+const PAYWALL = /(^|\.)(bloomberg[a-z]*|bgov|businessweek|reuters|wsj|ft|barrons|marketwatch|nytimes|washingtonpost|economist|nikkei|businessinsider|theinformation|telegraph|thetimes)\./i;
 const ALT_STOP = new Set("the a an of to in on for and or with as at by from is are be after over amid says said new its it this that will than into about more most has have was were what when how why who".split(" "));
 function altWords(t) { return (String(t).toLowerCase().match(/[a-z0-9$%.]{3,}/g) || []).filter(w => !ALT_STOP.has(w)); }
 async function altArticle(req) {
@@ -237,7 +237,7 @@ async function altArticle(req) {
   const title = (new URL(req.url).searchParams.get("q") || "").slice(0, 300), W = altWords(title);
   if (W.length < 3) return new Response(JSON.stringify({ error: "titre trop court" }), { status: 400, headers: h });
   const seen = new Set(), cands = [];
-  for (const q of [W.slice(0, 9).join(" "), W.slice(0, 6).join(" ")]) {
+  for (const q of [W.slice(0, 9).join(" "), W.slice(0, 6).join(" "), W.slice().sort((a, b) => b.length - a.length).slice(0, 4).join(" ")]) {
     try {
       const x = await (await fetch("https://www.bing.com/news/search?format=rss&mkt=en-US&q=" + encodeURIComponent(q), { headers: { "User-Agent": "Mozilla/5.0" }, cf: { cacheTtl: 900, cacheEverything: true } })).text();
       for (const it of x.match(/<item>[\s\S]*?<\/item>/g) || []) {
@@ -249,7 +249,7 @@ async function altArticle(req) {
         if (sc >= 0.3) cands.push({ t: g("title"), l: l, s: g("News:Source") || host, host: host, sc: sc });
       }
     } catch (e) { /* recherche suivante */ }
-    if (cands.length >= 3) break;
+    if (cands.length >= 4) break;
   }
   cands.sort((a, b) => b.sc - a.sc);
   for (const c of cands.slice(0, 4)) {
