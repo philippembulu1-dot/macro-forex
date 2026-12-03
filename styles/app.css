@@ -1765,3 +1765,25 @@ body.rdon .drawer, body.rdon .dback { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .cvln { animation: none; stroke-dashoffset: 0; } .cvar, .cvpulse { animation: none; } }
 svg path.dr { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.3s cubic-bezier(.4,0,.2,1) .1s forwards; }
 @media (prefers-reduced-motion: reduce) { svg path.dr { animation: none; stroke-dashoffset: 0; } }
+
+.tchd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0; }
+.tchd h4 { margin: 0; }
+.tcseg { flex-wrap: wrap; width: auto; max-width: 100%; }
+.tctools { padding-top: 10px; padding-bottom: 10px; }
+.tcwrap { position: relative; }
+.tcguide { stroke: rgba(236,232,220,.45); stroke-dasharray: 3 3; }
+.tcread { font-family: var(--font-mono, monospace); font-size: 12.5px; color: var(--muted, #8d877a); min-height: 1.5em; margin-top: 4px; }
+.tcbarv { transform-box: fill-box; transform-origin: bottom; animation: tcgrow .7s cubic-bezier(.3,.7,.2,1) both; }
+@keyframes tcgrow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .tcbarv { animation: none; } }
+
+/* Pricing de la Fed (fz) */
+.fzst { font-family: var(--font-mono, monospace); font-size: 12px; color: var(--muted, #8d877a); margin: -4px 0 8px; }
+.fzsvg { width: 100%; height: auto; display: block; }
+.fzlg { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--muted, #8d877a); margin: 4px 0 6px; }
+.fzlg i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.fzt tbody tr { cursor: pointer; }
+.fzt tbody tr:hover { background: rgba(242,176,30,.06); }
+.fzt tbody tr.on { background: rgba(242,176,30,.12); }
+.fzt tbody tr.on td:first-child { box-shadow: inset 3px 0 0 #f2b01e; }
+.tcdet { margin: 6px 0 10px; } .tcdet summary { cursor: pointer; color: #f2b01e; font-size: 13px; }
