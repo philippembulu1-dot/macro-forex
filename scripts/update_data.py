@@ -3953,7 +3953,7 @@ OFFICIAL_FEEDS = [
     ("iea", "AIE (Agence internationale de l'énergie)", "énergie", GN + "site:iea.org+when:30d", "Google Actualités"),
     ("opec", "OPEP", "énergie", GN + "site:opec.org+when:30d", "Google Actualités"),
     ("iaea", "AIEA (énergie atomique, ONU)", "géopolitique", "https://www.iaea.org/feeds/topnews", ""),
-    ("ocha", "OCHA / ReliefWeb (crises humanitaires, ONU)", "géopolitique", "https://reliefweb.int/updates/rss.xml", ""),
+    ("ocha", "OCHA / ReliefWeb (crises humanitaires, ONU)", "géopolitique", ["https://reliefweb.int/updates/rss.xml", "https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Areliefweb.int"], ""),
     ("wto", "OMC (commerce mondial)", "commerce", "https://www.wto.org/library/rss/latest_news_e.xml", ""),
     ("unctad", "CNUCED (commerce et transport maritime, ONU)", "commerce", GN + "site:unctad.org+when:30d", "Google Actualités"),
 ]
@@ -3963,8 +3963,19 @@ def do_officials(data):
     old = PREVIOUS.get("officials") or []
     out, end = [], time.time() + 40
     for fid, name, cat, url, via in OFFICIAL_FEEDS:
+        urls = url if isinstance(url, list) else [url]
+        url = urls[0]
         try:
-            raw = http("off_%s.xml" % fid, url, tries=2, timeout=25)
+            raw = None
+            for k_, u_ in enumerate(urls):  # adresse de secours si la première renvoie une page au lieu du flux
+                try:
+                    raw = http("off_%s_%d.xml" % (fid, k_), u_, tries=2, timeout=25)
+                    if "<item" in raw or "<entry" in raw:
+                        url = u_
+                        break
+                except Exception:
+                    if k_ == len(urls) - 1:
+                        raise
             raw = re.sub(r"<pubDate>\s*(\d{2})-(\d{2})-(\d{2})\s+(\d{2}:\d{2})\s*</pubDate>", lambda m: "<pubDate>%s %s %s 20%s %s:00 +0100</pubDate>" % ("Mon", m.group(3), "JanFebMarAprMayJunJulAugSepOctNovDec"[3 * int(m.group(2)) - 3:3 * int(m.group(2))], m.group(1), m.group(4)), raw)  # AIEA : date « 26-12-03 06:55 » (heure de Vienne)
             got = parse_feed(raw)[:25]
             if not got:
@@ -5299,8 +5310,12 @@ FLASH_FEEDS = [
     ("Bloomberg", "marchés", ["https://feeds.bloomberg.com/markets/news.rss"]),
     ("Bloomberg Économie", "marchés", ["https://feeds.bloomberg.com/economics/news.rss"]),
     ("Bloomberg Politique", "monde", ["https://feeds.bloomberg.com/politics/news.rss"]),
-    ("Reuters", "marchés", ["https://news.google.com/rss/search?q=site:reuters.com+(markets+OR+business+OR+economy+OR+gold+OR+dollar)+when:1d&hl=en-US&gl=US&ceid=US:en"]),
-    ("Reuters Monde", "monde", ["https://news.google.com/rss/search?q=site:reuters.com+world+when:1d&hl=en-US&gl=US&ceid=US:en"]),
+    ("Reuters", "marchés", ["https://news.google.com/rss/search?q=site:reuters.com+(markets+OR+business+OR+economy+OR+gold+OR+dollar)+when:1d&hl=en-US&gl=US&ceid=US:en", "https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Areuters.com+markets+OR+economy+OR+gold+OR+dollar"]),
+    ("Reuters Monde", "monde", ["https://news.google.com/rss/search?q=site:reuters.com+world+when:1d&hl=en-US&gl=US&ceid=US:en", "https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Areuters.com+world"]),
+    # 3 déc. 2026 : dépêches complètes et gratuites. BNN Bloomberg = partenaire canadien de Bloomberg (articles Bloomberg News et AP) ;
+    # US News publie en accès libre les dépêches Reuters (titres trouvés via Bing Actualités, adresse réelle).
+    ("BNN Bloomberg", "marchés", ["https://www.bnnbloomberg.ca/arc/outboundfeeds/rss/?outputType=xml"]),
+    ("Reuters (US News)", "marchés", ["https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Amoney.usnews.com+Reuters"]),
     # Ajout du 8 nov. 2026 (demande : plus de sources dont l'article se lit en entier dans le terminal)
     ("AP News", "marchés", ["https://www.bing.com/news/search?q=site%3Aapnews.com+business+OR+economy+OR+markets&format=rss&mkt=en-US"]),
     ("AP Monde", "monde", ["https://www.bing.com/news/search?q=site%3Aapnews.com+world&format=rss&mkt=en-US"]),
@@ -7365,6 +7380,9 @@ def due(name):
     return age >= per
 
 
+RETIRED = {"nga.asam", "nga.warn"}  # sources retirées (site mort) : leur ancien état n'est plus recopié (3 déc. 2026)
+
+
 def merge_previous(data):
     """Les blocs non relancés gardent leurs dernières valeurs : clés absentes ou vides reprises du passage précédent,
     dictionnaires complétés (les séries non rafraîchies restent, avec leur date)."""
@@ -7848,7 +7866,7 @@ def main():
         with LOCK:
             have = set(x["id"] for x in SOURCES)
             alive = set("fl." + re.sub(r"\W", "", f[0]).lower() for f in FLASH_FEEDS) | set("an." + re.sub(r"\W", "", f[0]).lower() for f in ANALYSIS_FEEDS)
-            SOURCES.extend(x for x in (PREVIOUS.get("sources") or []) if x.get("id") not in have and not str(x.get("id", "")).startswith("robot.")
+            SOURCES.extend(x for x in (PREVIOUS.get("sources") or []) if x.get("id") not in have and not str(x.get("id", "")).startswith("robot.") and x.get("id") not in RETIRED
                            and not (str(x.get("id", "")).startswith(("fl.", "an.")) and x.get("id") not in alive)  # flux retirés : plus affichés
                            and not (str(x.get("id", "")).startswith("maroff.") and not MAROFF_DIRECT))  # accès directs retirés le 2 déc. 2026
         for k, v in (PREVIOUS.get("diag") or {}).items():
