@@ -53,7 +53,15 @@ def sonde(nom, url):
 
 def main():
     extra = [l.strip() for l in os.environ.get("SONDE_URLS", "").splitlines() if l.strip()]
-    liste = [(u, u) for u in extra] if extra else SONDES
+    fichier = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sonde-urls.txt")
+    if not extra and os.path.exists(fichier):  # 3 déc. 2026 : liste versionnée « nom | adresse », lancée par un simple envoi sur main
+        for l in open(fichier, encoding="utf-8"):
+            if "|" in l and not l.lstrip().startswith("#"):
+                n_, u_ = l.split("|", 1)
+                extra.append((n_.strip(), u_.strip()))
+        liste = extra or SONDES
+    else:
+        liste = [(u, u) for u in extra] if extra else SONDES
     res = []
     for nom, url in liste:
         r = sonde(nom, url)

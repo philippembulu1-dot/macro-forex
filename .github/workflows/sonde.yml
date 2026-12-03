@@ -2,6 +2,9 @@ name: Sonde réseau
 # Teste de vraies adresses depuis les serveurs GitHub (la session de développement n'a pas Internet).
 # Lancement manuel ; rapport publié dans la branche « sonde-rapport ».
 on:
+  push:
+    branches: [main]
+    paths: ["scripts/sonde-urls.txt"]
   workflow_dispatch:
     inputs:
       urls:
