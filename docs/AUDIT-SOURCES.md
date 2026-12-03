@@ -102,3 +102,7 @@ La plupart des « retards » apparents **n'en sont pas** : la date d'une statist
 7. **Tests sur toutes les pages** et rapport final (tableau demandé).
 
 Clés à créer par l'utilisateur (gratuites, jamais affichées ni demandées dans le terminal ; à placer dans les secrets GitHub) : **e-Stat** (Japon), **ACLED**, nom d'application **ReliefWeb** (facultatif : le flux RSS suffit).
+
+
+---
+**Suite : rapport final après exécution des 7 phases : [RAPPORT-SOURCES.md](RAPPORT-SOURCES.md)** (3 déc. 2026).
