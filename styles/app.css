@@ -1828,3 +1828,8 @@ svg path.dr { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.3s cu
 .nwplay { margin-top: 10px; }
 .nwplay iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 10px; }
 @media (prefers-reduced-motion: reduce) { .nwbar i { animation: none; } }
+
+.nwhd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.nwhd h3 { margin: 0; }
+.nwlvl { font-size: 11px; border: 1px solid; border-radius: 999px; padding: 1px 8px; }
+.nwlvl.l1 { color: #3ddc97; border-color: rgba(61,220,151,.5); }

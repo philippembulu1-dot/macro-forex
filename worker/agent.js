@@ -128,8 +128,8 @@ async function fedfunds(req) {
 const NEWS_FEEDS = [
   ["FinancialJuice", "marchés", "https://www.financialjuice.com/feed.ashx?xy=rss"],
   ["investingLive", "marchés", "https://investinglive.com/feed/news"],
-  ["CNBC Finance", "marchés", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664"],
-  ["CNBC Monde", "monde", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100727362"],
+  ["CNBC", "marchés", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664"],
+  ["CNBC", "monde", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100727362"],
   ["MarketWatch", "marchés", "https://feeds.content.dowjones.io/public/rss/mw_bulletins"],
   ["FXStreet", "trader", "https://www.fxstreet.com/rss/news"],
   ["Bloomberg", "marchés", "https://feeds.bloomberg.com/markets/news.rss"],
@@ -155,7 +155,7 @@ async function news(req) {
         let dx = xmlText(g("description")).slice(0, 600); if (dx === t || /^FinancialJuice/i.test(dx)) dx = "";
         out.push({ t: t, x: dx, l: l, ts: new Date(ts).toISOString().slice(0, 16) + "Z", src: src, k: k }); n++;
       });
-      ok[src] = n;
+      ok[src] = (typeof ok[src] === "number" ? ok[src] : 0) + n;
     } catch (e) { ok[src] = "erreur"; }
   }));
   out.sort((a, b) => (a.ts < b.ts ? 1 : -1));

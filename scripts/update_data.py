@@ -683,6 +683,29 @@ def valet(series, key):
     return last2(obs)
 
 
+def boc_rate_or_bis():
+    """3 déc. 2026 : la Banque du Canada refuse les serveurs de GitHub (403) ; repli sur la série officielle de la BRI."""
+    try:
+        res = valet("V39079", "boc_rate.json")
+        if res and res.get("v") is not None:
+            return res
+    except Exception as e:
+        DIAG["boc_rate"] = fr_err(e)[:120]
+    return bis_rate("CA")
+
+
+def boc_cpi_or_oecd():
+    """3 déc. 2026 : repli sur l'inflation du Canada publiée par l'OCDE (API publique, relevée au passage précédent)."""
+    try:
+        return boc_cpi()
+    except Exception as e:
+        DIAG["boc_cpi"] = fr_err(e)[:120]
+    o = ((PREVIOUS.get("oecd") or {}).get("cpi_CA")) or {}
+    if o.get("v") is None:
+        raise ValueError("Banque du Canada refusée et OCDE indisponible")
+    return {"v": o["v"], "prev": o.get("prev"), "asof": o.get("asof"), "via": "OCDE"}
+
+
 def boc_cpi():
     url = "https://www.bankofcanada.ca/valet/observations/group/CPI_MONTHLY/json?recent=3"
     j = json.loads(http("boc_cpi.json", url))
@@ -1207,12 +1230,12 @@ def snb_rate():
 
 def do_national(data):
     nat(data, "rate_GB", "Taux directeur BoE (Banque d'Angleterre)", "daily", "https://www.bankofengland.co.uk/boeapps/database/", boe_rate)
-    nat(data, "rate_CA", "Taux directeur BoC (Banque du Canada)", "daily", "https://www.bankofcanada.ca/valet/", lambda: valet("V39079", "boc_rate.json"))
+    nat(data, "rate_CA", "Taux directeur BoC (Banque du Canada, sinon BRI)", "daily", "https://www.bankofcanada.ca/valet/", boc_rate_or_bis)
     nat(data, "rate_AU", "Taux directeur RBA (Banque de réserve d'Australie ; via la BRI, environ une semaine de retard)", "weekly", "https://www.rba.gov.au/statistics/tables/", rba_or_bis)
     nat(data, "rate_CH", "Taux directeur BNS (Banque nationale suisse)", "monthly", "https://data.snb.ch/", snb_rate)
     nat(data, "cpi_EZ", "Inflation zone euro (Eurostat / BCE, IPCH)", "monthly", "https://ec.europa.eu/eurostat/web/hicp", ez_cpi)
     nat(data, "cpi_GB", "Inflation Royaume-Uni (ONS)", "monthly", "https://www.ons.gov.uk/economy/inflationandpriceindices", ons_cpi)
-    nat(data, "cpi_CA", "Inflation Canada (Banque du Canada)", "monthly", "https://www.bankofcanada.ca/rates/price-indexes/cpi/", boc_cpi)
+    nat(data, "cpi_CA", "Inflation Canada (Banque du Canada, sinon OCDE)", "monthly", "https://www.bankofcanada.ca/rates/price-indexes/cpi/", boc_cpi_or_oecd)
 
 
 # ---------------------------------------------------------------- COT (CFTC, « Legacy », futures seuls)
@@ -2658,7 +2681,7 @@ FEEDS = [
     ("BoJ", "JPY", ["https://www.boj.or.jp/en/rss/whatsnew.xml"]),
     ("BNS", "CHF", ["https://www.snb.ch/public/en/rss/pressrel", "https://www.snb.ch/en/rss/pressrel"]),
     ("RBA", "AUD", ["https://www.rba.gov.au/rss/rss-cb-media-releases.xml"]),
-    ("BoC", "CAD", ["https://www.bankofcanada.ca/content_type/press-releases/feed/"]),
+    ("BoC", "CAD", ["https://www.bankofcanada.ca/content_type/press-releases/feed/", "https://news.google.com/rss/search?q=site:bankofcanada.ca+when:30d&hl=en-US&gl=US&ceid=US:en"]),
     ("RBNZ", "NZD", ["https://www.rbnz.govt.nz/feeds/news", "https://www.rbnz.govt.nz/hub/news/rss"]),
 ]
 ATOM = "{http://www.w3.org/2005/Atom}"
@@ -3644,7 +3667,7 @@ def do_trade_reg(data):
     except Exception as e:
         note("reg.eu", "Sanctions de l'UE (carte officielle des sanctions)", "daily", False, err=e, url="https://www.sanctionsmap.eu/")
     try:  # Royaume-Uni : avis de l'OFSI (Trésor britannique)
-        its = parse_feed(http("uk_ofsi.xml", "https://www.gov.uk/search/news-and-communications.atom?organisations%5B%5D=office-of-financial-sanctions-implementation", timeout=30, tries=2))
+        its = parse_feed(http("uk_ofsi.xml", "https://www.gov.uk/search/all.atom?organisations%5B%5D=office-of-financial-sanctions-implementation&order=updated-newest", timeout=30, tries=2))
         reg["uk"] = [{"t": it.get("t"), "l": it.get("l"), "d": (it.get("ts") or "")[:10]} for it in its[:30] if it.get("t")]
         if not reg["uk"]:
             raise ValueError("flux vide")
@@ -3918,6 +3941,130 @@ def do_riskthermo(data):
                            "lv": "élevé" if score >= 75 else "au-dessus de la normale" if score >= 60 else "normal" if score >= 35 else "bas"}
     note("riskthermo", lab + " : %d/100" % score, "intraday", True, TODAY)
 
+
+# ---------------------------------------------------------------- Sources officielles ajoutées après l'audit du 3 déc. 2026
+# Chaque source a été testée depuis GitHub par la sonde (branche sonde-rapport) avant d'être ajoutée. Niveau de fiabilité :
+# 1 = source officielle (publication de l'organisme lui-même). « via » = Google Actualités quand le site refuse les robots.
+GN = "https://news.google.com/rss/search?hl=en-US&gl=US&ceid=US:en&q="
+OFFICIAL_FEEDS = [
+    # (identifiant, nom affiché, catégorie, adresse, via)
+    ("eia", "EIA (énergie, États-Unis) : communiqués", "énergie", "https://www.eia.gov/rss/press_rss.xml", ""),
+    ("eiatie", "EIA : Today in Energy", "énergie", "https://www.eia.gov/rss/todayinenergy.xml", ""),
+    ("iea", "AIE (Agence internationale de l'énergie)", "énergie", GN + "site:iea.org+when:30d", "Google Actualités"),
+    ("opec", "OPEP", "énergie", GN + "site:opec.org+when:30d", "Google Actualités"),
+    ("iaea", "AIEA (énergie atomique, ONU)", "géopolitique", "https://www.iaea.org/feeds/topnews", ""),
+    ("ocha", "OCHA / ReliefWeb (crises humanitaires, ONU)", "géopolitique", "https://reliefweb.int/updates/rss.xml", ""),
+    ("wto", "OMC (commerce mondial)", "commerce", "https://www.wto.org/library/rss/latest_news_e.xml", ""),
+    ("unctad", "CNUCED (commerce et transport maritime, ONU)", "commerce", GN + "site:unctad.org+when:30d", "Google Actualités"),
+]
+
+
+def do_officials(data):
+    old = PREVIOUS.get("officials") or []
+    out, end = [], time.time() + 40
+    for fid, name, cat, url, via in OFFICIAL_FEEDS:
+        try:
+            raw = http("off_%s.xml" % fid, url, tries=2, timeout=25)
+            raw = re.sub(r"<pubDate>\s*(\d{2})-(\d{2})-(\d{2})\s+(\d{2}:\d{2})\s*</pubDate>", lambda m: "<pubDate>%s %s %s 20%s %s:00 +0100</pubDate>" % ("Mon", m.group(3), "JanFebMarAprMayJunJulAugSepOctNovDec"[3 * int(m.group(2)) - 3:3 * int(m.group(2))], m.group(1), m.group(4)), raw)  # AIEA : date « 26-12-03 06:55 » (heure de Vienne)
+            got = parse_feed(raw)[:25]
+            if not got:
+                raise ValueError("flux vide")
+            n = 0
+            for g in got:
+                t = re.sub(r"\s[-–]\s[^-–]{2,60}$", "", g.get("t") or "").strip() if via else (g.get("t") or "").strip()
+                if not t or not g.get("l"):
+                    continue
+                l = g["l"]
+                if via and "news.google.com" in l and time.time() < end:
+                    real = gnews_resolve(l, end)
+                    if real:
+                        l = real
+                out.append({"t": t, "l": l, "d": g.get("d"), "ts": g.get("ts"), "x": (g.get("x") or "")[:400], "src": name, "fid": fid, "cat": cat, "lvl": 1, "via": via, "got": NOW.strftime("%Y-%m-%dT%H:%MZ")})
+                n += 1
+            newest = max((g.get("d") or "" for g in got), default=None)
+            note("off." + fid, name + (" (via " + via + ")" if via else ""), "news", True, newest, url=url)
+        except Exception as e:
+            note("off." + fid, name + (" (via " + via + ")" if via else ""), "news", False, err=e, url=url)
+            out += [x for x in old if x.get("fid") == fid]  # une source en panne garde ses derniers titres
+    seen, uniq = set(), []
+    for x in sorted(out, key=lambda x: x.get("ts") or x.get("d") or "", reverse=True):
+        k = (x.get("l") or x["t"])[:200]
+        if k not in seen:
+            seen.add(k)
+            uniq.append(x)
+    data["officials"] = uniq[:160]
+
+
+EIA_ROWS = [("Crude Oil", "Pétrole brut (total, avec la réserve)"), ("Commercial (Excluding SPR)", "Pétrole brut commercial (hors réserve)"),
+            ("Strategic Petroleum Reserve (SPR)", "Réserve stratégique (SPR)"), ("Total Motor Gasoline", "Essence"),
+            ("Distillate Fuel Oil", "Distillats (diesel, fioul)"), ("Kerosene-Type Jet Fuel", "Kérosène (aviation)"),
+            ("Propane/Propylene", "Propane"), ("Total Stocks (Excluding SPR)", "Total des stocks (hors réserve)")]
+
+
+def do_eia_wpsr(data):
+    """Stocks pétroliers hebdomadaires américains (EIA, Weekly Petroleum Status Report, tableau 1, sans clé ; publié le mercredi)."""
+    url = "https://ir.eia.gov/wpsr/table1.csv"
+    try:
+        rows = list(csv.reader(io.StringIO(http("eia_wpsr1.csv", url, tries=2, timeout=30))))
+        head = rows[0]
+        if len(head) < 6 or head[0] != "STUB_1":
+            raise ValueError("format inattendu")
+        dt = lambda x: datetime.strptime(x, "%m/%d/%y").strftime("%Y-%m-%d")
+        d0, d1, dy = dt(head[1]), dt(head[2]), dt(head[5])
+        byname = {r[0].strip(): r for r in rows[1:] if r and len(r) >= 8}
+        out = []
+        for key, fr in EIA_ROWS:
+            r = byname.get(key)
+            if not r:
+                continue
+            n = lambda v: float(v.replace(",", ""))
+            out.append({"k": key, "n": fr, "v": n(r[1]), "prev": n(r[2]), "ch": n(r[3]), "yago": n(r[5]), "chy": n(r[6])})
+        if len(out) < 4:
+            raise ValueError("lignes manquantes")
+        data["eia"] = {"asof": d0, "prev": d1, "yago": dy, "unit": "millions de barils", "rows": out, "src": "EIA, Weekly Petroleum Status Report (tableau 1)", "url": "https://www.eia.gov/petroleum/supply/weekly/"}
+        note("eia.wpsr", "Stocks pétroliers hebdomadaires américains (EIA)", "weekly", True, d0, url=url)
+    except Exception as e:
+        if PREVIOUS.get("eia"):
+            data["eia"] = PREVIOUS["eia"]
+        note("eia.wpsr", "Stocks pétroliers hebdomadaires américains (EIA)", "weekly", False, err=e, url=url)
+
+
+def do_treasury_fiscal(data):
+    """Adjudications du Trésor américain (TreasuryDirect, résultats du jour) et dette fédérale (Fiscal Data), sans clé."""
+    res = dict(PREVIOUS.get("ust_auct") or {})
+    url = "https://www.treasurydirect.gov/TA_WS/securities/auctioned?format=json&days=30"
+    try:
+        j = json.loads(http("ust_auctioned.json", url, tries=2, timeout=30))
+        L = []
+        for x in j:
+            ad = (x.get("auctionDate") or x.get("competitiveAuctionCloseDate") or "")[:10]
+            y = x.get("highYield") or x.get("investmentRate") or x.get("highRate")
+            if not ad or not y:
+                continue
+            tot, ind = num(x.get("offeringAmount") or x.get("totalAccepted")), num(x.get("indirectBiddersCompetitiveParAwarded"))
+            comp = num(x.get("subtotalCompetitiveParAwardedInsideOfOfferingAmount"))  # part des « indirects » (acheteurs étrangers, fonds) dans la partie compétitive
+            L.append({"d": ad, "type": x.get("securityType"), "term": (x.get("securityTerm") or "").strip(), "y": num(y), "btc": num(x.get("bidToCoverRatio")),
+                      "ind": round(ind / comp * 100, 1) if ind and comp else None, "amt": round(tot / 1e9, 1) if tot else None, "cusip": x.get("cusip")})
+        if not L:
+            raise ValueError("aucun résultat")
+        L.sort(key=lambda r: r["d"], reverse=True)
+        res["auctions"] = L[:40]
+        res["asof"] = L[0]["d"]
+        note("ust.auctions", "Adjudications du Trésor américain : résultats (TreasuryDirect)", "daily", True, L[0]["d"], url="https://www.treasurydirect.gov/auctions/")
+    except Exception as e:
+        note("ust.auctions", "Adjudications du Trésor américain : résultats (TreasuryDirect)", "daily", False, err=e, url=url)
+    url2 = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/debt_to_penny?sort=-record_date&page%5Bsize%5D=40"
+    try:
+        j = json.loads(http("ust_debt.json", url2, tries=2, timeout=30))["data"]
+        h = [[r["record_date"], round(float(r["tot_pub_debt_out_amt"]) / 1e12, 4)] for r in j if r.get("tot_pub_debt_out_amt")]
+        if not h:
+            raise ValueError("aucune donnée")
+        res["debt"] = {"asof": h[0][0], "v": h[0][1], "h": list(reversed(h))}
+        note("ust.debt", "Dette fédérale américaine au jour le jour (Fiscal Data)", "daily", True, h[0][0], url="https://fiscaldata.treasury.gov/datasets/debt-to-the-penny/")
+    except Exception as e:
+        note("ust.debt", "Dette fédérale américaine au jour le jour (Fiscal Data)", "daily", False, err=e, url=url2)
+    if res:
+        data["ust_auct"] = res
 
 # ---------------------------------------------------------------- Alertes sur téléphone (ntfy.sh, gratuit, sans compte) — 30 nov. 2026
 # Le robot envoie une notification quand : une source officielle publie un fait majeur, un gazoduc tombe à zéro, un navire sous sanctions
@@ -5157,6 +5304,7 @@ FLASH_FEEDS = [
     # Ajout du 8 nov. 2026 (demande : plus de sources dont l'article se lit en entier dans le terminal)
     ("AP News", "marchés", ["https://www.bing.com/news/search?q=site%3Aapnews.com+business+OR+economy+OR+markets&format=rss&mkt=en-US"]),
     ("AP Monde", "monde", ["https://www.bing.com/news/search?q=site%3Aapnews.com+world&format=rss&mkt=en-US"]),
+    ("MarketWatch", "marchés", ["https://feeds.content.dowjones.io/public/rss/mw_bulletins"]),
     ("CNBC", "marchés", ["https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664", "https://www.cnbc.com/id/10000664/device/rss/rss.html"]),
     ("CNBC Monde", "monde", ["https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100727362"]),
     ("The Guardian Économie", "marchés", ["https://www.theguardian.com/business/rss"]),
@@ -5172,6 +5320,7 @@ FLASH_FEEDS = [
     ("Action Forex", "trader", ["https://www.actionforex.com/feed/", B + "site%3Aactionforex.com"]),
     ("World Gold Council", "trader", [B + "site%3Agold.org"]),
 ]
+FLASH_SHOW = {"CNBC Monde": "CNBC"}  # 3 déc. 2026 : une seule source CNBC affichée, catégories marchés / monde distinctes
 FLASH_GEN = ("BBC", "Al Jazeera", "The Guardian", "France 24", "DW", "NPR", "AP Monde", "CNBC Monde")  # médias généralistes
 FLASH_GEN_MAX = 0.30  # part maximale des médias généralistes ; le reste va aux sites de marché et de traders
 FLASH_PW_MAX = 0.40  # part maximale des titres Bloomberg + Reuters dans le fil (souvent réservés aux abonnés)
@@ -5243,7 +5392,7 @@ def do_flash(data):
                     if not got:
                         raise ValueError("aucun titre du site demandé")
                 for g in got:
-                    g.update({"src": name, "k": kind, "u": bool(RX_URGENT.search(g["t"])),
+                    g.update({"src": FLASH_SHOW.get(name, name), "feed": name, "k": kind, "u": bool(RX_URGENT.search(g["t"])),
                               "a": [code for code, rx in RX_ASSET if rx.search(g["t"])]})
                 with LOCK:
                     items.extend(got)
@@ -5277,16 +5426,17 @@ def do_flash(data):
     for it in out:
         if Date_ts(it) and Date_ts(it) < recent:
             continue
-        n = per.get(it.get("src"), 0)
+        fk = it.get("feed") or it.get("src")
+        n = per.get(fk, 0)
         if n >= (40 if it.get("src") == "FinancialJuice" else 25):
             continue
-        per[it.get("src")] = n + 1
+        per[fk] = n + 1
         bal.append(it)
     out = bal or out
     # Parts maximales : Bloomberg + Reuters 40 %, médias généralistes 30 %, le reste aux sites de marché et de traders.
     # Les Bloomberg / Reuters reliés à un article public passent en premier ; sinon les plus récents.
     ispw = lambda it: it.get("src", "").startswith(("Bloomberg", "Reuters"))
-    isgen = lambda it: it.get("src", "").startswith(FLASH_GEN)
+    isgen = lambda it: (it.get("feed") or it.get("src", "")).startswith(FLASH_GEN)
     P = [it for it in out if ispw(it)]
     G = [it for it in out if isgen(it) and not ispw(it)]
     M = len(out) - len(P) - len(G)
@@ -7129,7 +7279,7 @@ def do_move(data):
 
 # Fréquence de chaque bloc (8 nov. 2026) : l'utile au jour le jour à chaque passage, le lent moins souvent.
 # Minutes minimales entre deux mises à jour d'un bloc (0 = à chaque passage). Le week-end, tout ce qui n'est pas 0 est espacé ×3.
-PERIOD = {"calendar": 0, "flash": 0, "markets": 0, "econoday": 0, "ais": 0, "navwarn": 55, "maroff": 55, "tradereg": 115, "entsog": 175, "comtrade": 115, "sdnv": 1435, "usni": 355, "riskthermo": 55, "fng": 25, "rss": 25, "retail": 0, "intraday": 25, "geo": 25,
+PERIOD = {"calendar": 0, "flash": 0, "markets": 0, "econoday": 0, "ais": 0, "navwarn": 55, "maroff": 55, "tradereg": 115, "officials": 25, "eiawpsr": 55, "ustfiscal": 55, "entsog": 175, "comtrade": 115, "sdnv": 1435, "usni": 355, "riskthermo": 55, "fng": 25, "rss": 25, "retail": 0, "intraday": 25, "geo": 25,
           "crosses": 55, "daily": 55, "zq": 55, "curves": 55, "fred": 55, "move": 55, "euro": 55, "analyses": 55, "cbnews": 55,
           "videos": 115, "national": 175, "cot": 175, "cot2": 175, "fredapi": 175, "fredx": 175, "consensus": 175, "cbgold": 1435, "cbwatch": 175, "fedspeak": 115, "cbtools": 355, "hicpez": 355,
           "policy": 355, "shipping": 355, "goldetf": 355, "ism": 355, "euguide": 355, "ofr": 355,
@@ -7606,7 +7756,7 @@ def main():
         DIAG["acces"] = fr_err(e)[:120]
     data = {"fred": {}, "derived": {}, "oecd": {}, "national": {}, "cot": {}, "news": []}
     steps = [("fred", do_fred), ("oecd", do_oecd), ("national", do_national), ("cot", do_cot), ("fng", do_fng),
-             ("rss", do_rss), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("ais", do_ais), ("navwarn", do_navwarn), ("tradereg", do_trade_reg), ("entsog", do_entsog), ("comtrade", do_comtrade), ("sdnv", do_sdn_vessels), ("usni", do_usni), ("riskthermo", do_riskthermo), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
+             ("rss", do_rss), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("ais", do_ais), ("tradereg", do_trade_reg), ("officials", do_officials), ("eiawpsr", do_eia_wpsr), ("ustfiscal", do_treasury_fiscal), ("entsog", do_entsog), ("comtrade", do_comtrade), ("sdnv", do_sdn_vessels), ("usni", do_usni), ("riskthermo", do_riskthermo), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
              ("wgcproj", lambda d: (do_wgc(d), do_wgc_figures(d))), ("ecbproj", lambda d: (do_projections(d), do_ecb_proj_table(d))), ("geo", do_geo), ("euro", do_euro), ("deficits", do_deficits), ("move", do_move), ("ism", do_ism), ("blsinfl", do_bls_infl), ("bankcot", do_bank_cot), ("euguide", do_euro_guide), ("guideauto", do_guide_auto)]
     # Widget Dukascopy : testé le 30 oct. 2026, le site refuse les serveurs de GitHub (403) ; non affiché faute de vérification.
     def run(step):

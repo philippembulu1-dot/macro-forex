@@ -11085,8 +11085,8 @@
   }
   function nwRender() {
     var box = $("nwx"); if (!box) return;
-    var tabs = [["ess", "1. L'essentiel"], ["fil", "2. Le fil en direct"], ["banques", "3. Banques et analyses"], ["lire", "4. À lire"], ["videos", "5. Vidéos"], ["sources", "D'où viennent les articles"]];
-    var T = { fil: nwTabFeed, banques: nwTabBanks, lire: nwTabRead, videos: nwTabVid, sources: nwTabSrc };
+    var tabs = [["ess", "1. L'essentiel"], ["fil", "2. Le fil en direct"], ["officiel", "3. Sources officielles"], ["banques", "4. Banques et analyses"], ["lire", "5. À lire"], ["videos", "Vidéos"], ["sources", "D'où viennent les articles"]];
+    var T = { fil: nwTabFeed, officiel: nwTabOff, banques: nwTabBanks, lire: nwTabRead, videos: nwTabVid, sources: nwTabSrc };
     box.innerHTML = '<div class="gxhead"><div class="seg gxtabs" role="group">' + tabs.map(function (t) { return '<button type="button" data-nwtab="' + t[0] + '" aria-pressed="' + (NW.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div></div>" +
       '<p class="cxclair"><b>En clair :</b> toutes les nouvelles qui peuvent faire bouger l\'or, le dollar et les devises, rassemblées en un seul endroit. Touchez un titre : l\'article s\'ouvre dans le terminal, traduit en français, et passe en « lu ». Ce sont des informations, pas des conseils.</p>' +
       (T[NW.tab] || nwTabEss)();
@@ -11125,6 +11125,34 @@
     return '<section class="gxsec"><h3>Rapport du jour et projections des banques</h3>' + jourHtml() + "</section>" +
       '<div class="nwcols">' + sec("Recherche des banques", "Notes publiques de grandes banques (UBS, Saxo, Rabobank, Goldman, JPMorgan…), trouvées par le robot.", res) + sec("Communiqués des banques centrales", "Publications officielles des 8 banques centrales (Fed, BCE, BoE, BoJ, BNS, RBA, BoC, RBNZ).", cb) + sec("Discours des banquiers centraux", "Recueil de la BRI (Banque des règlements internationaux).", bri) + "</div>";
   }
+  /* Sources officielles (3 déc. 2026) : stocks pétroliers EIA, adjudications et dette du Trésor, publications des institutions (niveau 1) */
+  function nwTabOff() {
+    var E = AUTO && AUTO.eia, U = (AUTO && AUTO.ust_auct) || {}, O = (AUTO && AUTO.officials) || [], h = "";
+    var lvl = '<span class="nwlvl l1">niveau 1 · source officielle</span>';
+    if (E && E.rows) {
+      var cr = E.rows.filter(function (r) { return /Commercial/.test(r.k); })[0], g = E.rows.filter(function (r) { return /Gasoline/.test(r.k); })[0], ds = E.rows.filter(function (r) { return /Distillate/.test(r.k); })[0];
+      var mv = function (r, nm) { return r ? nm + " " + (r.ch >= 0 ? "<b class=\"down\">+" : "<b class=\"up\">−") + fmt(Math.abs(r.ch), 1) + " M</b>" : ""; };
+      var sent = "Semaine au <b>" + shortD(E.asof) + "</b> : " + [mv(cr, "pétrole brut commercial"), mv(g, "essence"), mv(ds, "distillats")].filter(Boolean).join(", ") + " de barils. " +
+        (cr ? (cr.ch > 1 ? "Les stocks de brut <b>augmentent</b> : offre abondante ou demande faible, plutôt <b>baissier pour le pétrole</b>." : cr.ch < -1 ? "Les stocks de brut <b>baissent</b> : demande soutenue ou offre plus faible, plutôt <b>haussier pour le pétrole</b>." : "Les stocks de brut bougent peu.") + " Le pétrole pèse sur l'inflation attendue, donc sur les taux et le dollar." : "");
+      h += '<section class="gxsec"><div class="nwhd"><h3>Stocks pétroliers américains (EIA, chaque semaine)</h3>' + lvl + "</div><p>" + sent + '</p><div class="tbl"><table class="gxt"><thead><tr><th>Stock</th><th class="r">Niveau (M barils)</th><th class="r">Sur la semaine</th><th class="r">Sur un an</th></tr></thead><tbody>' +
+        E.rows.map(function (r) { return "<tr><td>" + esc(r.n) + '</td><td class="r num">' + fmt(r.v, 1) + '</td><td class="r num ' + (r.ch > 0 ? "down" : r.ch < 0 ? "up" : "") + '">' + (r.ch >= 0 ? "+" : "−") + fmt(Math.abs(r.ch), 1) + '</td><td class="r num">' + (r.chy >= 0 ? "+" : "−") + fmt(Math.abs(r.chy), 1) + "</td></tr>"; }).join("") +
+        '</tbody></table></div><p class="hint">Source : ' + esc(E.src) + ", semaine close le " + shortD(E.asof) + " (publié le mercredi suivant, données hebdomadaires : pas du temps réel). Comparaison : semaine du " + shortD(E.prev) + " et même semaine il y a un an (" + shortD(E.yago) + ").</p></section>";
+    }
+    if (U.auctions && U.auctions.length) {
+      var cp = U.auctions.filter(function (r) { return r.type !== "Bill"; }).slice(0, 8), bl = U.auctions.filter(function (r) { return r.type === "Bill"; }).slice(0, 6);
+      var row = function (r) { return "<tr><td>" + shortD(r.d) + "</td><td><b>" + esc(r.term) + '</b> <small class="muted">' + esc(r.type === "Bill" ? "bon" : r.type === "Note" ? "note" : r.type === "Bond" ? "obligation" : r.type) + '</small></td><td class="r num">' + fmt(r.y, 3) + ' %</td><td class="r num">' + (r.btc ? fmt(r.btc, 2) : "–") + '</td><td class="r num">' + (r.ind !== null && r.ind !== undefined ? fmt(r.ind, 1) + " %" : "–") + '</td><td class="r num">' + (r.amt ? fmt(r.amt, 0) + " Md$" : "–") + "</td></tr>"; };
+      var last = cp[0], sent2 = last ? "Dernière adjudication longue : <b>" + esc(last.term) + "</b> le " + shortD(last.d) + " à " + fmt(last.y, 3) + " %, demande de " + fmt(last.btc, 2) + " fois l'offre" + (last.ind ? " et " + fmt(last.ind, 0) + " % pris par les « indirects » (surtout des investisseurs étrangers)" : "") + ". Une demande faible (moins de 2,3 fois l'offre) fait monter les taux et soutient le dollar ; une demande forte rassure le marché obligataire." : "";
+      var D = U.debt;
+      h += '<section class="gxsec"><div class="nwhd"><h3>Adjudications du Trésor américain</h3>' + lvl + "</div><p>" + sent2 + "</p>" + (D ? '<div class="ksts">' + kTile("Dette fédérale", fmt(D.v * 1000, 0) + " Md$", "au " + shortD(D.asof) + " (Fiscal Data)") + "</div>" : "") +
+        '<h4>Notes et obligations (2 à 30 ans)</h4><div class="tbl"><table class="gxt"><thead><tr><th>Date</th><th>Titre</th><th class="r">Rendement</th><th class="r">Demande / offre</th><th class="r">Indirects</th><th class="r">Montant</th></tr></thead><tbody>' + cp.map(row).join("") + "</tbody></table></div>" +
+        '<h4>Bons du Trésor (moins d\'un an)</h4><div class="tbl"><table class="gxt"><thead><tr><th>Date</th><th>Titre</th><th class="r">Rendement</th><th class="r">Demande / offre</th><th class="r">Indirects</th><th class="r">Montant</th></tr></thead><tbody>' + bl.map(row).join("") + '</tbody></table></div><p class="hint">Sources : TreasuryDirect (résultats officiels des adjudications, le jour même), Fiscal Data (dette). Pour les bons : taux équivalent obligataire.</p></section>';
+    }
+    var CAT = [["énergie", "Énergie"], ["géopolitique", "Géopolitique et crises"], ["commerce", "Commerce mondial"]], wk = Date.now() - 7 * 864e5;
+    h += '<div class="nwcols">' + CAT.map(function (c) { var L = O.filter(function (x) { return x.cat === c[0]; }).slice(0, 10);
+      return '<section class="gxsec"><h3>' + c[1] + ' <small class="muted">' + O.filter(function (x) { return x.cat === c[0] && Date.parse(x.ts || x.d) >= wk; }).length + " en 7 jours</small></h3>" + (L.length ? '<ul class="nwlist">' + L.map(function (x) { return nwItem({ t: x.t, l: x.l, x: x.x, src: x.src + (x.via ? " (via " + x.via + ")" : ""), ts: x.ts || (x.d ? x.d + "T12:00Z" : null) }, true); }).join("") + "</ul>" : '<p class="hint">Rien de récent.</p>') + "</section>"; }).join("") + "</div>";
+    return (h || '<section class="gxsec"><p class="hint">Sources officielles en attente du prochain passage du robot.</p></section>') +
+      '<p class="hint">Niveau 1 = publication de l\'organisme lui-même (EIA, Trésor, AIE, OPEP, AIEA, OCHA, OMC, CNUCED). Quand un site refuse les robots, ses titres sont trouvés via Google Actualités, avec le lien réel vers l\'organisme.</p>';
+  }
   /* 4. Les articles à lire plus tard, lus et non lus (mémorisé sur cet appareil) */
   function nwTabRead() { return '<section class="gxsec"><h3>À lire et déjà lus</h3>' + artsHtml() + "</section>"; }
   /* 5. Vidéos des chaînes financières */
@@ -11143,9 +11171,10 @@
   function nwTabSrc() {
     var N = allNews(), day = Date.now() - 24 * 36e5, S = {};
     N.forEach(function (x) { var s = x.src || "?", o = S[s] || (S[s] = { n: 0, d: 0, last: 0, live: false }); o.n++; var t = flashTime(x); if (t >= day) o.d++; if (t > o.last) o.last = t; if (x.live) o.live = true; });
+    ((AUTO && AUTO.officials) || []).forEach(function (x) { var s = x.src || "?", o = S[s] || (S[s] = { n: 0, d: 0, last: 0, off: true }); o.n++; o.off = true; var t = Date.parse(x.ts || (x.d ? x.d + "T12:00Z" : "")); if (t >= day) o.d++; if (t > o.last) o.last = t; });
     ((AUTO && AUTO.analyses) || []).concat((AUTO && AUTO.news) || []).forEach(function (x) { var s = x.src || x.bank || "?", o = S[s] || (S[s] = { n: 0, d: 0, last: 0, bank: true }); o.n++; o.bank = true; var t = Date.parse(x.ts || (x.d ? x.d + "T12:00Z" : "")); if (t >= day) o.d++; if (t > o.last) o.last = t; });
     var rows = Object.keys(S).sort(function (a, b) { return S[b].d - S[a].d || S[b].n - S[a].n; });
-    var cat = function (s) { if (S[s].bank) return "Banques et banques centrales"; for (var i = 0; i < NW_SRC.length; i++) if (NW_SRC[i][2].test(s)) return NW_SRC[i][0]; return "Autres"; };
+    var cat = function (s) { if (S[s].off) return "Institutions officielles (niveau 1)"; if (S[s].bank) return "Banques et banques centrales"; for (var i = 0; i < NW_SRC.length; i++) if (NW_SRC[i][2].test(s)) return NW_SRC[i][0]; return "Autres"; };
     var st = function (o) { var h = (Date.now() - o.last) / 36e5; return h < 6 ? ['<span style="color:#3ddc97">● actif</span>'] : h < 48 ? ['<span style="color:#f2b01e">● calme</span>'] : ['<span style="color:#8d877a">● ancien</span>']; };
     return '<section class="gxsec"><h3>D\'où viennent les articles ?</h3><p>Le terminal n\'écrit aucun article : il <b>rassemble les titres publiés par des sources publiques et gratuites</b>, sans abonnement. Deux chemins :</p><ul class="gxlist">' +
       "<li><b>Le robot</b> (programme sur GitHub, environ toutes les 12 minutes en semaine) lit les flux RSS des médias, des sites de traders, de la recherche des banques, des banques centrales et de YouTube. Il garde les 320 titres les plus récents, repère les urgences et les marchés concernés (or, dollar, euro…).</li>" +
@@ -11398,9 +11427,9 @@
   /* NFCI (28 nov. 2026) : le fichier de la Fed de Chicago est figé au 24 avr. 2026 alors que l'API FRED est à jour.
      Le robot corrigé choisit déjà la plus récente ; ceci corrige aussi les fichiers produits avant ce correctif. */
   /* Pertinence marchés des titres des médias généralistes (même règle que flash_relevant() du robot) */
-  var NEWS_GEN = /^(BBC|Al Jazeera|The Guardian|France 24|DW|NPR|AP Monde|CNBC Monde)/;
+  var NEWS_GEN = /^(BBC|Al Jazeera|The Guardian|France 24|DW|NPR|AP Monde|CNBC Monde)/;  /* CNBC monde : src « CNBC » + catégorie « monde » (3 déc. 2026) */
   var NEWS_REL = /\b(econom\w*|market\w*|stock\w*|shares?|equit\w*|bonds?|yields?|inflation|deflation|interest rates?|rates?|central bank\w*|banks?|banking|financ\w*|invest\w*|currenc\w*|exchange rate|trade|trading|tariffs?|exports?|imports?|GDP|growth|recession|jobs|unemployment|wages?|prices?|cost of living|budget|deficit|debt|tax\w*|fiscal|spending|treasury|chancellor|IMF|World Bank|OPEC\+?|oil|crude|gas|LNG|energy|electricity|commodit\w*|metals?|gold|copper|silver|mining|shipping|supply chains?|semiconductors?|chips?|AI|tech|compan(y|ies)|profits?|earnings|revenue|merger|takeover|bankrupt\w*|layoffs?|strikes?|Dow|Nasdaq|S&P|Wall Street|IPO|refiner\w*|utilit(y|ies)|data ?cent(er|re)s?|labou?r|airlines?|aviation|cyber\w*|hack\w*|voters?|votes?|prime minister|PM|war|military|army|troops|missiles?|drones?|attacks?|ceasefire|truce|peace talks|sanction\w*|nuclear|election\w*|government|minister|president|parliament|congress|senate|coup|protests?|China|Chinese|Russia\w*|Ukrain\w*|Iran\w*|Israel\w*|Gaza|Taiwan|North Korea|Venezuela\w*|Saudi|Gulf|Hormuz|NATO|EU|Trump|Xi|Putin|Netanyahu|Fed|FOMC|ECB|BoE|BoJ|dollar|euro|yen|sterling)\b/i;
-  function newsRelevant(x) { return !NEWS_GEN.test(x.src || "") || NEWS_REL.test(x.t || ""); }
+  function newsRelevant(x) { return !(NEWS_GEN.test(x.src || "") || (x.src === "CNBC" && x.k === "monde")) || NEWS_REL.test(x.t || ""); }
   function fixAuto(j) {
     if (Array.isArray(j.flash)) j.flash = j.flash.filter(newsRelevant);
     var nf = j.sources.filter(function (x) { return x.ok && /^(fredapi|signals)\.NFCI$/.test(x.id); }).map(function (x) { return String(x.asof || ""); }).sort().pop() || "";
@@ -11434,7 +11463,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-03T17:52:24"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-03T18:21:47"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
