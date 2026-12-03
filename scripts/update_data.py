@@ -123,10 +123,19 @@ def fr_err(e):
     return t
 
 
+PREV_SRC = None
+
+
 def note(sid, label, kind, ok, asof=None, err=None, url=None):
+    global PREV_SRC
     with LOCK:
+        # 3 déc. 2026 (tableau de surveillance) : heure du contrôle, dernière collecte réussie, échecs d'affilée
+        if PREV_SRC is None:
+            PREV_SRC = {x.get("id"): x for x in (PREVIOUS.get("sources") or [])}
+        pv, now_ = PREV_SRC.get(sid) or {}, NOW.strftime("%Y-%m-%dT%H:%MZ")
         SOURCES.append({"id": sid, "label": label, "kind": kind, "ok": bool(ok), "asof": asof,
-                        "err": (fr_err(err)[:160] if err else None), "url": url})
+                        "err": (fr_err(err)[:160] if err else None), "url": url, "at": now_,
+                        "okat": now_ if ok else pv.get("okat"), "fails": 0 if ok else int(pv.get("fails") or 0) + 1})
         # affichage immédiat : on suit la progression dans l'onglet Actions
         print("[%4.0fs] %-5s %-26s %s" % (time.time() - T0, "ok" if ok else "ÉCHEC", sid, asof if ok else fr_err(err)[:110]), flush=True)
 

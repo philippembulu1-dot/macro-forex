@@ -11137,11 +11137,56 @@
     var pub = Date.parse(x.ts || (x.d ? x.d + "T12:00Z" : "")), got = Date.parse(x.got || "") || (x.live ? LN.at : NaN), cat = { "marchés": "marchés", monde: "monde / géopolitique", trader: "trading" }[x.k] || x.cat || (x.kind === "bank" ? "recherche bancaire" : "–");
     var rows = [["Fiabilité", '<span class="nwlvl ' + r.cls + '">Niveau ' + r.lvl + " · " + r.lab + '</span> <small class="muted">' + esc(r.why) + "</small>"], ["Statut", esc(r.st)], ["Source d'origine", esc(r.src) + (x.via ? ' <small class="muted">(trouvée via ' + esc(x.via) + ")</small>" : "")],
       ["Publié", f(pub) + " (Kinshasa)"], ["Collecté", isNaN(got) ? "–" : f(got) + (x.live ? " (relais, en direct)" : " (robot)")], ["Catégorie", esc(cat)], ["Pays / région", r.reg.length ? r.reg.map(esc).join(", ") : "–"], ["Acteurs", r.act.length ? r.act.map(esc).join(", ") : "–"]];
-    return '<details class="relsheet"' + (r.lvl >= 3 ? " open" : "") + '><summary>Fiche de fiabilité : <span class="nwlvl ' + r.cls + '">N' + r.lvl + " · " + r.lab + "</span></summary><table><tbody>" + rows.map(function (q) { return "<tr><th>" + q[0] + "</th><td>" + q[1] + "</td></tr>"; }).join("") + '</tbody></table><p class="hint">Les confirmations indépendantes (plusieurs sources qui ne se recopient pas) arrivent avec le regroupement par événement.</p></details>';
+    return '<details class="relsheet"' + (r.lvl >= 3 ? " open" : "") + '><summary>Fiche de fiabilité : <span class="nwlvl ' + r.cls + '">N' + r.lvl + " · " + r.lab + "</span></summary><table><tbody>" + rows.map(function (q) { return "<tr><th>" + q[0] + "</th><td>" + q[1] + "</td></tr>"; }).join("") + '</tbody></table>' + (function () { var e = evBuild().byL[x.l]; if (!e || e.n < 2) return '<p class="hint">Aucune autre source n\'a encore publié ce fait dans les 48 dernières heures : une seule origine.</p>'; var st = evStatus(e); return '<p><b class="' + st[1] + '">' + st[0] + "</b> · " + e.n + " titres sur cet événement, première publication par " + esc(e.first.src) + " · origines : " + e.origs.map(esc).join(", ") + (e.relays ? " (+ " + e.relays + " reprise(s) par des fils de flashs, non comptées)" : "") + "</p>"; })() + "</details>";
+  }
+  /* ---------- Regroupement par événement (phase 4 de l'audit, 3 déc. 2026) ----------
+     Des titres différents qui parlent du même fait (mêmes mots importants, mêmes acteurs, moins de 36 h d'écart) forment un seul
+     événement. On compte les confirmations INDÉPENDANTES : dix médias qui reprennent la même dépêche Reuters = une seule origine. */
+  var EV_STOP = {}; "the a an of to in on for and or with as at by from is are be after over amid says said say new its it this that will than into about more most has have was were what when how why who not but his her their they them he she we you our your you've up down out off can could may might would should just also amid against before ever since still yet ahead live latest update updates news report reports week today day year years one two first last per via vs".split(" ").forEach(function (w) { EV_STOP[w] = 1; });
+  /* origine réelle d'une source : les reprises d'une même agence ne comptent qu'une fois ; les fils de flashs relaient d'autres médias */
+  var EV_ORIG = [[/^Reuters|US News/i, "Reuters"], [/^Bloomberg|^BNN Bloomberg/i, "Bloomberg"], [/^AP\b|^AP News|^AP Monde/i, "AP"], [/^CNBC/i, "CNBC"], [/^BBC/i, "BBC"], [/^The Guardian/i, "The Guardian"], [/^MarketWatch/i, "MarketWatch (Dow Jones)"]];
+  var EV_RELAY = /^(FinancialJuice|investingLive)/i;
+  function evOrig(src) { for (var i = 0; i < EV_ORIG.length; i++) if (EV_ORIG[i][0].test(src)) return EV_ORIG[i][1]; return src; }
+  function evWords(t) { var o = {}; (String(t).replace(/^FinancialJuice:\s*/i, "").toLowerCase().match(/[a-z0-9][a-z0-9.%$'-]{2,}/g) || []).forEach(function (w) { w = w.replace(/['’]s$/, "").replace(/[.'-]+$/, ""); if (w.length >= 3 && !EV_STOP[w]) o[w] = 1; }); return o; }
+  var EV = { key: "", list: [], byL: {} };
+  function evBuild() {
+    var N = allNews(), key = N.length + "|" + (N[0] ? N[0].l : "") + "|" + (AUTO && AUTO.generated);
+    if (EV.key === key) return EV;
+    var lim = Date.now() - 48 * 36e5, L = N.filter(function (x) { return flashTime(x) >= lim; }).slice(0, 450), W = L.map(function (x) { return evWords(x.t); }), K = W.map(function (w) { return Object.keys(w); }), T = L.map(flashTime);
+    /* chaque titre est comparé au premier titre de chaque événement (pas de proche en proche : évite qu'un sujet large avale tout) */
+    var ord = L.map(function (x, i) { return i; }).sort(function (a, b) { return T[a] - T[b]; }), C = [];
+    ord.forEach(function (i) {
+      var best = null, bs = 0;
+      if (K[i].length >= 4) C.forEach(function (c) {
+        if (Math.abs(T[i] - c.t) > 36 * 36e5) return;
+        var a = K[i].length <= c.k.length ? K[i] : c.k, b = a === K[i] ? c.w : W[i], n = 0;
+        for (var k = 0; k < a.length; k++) if (b[a[k]]) n++;
+        var sc = n / a.length; if (n >= 3 && sc >= 0.5 && sc > bs) { bs = sc; best = c; }
+      });
+      if (best) best.m.push(L[i]); else C.push({ w: W[i], k: K[i], t: T[i], m: [L[i]] });
+    });
+    var G = {}; C.forEach(function (c, n) { G[n] = c.m; });
+    var list = Object.keys(G).map(function (r) {
+      var it = G[r].slice().sort(function (a, b) { return flashTime(a) - flashTime(b); }), orig = {}, rel = 0, off = false;
+      it.forEach(function (x) { var ri = relInfo(x); if (ri.lvl === 1) off = true; if (EV_RELAY.test(x.src || "")) { rel++; return; } if (ri.lvl <= 2) orig[evOrig(x.src || "")] = 1; });
+      var first = it[0], seen = evWords(first.t), news = [];
+      it.slice(1).forEach(function (x) { var w = evWords(x.t), add = Object.keys(w).filter(function (k) { return !seen[k]; }); if (add.length >= 2) { news.push(x); add.forEach(function (k) { seen[k] = 1; }); } });
+      return { items: it, first: first, last: it[it.length - 1], n: it.length, ind: Object.keys(orig).length, origs: Object.keys(orig), relays: rel, off: off, news: news.slice(0, 4), t0: flashTime(first), t1: flashTime(it[it.length - 1]) };
+    });
+    var byL = {}; list.forEach(function (e) { e.items.forEach(function (x) { byL[x.l] = e; }); });
+    EV = { key: key, list: list, byL: byL }; return EV;
+  }
+  function evStatus(e) { return e.off ? ["confirmé par une source officielle", "up"] : e.ind >= 3 ? ["confirmé par " + e.ind + " sources indépendantes", "up"] : e.ind === 2 ? ["2 sources indépendantes", ""] : ["une seule origine : à confirmer", "down"]; }
+  function evCard(e) {
+    var f = function (t) { return new Date(t).toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); }, st = evStatus(e), srcs = {}; e.items.forEach(function (x) { srcs[x.src] = 1; });
+    return '<div class="evcard"><div class="nwm"><span class="num">' + f(e.t0) + (e.t1 - e.t0 > 6e4 ? " → " + f(e.t1) : "") + '</span><b class="' + st[1] + '">' + st[0] + "</b>" + relBadge(e.first) + "</div>" +
+      '<a href="' + esc(e.first.l) + '" data-nwl="' + esc(e.first.l) + '">' + esc(String(e.first.t).replace(/^FinancialJuice:\s*/i, "")) + "</a>" +
+      '<p class="evsrc">Première publication : <b>' + esc(e.first.src) + "</b> · " + e.n + " titre" + (e.n > 1 ? "s" : "") + " · origines indépendantes : " + (e.origs.length ? e.origs.map(esc).join(", ") : "aucune agence") + (e.relays ? " · " + e.relays + " reprise" + (e.relays > 1 ? "s" : "") + " par des fils de flashs (non comptées)" : "") + "</p>" +
+      (e.news.length ? '<ul class="evnew">' + e.news.map(function (x) { return '<li><span class="num">' + f(flashTime(x)) + "</span> " + esc(x.src) + ' : <a href="' + esc(x.l) + '" data-nwl="' + esc(x.l) + '">' + esc(String(x.t).replace(/^FinancialJuice:\s*/i, "")) + "</a></li>"; }).join("") + '</ul><p class="hint">Éléments nouveaux apparus depuis la première publication.</p>' : "") + "</div>";
   }
   function nwItem(x, big) {
     var t = flashTime(x), rd = ART.read[x.l], tm = isNaN(t) ? "" : new Date(t).toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-    return '<li class="nwit' + (x.u ? " urg" : "") + (rd ? " rd" : "") + '"><div class="nwm"><span class="num">' + tm + "</span><span>" + esc(x.src || "") + "</span>" + relBadge(x) + (x.u ? '<b class="nwu">urgent</b>' : "") + (x.a && x.a.length ? x.a.map(function (a) { return '<span class="nwa">' + esc(nwAn(a)) + "</span>"; }).join("") : "") + (rd ? "" : '<span class="nwnew">non lu</span>') + "</div>" +
+    return '<li class="nwit' + (x.u ? " urg" : "") + (rd ? " rd" : "") + '"><div class="nwm"><span class="num">' + tm + "</span><span>" + esc(x.src || "") + "</span>" + relBadge(x) + (function () { var e = evBuild().byL[x.l]; return e && e.n > 1 ? '<span class="evn" title="' + esc(evStatus(e)[0]) + '">' + e.n + " titres · " + e.ind + " origine" + (e.ind > 1 ? "s" : "") + "</span>" : ""; })() + (x.u ? '<b class="nwu">urgent</b>' : "") + (x.a && x.a.length ? x.a.map(function (a) { return '<span class="nwa">' + esc(nwAn(a)) + "</span>"; }).join("") : "") + (rd ? "" : '<span class="nwnew">non lu</span>') + "</div>" +
       '<a href="' + esc(x.l) + '" data-nwl="' + esc(x.l) + '">' + esc(String(x.t).replace(/^FinancialJuice:\s*/i, "")) + "</a>" + (big && x.x ? '<p class="nwx">' + esc(x.x.length > 220 ? x.x.slice(0, 217).replace(/\s+\S*$/, "") + "…" : x.x) + "</p>" : "") + "</li>";
   }
   function nwRender() {
@@ -11162,6 +11207,8 @@
     var top = TG[0], sent = L.length ? "<b>" + L.length + " nouvelles</b> ces dernières 24 heures, dont <b class=\"down\">" + U.length + " urgente" + (U.length > 1 ? "s" : "") + "</b>, venant de " + Object.keys(srcs).length + " sources. " + (top ? "Le marché dont on parle le plus : <b>" + esc(nwAn(top)) + "</b> (" + tag[top] + " titres)" + (TG[1] ? ", puis " + esc(nwAn(TG[1])) + " (" + tag[TG[1]] + ")" : "") + "." : "") : "Pas encore de nouvelles sur les dernières 24 heures.";
     return '<section class="gxsec"><h3>L\'essentiel des dernières 24 heures</h3><p>' + sent + '</p><div class="ksts">' + kTile("Nouvelles (24 h)", String(L.length), Object.keys(srcs).length + " sources") + kTile("Urgentes", String(U.length), "titres marqués urgents", U.length ? "down" : "") + kTile("Notes de banques (48 h)", String(B.length), "recherche, discours, communiqués") + kTile("Non lus", String(A.filter(function (x) { return !ART.read[x.l]; }).length), "sur " + A.length + " articles") + "</div>" +
       (TG.length ? '<h4>De quoi parle-t-on ? (nombre de titres par marché, 24 h)</h4><div class="nwbars">' + TG.map(function (a) { return '<button type="button" class="nwbar" data-nwgo="' + esc(a) + '"><span>' + esc(nwAn(a)) + '</span><i style="width:' + Math.round(tag[a] / mx * 100) + '%"></i><b class="num">' + tag[a] + "</b></button>"; }).join("") + '</div><p class="hint">Touchez un marché pour voir ses nouvelles dans le fil.</p>' : "") + "</section>" +
+      (function () { var E = evBuild().list.filter(function (e) { return e.n >= 2 && e.t1 >= Date.now() - 24 * 36e5; }).sort(function (a, b) { return (b.ind + (b.off ? 2 : 0)) - (a.ind + (a.off ? 2 : 0)) || b.n - a.n || b.t1 - a.t1; }).slice(0, 8);
+        return E.length ? '<section class="gxsec"><h3>Les événements du jour, regroupés</h3><p class="hint">Chaque carte = un même fait raconté par plusieurs titres. Seules les origines <b>indépendantes</b> comptent comme confirmations (plusieurs reprises d\'une même dépêche = une seule origine).</p><div class="evlist">' + E.map(evCard).join("") + "</div></section>" : ""; })() +
       (U.length ? '<section class="gxsec"><h3>Les urgences</h3><ul class="nwlist">' + U.slice(0, 6).map(function (x) { return nwItem(x, true); }).join("") + "</ul></section>" : "") +
       '<div class="nwcols">' + groups.map(function (g) { return '<section class="gxsec"><h3>' + g[0] + ' <small class="muted">' + g[1].length + "</small></h3>" + (g[1].length ? '<ul class="nwlist">' + g[1].map(function (x) { return nwItem(x, true); }).join("") + "</ul>" : '<p class="hint">Rien de majeur.</p>') + "</section>"; }).join("") + "</div>" +
       '<p class="hint">Sélection automatique : les urgences, les notes de banques et les articles avec résumé passent en premier.</p>';
@@ -11223,29 +11270,32 @@
       (NW.vid ? '<div class="vplay nwplay"><iframe src="https://www.youtube-nocookie.com/embed/' + NW.vid + '?autoplay=1&hl=fr&cc_lang_pref=fr" title="Vidéo" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>' : "") +
       '<div class="nwvids">' + V.slice(0, 24).map(function (x) { return '<button type="button" class="nwv' + (NW.vid === x.id ? " on" : "") + '" data-nwvid="' + x.id + '"><img loading="lazy" alt="" src="https://i.ytimg.com/vi/' + x.id + '/mqdefault.jpg"><b>' + esc(x.t) + "</b><small>" + esc(x.ch) + (x.d ? " · " + shortD(x.d) : "") + (x.lang === "fr" ? " · français" : " · anglais") + "</small></button>"; }).join("") + "</div></section>";
   }
-  /* 6. D'où viennent les articles : chaque source, combien d'articles, le plus récent */
-  var NW_SRC = [
-    ["Marchés et économie", "flux RSS publics lus par le robot", /^(Bloomberg|BBC Business|CNBC$|CNBC Finance|The Guardian Économie|DW|NPR|investingLive|FinancialJuice|MarketWatch|AP News)/],
-    ["Traders et forex", "sites spécialisés ; si le site refuse le robot, ses titres passent par Bing Actualités (lien réel)", /^(FXStreet|FXEmpire|Investing\.com|MarketPulse|Action Forex|World Gold Council)/],
-    ["Monde et géopolitique", "flux RSS publics des grands médias", /^(BBC Monde|Al Jazeera|The Guardian Monde|France 24|AP Monde|CNBC Monde|Bloomberg Politique|Reuters Monde)/],
-    ["Reuters", "pas de flux public : titres via Google Actualités, lien réel vers reuters.com", /^Reuters$/]];
+  /* 6. Tableau de surveillance des sources (phase 5, 3 déc. 2026) : état réel relevé par le robot et le relais, jamais supposé */
   function nwTabSrc() {
-    var N = allNews(), day = Date.now() - 24 * 36e5, S = {};
-    N.forEach(function (x) { var s = x.src || "?", o = S[s] || (S[s] = { n: 0, d: 0, last: 0, live: false }); o.n++; var t = flashTime(x); if (t >= day) o.d++; if (t > o.last) o.last = t; if (x.live) o.live = true; });
-    ((AUTO && AUTO.officials) || []).forEach(function (x) { var s = x.src || "?", o = S[s] || (S[s] = { n: 0, d: 0, last: 0, off: true }); o.n++; o.off = true; var t = Date.parse(x.ts || (x.d ? x.d + "T12:00Z" : "")); if (t >= day) o.d++; if (t > o.last) o.last = t; });
-    ((AUTO && AUTO.analyses) || []).concat((AUTO && AUTO.news) || []).forEach(function (x) { var s = x.src || x.bank || "?", o = S[s] || (S[s] = { n: 0, d: 0, last: 0, bank: true }); o.n++; o.bank = true; var t = Date.parse(x.ts || (x.d ? x.d + "T12:00Z" : "")); if (t >= day) o.d++; if (t > o.last) o.last = t; });
-    var rows = Object.keys(S).sort(function (a, b) { return S[b].d - S[a].d || S[b].n - S[a].n; });
-    var cat = function (s) { if (S[s].off) return "Institutions officielles (niveau 1)"; if (S[s].bank) return "Banques et banques centrales"; for (var i = 0; i < NW_SRC.length; i++) if (NW_SRC[i][2].test(s)) return NW_SRC[i][0]; return "Autres"; };
-    var st = function (o) { var h = (Date.now() - o.last) / 36e5; return h < 6 ? ['<span style="color:#3ddc97">● actif</span>'] : h < 48 ? ['<span style="color:#f2b01e">● calme</span>'] : ['<span style="color:#8d877a">● ancien</span>']; };
-    return '<section class="gxsec"><h3>D\'où viennent les articles ?</h3><p>Le terminal n\'écrit aucun article : il <b>rassemble les titres publiés par des sources publiques et gratuites</b>, sans abonnement. Deux chemins :</p><ul class="gxlist">' +
-      "<li><b>Le robot</b> (programme sur GitHub, environ toutes les 12 minutes en semaine) lit les flux RSS des médias, des sites de traders, de la recherche des banques, des banques centrales et de YouTube. Il garde les 320 titres les plus récents, repère les urgences et les marchés concernés (or, dollar, euro…).</li>" +
-      "<li><b>Le relais du terminal</b> (serveur Cloudflare gratuit) relit chaque minute 9 flux rapides : FinancialJuice, investingLive, CNBC (2), MarketWatch, FXStreet, Bloomberg, BBC Business, Al Jazeera. Ce sont les titres marqués « en direct ». S'il ne répond pas, votre navigateur lit lui-même CNBC et MarketWatch.</li>" +
-      "<li>Quand un site refuse les serveurs de GitHub ou n'a pas de flux public (Reuters, AP, certains sites de traders), ses titres sont trouvés via <b>Google Actualités ou Bing Actualités</b>, avec le lien réel vers l'article.</li>" +
-      "<li>Les <b>notes de banques</b> viennent de leurs pages publiques (ING THINK, UBS, Saxo, Rabobank…), des discours recueillis par la BRI et des communiqués officiels des 8 banques centrales. Les <b>vidéos</b> viennent des chaînes YouTube de Bloomberg, CNBC, BFM Business et Kitco.</li>" +
-      "<li>L'article complet s'ouvre dans le lecteur du terminal (page récupérée par le relais, sinon par des services de lecture gratuits) et est traduit en français automatiquement (relais, sinon Google, sinon MyMemory). Certains articles (Bloomberg, Reuters) sont réservés aux abonnés : seuls le titre et le résumé sont alors lisibles.</li></ul></section>" +
-      '<section class="gxsec"><h3>Les sources une par une</h3><div class="tbl"><table class="gxt"><thead><tr><th>Source</th><th>Famille</th><th class="r">Articles (24 h)</th><th class="r">Au total</th><th>Dernier article</th><th>État</th></tr></thead><tbody>' +
-      rows.map(function (s) { var o = S[s]; return "<tr><td><b>" + esc(s) + "</b>" + (o.live ? ' <small class="lv">● direct</small>' : "") + '</td><td><small class="muted">' + cat(s) + '</small></td><td class="r num">' + o.d + '</td><td class="r num">' + o.n + "</td><td>" + (o.last ? nwAge(o.last) : "–") + "</td><td>" + st(o)[0] + "</td></tr>"; }).join("") +
-      '</tbody></table></div><p class="hint">Actif = article dans les 6 dernières heures ; calme = dans les 2 derniers jours ; ancien = plus vieux. Une source en panne n\'arrête pas les autres. Le détail technique de chaque source est dans « Sources et qualité ».</p></section>';
+    var S = (AUTO && AUTO.sources) || [], day = Date.now() - 24 * 36e5, ev = evBuild(), rows = [];
+    var items = allNews().concat(((AUTO && AUTO.officials) || []).map(function (x) { return Object.assign({ lvl: 1 }, x); }), ((AUTO && AUTO.news) || []).map(function (x) { return Object.assign({ lvl: 1 }, x); }), ((AUTO && AUTO.analyses) || []).map(function (x) { return Object.assign({ kind: "bank" }, x); }));
+    var stat = function (match) { var o = { n: 0, d: 0, last: 0, dup: 0, ex: null }; items.forEach(function (x) { if (!match(x)) return; o.n++; o.ex = o.ex || x; var t = Date.parse(x.ts || (x.d ? x.d + "T12:00Z" : "")); if (t >= day) o.d++; if (t > o.last) o.last = t; var e = ev.byL[x.l]; if (e && e.n > 1 && e.first !== x) o.dup++; }); return o; };
+    var fam = { fl: "Actualités", off: "Institution officielle", rss: "Banque centrale", an: "Recherche et analyses", yt: "Vidéos" };
+    S.filter(function (s) { return /^(fl|off|rss|an|yt)\./.test(s.id); }).forEach(function (s) {
+      var f = s.id.split(".")[0], name = String(s.label || s.id).replace(/^Fil flash : |^Communiqués /, "").replace(/ \(via .*\)$/, ""), key = s.id.slice(f.length + 1);
+      var m = f === "fl" ? function (x) { return !x.live && (x.feed || x.src) === name; } : f === "off" ? function (x) { return x.fid === key; } : f === "rss" ? function (x) { return x.src === name && x.c; } : f === "an" ? function (x) { var sx = String(x.src || ""); return x.kind === "bank" && (/^banques/.test(key) ? /recherche/i.test(sx) : /^bri/.test(key) ? /^BRI/.test(sx) : /^ing/.test(key) ? /^ING/.test(sx) : /^investing/.test(key) ? /investingLive/i.test(sx) : false); } : function () { return false; };
+      rows.push({ name: name, f: fam[f], s: s, st: stat(m), path: f === "off" && /via /.test(s.label || "") ? "robot, via " + (s.label.match(/via ([^)]+)/) || [])[1] : "robot" });
+    });
+    Object.keys(LN.ok || {}).forEach(function (k) { rows.push({ name: k, f: "Actualités", live: true, ok: LN.ok[k], st: stat(function (x) { return x.live && x.src === k; }), path: LN.via === "relais" ? "relais, chaque minute" : "navigateur, chaque minute" }); });
+    var f = function (t) { return t ? new Date(t).toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "–"; };
+    var state = function (r) { var s = r.s; if (r.live) return r.ok ? null : ["erreur", "#ff5c4f", "le relais n'a pas pu lire ce flux à la dernière minute"];
+      if (s && !s.ok) return (s.fails || 1) >= 6 ? ["indisponible", "#ff5c4f", "en échec depuis " + s.fails + " contrôles : " + (s.err || "")] : ["erreur", "#ff8a5c", (s.err || "échec") + " (dernière collecte réussie : " + f(Date.parse(s.okat || "")) + ")"]; return null; };
+    var age = function (r) { var e = state(r); if (e) return e; var h = (Date.now() - r.st.last) / 36e5; return !r.st.last ? ["vide", "#8d877a", "aucun titre gardé pour l'instant"] : h < 6 ? ["actif", "#3ddc97", "dernier titre il y a moins de 6 h"] : h < 48 ? ["calme", "#f2b01e", "rien depuis plus de 6 h : normal pour une source qui publie peu"] : ["ancien", "#8d877a", "dernier titre il y a plus de 2 jours"]; };
+    rows.forEach(function (r) { r.a = age(r); r.rel = r.st.ex ? relInfo(r.st.ex) : null; });
+    var ord = { erreur: 0, indisponible: 0, ancien: 1, vide: 2, calme: 3, actif: 4 };
+    rows.sort(function (a, b) { return ord[a.a[0]] - ord[b.a[0]] || b.st.d - a.st.d; });
+    var cnt = {}; rows.forEach(function (r) { cnt[r.a[0]] = (cnt[r.a[0]] || 0) + 1; });
+    var tile = function (k, c) { return kTile(k.replace(/^./, function (x) { return x.toUpperCase(); }), String(cnt[k] || 0), "", c); };
+    return '<section class="gxsec"><h3>D\'où viennent les articles ?</h3><p>Le terminal n\'écrit aucun article : il <b>rassemble des publications publiques et gratuites</b>. Trois chemins : le <b>robot</b> (programme sur GitHub, environ toutes les 15 minutes), le <b>relais</b> (serveur Cloudflare, chaque minute pour les flux rapides) et des moteurs d\'actualités (Google, Bing) quand un site refuse les robots, avec le lien réel. Rien n\'est déclaré « actif » sans un vrai relevé réussi.</p>' +
+      '<div class="ksts">' + tile("actif", "up") + tile("calme", "") + tile("ancien", "") + tile("erreur", "down") + tile("indisponible", "down") + "</div></section>" +
+      '<section class="gxsec"><h3>Les sources une par une</h3><div class="tbl"><table class="gxt nwsrc"><thead><tr><th>Source</th><th>Type</th><th>Fiabilité</th><th class="r">24 h</th><th class="r">Gardés</th><th class="r">Reprises</th><th>Dernière publication</th><th>Dernière collecte réussie</th><th>Chemin</th><th>État</th></tr></thead><tbody>' +
+      rows.map(function (r) { var s = r.s || {}; return "<tr><td><b>" + esc(r.name) + "</b></td><td><small>" + esc(r.f) + "</small></td><td>" + (r.rel ? '<span class="nwlvl ' + r.rel.cls + '">N' + r.rel.lvl + "</span>" : "–") + '</td><td class="r num">' + r.st.d + '</td><td class="r num">' + r.st.n + '</td><td class="r num">' + (r.st.dup || "–") + "</td><td>" + (r.st.last ? nwAge(r.st.last) : "–") + "</td><td>" + (r.live ? (r.ok ? f(LN.at) : "–") : f(Date.parse(s.okat || "") || (s.ok ? Date.parse(s.at || AUTO.generated) : NaN))) + '</td><td><small class="muted">' + esc(r.path) + '</small></td><td title="' + esc(r.a[2]) + '"><span style="color:' + r.a[1] + '">● ' + r.a[0] + "</span></td></tr>"; }).join("") +
+      '</tbody></table></div><p class="hint"><b>Actif</b> = titre dans les 6 dernières heures. <b>Calme</b> = rien depuis 6 h, souvent normal (banques centrales, institutions). <b>Ancien</b> = plus de 2 jours sans titre, mais la source répond. <b>Erreur</b> = le dernier relevé a échoué (survolez pour la cause). <b>Indisponible</b> = au moins 6 échecs d\'affilée. <b>Reprises</b> = titres sur un événement déjà publié par une autre source. Le détail technique de toutes les sources (données de marché et statistiques comprises) est dans « Sources et qualité ».</p></section>';
   }
   document.addEventListener("click", function (e) {
     var a = e.target.closest && e.target.closest("[data-nwl]"); if (a) { ART.read[a.dataset.nwl] = 1; artSave(); var li = a.closest(".nwit"); if (li) { li.classList.add("rd"); var nn = li.querySelector(".nwnew"); if (nn) nn.remove(); } return; }
@@ -11524,7 +11574,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-03T19:23:28"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-03T19:29:23"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
