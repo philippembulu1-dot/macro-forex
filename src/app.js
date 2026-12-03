@@ -2748,6 +2748,26 @@
     return o;
   }
   function cvFmt(v, dec) { var a = Math.abs(v); return fmt(v, a >= 1000 ? 0 : dec); }
+  /* courbe lisse (spline monotone de Fritsch-Carlson) : passe par chaque point, sans faux creux ni fausses bosses */
+  function kSmooth(P) {
+    var n = P.length; if (!n) return ""; if (n < 3) return "M" + P.map(function (q) { return q[0].toFixed(1) + " " + q[1].toFixed(1); }).join("L");
+    var d = [], m = [], i;
+    for (i = 0; i < n - 1; i++) { var dx = P[i + 1][0] - P[i][0]; d.push(dx ? (P[i + 1][1] - P[i][1]) / dx : 0); }
+    m[0] = d[0]; m[n - 1] = d[n - 2];
+    for (i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+    for (i = 0; i < n - 1; i++) { if (!d[i]) { m[i] = m[i + 1] = 0; continue; } var a = m[i] / d[i], b = m[i + 1] / d[i], h = a * a + b * b; if (h > 9) { var t = 3 / Math.sqrt(h); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; } }
+    var s = "M" + P[0][0].toFixed(1) + " " + P[0][1].toFixed(1);
+    for (i = 0; i < n - 1; i++) { var w = (P[i + 1][0] - P[i][0]) / 3; s += "C" + (P[i][0] + w).toFixed(1) + " " + (P[i][1] + m[i] * w).toFixed(1) + " " + (P[i + 1][0] - w).toFixed(1) + " " + (P[i + 1][1] - m[i + 1] * w).toFixed(1) + " " + P[i + 1][0].toFixed(1) + " " + P[i + 1][1].toFixed(1); }
+    return s;
+  }
+  /* allège une courbe très dense pour un tracé propre : garde des points réguliers, le premier, le dernier, le plus haut et le plus bas (valeurs réelles, rien d'inventé) */
+  function kThin(P, max) {
+    var n = P.length; if (n <= max) return P; var st = (n - 1) / (max - 1), keep = {}, i, lo = 0, hi = 0;
+    for (i = 0; i < max; i++) keep[Math.round(i * st)] = 1;
+    for (i = 0; i < n; i++) { if (P[i][1] > P[lo][1]) lo = i; if (P[i][1] < P[hi][1]) hi = i; }
+    keep[lo] = keep[hi] = keep[n - 1] = 1;
+    return P.filter(function (q, j) { return keep[j]; });
+  }
   function cvDraw(id, ser, zero, dec) {
     var W = 360, H = 156, L = 6, R = 46, T = 10, B = 20, lo = Infinity, hi = -Infinity, t0 = Infinity, t1 = -Infinity;
     ser.forEach(function (x) { x.p.forEach(function (r) { var t = Date.parse(r[0].slice(0, 10) + "T00:00:00Z"); r[2] = t; lo = Math.min(lo, r[1]); hi = Math.max(hi, r[1]); t0 = Math.min(t0, t); t1 = Math.max(t1, t); }); });
@@ -2769,11 +2789,11 @@
     } else g += '<text x="' + L + '" y="' + (H - 6) + '">' + ser[0].p[0][0].slice(0, 10) + '</text>';
     if (zero) g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(0).toFixed(1) + '" y2="' + Y(0).toFixed(1) + '" stroke="#8d8878" stroke-width="1" stroke-dasharray="4 3"/>';
     ser.forEach(function (x, i) {
-      var c = x.c || "#f2b01e", pts = x.p.map(function (r) { return X(r[2]).toFixed(1) + "," + Y(r[1]).toFixed(1); }), lp = x.p[x.p.length - 1], mn = x.p[0], mx = x.p[0];
-      if (i === 0 && ser.length === 1) g += '<polygon points="' + X(x.p[0][2]).toFixed(1) + "," + (H - B) + " " + pts.join(" ") + " " + X(lp[2]).toFixed(1) + "," + (H - B) + '" fill="url(#gr' + id + ')"/>';
-      g += '<polyline points="' + pts.join(" ") + '" fill="none" stroke="' + c + '" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>';
+      var c = x.c || "#f2b01e", xy = kThin(x.p.map(function (r) { return [X(r[2]), Y(r[1])]; }), 110), sm = kSmooth(xy), lp = x.p[x.p.length - 1], mn = x.p[0], mx = x.p[0];
+      if (i === 0 && ser.length === 1) g += '<path class="cvar" d="' + sm + "L" + X(lp[2]).toFixed(1) + " " + (H - B) + "L" + X(x.p[0][2]).toFixed(1) + " " + (H - B) + 'Z" fill="url(#gr' + id + ')"/>';
+      g += '<path class="cvln" pathLength="1" d="' + sm + '" fill="none" stroke="' + c + '" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" style="animation-delay:' + (i * 0.15) + 's"/>';
       var ly = Y(lp[1]).toFixed(1);
-      g += '<line x1="' + X(lp[2]).toFixed(1) + '" x2="' + (W - R) + '" y1="' + ly + '" y2="' + ly + '" stroke="' + c + '" stroke-opacity=".5" stroke-dasharray="2 3"/><circle cx="' + X(lp[2]).toFixed(1) + '" cy="' + ly + '" r="3" fill="' + c + '" stroke="#060607" stroke-width="1.2"/>';
+      g += '<line x1="' + X(lp[2]).toFixed(1) + '" x2="' + (W - R) + '" y1="' + ly + '" y2="' + ly + '" stroke="' + c + '" stroke-opacity=".5" stroke-dasharray="2 3"/><circle class="cvpulse" cx="' + X(lp[2]).toFixed(1) + '" cy="' + ly + '" r="3" fill="' + c + '"/><circle cx="' + X(lp[2]).toFixed(1) + '" cy="' + ly + '" r="3" fill="' + c + '" stroke="#060607" stroke-width="1.2"/>';
       g += '<rect x="' + (W - R + 1) + '" y="' + (ly - 8) + '" width="' + (R - 2) + '" height="14" rx="3" fill="' + c + '"/><text x="' + (W - R + 3) + '" y="' + (+ly + 2.5) + '" style="fill:#060607;font-weight:600">' + cvFmt(lp[1], dec) + '</text>';
       if (ser.length === 1) {
         x.p.forEach(function (r) { if (r[1] < mn[1]) mn = r; if (r[1] > mx[1]) mx = r; });
@@ -4122,7 +4142,7 @@
     var b = e.target.closest && e.target.closest(".foldbtn"); if (b) { var el = b.closest(".panel"); setFold(el, !el.classList.contains("fold")); return; }
     var h = e.target.closest && e.target.closest(".panel.fold > .ph"); if (h && !e.target.closest("a,button,select,input")) setFold(h.parentNode, false);
   });
-  var WIDE = { ia: 1, bce: 1, e19: 1, consensus: 1, ezone: 1, deficits: 1, scenarios: 1, fstr: 1, flux: 1, multi: 1, regime: 1, moteurs: 1, matin: 1, reactions: 1, dotplot: 1, bceproj: 1, cycle: 1, orvol: 1, reserves: 1, force: 1, indicateurs: 1, calendrier: 1, monde: 1, geopol: 1, maritime: 1, marches: 1, pricing: 1, analyses: 1, videos: 1, robot: 1, saison: 1, heat: 1, or: 1, banques: 1 };
+  var WIDE = { ia: 1, bce: 1, e19: 1, consensus: 1, ezone: 1, deficits: 1, scenarios: 1, fstr: 1, flux: 1, multi: 1, regime: 1, moteurs: 1, matin: 1, reactions: 1, dotplot: 1, bceproj: 1, cycle: 1, orvol: 1, reserves: 1, force: 1, courbes: 1, indicateurs: 1, calendrier: 1, monde: 1, geopol: 1, maritime: 1, marches: 1, pricing: 1, analyses: 1, videos: 1, robot: 1, saison: 1, heat: 1, or: 1, banques: 1 };
   var PANEL_BR = {}, curBr = "", rateMinisDone = false;
   /* Nature des données de chaque panneau (demandée par l'audit) : EN DIRECT, DIFFÉRÉ, QUOTIDIEN, HEBDO, MENSUEL, ANNUEL, MANUEL, CALCUL */
   var NATURE = {
@@ -10807,10 +10827,12 @@
     var all = []; keys.forEach(function (k) { c[k[0]].v.forEach(function (v) { if (v !== null) all.push(v); }); }); var lo = Math.min.apply(null, all) - 0.1, hi = Math.max.apply(null, all) + 0.1, n = c.tenors.length;
     var X = function (i) { return pl + i / (n - 1) * (W - pl - pr); }, Y = function (v) { return pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb); }, g = "";
     for (var q = Math.ceil(lo * 4) / 4; q <= hi; q += 0.25) g += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(q).toFixed(1) + '" y2="' + Y(q).toFixed(1) + '" stroke="rgba(255,255,255,.06)"/><text x="' + (pl - 6) + '" y="' + (Y(q) + 3).toFixed(1) + '" text-anchor="end" class="ksvt">' + fmt(q, 2) + "</text>";
-    var lab = c.tenors.map(function (t, i) { return '<text x="' + X(i).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" class="ksvt">' + t.replace("A", " ans").replace("M", " mois") + "</text>"; }).join("");
+    var lab = c.tenors.map(function (t, i) { return '<text x="' + X(i).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" class="ksvt">' + (t === "1A" ? "1 an" : t.replace("A", " ans").replace("M", " mois")) + "</text>"; }).join("");
     var nm = { now: "aujourd'hui", w1: "il y a 1 sem.", m1: "il y a 1 mois", m3: "il y a 3 mois" };
-    var lines = keys.map(function (k) { var d = "", on = false; c[k[0]].v.forEach(function (v, i) { if (v === null) { on = false; return; } d += (on ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1); on = true; }); var lv = c[k[0]].v[n - 1];
-      return '<path d="' + d + '" fill="none" stroke="' + k[1] + '" stroke-width="' + k[2] + '"/>' + (lv !== null ? '<text x="' + (W - pr + 6) + '" y="' + (Y(lv) + 4).toFixed(1) + '" class="ksvt" fill="' + k[1] + '">' + nm[k[0]] + "</text>" : "") + c[k[0]].v.map(function (v, i) { return v === null ? "" : '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="' + (k[0] === "now" ? 3 : 2) + '" fill="' + k[1] + '"><title>' + c.tenors[i] + " " + nm[k[0]] + " : " + fmt(v, 2) + " %</title></circle>"; }).join(""); }).join("");
+    var LY = {}, ord = keys.filter(function (k) { return c[k[0]].v[n - 1] !== null; }).map(function (k) { return [k[0], Y(c[k[0]].v[n - 1]) + 4]; }).sort(function (p, q) { return p[1] - q[1]; });
+    ord.forEach(function (o, j) { if (j && o[1] < ord[j - 1][1] + 12) o[1] = ord[j - 1][1] + 12; LY[o[0]] = o[1]; });
+    var lines = keys.slice().reverse().map(function (k, ki) { var d = "", seg = []; c[k[0]].v.concat([null]).forEach(function (v, i) { if (v === null) { if (seg.length) d += kSmooth(seg); seg = []; return; } seg.push([X(i), Y(v)]); }); var lv = c[k[0]].v[n - 1];
+      return '<path class="cvln" pathLength="1" d="' + d + '" fill="none" stroke="' + k[1] + '" stroke-width="' + k[2] + '" stroke-linecap="round" style="animation-delay:' + (ki * 0.18) + 's' + (k[0] === "now" ? "" : ";opacity:.85") + '"/>' + (lv !== null ? '<text x="' + (W - pr + 6) + '" y="' + LY[k[0]].toFixed(1) + '" class="ksvt" fill="' + k[1] + '">' + nm[k[0]] + "</text>" : "") + c[k[0]].v.map(function (v, i) { return v === null ? "" : '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="' + (k[0] === "now" ? 3 : 2) + '" fill="' + k[1] + '"><title>' + c.tenors[i] + " " + nm[k[0]] + " : " + fmt(v, 2) + " %</title></circle>"; }).join(""); }).join("");
     return '<svg class="sdsvg" viewBox="0 0 ' + W + " " + H + '">' + g + lab + lines + "</svg>";
   }
   function tcRead(c, nm) { var a = tcAt(c, "2A", "now"), b = tcAt(c, "10A", "now"), a1 = tcAt(c, "2A", "m1"), b1 = tcAt(c, "10A", "m1"); if (a === null || b === null) return "";
@@ -11124,7 +11146,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-03T11:20:44"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-03T11:27:16"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

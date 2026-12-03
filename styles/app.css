@@ -1754,3 +1754,12 @@ body.rdon .drawer, body.rdon .dback { visibility: hidden; }
 #tcx { display: grid; gap: 16px; min-width: 0; grid-column: 1 / -1; }
 #tcx .gxtabs { flex-wrap: wrap; max-width: 100%; width: auto; }
 #cxr { grid-column: 1 / -1; min-width: 0; }
+
+/* courbes qui se dessinent et point final qui respire */
+.cvln { stroke-dasharray: 1; stroke-dashoffset: 1; animation: cvdraw 1.2s cubic-bezier(.3,.7,.2,1) forwards; }
+.cvar { animation: cvfade 1.4s ease-out both; }
+.cvpulse { transform-box: fill-box; transform-origin: center; animation: cvpulse 2s ease-out infinite; }
+@keyframes cvdraw { to { stroke-dashoffset: 0; } }
+@keyframes cvfade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cvpulse { 0% { transform: scale(1); opacity: .7; } 100% { transform: scale(3.2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cvln { animation: none; stroke-dashoffset: 0; } .cvar, .cvpulse { animation: none; } }
