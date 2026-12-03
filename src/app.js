@@ -7557,6 +7557,15 @@
     /* abonnés : l'article public équivalent d'abord (rapide et lisible), la page d'origine ensuite */
     var altL = alt ? [alt].concat(it.alt === alt ? (it.alts || []) : []) : [];
     if (pw && it.alt) { var loc = rdAltLocal(it); if (loc && !altL.some(function (a) { return a.l === loc.l; })) altL.push(loc); } /* titre proche du fil en dernier recours */
+    /* 3 déc. 2026 : abonnés -> le relais cherche la même information chez un média public et renvoie directement son texte */
+    if (pw && !it.sTry) {
+      it.sTry = 1; box.hidden = false; box.innerHTML = '<div class="rdload"><i></i><i></i><i></i></div><p class="hint">Article réservé aux abonnés de ' + esc(it.src || "la source") + ' : recherche de la même information chez un média public…</p>';
+      lnGet(MF_RELAY + "/s?q=" + encodeURIComponent(it.t), 15000).then(function (x) { var j = JSON.parse(x); if (!j.html) throw new Error("rien");
+        var hh = '<p class="rdalt"><b>Même information, article public de ' + esc(j.s) + "</b> : « " + esc(j.t) + " ». L" + "\'article d" + "\'origine de " + esc(it.src || "la source") + " est réservé à ses abonnés.</p>" + rdMdSafe(j.html);
+        LN.art[it.l] = hh; if ($("reader")._it === it) rdReader(it, 0);
+      }).catch(function () { if ($("reader")._it === it) rdReader(it, 0); });
+      return;
+    }
     var own = pw ? ' <a class="chip" data-ext="1" href="' + esc(url) + '" target="_blank" rel="noopener">Lire l\'original sur ' + esc((it.src || rdHost(url)).replace(/ (Monde|Politique|Économie)$/, "")) + " avec mon compte</a>" : "";
     var orig = ' <a class="chip" data-ext="1" href="' + esc(url) + '" target="_blank" rel="noopener">Lire sur ' + esc((it.src || rdHost(url)).replace(/ (Monde|Politique|Économie)$/, "")) + " ↗</a>";
     if (/\/(video|videos|watch|live|program|podcasts?)\//i.test(url) || /youtube\.com|youtu\.be/.test(url)) { box.hidden = false; box.innerHTML = '<p class="hint">Ce lien est une vidéo : il n\'y a pas de texte à lire ici. Le résumé est ci-dessous.' + orig + "</p>"; return; }
@@ -7584,6 +7593,7 @@
     step();
   }
   /* 3 déc. 2026 : lien Google Actualités -> le relais retrouve l'article réel et renvoie son texte */
+  function rdMdSafe(h) { var d = document.createElement("div"); d.innerHTML = String(h); d.querySelectorAll("script,style,iframe,img,a").forEach(function (x) { x.replaceWith(document.createTextNode(x.textContent || "")); }); return d.innerHTML; }
   function rdGn(it) {
     var box = $("rdFull"); box.hidden = false; box.innerHTML = '<div class="rdload"><i></i><i></i><i></i></div><p class="hint">Recherche de l\'article d\'origine…</p>';
     rdFetchSvc(RD_SVC[0], it.l).then(function (h) { if ($("reader")._it !== it) return; LN.art[it.l] = h; rdReader(it, 0); }, function () { if ($("reader")._it === it) rdReader(it, 0); });
@@ -11478,7 +11488,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-03T18:41:57"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-03T19:06:23"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

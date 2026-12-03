@@ -225,6 +225,43 @@ async function extractArticle(resp) {
   const pg = { html: out.join(""), how: "paragraphes" };
   return ab && ab.n >= pg.html.replace(/<[^>]+>/g, "").length ? ab : pg;
 }
+// Article réservé aux abonnés (Reuters, Bloomberg…) : la même information publiée librement par un autre média (3 déc. 2026).
+// Recherche du titre dans Bing Actualités, médias publics seulement, puis texte de la meilleure dépêche. Aucun contournement d'abonnement.
+const PAYWALL = /(^|\.)(bloomberg|bgov|businessweek|reuters|wsj|ft|barrons|marketwatch|nytimes|washingtonpost|economist|nikkei|businessinsider|theinformation|telegraph|thetimes)\./i;
+const ALT_STOP = new Set("the a an of to in on for and or with as at by from is are be after over amid says said new its it this that will than into about more most has have was were what when how why who".split(" "));
+function altWords(t) { return (String(t).toLowerCase().match(/[a-z0-9$%.]{3,}/g) || []).filter(w => !ALT_STOP.has(w)); }
+async function altArticle(req) {
+  const h = { "Access-Control-Allow-Origin": ORIGIN, "Vary": "Origin", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "max-age=1800" };
+  const ip = req.headers.get("CF-Connecting-IP") || "?";
+  if (!count("s:" + ip, 3600e3, 200)) return new Response(JSON.stringify({ error: "trop de demandes" }), { status: 429, headers: h });
+  const title = (new URL(req.url).searchParams.get("q") || "").slice(0, 300), W = altWords(title);
+  if (W.length < 3) return new Response(JSON.stringify({ error: "titre trop court" }), { status: 400, headers: h });
+  const seen = new Set(), cands = [];
+  for (const q of [W.slice(0, 9).join(" "), W.slice(0, 6).join(" ")]) {
+    try {
+      const x = await (await fetch("https://www.bing.com/news/search?format=rss&mkt=en-US&q=" + encodeURIComponent(q), { headers: { "User-Agent": "Mozilla/5.0" }, cf: { cacheTtl: 900, cacheEverything: true } })).text();
+      for (const it of x.match(/<item>[\s\S]*?<\/item>/g) || []) {
+        const g = tag => { const m = it.match(new RegExp("<" + tag + ">([\\s\\S]*?)</" + tag + ">")); return m ? xmlText(m[1]) : ""; };
+        let l = g("link"); try { const u = new URL(l); l = u.searchParams.get("url") || l; } catch (e) { continue; }
+        let host; try { host = new URL(l).hostname.replace(/^www./, ""); } catch (e) { continue; }
+        if (seen.has(l) || PAYWALL.test(host) || /msn.com$/.test(host)) continue; seen.add(l);
+        const tw = new Set(altWords(g("title"))), sc = W.filter(w => tw.has(w)).length / Math.max(4, Math.min(W.length, tw.size));
+        if (sc >= 0.3) cands.push({ t: g("title"), l: l, s: g("News:Source") || host, host: host, sc: sc });
+      }
+    } catch (e) { /* recherche suivante */ }
+    if (cands.length >= 3) break;
+  }
+  cands.sort((a, b) => b.sc - a.sc);
+  for (const c of cands.slice(0, 4)) {
+    try {
+      const r = await fetch(c.l, { redirect: "follow", headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36", "Accept": "text/html" }, cf: { cacheTtl: 1800, cacheEverything: true } });
+      if (!r.ok) continue;
+      const a = await extractArticle(r);
+      if ((a.html.match(/<p>/g) || []).length >= 3 && a.html.replace(/<[^>]+>/g, "").length >= 500) return new Response(JSON.stringify({ t: c.t, l: c.l, s: c.s, html: a.html }), { headers: h });
+    } catch (e) { /* candidat suivant */ }
+  }
+  return new Response(JSON.stringify({ error: "aucun média public trouvé", n: cands.length }), { status: 404, headers: Object.assign({}, h, { "Cache-Control": "max-age=600" }) });
+}
 async function reader(req) {
   const h = { "Access-Control-Allow-Origin": ORIGIN, "Vary": "Origin", "Content-Type": "text/html; charset=utf-8", "Cache-Control": "max-age=1800" };
   const ip = req.headers.get("CF-Connecting-IP") || "?";
@@ -324,6 +361,7 @@ export default {
     if (req.method === "GET" && new URL(req.url).pathname === "/n") return news(req);
     if (req.method === "GET" && new URL(req.url).pathname === "/t") return translate(req);
     if (req.method === "GET" && new URL(req.url).pathname === "/a") return reader(req);
+    if (req.method === "GET" && new URL(req.url).pathname === "/s") return altArticle(req);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors() });
     if (req.method !== "POST") return reply({ error: "Méthode non autorisée." }, 405);
     if (req.headers.get("Origin") !== ORIGIN) return reply({ error: "Origine refusée." }, 403);
