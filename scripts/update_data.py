@@ -5325,8 +5325,8 @@ FLASH_FEEDS = [
     # (US News retiré le jour même : Bing ignore le filtre site: et renvoie des liens reuters.com ; le lecteur retrouve ces dépêches au cas par cas.)
     ("BNN Bloomberg", "marchés", ["https://www.bnnbloomberg.ca/arc/outboundfeeds/rss/?outputType=xml"]),
     # Ajout du 8 nov. 2026 (demande : plus de sources dont l'article se lit en entier dans le terminal)
-    ("AP News", "marchés", ["https://www.bing.com/news/search?q=site%3Aapnews.com+business+OR+economy+OR+markets&format=rss&mkt=en-US"]),
-    ("AP Monde", "monde", ["https://www.bing.com/news/search?q=site%3Aapnews.com+world&format=rss&mkt=en-US"]),
+    ("AP News", "marchés", ["https://www.bing.com/news/search?q=site%3Aapnews.com+business+OR+economy+OR+markets&format=rss&mkt=en-US", "https://news.google.com/rss/search?hl=en-US&gl=US&ceid=US:en&q=site:apnews.com+(business+OR+economy+OR+markets)+when:1d"]),
+    ("AP Monde", "monde", ["https://www.bing.com/news/search?q=site%3Aapnews.com+world&format=rss&mkt=en-US", "https://news.google.com/rss/search?hl=en-US&gl=US&ceid=US:en&q=site:apnews.com+world+when:1d"]),
     ("MarketWatch", "marchés", ["https://feeds.content.dowjones.io/public/rss/mw_bulletins"]),
     ("CNBC", "marchés", ["https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664", "https://www.cnbc.com/id/10000664/device/rss/rss.html"]),
     ("CNBC Monde", "monde", ["https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100727362"]),
@@ -5341,7 +5341,7 @@ FLASH_FEEDS = [
     ("Investing.com", "trader", ["https://www.investing.com/rss/news_1.rss", B + "site%3Ainvesting.com+forex+OR+gold+OR+dollar"]),
     ("MarketPulse (OANDA)", "trader", ["https://www.marketpulse.com/feed/", B + "site%3Amarketpulse.com"]),
     ("Action Forex", "trader", ["https://www.actionforex.com/feed/", B + "site%3Aactionforex.com"]),
-    ("World Gold Council", "trader", [B + "site%3Agold.org"]),
+    ("World Gold Council", "trader", [B + "site%3Agold.org", "https://news.google.com/rss/search?hl=en-US&gl=US&ceid=US:en&q=site:gold.org+when:30d"]),
 ]
 FLASH_GOT = {}
 FLASH_SHOW = {"CNBC Monde": "CNBC"}  # 3 déc. 2026 : une seule source CNBC affichée, catégories marchés / monde distinctes
