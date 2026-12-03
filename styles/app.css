@@ -1833,3 +1833,13 @@ svg path.dr { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.3s cu
 .nwhd h3 { margin: 0; }
 .nwlvl { font-size: 11px; border: 1px solid; border-radius: 999px; padding: 1px 8px; }
 .nwlvl.l1 { color: #3ddc97; border-color: rgba(61,220,151,.5); }
+
+/* Fiabilité (phase 3) */
+.nwlvl.l2 { color: #5aa9e6; border-color: rgba(90,169,230,.5); }
+.nwlvl.l3 { color: #c9a0ff; border-color: rgba(201,160,255,.5); }
+.nwlvl.l4 { color: #ff8a5c; border-color: rgba(255,138,92,.55); }
+.relsheet { margin: 8px 0 10px; border: 1px solid var(--line2, #26231a); border-radius: 10px; padding: 8px 12px; background: var(--panel2, #121110); }
+.relsheet summary { cursor: pointer; font-size: 13px; }
+.relsheet table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+.relsheet th { text-align: left; color: var(--muted, #8d877a); font-weight: 500; padding: 4px 10px 4px 0; width: 130px; vertical-align: top; }
+.relsheet td { padding: 4px 0; }

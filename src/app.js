@@ -7628,7 +7628,7 @@
       '<div id="rdBank"></div><div class="rdsec rdfull" id="rdFull" hidden></div><div class="rdsec" id="rdSum"><h4>Résumé publié par ' + esc(it.src || host) + '</h4><p class="rdx" id="rdX">' + (it.x ? esc(it.x.length >= 390 ? it.x.replace(/\s+\S*$/, "") + "…" : it.x) : "Cette source ne publie que le titre dans son fil : le terminal complète avec les chiffres, la réaction des marchés et l'explication ci-dessous.") + "</p></div>" + rdFigures(it) + rdMoves(it) + rdTopic(it);
     box.innerHTML = '<div class="rdbg" data-rdclose="1"></div><div class="rdpan" role="document"><div class="rdtop"><span class="rdsrc">' + esc(it.src || host) + (when ? " · " + when + " (Kinshasa)" : "") + '</span><button type="button" class="btn rdx-close" data-rdclose="1" aria-label="Fermer">✕</button></div>' +
       '<h2 class="rdt" id="rdT">' + esc(it.t) + "</h2>" + (it.a && it.a.length ? '<div class="rdtags">' + it.a.map(function (a) { return "<span>" + esc(a) + "</span>"; }).join("") + "</div>" : "") +
-      '<p class="rdfr" id="rdFr" hidden></p>' + body +
+      relSheet(it) + '<p class="rdfr" id="rdFr" hidden></p>' + body +
       '' + rdRelated(it) + '<p class="rdsrcl">' + (yt ? "Vidéo lue dans le terminal. " : (/financialjuice/i.test(orig) ? "FinancialJuice ne publie que des flashs d'une ligne. Page d'origine : " : "Page d'origine : ")) + '<a data-ext="1" href="' + esc(orig) + '" target="_blank" rel="noopener">' + (yt ? "voir sur YouTube" : "le lire là-bas") + "</a>.</p>" + '<p class="hint" hidden>' + (yt ? "Vidéo lue dans le terminal." : "Vous restez dans le terminal. Le bouton « Ouvrir » affiche la page d'origine dans un nouvel onglet ; revenez ici en fermant cet onglet.") + "</p></div>";
     box.hidden = false; document.body.classList.add("rdon");
     box._back = document.activeElement; var c = box.querySelector(".rdx-close"); if (c) c.focus();
@@ -11103,9 +11103,45 @@
   var NW_AN = { USD: "Dollar", EUR: "Euro", GBP: "Livre", JPY: "Yen", CHF: "Franc suisse", AUD: "Dollar australien", CAD: "Dollar canadien", NZD: "Dollar néo-zélandais", XAU: "Or", XAG: "Argent", NAS: "Nasdaq", SPX: "S&P 500", DOW: "Dow Jones", OIL: "Pétrole", BTC: "Bitcoin", BCE: "BCE", GAS: "Gaz" };
   function nwAn(a) { return NW_AN[a] || a; }
   function nwAge(t) { var m = Math.round((Date.now() - t) / 6e4); return m < 1 ? "à l'instant" : m < 60 ? "il y a " + m + " min" : m < 1440 ? "il y a " + Math.round(m / 60) + " h" : "il y a " + Math.round(m / 1440) + " j"; }
+  /* ---------- Fiche de fiabilité de chaque information (phase 3 de l'audit, 3 déc. 2026) ----------
+     4 niveaux : 1 source officielle ; 2 agence ou média professionnel ; 3 analyse ou commentaire ; 4 non confirmé.
+     Une analyse de banque n'est jamais un fait officiel ; un « selon des sources » n'est jamais présenté comme confirmé. */
+  var REL_OFF = /^(Fed|BCE|BoE|BoJ|BNS|RBA|BoC|RBNZ|EIA|AIE|OPEP|AIEA|OCHA|OMC|CNUCED|BRI|Trésor|Maison Blanche|Département d'État|Conseil de l'UE|Commission européenne|ONU|Affaires étrangères|World Gold Council)/i;
+  var REL_HOSTOFF = /(^|\.)(federalreserve\.gov|ecb\.europa\.eu|bankofengland\.co\.uk|boj\.or\.jp|snb\.ch|rba\.gov\.au|bankofcanada\.ca|rbnz\.govt\.nz|eia\.gov|iea\.org|opec\.org|iaea\.org|reliefweb\.int|wto\.org|unctad\.org|un\.org|bis\.org|treasury\.gov|treasurydirect\.gov|whitehouse\.gov|state\.gov|consilium\.europa\.eu|ec\.europa\.eu|imf\.org|worldbank\.org|oecd\.org|bls\.gov|bea\.gov|gold\.org)$/;
+  var REL_AG = /^(Reuters|AP |AP$|AFP|Bloomberg|BNN Bloomberg|CNBC|BBC|The Guardian|France 24|DW|NPR|Al Jazeera|MarketWatch|Investing\.com|Nikkei|Financial Times|Wall Street Journal)/i;
+  var REL_AN = /^(FXStreet|FXEmpire|Action Forex|MarketPulse|ING|UBS|Saxo|Rabobank|Goldman|JPMorgan|Morgan Stanley|Wells Fargo|BlackRock|Deutsche Bank|HSBC|Kitco)/i;
+  var REL_RUM = /\b(reportedly|sources? (say|said|tell|told|familiar)|people familiar|according to (a )?(person|people|sources?)|rumou?rs?|unconfirmed|said to be|is said to|mulls?|weighs?|considering|per sources|citing (sources|people)|- (report|sources)$|\breport:)/i;
+  var REL_OPIN = /\b(opinion|column|analysis|outlook|forecast|preview|review|technical|chart|levels?|what to watch|trade idea|could|why|how)\b/i;
+  var REL_REG = [["États-Unis", /\b(US|U\.S\.|United States|America\w*|Fed|FOMC|Powell|Warsh|Treasur\w*|Wall Street|Trump|Washington|White House|Congress|Senat\w*|NFP|payrolls?)\b/i], ["Zone euro", /\b(ECB|eurozone|euro area|Lagarde|German\w*|France|French|Ital\w*|Spain|EU\b|Brussels)\b/i],
+    ["Royaume-Uni", /\b(UK|Britain|British|BoE|Bailey|sterling|London)\b/i], ["Japon", /\b(Japan\w*|BoJ|Ueda|yen|Tokyo|Takaichi|Katayama)\b/i], ["Chine", /\b(China|Chinese|Beijing|Xi\b|yuan|PBOC|Taiwan)\b/i],
+    ["Moyen-Orient", /\b(Iran\w*|Israel\w*|Gaza|Saudi|Houthi\w*|Yemen|Hormuz|Red Sea|Qatar|UAE|Iraq|Syria|Lebanon|OPEC)\b/i], ["Russie / Ukraine", /\b(Russia\w*|Ukrain\w*|Kremlin|Putin|Moscow|Kyiv)\b/i],
+    ["Canada", /\b(Canad\w*|BoC|Ottawa|loonie)\b/i], ["Australie / N.-Z.", /\b(Australi\w*|RBA|New Zealand|RBNZ|Kiwi)\b/i], ["Suisse", /\b(Swiss|SNB|Switzerland|franc)\b/i], ["Afrique", /\b(Africa\w*|Congo|Nigeria|Egypt|Kenya|Ethiopia|Sudan|Sahel)\b/i]];
+  var REL_ACT = [["Fed", /\b(Fed|FOMC|Powell|Warsh|Waller|Williams)\b/], ["BCE", /\b(ECB|Lagarde)\b/], ["BoE", /\b(BoE|Bank of England|Bailey)\b/], ["BoJ", /\b(BoJ|Bank of Japan|Ueda)\b/], ["Trésor US", /\b(Treasury|Bessent)\b/],
+    ["Maison Blanche", /\b(Trump|White House)\b/], ["OPEP", /\b(OPEC\+?)\b/], ["Chine", /\b(Xi Jinping|Beijing|PBOC)\b/], ["Russie", /\b(Putin|Kremlin)\b/], ["Iran", /\bIran\w*\b/], ["Israël", /\bIsrael\w*\b/]];
+  function relInfo(x) {
+    var src = String(x.src || x.bank || ""), t = String(x.t || ""), host = ""; try { host = new URL(x.l).hostname.replace(/^www\./, ""); } catch (e) { /* lien absent */ }
+    var lvl = 2, why = "média professionnel";
+    if (x.lvl === 1 || x.o || REL_OFF.test(src) || REL_HOSTOFF.test(host)) { lvl = 1; why = "publication de l'organisme lui-même"; }
+    else if (x.kind === "bank" || REL_AN.test(src) || (/investingLive/i.test(src) && REL_OPIN.test(t))) { lvl = 3; why = x.kind === "bank" ? "note ou recherche de banque : une opinion, pas un fait" : "analyse ou commentaire de marché"; }
+    else if (REL_AG.test(src)) { lvl = 2; why = "agence de presse ou grand média"; }
+    else if (/FinancialJuice|investingLive/i.test(src)) { lvl = 2; why = "flash de marché relayé"; }
+    if (lvl !== 1 && REL_RUM.test(t)) { lvl = 4; why = "« selon des sources », rumeur ou intention : pas encore confirmé"; }
+    var reg = REL_REG.filter(function (r) { return r[1].test(t); }).map(function (r) { return r[0]; }), act = REL_ACT.filter(function (r) { return r[1].test(t); }).map(function (r) { return r[0]; });
+    var LAB = { 1: ["source officielle", "l1"], 2: ["agence / média pro", "l2"], 3: ["analyse / opinion", "l3"], 4: ["non confirmé", "l4"] };
+    var st = lvl === 1 ? "officiel" : lvl === 2 ? "rapporté par " + (src || host) : lvl === 3 ? "interprétation, à recouper" : "à confirmer";
+    return { lvl: lvl, lab: LAB[lvl][0], cls: LAB[lvl][1], why: why, st: st, reg: reg, act: act, host: host, src: src || host };
+  }
+  function relBadge(x) { var r = relInfo(x); return '<span class="nwlvl ' + r.cls + '" title="' + esc(r.why) + '">N' + r.lvl + " · " + r.lab + "</span>"; }
+  function relSheet(x) {
+    var r = relInfo(x), f = function (t) { return t ? new Date(t).toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "–"; };
+    var pub = Date.parse(x.ts || (x.d ? x.d + "T12:00Z" : "")), got = Date.parse(x.got || "") || (x.live ? LN.at : NaN), cat = { "marchés": "marchés", monde: "monde / géopolitique", trader: "trading" }[x.k] || x.cat || (x.kind === "bank" ? "recherche bancaire" : "–");
+    var rows = [["Fiabilité", '<span class="nwlvl ' + r.cls + '">Niveau ' + r.lvl + " · " + r.lab + '</span> <small class="muted">' + esc(r.why) + "</small>"], ["Statut", esc(r.st)], ["Source d'origine", esc(r.src) + (x.via ? ' <small class="muted">(trouvée via ' + esc(x.via) + ")</small>" : "")],
+      ["Publié", f(pub) + " (Kinshasa)"], ["Collecté", isNaN(got) ? "–" : f(got) + (x.live ? " (relais, en direct)" : " (robot)")], ["Catégorie", esc(cat)], ["Pays / région", r.reg.length ? r.reg.map(esc).join(", ") : "–"], ["Acteurs", r.act.length ? r.act.map(esc).join(", ") : "–"]];
+    return '<details class="relsheet"' + (r.lvl >= 3 ? " open" : "") + '><summary>Fiche de fiabilité : <span class="nwlvl ' + r.cls + '">N' + r.lvl + " · " + r.lab + "</span></summary><table><tbody>" + rows.map(function (q) { return "<tr><th>" + q[0] + "</th><td>" + q[1] + "</td></tr>"; }).join("") + '</tbody></table><p class="hint">Les confirmations indépendantes (plusieurs sources qui ne se recopient pas) arrivent avec le regroupement par événement.</p></details>';
+  }
   function nwItem(x, big) {
     var t = flashTime(x), rd = ART.read[x.l], tm = isNaN(t) ? "" : new Date(t).toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-    return '<li class="nwit' + (x.u ? " urg" : "") + (rd ? " rd" : "") + '"><div class="nwm"><span class="num">' + tm + "</span><span>" + esc(x.src || "") + "</span>" + (x.u ? '<b class="nwu">urgent</b>' : "") + (x.a && x.a.length ? x.a.map(function (a) { return '<span class="nwa">' + esc(nwAn(a)) + "</span>"; }).join("") : "") + (rd ? "" : '<span class="nwnew">non lu</span>') + "</div>" +
+    return '<li class="nwit' + (x.u ? " urg" : "") + (rd ? " rd" : "") + '"><div class="nwm"><span class="num">' + tm + "</span><span>" + esc(x.src || "") + "</span>" + relBadge(x) + (x.u ? '<b class="nwu">urgent</b>' : "") + (x.a && x.a.length ? x.a.map(function (a) { return '<span class="nwa">' + esc(nwAn(a)) + "</span>"; }).join("") : "") + (rd ? "" : '<span class="nwnew">non lu</span>') + "</div>" +
       '<a href="' + esc(x.l) + '" data-nwl="' + esc(x.l) + '">' + esc(String(x.t).replace(/^FinancialJuice:\s*/i, "")) + "</a>" + (big && x.x ? '<p class="nwx">' + esc(x.x.length > 220 ? x.x.slice(0, 217).replace(/\s+\S*$/, "") + "…" : x.x) + "</p>" : "") + "</li>";
   }
   function nwRender() {
@@ -11488,7 +11524,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-03T19:06:23"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-03T19:23:28"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

@@ -5313,9 +5313,8 @@ FLASH_FEEDS = [
     ("Reuters", "marchés", ["https://news.google.com/rss/search?q=site:reuters.com+(markets+OR+business+OR+economy+OR+gold+OR+dollar)+when:1d&hl=en-US&gl=US&ceid=US:en", "https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Areuters.com+markets+OR+economy+OR+gold+OR+dollar"]),
     ("Reuters Monde", "monde", ["https://news.google.com/rss/search?q=site:reuters.com+world+when:1d&hl=en-US&gl=US&ceid=US:en", "https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Areuters.com+world"]),
     # 3 déc. 2026 : dépêches complètes et gratuites. BNN Bloomberg = partenaire canadien de Bloomberg (articles Bloomberg News et AP) ;
-    # US News publie en accès libre les dépêches Reuters (titres trouvés via Bing Actualités, adresse réelle).
+    # (US News retiré le jour même : Bing ignore le filtre site: et renvoie des liens reuters.com ; le lecteur retrouve ces dépêches au cas par cas.)
     ("BNN Bloomberg", "marchés", ["https://www.bnnbloomberg.ca/arc/outboundfeeds/rss/?outputType=xml"]),
-    ("Reuters (US News)", "marchés", ["https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Amoney.usnews.com+Reuters"]),
     # Ajout du 8 nov. 2026 (demande : plus de sources dont l'article se lit en entier dans le terminal)
     ("AP News", "marchés", ["https://www.bing.com/news/search?q=site%3Aapnews.com+business+OR+economy+OR+markets&format=rss&mkt=en-US"]),
     ("AP Monde", "monde", ["https://www.bing.com/news/search?q=site%3Aapnews.com+world&format=rss&mkt=en-US"]),
@@ -5335,6 +5334,7 @@ FLASH_FEEDS = [
     ("Action Forex", "trader", ["https://www.actionforex.com/feed/", B + "site%3Aactionforex.com"]),
     ("World Gold Council", "trader", [B + "site%3Agold.org"]),
 ]
+FLASH_GOT = {}
 FLASH_SHOW = {"CNBC Monde": "CNBC"}  # 3 déc. 2026 : une seule source CNBC affichée, catégories marchés / monde distinctes
 FLASH_GEN = ("BBC", "Al Jazeera", "The Guardian", "France 24", "DW", "NPR", "AP Monde", "CNBC Monde")  # médias généralistes
 FLASH_GEN_MAX = 0.30  # part maximale des médias généralistes ; le reste va aux sites de marché et de traders
@@ -5370,6 +5370,8 @@ def flash_relevant(title):
 
 
 def do_flash(data):
+    global FLASH_GOT  # heure de première collecte de chaque titre, gardée d'un passage à l'autre (fiche de fiabilité, 3 déc. 2026)
+    FLASH_GOT = {x.get("l"): x.get("got") for x in (PREVIOUS.get("flash") or []) if x.get("l") and x.get("got")}
     items = []
     GN_CACHE.update({k: v for k, v in ((PREVIOUS.get("gn_urls") or {}).items()) if v and k not in GN_CACHE})
 
@@ -5407,7 +5409,7 @@ def do_flash(data):
                     if not got:
                         raise ValueError("aucun titre du site demandé")
                 for g in got:
-                    g.update({"src": FLASH_SHOW.get(name, name), "feed": name, "k": kind, "u": bool(RX_URGENT.search(g["t"])),
+                    g.update({"src": FLASH_SHOW.get(name, name), "feed": name, "k": kind, "got": FLASH_GOT.get(g.get("l")) or NOW.strftime("%Y-%m-%dT%H:%MZ"), "u": bool(RX_URGENT.search(g["t"])),
                               "a": [code for code, rx in RX_ASSET if rx.search(g["t"])]})
                 with LOCK:
                     items.extend(got)
