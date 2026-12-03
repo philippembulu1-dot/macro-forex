@@ -10466,6 +10466,8 @@
     ["@CL.1", "Pétrole WTI", "Énergie", 2, "$", "oil"], ["@LCO.1", "Brent", "Énergie", 2, "$", "brent"], ["@NG.1", "Gaz naturel US", "Énergie", 3, "$", ""],
     [".VIX", "VIX (peur sur les actions)", "Volatilité", 2, "", "vix"], [".MOVE", "MOVE (peur sur les taux)", "Volatilité", 1, "", ""], [".GVZ", "GVZ (peur sur l'or)", "Volatilité", 2, "", ""],
     ["BTC.CM=", "Bitcoin", "Crypto", 0, "$", "btc"]];
+  /* heure d'ouverture habituelle (heure de Kinshasa) des marchés qui ne cotent pas en continu */
+  var LV_OPEN = { "US2Y": "14 h", "US10Y": "14 h", "US30Y": "14 h", ".MOVE": "15 h 30", ".GVZ": "15 h 30", ".N225": "1 h", ".GDAXI": "9 h", ".FTSE": "9 h" };
   var LV_CATS = ["Tout", "Métaux", "Devises", "Indices", "Taux", "Énergie", "Volatilité", "Crypto"];
   function lvRow(k) { for (var i = 0; i < LV_L.length; i++) if (LV_L[i][0] === k) return LV_L[i]; return null; }
   function lvSave() { try { localStorage.setItem("mf-lv", JSON.stringify({ cat: LV.cat, sel: LV.sel })); } catch (x) { /* facultatif */ } }
@@ -10509,7 +10511,7 @@
       '<div class="seg lvcats">' + LV_CATS.map(function (c) { return '<button type="button" data-lvcat="' + c + '" aria-pressed="' + (c === LV.cat) + '">' + c + "</button>"; }).join("") + "</div>" +
       '<div class="tbl"><table class="gxt lvt"><thead><tr><th>Marché</th><th class="r">Dernier</th><th class="r">Aujourd\'hui</th><th>Depuis la clôture d\'hier</th><th>Plage du jour</th><th>Mouvement</th></tr></thead><tbody>' +
       rows.map(function (r) { var q = lvQ(r[0]), ch = lvChg(r, q), mv = lvMove(r, ch, q), I = lvI(r[0]);
-        return '<tr class="lvr' + (r[0] === LV.sel ? " on" : "") + '" data-lvsel="' + r[0] + '"><td><b>' + esc(r[1]) + "</b>" + (q && q.dl ? ' <small class="muted">différé ' + Math.round(q.dl / 60) + " min</small>" : "") + '</td><td class="r num lvv">' + lvFmt(r, q && q.v) + (r[4] && r[4] !== "$" ? " " + r[4] : "") + '</td><td class="r"><span class="lvch ' + (q && q.st ? "" : ch > 0 ? "up" : ch < 0 ? "dn" : "") + '">' + lvChgTxt(r, ch) + "</span>" + (q && q.st ? '<br><small class="muted">dernière séance</small>' : q && q.done ? '<br><small class="muted">séance terminée</small>' : "") + "</td><td>" + (q && q.st ? '<small class="muted">pas encore ouvert aujourd\'hui</small>' : lvSpark(I, q && q.p)) + "</td><td>" + (q && q.st ? '<small class="muted">–</small>' : lvRange(I, q && q.v)) + "</td><td>" + (mv ? '<small style="color:' + mv.c + '">' + mv.t + "</small>" : '<small class="muted">–</small>') + "</td></tr>"; }).join("") +
+        return '<tr class="lvr' + (r[0] === LV.sel ? " on" : "") + '" data-lvsel="' + r[0] + '"><td><b>' + esc(r[1]) + "</b>" + (q && q.dl ? ' <small class="muted">différé ' + Math.round(q.dl / 60) + " min</small>" : "") + '</td><td class="r num lvv">' + lvFmt(r, q && q.v) + (r[4] && r[4] !== "$" ? " " + r[4] : "") + '</td><td class="r"><span class="lvch ' + (q && q.st ? "" : ch > 0 ? "up" : ch < 0 ? "dn" : "") + '">' + lvChgTxt(r, ch) + "</span>" + (q && q.st ? '<br><small class="muted">dernière séance</small>' : q && q.done ? '<br><small class="muted">séance terminée</small>' : "") + "</td><td>" + (q && q.st ? '<small class="muted">' + (LV_OPEN[r[0]] ? "ouvre vers " + LV_OPEN[r[0]] + " (Kinshasa)" : "pas encore ouvert aujourd'hui") + "</small>" : lvSpark(I, q && q.p)) + "</td><td>" + (q && q.st ? '<small class="muted">–</small>' : lvRange(I, q && q.v)) + "</td><td>" + (mv ? '<small style="color:' + mv.c + '">' + mv.t + "</small>" : '<small class="muted">–</small>') + "</td></tr>"; }).join("") +
       '</tbody></table></div><p class="hint">« Depuis la clôture d\'hier » : mini-graphique de la journée (5 min), la ligne pointillée est la clôture d\'hier. « Plage du jour » : où se trouve le cours entre le plus bas (à gauche) et le plus haut (à droite) du jour. « Mouvement » : la variation du jour comparée à la variation moyenne des 60 dernières séances (calme, normal, fort, exceptionnel). Les taux sont en points de base (0,01 %). Touchez un marché pour sa fiche.</p></section>';
     box.innerHTML = head + lvDetail();
     setTimeout(lvChart, 30);
@@ -10650,6 +10652,7 @@
     function () { if (curBr === "drivers") dxRender(); },
     function () { if (curBr === "correl") cxRender(); },
     function () { if (curBr === "saison") snRender(); },
+    function () { if (curBr === "direct") { lvRender(); lvPollI(false); } },
     function () { if (WMAP && ["geo", "gpr", "adv"].indexOf(MAPIND[+$("mapInd").value][0]) >= 0) drawMap(); },
     function () { renderAnalyses(); },
     function () { renderRetail(); },
@@ -10732,7 +10735,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-03T10:02:43"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-03T10:06:04"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
