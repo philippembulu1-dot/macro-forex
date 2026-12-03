@@ -4016,7 +4016,7 @@
     { id: "guide", grp: "MON BIAIS", t: "Mon biais XAUUSD", ic: "◎", d: "Le guide en 8 parties : macro, Fed, marchés, positionnement, géopolitique, annonces et sentiment, États-Unis contre Europe, conclusion avec score S", blocks: ["guide"], p: [] },
     { id: "matin", grp: "MARCHÉ", t: "Briefing du matin", ic: "☀", d: "Débriefing IA (géopolitique, budgets, macro, catalyseurs, drivers), résumé de la veille, alertes, publications du jour à l'heure de Kinshasa, biais, scénarios et régime macro", blocks: ["recap"], p: ["ia", "matin", "scenarios", "regime"], g: { ia: "Débriefing IA", matin: "Résumé du jour", scenarios: "Lecture du marché" } },
     { id: "direct", grp: "MARCHÉ", t: "En direct", ic: "◉", d: "Tous les marchés en direct, par catégorie : variation, graphique du jour, plage du jour, mouvement inhabituel, fiche détaillée ; Bloomberg TV, peur et avidité, multi-actifs, sessions", blocks: ["tv"], p: ["lvx", "marches", "multi", "sessions"], g: { marches: "Humeur des marchés", multi: "Multi-actifs et sessions" } },
-    { id: "or", grp: "MARCHÉ", t: "Or", ic: "◆", d: "XAU/USD, tableau à 6 piliers, flux de l'or (ETF, banques centrales), volatilité", p: ["or", "scorecard", "flux", "orvol"], g: { or: "Cours", scorecard: "Analyse fondamentale", orvol: "Volatilité" } },
+    { id: "or", grp: "MARCHÉ", t: "Or", ic: "◆", d: "L'or maintenant : variations, graphique de 1 jour à tout l'historique, niveaux clés ; ce qui le fait bouger (6 piliers), flux (ETF, banques centrales, fonds), volatilité", p: ["ogx", "scorecard", "flux", "orvol"], g: { scorecard: "Ce qui fait bouger l'or", orvol: "Volatilité" } },
     { id: "drivers", grp: "MARCHÉ", t: "Drivers et devises", ic: "⇄", d: "Ce qui fait bouger le marché maintenant, régime de risque, drivers avec historique et composantes, force des devises, catalyseurs à venir", blocks: [], p: ["mkx", "moteurs", "fstr", "force", "heat", "paires", "selPanel", "~duo"], g: {} },
     { id: "analyse", grp: "MARCHÉ", t: "Analyse technique", ic: "∿", d: "Graphique de chaque paire, de l'or et des indices avec moyennes mobiles 20/50/100, Bollinger, RSI, MACD ; indices des deux devises ; unités 1 h, 4 h, jour, semaine", blocks: ["ta"], p: [] },
     { id: "calendrier", grp: "MARCHÉ", t: "Calendrier économique", ic: "▦", d: "Prochaines annonces avec compte à rebours, chiffres réels contre prévus, semaine passée, surprises et réactions du marché", blocks: ["next", "rel"], p: ["calendrier", "semaine", "surprises", "reactions"], g: { calendrier: "Calendrier complet", surprises: "Surprises et réactions" } },
@@ -4196,7 +4196,7 @@
       renderSecNav(id); /* étape 3c : sous-pages de la section ouverte, section active dans la barre latérale */
       var cur = document.querySelector('#bnav a[aria-current="page"]'); if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: "nearest", inline: "center" });
       if (id === "taux" && !rateMinisDone) { rateMinisDone = true; initRateMinis(); }
-      if (id === "or") { initGoldSilver(); renderOrVol(); }
+      if (id === "or") { initGoldSilver(); renderOrVol(); ogRender(); }
       if (id === "analyse") loadTa();
       if (id === "courbes") renderCourbes();
       if (id === "geo") { loadGJ(); loadAIS(); renderGeoX(); }
@@ -10469,6 +10469,73 @@
   /* heure d'ouverture habituelle (heure de Kinshasa) des marchés qui ne cotent pas en continu */
   var LV_OPEN = { "US2Y": "14 h", "US10Y": "14 h", "US30Y": "14 h", ".MOVE": "15 h 30", ".GVZ": "15 h 30", ".N225": "1 h", ".GDAXI": "9 h", ".FTSE": "9 h" };
   var LV_CATS = ["Tout", "Métaux", "Devises", "Indices", "Taux", "Énergie", "Volatilité", "Crypto"];
+  /* ---------- Or, vue d'ensemble (3 déc. 2026) : cours et variations, graphique interactif de 1 jour à tout l'historique,
+     échelle des niveaux clés (plus hauts / plus bas, moyennes, pivots, record), lecture en une phrase. ---------- */
+  var OG = { rg: "1d", ma: 1, I: {}, at: {} };
+  function ogPx() { var q = LIVE && LIVE.q && LIVE.q["XAU="]; if (q && typeof q.v === "number") return { v: q.v, p: q.p, t: q.t, src: "contrat à terme COMEX (Yahoo, via le relais)" };
+    var k = state && state.gold; if (k && k.length) return { v: k[k.length - 1].c, p: k.length > 1 ? k[k.length - 2].c : null, t: state.goldTs, src: "PAXG (Binance)" }; return null; }
+  function ogSma(C, n) { if (C.length < n) return null; var s = 0; for (var i = C.length - n; i < C.length; i++) s += C[i]; return s / n; }
+  function ogRet(C, D, days) { if (!C.length) return null; var lim = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10), i = D.length - 1; while (i > 0 && D[i] > lim) i--; return C[i] ? C[C.length - 1] / C[i] - 1 : null; }
+  function ogRender() {
+    var box = $("ogx"); if (!box) return;
+    sdLoad("GOLD").then(function (P) { ogDraw(P); }).catch(function () { ogDraw(null); });
+  }
+  function ogDraw(P) {
+    var box = $("ogx"); if (!box) return;
+    var px = ogPx(), g = AUTO && AUTO.daily && AUTO.daily.gold, D = [], C = [];
+    if (P) { var t = Date.parse(P.j.t0 + "T00:00:00Z"); P.j.o.forEach(function (o, i) { t += o * 864e5; D.push(new Date(t).toISOString().slice(0, 10)); C.push(P.j.c[i]); }); }
+    var v = px ? px.v : C[C.length - 1]; if (!v) { box.innerHTML = '<section class="gxsec"><p class="hint">Cours de l\'or en attente.</p></section>'; return; }
+    var I = OG.I["1d"], ch = px && px.p ? v / px.p - 1 : null, ytd = null;
+    if (D.length) { var y0 = new Date().getUTCFullYear() + "-01-01", j = D.length - 1; while (j > 0 && D[j] >= y0) j--; ytd = v / C[j] - 1; }
+    var r = function (days) { var x = ogRet(C, D, days); return x === null ? null : (v / C[C.length - 1]) * (1 + x) - 1; };
+    var ath = C.length ? Math.max.apply(null, C) : null, athD = ath ? D[C.indexOf(ath)] : null;
+    /* niveaux clés */
+    var L = [], add = function (n, val, kind, note) { if (val && isFinite(val)) L.push({ n: n, v: val, k: kind, note: note || "" }); };
+    if (I && I.hi > I.lo) { add("Plus haut du jour", I.hi, "jour"); add("Plus bas du jour", I.lo, "jour"); }
+    var OHL = g && g.ohlc ? g.ohlc : [], hiN = function (n) { var s = OHL.slice(-n); return s.length ? Math.max.apply(null, s.map(function (x) { return x[2]; })) : null; }, loN = function (n) { var s = OHL.slice(-n); return s.length ? Math.min.apply(null, s.map(function (x) { return x[3]; })) : null; };
+    add("Plus haut 5 séances", hiN(5), "semaine"); add("Plus bas 5 séances", loN(5), "semaine"); add("Plus haut 1 mois", hiN(21), "mois"); add("Plus bas 1 mois", loN(21), "mois");
+    add("Plus haut 1 an", hiN(252), "an"); add("Plus bas 1 an", loN(252), "an");
+    add("Moyenne 20 jours", ogSma(C, 20), "moyenne", "tendance courte"); add("Moyenne 50 jours", ogSma(C, 50), "moyenne", "tendance moyenne"); add("Moyenne 200 jours", ogSma(C, 200), "moyenne", "grande tendance");
+    if (ath) add("Record (plus haute clôture)", ath, "record", shortD(athD));
+    var last = OHL[OHL.length - 1], cl = g && g.c ? g.c[g.c.length - 1][1] : null;
+    if (last && cl) { var Pp = (last[2] + last[3] + cl) / 3, Rg = last[2] - last[3]; add("Pivot du jour", Pp, "pivot", "calculé sur la séance du " + shortD(last[0])); add("Résistance 1 (pivot)", 2 * Pp - last[3], "pivot"); add("Support 1 (pivot)", 2 * Pp - last[2], "pivot"); add("Résistance 2 (pivot)", Pp + Rg, "pivot"); add("Support 2 (pivot)", Pp - Rg, "pivot"); }
+    L.sort(function (a, b) { return b.v - a.v; });
+    var up = L.filter(function (x) { return x.v > v; }), dn = L.filter(function (x) { return x.v <= v; }), nR = up[up.length - 1], nS = dn[0];
+    var ma200 = ogSma(C, 200), ma50 = ogSma(C, 50), ma20 = ogSma(C, 20);
+    var trend = ma200 && ma50 ? (v > ma50 && ma50 > ma200 ? "<b class=\"up\">tendance de fond haussière</b> (cours au-dessus des moyennes 50 et 200 jours)" : v < ma50 && ma50 < ma200 ? "<b class=\"down\">tendance de fond baissière</b> (cours sous les moyennes 50 et 200 jours)" : v > ma200 ? "tendance de fond encore haussière (au-dessus de la moyenne 200 jours) mais <b>affaiblie</b> à moyen terme" : "<b class=\"down\">sous la moyenne 200 jours</b> : la grande tendance est menacée") : "";
+    var sent = "L'or vaut <b class=\"num\">" + fmt(v, 2) + " $</b>" + (ch !== null ? ", " + (ch >= 0 ? '<b class="up">en hausse de ' : '<b class="down">en baisse de ') + fmt(Math.abs(ch) * 100, 2) + " %</b> depuis la clôture d'hier" : "") + "." + (trend ? " Sur le graphique long : " + trend + "." : "") +
+      (nR ? " Prochaine résistance : <b>" + esc(nR.n.toLowerCase()) + "</b> à " + fmt(nR.v, 2) + " $ (" + sdP(nR.v / v - 1) + ")." : " Le cours est au-dessus de tous les niveaux relevés.") + (nS ? " Premier support : <b>" + esc(nS.n.toLowerCase()) + "</b> à " + fmt(nS.v, 2) + " $ (" + sdP(nS.v / v - 1) + ")." : "") +
+      (ath ? " Record : " + fmt(ath, 2) + " $ le " + shortD(athD) + " (" + (v >= ath ? "<b class=\"up\">nouveau record</b>" : "à " + sdP(v / ath - 1)) + ")." : "");
+    var tiles = kTile("Aujourd'hui", sdP(ch), px && px.t ? "à " + new Date(px.t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kinshasa" }) : "", sdCol(ch)) + kTile("1 semaine", sdP(r(7)), "", sdCol(r(7))) + kTile("1 mois", sdP(r(30)), "", sdCol(r(30))) +
+      kTile("Depuis le 1er janvier", sdP(ytd), "", sdCol(ytd)) + kTile("1 an", sdP(r(365)), "", sdCol(r(365))) + kTile("5 ans", sdP(r(1826)), "", sdCol(r(1826))) + kTile("Écart au record", ath ? sdP(v / ath - 1) : "–", ath ? "record " + fmt(ath, 0) + " $ (" + shortD(athD) + ")" : "", v >= (ath || 0) ? "up" : "down");
+    var ladder = '<div class="oglad">' + up.map(function (x) { return ogLvl(x, v, 1); }).join("") + '<div class="ogcur"><span>Cours actuel</span><b class="num">' + fmt(v, 2) + " $</b></div>" + dn.map(function (x) { return ogLvl(x, v, 0); }).join("") + "</div>";
+    var rgs = [["1d", "1 jour"], ["5d", "5 jours"], ["1mo", "1 mois"], ["1y", "1 an"], ["5y", "5 ans"], ["max", "Tout"]];
+    box.innerHTML = '<section class="gxsec"><div class="sdhead"><h3>L\'or maintenant</h3><span class="gxfresh"><span><small>' + esc(px ? px.src : "clôtures") + "</small></span></span></div><p>" + sent + '</p><div class="ksts">' + tiles + "</div></section>" +
+      '<section class="gxsec"><div class="sdhead"><h3>Graphique</h3>' + kSeg("data-ogrg", OG.rg, rgs) + "</div>" + kInterHtml("ogCh", "Cours de l'or" + (OG.rg === "1d" ? " aujourd'hui (5 min)" : OG.rg === "5d" ? " sur 5 jours" : OG.rg === "1mo" ? " sur 1 mois" : " (clôtures quotidiennes)") + (/1y|5y|max/.test(OG.rg) ? " ; pointillés : moyennes 50 et 200 jours" : ""), OG.rg === "1d" ? 12 : 20) + "</section>" +
+      '<section class="gxsec"><h3>Les niveaux clés</h3><p class="hint">Au-dessus du cours (en rouge) : les niveaux qui peuvent freiner une hausse (résistances). En dessous (en vert) : ceux qui peuvent freiner une baisse (supports). Plus hauts et plus bas : bougies quotidiennes du contrat à terme ; moyennes : moyennes des clôtures ; pivots : formule classique sur la séance précédente.</p>' + ladder + "</section>";
+    setTimeout(function () { ogChart(D, C); }, 40);
+  }
+  function ogLvl(x, v, above) { var d = x.v / v - 1;
+    return '<div class="oglv ' + (above ? "res" : "sup") + '"><span>' + esc(x.n) + (x.note ? ' <small class="muted">' + esc(x.note) + "</small>" : "") + '</span><b class="num">' + fmt(x.v, 2) + ' $</b><small class="num ' + (above ? "down" : "up") + '">' + sdP(d) + "</small></div>"; }
+  function ogChart(D, C) {
+    var el = $("ogCh"); if (!el) return;
+    if (/1y|5y|max/.test(OG.rg)) {
+      if (!C.length) { el.innerHTML = '<p class="anaempty">Historique long pas encore chargé.</p>'; return; }
+      var n = OG.rg === "1y" ? 260 : OG.rg === "5y" ? 1300 : C.length, i0 = Math.max(0, C.length - n), pts = [], m50 = [], m200 = [];
+      for (var i = i0; i < C.length; i++) { pts.push([D[i], C[i]]); if (i >= 49) { var s = 0; for (var k = i - 49; k <= i; k++) s += C[k]; m50.push([D[i], s / 50]); } if (i >= 199) { var s2 = 0; for (var k2 = i - 199; k2 <= i; k2++) s2 += C[k2]; m200.push([D[i], s2 / 200]); } }
+      kInterDraw("ogCh", [{ main: true, label: "Or", color: "#f2b01e", width: 1.8, pts: pts }, { label: "moyenne 50 j", color: "#5aa9e6", width: 1.2, dash: [5, 4], pts: m50, noTag: true }, { label: "moyenne 200 j", color: "#c9a0ff", width: 1.2, dash: [5, 4], pts: m200, noTag: true }], { maN: 20, dec: 2, h: 300 });
+      return;
+    }
+    var key = OG.rg, draw = function (I) { if (!I || !I.t || I.t.length < 2) { el.innerHTML = '<p class="anaempty">Pas encore de cours pour cette période.</p>'; return; }
+      var pts = I.t.map(function (t, j) { return [new Date(t * 1e3).toISOString(), I.c[j]]; }), S = [{ main: true, label: "Or", color: "#f2b01e", width: 1.8, pts: pts }];
+      if (key === "1d" && I.p) S.push({ label: "clôture d'hier", color: "#8d877a", width: 1, dash: [4, 4], pts: [[pts[0][0], I.p], [pts[pts.length - 1][0], I.p]], noTag: true });
+      kInterDraw("ogCh", S, { hourly: true, maN: 12, dec: 2, h: 300 }); };
+    if (OG.I[key] && Date.now() - (OG.at[key] || 0) < 6e4) return draw(OG.I[key]);
+    fetch(LIVE_RELAY.replace(/\/q$/, "/i") + "?r=" + key + "&s=" + encodeURIComponent("XAU="), { cache: "no-store" }).then(function (x) { return x.json(); }).then(function (j) { var I = j && j.q && j.q["XAU="]; OG.I[key] = I; OG.at[key] = Date.now(); draw(I); if (key === "1d" && I && !OG.dayDone) { OG.dayDone = 1; ogRender(); } })
+      .catch(function () { el.innerHTML = '<p class="anaempty">Relais injoignable : nouvel essai à la prochaine mise à jour.</p>'; });
+  }
+  setInterval(function () { if (curBr === "or" && !document.hidden) { OG.dayDone = 0; OG.at = {}; ogRender(); } }, 120000);
+  document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-ogrg]"); if (!t) return; e.preventDefault(); OG.rg = t.dataset.ogrg; ogRender(); });
   function lvRow(k) { for (var i = 0; i < LV_L.length; i++) if (LV_L[i][0] === k) return LV_L[i]; return null; }
   function lvSave() { try { localStorage.setItem("mf-lv", JSON.stringify({ cat: LV.cat, sel: LV.sel })); } catch (x) { /* facultatif */ } }
   /* mouvement habituel : moyenne des variations quotidiennes (en valeur absolue) sur 60 séances, et amplitude moyenne du jour */
@@ -10653,6 +10720,7 @@
     function () { if (curBr === "correl") cxRender(); },
     function () { if (curBr === "saison") snRender(); },
     function () { if (curBr === "direct") { lvRender(); lvPollI(false); } },
+    function () { if (curBr === "or") ogRender(); },
     function () { if (WMAP && ["geo", "gpr", "adv"].indexOf(MAPIND[+$("mapInd").value][0]) >= 0) drawMap(); },
     function () { renderAnalyses(); },
     function () { renderRetail(); },
@@ -10735,7 +10803,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-03T10:06:04"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-03T10:17:50"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

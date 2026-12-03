@@ -1704,3 +1704,12 @@ body.rdon .drawer, body.rdon .dback { visibility: hidden; }
 .lvsp { width: 120px; height: 30px; display: block; }
 .lvrg { position: relative; display: block; width: 90px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, rgba(255,92,79,.6), #3a352b 50%, rgba(61,220,151,.6)); }
 .lvrg i { position: absolute; top: -4px; width: 4px; height: 14px; margin-left: -2px; border-radius: 2px; background: #f6f1e6; }
+
+/* Or, vue d'ensemble (3 déc. 2026) */
+#ogx { display: grid; gap: 16px; min-width: 0; grid-column: 1 / -1; }
+.oglad { display: grid; gap: 4px; }
+.oglv, .ogcur { display: grid; grid-template-columns: 1fr 120px 80px; gap: 10px; align-items: center; padding: 7px 12px; border-radius: 10px; background: #0d0c0b; border: 1px solid #1f1d19; font-size: 13px; }
+.oglv.res { border-left: 3px solid rgba(255,92,79,.7); } .oglv.sup { border-left: 3px solid rgba(61,220,151,.7); }
+.oglv b, .ogcur b { text-align: right; } .oglv small:last-child { text-align: right; }
+.ogcur { background: rgba(242,176,30,.12); border-color: #f2b01e; } .ogcur span { font-weight: 600; color: #f2b01e; } .ogcur b { color: #f2b01e; font-size: 15px; grid-column: 2 / 4; }
+@media (max-width: 560px) { .oglv, .ogcur { grid-template-columns: 1fr auto; } .oglv small:last-child { grid-column: 2; } }
