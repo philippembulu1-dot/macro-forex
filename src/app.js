@@ -10455,13 +10455,13 @@
   function liveSpread(c) { var a = LIVE.q[c + "10Y-" + c], b = LIVE.q["DE10Y-DE"]; if (!a || !b) return null; return { v: (a.v - b.v) * 100, c: a.p !== null && b.p !== null ? (a.v - b.v - (a.p - b.p)) * 100 : null, t: Math.min(a.t || 0, b.t || 0) }; }
   /* ---------- En direct, en détail (2 déc. 2026) : tableau des marchés par catégorie, mini-graphique du jour, plage du jour,
      mouvement comparé à l'habitude, ce qui bouge maintenant, fiche d'un marché (graphique 1 j / 5 j / 1 mois, statistiques du jour). ---------- */
-  var LV = { cat: "Tout", sel: "XAU=", rg: "1d", I: {}, Iat: 0, D: {}, err: "" };
+  var LV = { cat: "Tout", sel: "XAU=", rg: "1d", I: {}, Iat: 0, D: {}, Y: {}, Yat: 0, err: "" };
   try { var lvS = JSON.parse(localStorage.getItem("mf-lv") || "{}"); if (lvS.cat) LV.cat = lvS.cat; if (lvS.sel) LV.sel = lvS.sel; } catch (x) { /* facultatif */ }
   /* code du relais, nom, catégorie, décimales, unité, clé des clôtures quotidiennes du robot (pour le mouvement habituel), taux (variation en points) */
   var LV_L = [["XAU=", "Or", "Métaux", 2, "$", "gold"], ["@SI.1", "Argent", "Métaux", 3, "$", "silver"],
     [".DXY", "Dollar (DXY)", "Devises", 2, "", "dxy"], ["EUR=", "EUR/USD", "Devises", 5, "", "eur"], ["GBP=", "GBP/USD", "Devises", 5, "", "gbp"], ["JPY=", "USD/JPY", "Devises", 3, "", "jpy"], ["CHF=", "USD/CHF", "Devises", 5, "", "chf"],
     ["AUD=", "AUD/USD", "Devises", 5, "", "aud"], ["CAD=", "USD/CAD", "Devises", 5, "", "cad"], ["NZD=", "NZD/USD", "Devises", 5, "", "nzd"], ["AUDJPY=", "AUD/JPY", "Devises", 3, "", ""],
-    [".SPX", "S&P 500", "Indices", 1, "", "es"], [".NDX", "Nasdaq 100", "Indices", 1, "", "nq"], [".GDAXI", "DAX", "Indices", 1, "", "dax"], [".FTSE", "FTSE 100", "Indices", 1, "", ""], [".N225", "Nikkei 225", "Indices", 0, "", "nikkei"],
+    ["@SP.1", "S&P 500 (contrat à terme)", "Indices", 2, "", "es"], ["@ND.1", "Nasdaq 100 (contrat à terme)", "Indices", 2, "", "nq"], [".GDAXI", "DAX", "Indices", 1, "", "dax"], [".FTSE", "FTSE 100", "Indices", 1, "", ""], [".N225", "Nikkei 225", "Indices", 0, "", "nikkei"],
     ["US2Y", "Taux US 2 ans", "Taux", 3, "%", "", 1], ["US10Y", "Taux US 10 ans", "Taux", 3, "%", "us10", 1], ["US30Y", "Taux US 30 ans", "Taux", 3, "%", "", 1],
     ["@CL.1", "Pétrole WTI", "Énergie", 2, "$", "oil"], ["@LCO.1", "Brent", "Énergie", 2, "$", "brent"], ["@NG.1", "Gaz naturel US", "Énergie", 3, "$", ""],
     [".VIX", "VIX (peur sur les actions)", "Volatilité", 2, "", "vix"], [".MOVE", "MOVE (peur sur les taux)", "Volatilité", 1, "", ""], [".GVZ", "GVZ (peur sur l'or)", "Volatilité", 2, "", ""],
@@ -10473,13 +10473,16 @@
   function lvUsual(r) {
     if (LV.D[r[0]] !== undefined) return LV.D[r[0]];
     var d = r[5] && AUTO && AUTO.daily && AUTO.daily[r[5]], o = null;
+    if ((!d || !d.c) && LV.Y[r[0]]) d = LV.Y[r[0]];
     if (d && d.c && d.c.length > 30) { var c = d.c.slice(-61).map(function (p) { return p[1]; }), m = 0, n = 0; for (var i = 1; i < c.length; i++) { m += r[6] ? Math.abs(c[i] - c[i - 1]) : Math.abs(c[i] / c[i - 1] - 1); n++; }
       var rg = 0, nr = 0; (d.ohl || []).slice(-60).forEach(function (x, i) { var cl = c[c.length - 60 + i] || x[0]; if (x[1] && x[2] && cl) { rg += r[6] ? x[1] - x[2] : (x[1] - x[2]) / cl; nr++; } });
       o = { mv: m / n, rg: nr ? rg / nr : null }; }
     if (o) LV.D[r[0]] = o; return o;
   }
   function lvQ(k) { var q = LIVE && LIVE.q && LIVE.q[k], I = LV.I[k]; var v = q && typeof q.v === "number" ? q.v : I && I.v, p = q && q.p !== undefined && q.p !== null ? q.p : I && I.p; if (v === undefined || v === null) return null;
-    var t = q && q.t ? q.t : I && I.t && I.t.length ? I.t[I.t.length - 1] * 1e3 : null, st = !!t && Date.now() - t > 3 * 36e5 + ((q && q.dl) || 0) * 1e3; return { v: v, p: p, t: t, dl: q ? q.dl : I && I.dl, st: st }; }
+    var t = q && q.t ? q.t : I && I.t && I.t.length ? I.t[I.t.length - 1] * 1e3 : null, day = function (x) { return new Date(x + 36e5).toISOString().slice(0, 10); };
+    var st = !!t && day(t) !== day(Date.now()), done = !st && !!t && Date.now() - t > 45 * 6e4 + ((q && q.dl) || 0) * 1e3;
+    return { v: v, p: p, t: t, dl: q ? q.dl : I && I.dl, st: st, done: done }; }
   function lvI(k) { var I = LV.I[k]; return I && I.c && I.c.length >= 2 ? I : null; }
   function lvChg(r, q) { if (!q || q.p === null || q.p === undefined) return null; return r[6] ? (q.v - q.p) * 100 : (q.v / q.p - 1) * 100; } /* taux : en points de base */
   function lvMove(r, ch, q) { var u = lvUsual(r); if (!u || ch === null || (q && q.st)) return null; var z = Math.abs(ch) / (r[6] ? u.mv * 100 : u.mv * 100); return { z: z, t: z >= 2.5 ? "exceptionnel" : z >= 1.5 ? "fort" : z >= 0.6 ? "normal" : "calme", c: z >= 2.5 ? "#ff5c4f" : z >= 1.5 ? "#f2b01e" : z >= 0.6 ? "#bdb6a6" : "#8d877a" }; }
@@ -10506,7 +10509,7 @@
       '<div class="seg lvcats">' + LV_CATS.map(function (c) { return '<button type="button" data-lvcat="' + c + '" aria-pressed="' + (c === LV.cat) + '">' + c + "</button>"; }).join("") + "</div>" +
       '<div class="tbl"><table class="gxt lvt"><thead><tr><th>Marché</th><th class="r">Dernier</th><th class="r">Aujourd\'hui</th><th>Depuis la clôture d\'hier</th><th>Plage du jour</th><th>Mouvement</th></tr></thead><tbody>' +
       rows.map(function (r) { var q = lvQ(r[0]), ch = lvChg(r, q), mv = lvMove(r, ch, q), I = lvI(r[0]);
-        return '<tr class="lvr' + (r[0] === LV.sel ? " on" : "") + '" data-lvsel="' + r[0] + '"><td><b>' + esc(r[1]) + "</b>" + (q && q.dl ? ' <small class="muted">différé ' + Math.round(q.dl / 60) + " min</small>" : "") + '</td><td class="r num lvv">' + lvFmt(r, q && q.v) + (r[4] && r[4] !== "$" ? " " + r[4] : "") + '</td><td class="r"><span class="lvch ' + (q && q.st ? "" : ch > 0 ? "up" : ch < 0 ? "dn" : "") + '">' + lvChgTxt(r, ch) + "</span>" + (q && q.st ? '<br><small class="muted">dernière séance</small>' : "") + "</td><td>" + (q && q.st ? '<small class="muted">pas encore ouvert aujourd\'hui</small>' : lvSpark(I, q && q.p)) + "</td><td>" + (q && q.st ? '<small class="muted">–</small>' : lvRange(I, q && q.v)) + "</td><td>" + (mv ? '<small style="color:' + mv.c + '">' + mv.t + "</small>" : '<small class="muted">–</small>') + "</td></tr>"; }).join("") +
+        return '<tr class="lvr' + (r[0] === LV.sel ? " on" : "") + '" data-lvsel="' + r[0] + '"><td><b>' + esc(r[1]) + "</b>" + (q && q.dl ? ' <small class="muted">différé ' + Math.round(q.dl / 60) + " min</small>" : "") + '</td><td class="r num lvv">' + lvFmt(r, q && q.v) + (r[4] && r[4] !== "$" ? " " + r[4] : "") + '</td><td class="r"><span class="lvch ' + (q && q.st ? "" : ch > 0 ? "up" : ch < 0 ? "dn" : "") + '">' + lvChgTxt(r, ch) + "</span>" + (q && q.st ? '<br><small class="muted">dernière séance</small>' : q && q.done ? '<br><small class="muted">séance terminée</small>' : "") + "</td><td>" + (q && q.st ? '<small class="muted">pas encore ouvert aujourd\'hui</small>' : lvSpark(I, q && q.p)) + "</td><td>" + (q && q.st ? '<small class="muted">–</small>' : lvRange(I, q && q.v)) + "</td><td>" + (mv ? '<small style="color:' + mv.c + '">' + mv.t + "</small>" : '<small class="muted">–</small>') + "</td></tr>"; }).join("") +
       '</tbody></table></div><p class="hint">« Depuis la clôture d\'hier » : mini-graphique de la journée (5 min), la ligne pointillée est la clôture d\'hier. « Plage du jour » : où se trouve le cours entre le plus bas (à gauche) et le plus haut (à droite) du jour. « Mouvement » : la variation du jour comparée à la variation moyenne des 60 dernières séances (calme, normal, fort, exceptionnel). Les taux sont en points de base (0,01 %). Touchez un marché pour sa fiche.</p></section>';
     box.innerHTML = head + lvDetail();
     setTimeout(lvChart, 30);
@@ -10541,7 +10544,14 @@
       .catch(function () { el.innerHTML = '<p class="anaempty">Relais injoignable pour le graphique : nouvel essai à la prochaine mise à jour.</p>'; });
   }
   /* mini-graphiques et plages du jour : relus toutes les 2 minutes, par paquets de 12 */
-  function lvPollI(force) {
+  function lvPollY() {
+    if (LV.Yat) return; LV.Yat = Date.now();
+    var codes = LV_L.filter(function (r) { return !(r[5] && AUTO && AUTO.daily && AUTO.daily[r[5]]); }).map(function (r) { return r[0]; });
+    for (var i = 0; i < codes.length; i += 12) fetch(LIVE_RELAY.replace(/\/q$/, "/i") + "?r=1y&s=" + codes.slice(i, i + 12).map(encodeURIComponent).join(","), { cache: "no-store" }).then(function (x) { return x.json(); }).then(function (j) {
+      if (!j || j.r !== "1y" || !j.q) return; Object.keys(j.q).forEach(function (k) { var I = j.q[k]; if (I && I.t && I.t.length > 30) { LV.Y[k] = { c: I.t.map(function (t, n) { return [new Date(t * 1e3).toISOString().slice(0, 10), I.c[n]]; }), ohl: [] }; delete LV.D[k]; } });
+      if (curBr === "direct") lvRender(); }).catch(function () { LV.Yat = 0; });
+  }
+  function lvPollI(force) { lvPollY();
     if (curBr !== "direct" || document.hidden || (!force && Date.now() - LV.Iat < 12e4)) return;
     LV.Iat = Date.now(); var codes = LV_L.map(function (r) { return r[0]; }), packs = [];
     for (var i = 0; i < codes.length; i += 12) packs.push(codes.slice(i, i + 12));
@@ -10722,7 +10732,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-02T19:30:28"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-03T10:02:43"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
