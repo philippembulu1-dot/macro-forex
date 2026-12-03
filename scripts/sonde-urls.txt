@@ -1,27 +1,9 @@
-# Sonde du 3 déc. 2026 : sources officielles candidates (audit des sources). Format : nom | adresse
-EIA communiqués RSS | https://www.eia.gov/rss/press_rss.xml
-EIA Today in Energy RSS | https://www.eia.gov/rss/todayinenergy.xml
-EIA stocks pétrole hebdo (WPSR table 1) | https://ir.eia.gov/wpsr/table1.csv
-EIA stocks pétrole hebdo (WPSR table 4) | https://ir.eia.gov/wpsr/table4.csv
-AIE actualités (page) | https://www.iea.org/news
-OPEP communiqués (page) | https://www.opec.org/press-releases.html
-OPEP via Google Actualités | https://news.google.com/rss/search?q=site:opec.org+when:30d&hl=en-US&gl=US&ceid=US:en
-AIEA actualités RSS | https://www.iaea.org/feeds/topnews
-ReliefWeb (OCHA) RSS | https://reliefweb.int/updates/rss.xml
-ReliefWeb API v2 | https://api.reliefweb.int/v2/reports?appname=macroforex&limit=1
-OMC actualités RSS | https://www.wto.org/library/rss/latest_news_e.xml
-CNUCED (page) | https://unctad.org/rss.xml
-CNUCED via Google Actualités | https://news.google.com/rss/search?q=site:unctad.org+when:30d&hl=en-US&gl=US&ceid=US:en
-ONU Info RSS | https://news.un.org/feed/subscribe/en/news/all/rss.xml
-Trésor US adjudications (Fiscal Data) | https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/auctions_query?sort=-auction_date&page%5Bsize%5D=3
-Trésor US dette (Fiscal Data) | https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/debt_to_penny?sort=-record_date&page%5Bsize%5D=1
-Japon IPC (Statistics Bureau, page) | https://www.stat.go.jp/english/data/cpi/1581-z.html
-Japon e-Stat API (clé requise ?) | https://api.e-stat.go.jp/rest/3.0/app/json/getStatsList?limit=1
-BLS API v1 (IPC) | https://api.bls.gov/publicAPI/v1/timeseries/data/CUUR0000SA0
-OFAC actions récentes (page) | https://ofac.treasury.gov/recent-actions
-ACLED API (clé requise) | https://api.acleddata.com/acled/read?limit=1
-MarketWatch bulletins RSS | https://feeds.content.dowjones.io/public/rss/mw_bulletins
-Banque du Canada communiqués (actuel, 403) | https://www.bankofcanada.ca/content_type/press-releases/feed/
-Banque du Canada via Google Actualités | https://news.google.com/rss/search?q=site:bankofcanada.ca+when:30d&hl=en-US&gl=US&ceid=US:en
-Banque du Canada API Valet (taux) | https://www.bankofcanada.ca/valet/observations/V39079/json?recent=2
-Statistique Canada IPC (WDS) | https://www150.statcan.gc.ca/t1/wds/rest/getDataFromVectorsAndLatestNPeriods
+# Sonde du 3 déc. 2026 (2) : sites publics qui republient les dépêches Reuters / Bloomberg / AP. Format : nom | adresse
+BNN Bloomberg RSS | https://www.bnnbloomberg.ca/arc/outboundfeeds/rss/?outputType=xml
+US News (dépêches Reuters) via Bing | https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Amoney.usnews.com+Reuters
+Yahoo Finance (dépêches Reuters) via Bing | https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Afinance.yahoo.com+Reuters
+Investing.com actualités RSS | https://www.investing.com/rss/news_25.rss
+ONU Info RSS (français) | https://news.un.org/feed/subscribe/fr/news/all/rss.xml
+ONU Info via Google Actualités | https://news.google.com/rss/search?q=site:news.un.org+when:7d&hl=en-US&gl=US&ceid=US:en
+OMC via Bing | https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Awto.org
+BCE TARGET balances (actuel) | https://data.ecb.europa.eu/data-detail-api/TGB.M.U2.N.A094T.U2.EUR.E
