@@ -4989,8 +4989,7 @@
     }).filter(function (x) { return x && newsRelevant(x); });
   }
   function lnGet(u, ms) { var c = typeof AbortController === "function" ? new AbortController() : null, tm = setTimeout(function () { if (c) c.abort(); }, ms || 9000); return fetch(u, c ? { signal: c.signal, cache: "no-store" } : { cache: "no-store" }).then(function (r) { clearTimeout(tm); if (!r.ok) throw new Error("http " + r.status); return r.text(); }); }
-  function pollNews() {
-    if (document.hidden) return;
+  function pollNewsDirect() {
     LN.wait = LN.wait || {};
     var jobs = LN_SRC.map(function (s) {
       if (LN.wait[s[0]] && Date.now() < LN.wait[s[0]]) return Promise.resolve(LN.cache && LN.cache[s[0]] || null);
@@ -5008,12 +5007,36 @@
     Promise.all(jobs).then(function (all) {
       var seen = {}, out = [];
       all.concat([LN.ilItems || []]).forEach(function (L) { (L || []).forEach(function (x) { var key = x.t.toLowerCase().replace(/\W+/g, " ").trim().slice(0, 70); if (!seen[key]) { seen[key] = 1; out.push(x); } }); });
-      if (!out.length && LN.items.length) return;
-      out.sort(function (a, b) { return Date.parse(b.ts) - Date.parse(a.ts); });
-      LN.items = out.slice(0, 150); LN.at = Date.now();
-      if (curBr === "actus" && NW.tab === "fil") { var nwy = window.scrollY; nwRender(); window.scrollTo(0, nwy); }
-      renderTicker(); renderDashBlock("flash"); renderDashBlock("recap"); renderDashBlock("wlive"); renderDashBlock("essentiel"); renderDashBlock("articles"); renderDashBlock("fj"); renderDashBlock("jour");
+      LN.via = "direct"; lnDone(out);
     });
+  }
+  function lnDone(out) {
+    if (!out.length && LN.items.length) return;
+    out.sort(function (a, b) { return Date.parse(b.ts) - Date.parse(a.ts); });
+    LN.items = out.slice(0, 200); LN.at = Date.now();
+    if (curBr === "actus" && NW.tab === "fil") { var nwy = window.scrollY; nwRender(); window.scrollTo(0, nwy); }
+    renderTicker(); renderDashBlock("flash"); renderDashBlock("recap"); renderDashBlock("wlive"); renderDashBlock("essentiel"); renderDashBlock("articles"); renderDashBlock("fj"); renderDashBlock("jour");
+  }
+  /* 3 déc. 2026 : le fil en direct passe par le relais du terminal (9 flux lus côté serveur, une fois par minute pour tous).
+     Si le relais ne répond pas, retour 3 minutes à l'ancienne lecture directe par le navigateur. */
+  var MF_RELAY = "https://macro-agent.philippembulu1.workers.dev";
+  function pollNews() {
+    if (document.hidden) return;
+    if (LN.relayOff && Date.now() < LN.relayOff) return pollNewsDirect();
+    lnGet(MF_RELAY + "/n", 12000).then(function (x) {
+      var j = JSON.parse(x); if (!j.items || j.items.length < 5) throw new Error("vide");
+      var ok = {}; Object.keys(j.ok || {}).forEach(function (k) { ok[k] = typeof j.ok[k] === "number" && j.ok[k] > 0 ? 1 : 0; }); LN.ok = ok; LN.via = "relais"; LN.relayAt = j.at;
+      var seen = {}, out = [];
+      j.items.forEach(function (i) { var x = { t: i.t, x: i.x || "", l: i.l, ts: i.ts, d: String(i.ts).slice(0, 10), src: i.src, k: i.k, u: LN_URG.test(i.t), a: lnTag(i.t), live: 1 };
+        if (!newsRelevant(x)) return; var key = x.t.toLowerCase().replace(/\W+/g, " ").trim().slice(0, 70); if (!seen[key]) { seen[key] = 1; out.push(x); } });
+      lnDone(out);
+    }).catch(function () { LN.relayOff = Date.now() + 3 * 6e4; pollNewsDirect(); });
+  }
+  /* traduction : d'abord le relais (mémoire partagée 7 jours), sinon Google directement */
+  function gtxGet(q, sl, ms) {
+    var tail = "&tl=fr&dt=t&q=" + encodeURIComponent(q);
+    return lnGet(MF_RELAY + "/t?sl=" + sl + "&q=" + encodeURIComponent(q), ms || 10000).then(function (r) { if (String(r).charAt(0) !== "[") throw new Error("relais"); TRX.via.relais = (TRX.via.relais || 0) + 1; return r; })
+      .catch(function () { return lnGet("https://translate.googleapis.com/translate_a/single?client=gtx&sl=" + sl + tail, ms || 10000); });
   }
   function allNews() { /* fil direct + fil du robot, sans doublon, du plus récent au plus ancien */
     var seen = {}, out = [];
@@ -5256,7 +5279,7 @@
   function rdTr(txt) { /* traduction automatique en français (service Google gratuit, sans clé) ; repli : texte original */
     if (!txt) return Promise.resolve("");
     if (RD_TR[txt]) return Promise.resolve(RD_TR[txt]);
-    return lnGet("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=fr&dt=t&q=" + encodeURIComponent(txt.slice(0, 1800)), 8000).then(function (r) {
+    return gtxGet(txt.slice(0, 1800), "auto", 9000).then(function (r) {
       var j = JSON.parse(r), out = (j[0] || []).map(function (p) { return p[0]; }).join("");
       if (!out) throw new Error("vide"); RD_TR[txt] = out; return out;
     });
@@ -7488,6 +7511,7 @@
     return out.length >= 3 ? out.join("") : "";
   }
   var RD_SVC = [
+    { id: "mf", u: function (x) { return MF_RELAY + "/a?u=" + encodeURIComponent(x); } },
     { id: "jina", u: function (x) { return "https://r.jina.ai/" + x; }, md: 1, h: { "X-Retain-Images": "none", "X-Target-Selector": "article, [itemprop=articleBody], .ArticleBody-articleBody, .article-body, .wysiwyg, main", "X-Remove-Selector": "nav, header, footer, aside, figure, form, .newsletter, .related, .RelatedContent, .social, .share" } },
     { id: "relais", race: [{ id: "allorigins", u: function (x) { return "https://api.allorigins.win/raw?url=" + encodeURIComponent(x); } }, { id: "codetabs", u: function (x) { return "https://api.codetabs.com/v1/proxy/?quest=" + encodeURIComponent(x); } }] },
     { id: "jina2", u: function (x) { return "https://r.jina.ai/" + x; }, md: 1 }
@@ -7694,7 +7718,7 @@
     while (TRX.q.length && batch.length < 25 && len + TRX.q[0].length < 1500) { var x = TRX.q.shift().replace(/\n/g, " "); batch.push(x); len += x.length + 1; }
     if (!batch.length) batch.push(TRX.q.shift().slice(0, 1800));
     TRX.busy = true;
-    lnGet("https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=fr&dt=t&q=" + encodeURIComponent(batch.join("\n")), 10000).then(function (r) {
+    gtxGet(batch.join("\n"), "en", 10000).then(function (r) {
       var j = JSON.parse(r), all = (j[0] || []).map(function (p) { return p[0] || ""; }).join(""), parts = all.split("\n");
       if (parts.length !== batch.length) { if (batch.length > 1) { batch.forEach(function (b) { TRX.q.unshift(b); }); TRX.q._solo = (TRX.q._solo || 0) + batch.length; } return; }
       batch.forEach(function (b, i) { var f = parts[i].trim(); if (f) { TRX.c[b] = f; TRX.out[f] = 1; } });
@@ -7715,7 +7739,7 @@
     });
   }
   /* lots qui ne se découpent pas proprement : on retraduit un par un */
-  var trRun0 = trRun; trRun = function () { if (TRX.q._solo > 0 && !TRX.busy && TRX.q.length) { TRX.q._solo--; var one = TRX.q.shift(); TRX.busy = true; lnGet("https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=fr&dt=t&q=" + encodeURIComponent(one), 10000).then(function (r) { var j = JSON.parse(r), f = (j[0] || []).map(function (p) { return p[0] || ""; }).join("").trim(); if (f) { TRX.c[one] = f; TRX.out[f] = 1; trSave(); } }).catch(function () { }).then(function () { TRX.busy = false; TRX.nodes = TRX.nodes.filter(function (n) { return n.isConnected && !trApply(n); }); if (TRX.q.length) setTimeout(trRun, 150); }); return; } trRun0(); };
+  var trRun0 = trRun; trRun = function () { if (TRX.q._solo > 0 && !TRX.busy && TRX.q.length) { TRX.q._solo--; var one = TRX.q.shift(); TRX.busy = true; gtxGet(one, "en", 10000).then(function (r) { var j = JSON.parse(r), f = (j[0] || []).map(function (p) { return p[0] || ""; }).join("").trim(); if (f) { TRX.c[one] = f; TRX.out[f] = 1; trSave(); } }).catch(function () { }).then(function () { TRX.busy = false; TRX.nodes = TRX.nodes.filter(function (n) { return n.isConnected && !trApply(n); }); if (TRX.q.length) setTimeout(trRun, 150); }); return; } trRun0(); };
   if (typeof MutationObserver === "function") {
     var trPend = [], trT = null;
     new MutationObserver(function (ms) {
@@ -11087,7 +11111,7 @@
     var F = N.filter(function (x) { return (NW.k === "all" || x.k === NW.k) && (NW.a === "all" || (x.a || []).indexOf(NW.a) >= 0) && (!NW.urg || x.u); }).slice(0, 80);
     var live = Object.keys(LN.ok).filter(function (k) { return LN.ok[k]; }), last = N.length ? flashTime(N[0]) : null;
     var hours = {}; F.forEach(function (x) { var t = flashTime(x), d = new Date(t).toLocaleDateString("fr-FR", { timeZone: KIN, weekday: "long", day: "numeric", month: "long" }); (hours[d] = hours[d] || []).push(x); });
-    return '<section class="gxsec"><h3>Le fil en direct</h3><p class="fzst">' + (live.length ? '<span class="lv">●</span> en direct : ' + live.join(", ") + " relus par votre navigateur chaque minute ; " : "") + "les autres sources relevées par le robot environ toutes les 12 minutes" + (last ? " · dernier titre " + nwAge(last) : "") + "</p>" +
+    return '<section class="gxsec"><h3>Le fil en direct</h3><p class="fzst">' + (live.length ? '<span class="lv">●</span> en direct : ' + live.join(", ") + (LN.via === "relais" ? " relus chaque minute par le relais du terminal ; " : " relus par votre navigateur chaque minute ; ") : "") + "les autres sources relevées par le robot environ toutes les 12 minutes" + (last ? " · dernier titre " + nwAge(last) : "") + "</p>" +
       '<div class="tchd"><span class="muted">Type</span>' + tcSeg("data-nwk", NW.k, [["all", "Tout"], ["marchés", "Marchés"], ["trader", "Traders"], ["monde", "Monde"]]) + '<button type="button" class="chip" data-nwurg="1" aria-pressed="' + NW.urg + '">Urgentes seulement</button></div>' +
       '<div class="tchd"><span class="muted">Marché</span>' + tcSeg("data-nwa", NW.a, [["all", "Tous"]].concat(Object.keys(tags).sort(function (a, b) { return tags[b] - tags[a]; }).slice(0, 12).map(function (a) { return [a, nwAn(a) + " (" + tags[a] + ")"]; }))) + "</div>" +
       (F.length ? Object.keys(hours).map(function (d) { return '<h4 class="artday">' + d.replace(/^./, function (c) { return c.toUpperCase(); }) + ' <small class="muted">' + hours[d].length + '</small></h4><ul class="nwlist">' + hours[d].map(function (x) { return nwItem(x, false); }).join("") + "</ul>"; }).join("") : '<p class="hint">Aucune nouvelle pour ce filtre.</p>') + "</section>";
@@ -11125,10 +11149,10 @@
     var st = function (o) { var h = (Date.now() - o.last) / 36e5; return h < 6 ? ['<span style="color:#3ddc97">● actif</span>'] : h < 48 ? ['<span style="color:#f2b01e">● calme</span>'] : ['<span style="color:#8d877a">● ancien</span>']; };
     return '<section class="gxsec"><h3>D\'où viennent les articles ?</h3><p>Le terminal n\'écrit aucun article : il <b>rassemble les titres publiés par des sources publiques et gratuites</b>, sans abonnement. Deux chemins :</p><ul class="gxlist">' +
       "<li><b>Le robot</b> (programme sur GitHub, environ toutes les 12 minutes en semaine) lit les flux RSS des médias, des sites de traders, de la recherche des banques, des banques centrales et de YouTube. Il garde les 320 titres les plus récents, repère les urgences et les marchés concernés (or, dollar, euro…).</li>" +
-      "<li><b>Votre navigateur</b> lit lui-même, chaque minute, les flux qui l'autorisent (CNBC, MarketWatch) : ce sont les titres marqués « en direct ».</li>" +
+      "<li><b>Le relais du terminal</b> (serveur Cloudflare gratuit) relit chaque minute 9 flux rapides : FinancialJuice, investingLive, CNBC (2), MarketWatch, FXStreet, Bloomberg, BBC Business, Al Jazeera. Ce sont les titres marqués « en direct ». S'il ne répond pas, votre navigateur lit lui-même CNBC et MarketWatch.</li>" +
       "<li>Quand un site refuse les serveurs de GitHub ou n'a pas de flux public (Reuters, AP, certains sites de traders), ses titres sont trouvés via <b>Google Actualités ou Bing Actualités</b>, avec le lien réel vers l'article.</li>" +
       "<li>Les <b>notes de banques</b> viennent de leurs pages publiques (ING THINK, UBS, Saxo, Rabobank…), des discours recueillis par la BRI et des communiqués officiels des 8 banques centrales. Les <b>vidéos</b> viennent des chaînes YouTube de Bloomberg, CNBC, BFM Business et Kitco.</li>" +
-      "<li>L'article complet s'ouvre dans le lecteur du terminal et est traduit en français automatiquement. Certains articles (Bloomberg, Reuters) sont réservés aux abonnés : seuls le titre et le résumé sont alors lisibles.</li></ul></section>" +
+      "<li>L'article complet s'ouvre dans le lecteur du terminal (page récupérée par le relais, sinon par des services de lecture gratuits) et est traduit en français automatiquement (relais, sinon Google, sinon MyMemory). Certains articles (Bloomberg, Reuters) sont réservés aux abonnés : seuls le titre et le résumé sont alors lisibles.</li></ul></section>" +
       '<section class="gxsec"><h3>Les sources une par une</h3><div class="tbl"><table class="gxt"><thead><tr><th>Source</th><th>Famille</th><th class="r">Articles (24 h)</th><th class="r">Au total</th><th>Dernier article</th><th>État</th></tr></thead><tbody>' +
       rows.map(function (s) { var o = S[s]; return "<tr><td><b>" + esc(s) + "</b>" + (o.live ? ' <small class="lv">● direct</small>' : "") + '</td><td><small class="muted">' + cat(s) + '</small></td><td class="r num">' + o.d + '</td><td class="r num">' + o.n + "</td><td>" + (o.last ? nwAge(o.last) : "–") + "</td><td>" + st(o)[0] + "</td></tr>"; }).join("") +
       '</tbody></table></div><p class="hint">Actif = article dans les 6 dernières heures ; calme = dans les 2 derniers jours ; ancien = plus vieux. Une source en panne n\'arrête pas les autres. Le détail technique de chaque source est dans « Sources et qualité ».</p></section>';
@@ -11410,7 +11434,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-03T17:40:18"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-03T17:52:24"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
