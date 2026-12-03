@@ -4093,7 +4093,7 @@
     { id: "macro", grp: "MACRO", t: "Données macro", ic: "▤", d: "Indicateurs des 8 économies, cycle américain, déficits et dettes, projections Fed et BCE, indicateurs des desks, guide de lecture", p: ["indicateurs", "desk", "bce34", "cycle", "deficits", "lecture"], g: { indicateurs: "Indicateurs", bce34: "Zone euro (étape 3.4)", cycle: "Cycle et finances publiques", lecture: "Guide" } },
     { id: "carte", grp: "MACRO", t: "Carte du monde", ic: "◍", d: "En direct : devise, bourse, taux à 10 ans, taux directeur, inflation, news et prochaine annonce de chaque pays ; G8 : inflation, taux, croissance, chômage, dette, PMI avec classement et comparaison ; carte mondiale détaillée ; réserves", blocks: ["wlive", "g8"], p: ["monde", "reserves"] },
     { id: "banques", grp: "MACRO", t: "Banques centrales", ic: "⌂", d: "Les 8 banques centrales en clair : taux, prochaine réunion, ce que le marché attend, effet sur la devise ; fiche par banque, membres de la Fed, prévisions, taux neutre, liquidité, votes, zone euro, Japon", blocks: [], p: ["bcx"] },
-    { id: "taux", grp: "MACRO", t: "Taux et courbes", ic: "%", d: "Pricing de la Fed, règle de Taylor, courbes US et zone euro, taux réels, VIX et dollar, écarts entre pays", p: ["pricing", "taylor", "courbe", "taux", "ezone", "ecarts"], g: { pricing: "Fed : où vont les taux", courbe: "Courbes et taux réels", ezone: "Zone euro et écarts" } },
+    { id: "taux", grp: "MACRO", t: "Taux et courbes", ic: "%", d: "Les taux maintenant, courbes US et zone euro, règle de Taylor, écarts de la zone euro et avec le dollar", p: ["tcx"] },
     { id: "courbes", grp: "MACRO", t: "Courbes", ic: "∿", d: "Toutes les courbes : or, dollar, taux, volatilité, inflation, emploi, devises, positionnement COT (3 mois à maximum)", p: ["courbes"] },
     { id: "saison", grp: "MACRO", t: "Saisonnalité", ic: "◔", d: "Ce que font l'or, les devises, le dollar et les indices chaque mois depuis 20 ans, en clair : ce mois-ci, année par année, semaine par semaine", p: ["snx", "saison"] },
     { id: "cot", grp: "POSITIONNEMENT", t: "COT", ic: "⚖", d: "Qui achète et qui vend sur les contrats à terme, en clair : 16 marchés, records sur 3 ans, fiche par marché avec l'historique, banques", blocks: [], p: ["cqx", "e19", "cot"] },
@@ -4266,6 +4266,7 @@
       if (id === "taux" && !rateMinisDone) { rateMinisDone = true; initRateMinis(); }
       if (id === "or") { initGoldSilver(); renderOrVol(); ogRender(); }
       if (id === "banques") bcRender();
+      if (id === "taux") tcRender();
       if (id === "analyse") loadTa();
       if (id === "courbes") renderCourbes();
       if (id === "geo") { loadGJ(); loadAIS(); renderGeoX(); }
@@ -10791,8 +10792,13 @@
     if (t.dataset.bctab) BC.tab = t.dataset.bctab; else { BC.c = t.dataset.bcsel || t.dataset.bcc; BC.tab = "banque"; }
     bcSave(); bcRender(); if (t.dataset.bcsel) { var b = $("bcx"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); } });
   /* ---------- Taux et courbes (refait le 3 déc. 2026) : les taux maintenant, courbes, règle de Taylor, zone euro, écarts entre pays ---------- */
-  var TC = { tab: "now" };
-  try { TC.tab = localStorage.getItem("mf-tc") || "now"; } catch (x) { /* facultatif */ }
+  var TC = { tab: "now", cmp: "m1", per: 182, rper: 365 }, TC_CV = {};
+  try { TC.tab = localStorage.getItem("mf-tc") || "now"; var tq = JSON.parse(localStorage.getItem("mf-tc2") || "{}"); ["cmp", "per", "rper"].forEach(function (k) { if (tq[k]) TC[k] = tq[k]; }); } catch (x) { /* facultatif */ }
+  function tcSave() { try { localStorage.setItem("mf-tc", TC.tab); localStorage.setItem("mf-tc2", JSON.stringify({ cmp: TC.cmp, per: TC.per, rper: TC.rper })); } catch (x) { /* facultatif */ } }
+  function tcCut(pts, days) { if (!pts || !pts.length) return []; var last = Date.parse(String(pts[pts.length - 1][0]).slice(0, 10)), cut = last - days * 864e5; return pts.filter(function (r) { return Date.parse(String(r[0]).slice(0, 10)) >= cut; }); }
+  function tcSeg(attr, cur, list) { return '<div class="seg tcseg" role="group">' + list.map(function (o) { return '<button type="button" ' + attr + '="' + o[0] + '" aria-pressed="' + (String(cur) === String(o[0])) + '">' + o[1] + "</button>"; }).join("") + "</div>"; }
+  var TC_NM = { now: "aujourd'hui", w1: "il y a 1 sem.", m1: "il y a 1 mois", m3: "il y a 3 mois" };
+  function tcRef() { return TC.cmp === "all" ? "m1" : TC.cmp; }
   function tcCv(k) { var c = AUTO && AUTO.curves && AUTO.curves[k]; return c && c.now ? c : null; }
   function tcAt(c, lab, key) { var i = c.tenors.indexOf(lab); return i >= 0 && c[key] ? c[key].v[i] : null; }
   function tcPb(v) { return v === null || v === undefined ? "–" : (v > 0 ? "+" : v < 0 ? "−" : "") + fmt(Math.abs(v), 0) + " pb"; }
@@ -10804,6 +10810,7 @@
       '<p class="cxclair"><b>En clair :</b> les taux d\'intérêt des obligations d\'État disent combien coûte l\'argent. Quand les taux américains montent, le dollar a tendance à monter et l\'or à baisser (l\'or ne rapporte pas d\'intérêts). Le taux à 2 ans suit surtout la Fed ; le taux à 10 ans, la croissance et l\'inflation attendues.</p>' +
       (T[TC.tab] || tcTabNow)() + '<p class="gxfoot">Sources : Trésor américain et FRED (taux US, taux réels, inflation attendue), BCE (courbe de la zone euro), cotations du moment (relais du terminal), Bundesbank et CNBC (taux européens). Ce n\'est pas un conseil d\'investissement.</p>';
     if (TC.tab === "now") setTimeout(tcChartsNow, 40);
+    if (TC.tab === "courbes") setTimeout(tcChartsCurves, 40);
   }
   function tcTabNow() {
     var us = tcCv("us"), L = function (k) { var q = LIVE && LIVE.q && LIVE.q[k]; return q && typeof q.v === "number" && typeof liveFresh === "function" && liveFresh(q) ? q.v : null; };
@@ -10819,11 +10826,11 @@
     return '<section class="gxsec"><h3>Les taux maintenant</h3><p>' + sent + '</p><div class="ksts">' + tile("US 2 ans", y2, " %", sub("2A")) + tile("US 10 ans", y10, " %", sub("10A")) + tile("US 30 ans", y30, " %", sub("30A")) +
       kTile("Écart 10 ans − 2 ans", tcPb(sp), sp !== null ? (sp < 0 ? "courbe inversée" : "courbe normale") : "", sp < 0 ? "down" : "") + (re ? tile("Taux réel 10 ans", re.v, " %", "après inflation · " + shortD(re.asof)) : "") + (be ? tile("Inflation attendue 10 ans", be.v, " %", "par le marché · " + shortD(be.asof)) : "") +
       (de ? tile("Allemagne 10 ans (Bund)", de.y, " %", "écart avec les US : " + tcPb(y10 !== null ? (y10 - de.y) * 100 : null)) : "") + "</div>" +
-      '<h4>Taux réel et inflation attendue (10 ans), un an</h4><div class="uchart" id="tcReal"></div><p class="hint">Taux nominal = taux réel + inflation attendue. C\'est surtout le taux réel qui fait bouger l\'or : quand il monte, l\'or a tendance à baisser.</p></section>';
+      '<div class="tchd"><h4>Taux réel et inflation attendue (10 ans)</h4>' + tcSeg("data-tcrper", TC.rper, [[91, "3 mois"], [182, "6 mois"], [365, "1 an"]]) + '</div><div class="uchart" id="tcReal"></div><p class="hint">Glissez sur le graphique pour zoomer sur une période ; double-clic pour revenir.</p><p class="hint">Taux nominal = taux réel + inflation attendue. C\'est surtout le taux réel qui fait bouger l\'or : quand il monte, l\'or a tendance à baisser.</p></section>';
   }
-  function tcChartsNow() { var re = fred("DFII10"), be = fred("T10YIE"); if ($("tcReal") && re && re.hist) anaChart($("tcReal"), [{ main: true, label: "taux réel", color: "#f2b01e", width: 2, pts: re.hist }].concat(be && be.hist ? [{ label: "inflation attendue", color: "#5aa9e6", width: 1.6, pts: be.hist }] : []), { h: 200, dec: 2, unit: " %", tags: true }); }
-  function tcCurveSvg(c) {
-    var W = Math.max(320, (SD && SD.W) || 700), H = 240, pl = 44, pr = 90, pt = 14, pb = 26, keys = [["now", "#f2b01e", 2.4], ["w1", "#5aa9e6", 1.4], ["m1", "#c9a0ff", 1.4], ["m3", "#8d877a", 1.4]].filter(function (k) { return c[k[0]]; });
+  function tcChartsNow() { var re = fred("DFII10"), be = fred("T10YIE"); if ($("tcReal") && re && re.hist) anaChart($("tcReal"), [{ main: true, label: "taux réel", color: "#f2b01e", width: 2, pts: tcCut(re.hist, TC.rper) }].concat(be && be.hist ? [{ label: "inflation attendue", color: "#5aa9e6", width: 1.6, pts: tcCut(be.hist, TC.rper) }] : []), { h: 220, dec: 2, unit: " %", tags: true, zoom: true }); }
+  function tcCurveSvg(c, id) {
+    var W = 720, H = 250, pl = 44, pr = 96, pt = 14, pb = 26, keys = [["now", "#f2b01e", 2.6], ["w1", "#5aa9e6", 1.6], ["m1", "#c9a0ff", 1.6], ["m3", "#8d877a", 1.6]].filter(function (k) { return c[k[0]] && (k[0] === "now" || TC.cmp === "all" || TC.cmp === k[0]); });
     var all = []; keys.forEach(function (k) { c[k[0]].v.forEach(function (v) { if (v !== null) all.push(v); }); }); var lo = Math.min.apply(null, all) - 0.1, hi = Math.max.apply(null, all) + 0.1, n = c.tenors.length;
     var X = function (i) { return pl + i / (n - 1) * (W - pl - pr); }, Y = function (v) { return pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb); }, g = "";
     for (var q = Math.ceil(lo * 4) / 4; q <= hi; q += 0.25) g += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(q).toFixed(1) + '" y2="' + Y(q).toFixed(1) + '" stroke="rgba(255,255,255,.06)"/><text x="' + (pl - 6) + '" y="' + (Y(q) + 3).toFixed(1) + '" text-anchor="end" class="ksvt">' + fmt(q, 2) + "</text>";
@@ -10833,15 +10840,46 @@
     ord.forEach(function (o, j) { if (j && o[1] < ord[j - 1][1] + 12) o[1] = ord[j - 1][1] + 12; LY[o[0]] = o[1]; });
     var lines = keys.slice().reverse().map(function (k, ki) { var d = "", seg = []; c[k[0]].v.concat([null]).forEach(function (v, i) { if (v === null) { if (seg.length) d += kSmooth(seg); seg = []; return; } seg.push([X(i), Y(v)]); }); var lv = c[k[0]].v[n - 1];
       return '<path class="cvln" pathLength="1" d="' + d + '" fill="none" stroke="' + k[1] + '" stroke-width="' + k[2] + '" stroke-linecap="round" style="animation-delay:' + (ki * 0.18) + 's' + (k[0] === "now" ? "" : ";opacity:.85") + '"/>' + (lv !== null ? '<text x="' + (W - pr + 6) + '" y="' + LY[k[0]].toFixed(1) + '" class="ksvt" fill="' + k[1] + '">' + nm[k[0]] + "</text>" : "") + c[k[0]].v.map(function (v, i) { return v === null ? "" : '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="' + (k[0] === "now" ? 3 : 2) + '" fill="' + k[1] + '"><title>' + c.tenors[i] + " " + nm[k[0]] + " : " + fmt(v, 2) + " %</title></circle>"; }).join(""); }).join("");
-    return '<svg class="sdsvg" viewBox="0 0 ' + W + " " + H + '">' + g + lab + lines + "</svg>";
+    TC_CV[id] = { c: c, X: X, Y: Y, n: n, keys: keys, W: W, H: H, pt: pt, pb: pb };
+    return '<div class="tcwrap"><svg class="sdsvg tccv" data-tccv="' + id + '" viewBox="0 0 ' + W + " " + H + '">' + g + lab + lines + '<line class="tcguide" x1="0" x2="0" y1="' + pt + '" y2="' + (H - pb) + '" style="display:none"/></svg><div class="tcread" id="tcrd-' + id + '">Passez la souris (ou le doigt) sur la courbe pour lire chaque durée.</div></div>';
   }
+  function tcHover(e) {
+    var sv = e.target.closest && e.target.closest(".tccv"); if (!sv) return; var D = TC_CV[sv.getAttribute("data-tccv")]; if (!D) return;
+    var bb = sv.getBoundingClientRect(), x = (e.clientX - bb.left) / bb.width * D.W, i = 0, best = 1e9;
+    for (var j = 0; j < D.n; j++) { var dd = Math.abs(D.X(j) - x); if (dd < best) { best = dd; i = j; } }
+    var g = sv.querySelector(".tcguide"); g.setAttribute("x1", D.X(i)); g.setAttribute("x2", D.X(i)); g.style.display = "";
+    var t = D.c.tenors[i], now = D.c.now.v[i], nm = t === "1A" ? "1 an" : t.replace("A", " ans").replace("M", " mois");
+    $("tcrd-" + sv.getAttribute("data-tccv")).innerHTML = "<b>" + nm + "</b> : " + D.keys.map(function (k) { var v = D.c[k[0]].v[i]; if (v === null || v === undefined) return ""; return '<span style="color:' + k[1] + '">' + TC_NM[k[0]] + " " + fmt(v, 2) + " %</span>" + (k[0] !== "now" && now !== null ? " (" + tcPb((now - v) * 100) + " depuis)" : ""); }).filter(Boolean).join(" · ");
+  }
+  document.addEventListener("mousemove", tcHover); document.addEventListener("touchstart", function (e) { if (e.touches && e.touches[0]) tcHover({ target: e.target, clientX: e.touches[0].clientX }); }, { passive: true });
+  /* ce qui a bougé : variation de chaque durée depuis la date choisie */
+  function tcMoveSvg(c) {
+    var ref = tcRef(), R = c[ref]; if (!R) return ""; var n = c.tenors.length, d = c.tenors.map(function (t, i) { var a = c.now.v[i], b = R.v[i]; return a === null || b === null || a === undefined || b === undefined ? null : (a - b) * 100; });
+    var mx = Math.max.apply(null, d.map(function (v) { return Math.abs(v || 0); }).concat([5])), W = 720, pl = 10, pr = 10, bw = (W - pl - pr) / n, hasP = d.some(function (v) { return v > 0; }), hasN = d.some(function (v) { return v < 0; }), H = hasP && hasN ? 170 : 112, mid = hasP && hasN ? 80 : hasP ? 84 : 18;
+    var bars = d.map(function (v, i) { var x = pl + i * bw + bw * 0.18, w = bw * 0.64, t = c.tenors[i], nm = t === "1A" ? "1 an" : t.replace("A", " ans").replace("M", " mois"); if (v === null) return '<text x="' + (x + w / 2).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" class="ksvt">' + nm + "</text>";
+      var h = Math.abs(v) / mx * 62, y = v >= 0 ? mid - h : mid, col = v >= 0 ? "#ff8a5c" : "#5aa9e6";
+      return '<rect class="tcbarv" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + Math.max(1, h).toFixed(1) + '" rx="3" fill="' + col + '" style="animation-delay:' + (i * 0.04) + 's"/><text x="' + (x + w / 2).toFixed(1) + '" y="' + (v >= 0 ? y - 4 : y + h + 11).toFixed(1) + '" text-anchor="middle" class="ksvt" fill="' + col + '">' + (v > 0 ? "+" : v < 0 ? "−" : "") + Math.round(Math.abs(v)) + '</text><text x="' + (x + w / 2).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" class="ksvt">' + nm + "</text>"; }).join("");
+    return '<svg class="sdsvg" viewBox="0 0 ' + W + " " + H + '"><line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + mid + '" y2="' + mid + '" stroke="rgba(255,255,255,.18)"/>' + bars + "</svg>";
+  }
+  function tcMoveRead(c) { var ref = tcRef(), R = c[ref]; if (!R) return ""; var i2 = c.tenors.indexOf("2A"), i10 = c.tenors.indexOf("10A"); var a = (c.now.v[i2] - R.v[i2]) * 100, b = (c.now.v[i10] - R.v[i10]) * 100; if (isNaN(a) || isNaN(b)) return "";
+    return "Depuis " + TC_NM[ref].replace("il y a ", "") + " : 2 ans " + tcPb(a) + ", 10 ans " + tcPb(b) + ". " + (a > 5 && b > 5 ? (a > b + 5 ? "Hausse menée par les taux courts (<b>aplatissement baissier</b>) : le marché attend une banque centrale plus ferme." : b > a + 5 ? "Hausse menée par les taux longs (<b>pentification baissière</b>) : inflation ou dette inquiètent." : "Hausse parallèle des taux.") : a < -5 && b < -5 ? (a < b - 5 ? "Baisse menée par les taux courts (<b>pentification haussière</b>) : le marché attend des baisses de taux." : b < a - 5 ? "Baisse menée par les taux longs (<b>aplatissement haussier</b>) : on craint un ralentissement." : "Baisse parallèle des taux.") : "Mouvements faibles ou dans des sens opposés."); }
   function tcRead(c, nm) { var a = tcAt(c, "2A", "now"), b = tcAt(c, "10A", "now"), a1 = tcAt(c, "2A", "m1"), b1 = tcAt(c, "10A", "m1"); if (a === null || b === null) return "";
     var s = (b - a) * 100, s1 = a1 !== null && b1 !== null ? (b1 - a1) * 100 : null;
     return nm + " : écart 10 ans − 2 ans de <b>" + tcPb(s) + "</b> (" + (s < 0 ? "courbe inversée" : s < 50 ? "courbe plate" : "courbe pentue") + ")" + (s1 !== null ? ", contre " + tcPb(s1) + " il y a un mois : la courbe " + (s - s1 > 8 ? "<b>se pentifie</b> (taux longs qui montent plus vite : on anticipe plus de croissance ou d'inflation, ou on se méfie de la dette)" : s - s1 < -8 ? "<b>s'aplatit</b> (taux courts qui montent plus vite : banque centrale plus ferme, ou ralentissement attendu)" : "bouge peu") : "") + "."; }
   function tcTabCurves() {
-    var us = tcCv("us"), eu = tcCv("eu");
-    return (us ? '<section class="gxsec"><h3>Courbe des taux américains</h3><p>' + tcRead(us, "États-Unis") + "</p>" + tcCurveSvg(us) + '<p class="hint">Chaque point = le taux d\'une obligation du Trésor selon sa durée (au ' + shortD(us.now.d) + "). Normalement, plus c'est long, plus le taux est haut.</p></section>" : "") +
-      (eu ? '<section class="gxsec"><h3>Courbe des taux de la zone euro</h3><p>' + tcRead(eu, "Zone euro") + "</p>" + tcCurveSvg(eu) + '<p class="hint">Courbe des obligations notées AAA de la zone euro calculée par la BCE (au ' + shortD(eu.now.d) + ").</p></section>" : "") || '<section class="gxsec"><p class="hint">Courbes en attente du robot.</p></section>';
+    var us = tcCv("us"), eu = tcCv("eu"); if (!us && !eu) return '<section class="gxsec"><p class="hint">Courbes en attente du robot.</p></section>';
+    var tools = '<section class="gxsec tctools"><div class="tchd"><span class="muted">Comparer aujourd\'hui avec</span>' + tcSeg("data-tccmp", TC.cmp, [["w1", "1 semaine"], ["m1", "1 mois"], ["m3", "3 mois"], ["all", "les trois"]]) + '</div><div class="tchd"><span class="muted">Historique sur</span>' + tcSeg("data-tcper", TC.per, [[30, "1 mois"], [91, "3 mois"], [182, "6 mois"]]) + "</div></section>";
+    var blk = function (c, id, nm, title, hint) { return '<section class="gxsec"><h3>' + title + "</h3><p>" + tcRead(c, nm) + "</p>" + tcCurveSvg(c, id) + '<p class="hint">' + hint + '</p><h4>Ce qui a bougé depuis ' + TC_NM[tcRef()].replace("il y a ", "") + ' (en points de base)</h4><p>' + tcMoveRead(c) + "</p>" + tcMoveSvg(c) + '<p class="hint">Orange = le taux a monté, bleu = il a baissé (1 pb = 0,01 %).</p>' +
+      (c.hist2 && c.hist10 ? '<h4>Taux à 2 et 10 ans dans le temps</h4><div class="uchart" id="tch-' + id + '"></div><h4>Écart 10 ans − 2 ans (la pente)</h4><div class="uchart" id="tcs-' + id + '"></div><p class="hint">Sous zéro = courbe inversée. Glissez sur un graphique pour zoomer ; double-clic pour revenir.</p>' : "") + "</section>"; };
+    return tools + (us ? blk(us, "us", "États-Unis", "Courbe des taux américains", "Chaque point = le taux d'une obligation du Trésor selon sa durée (au " + shortD(us.now.d) + "). Normalement, plus c'est long, plus le taux est haut.") : "") +
+      (eu ? blk(eu, "eu", "Zone euro", "Courbe des taux de la zone euro", "Courbe des obligations notées AAA de la zone euro calculée par la BCE (au " + shortD(eu.now.d) + ").") : "");
+  }
+  function tcChartsCurves() {
+    ["us", "eu"].forEach(function (id) { var c = tcCv(id); if (!c || !c.hist2 || !c.hist10 || !$("tch-" + id)) return;
+      var h2 = tcCut(c.hist2, TC.per), h10 = tcCut(c.hist10, TC.per), m = {}; h2.forEach(function (r) { m[r[0]] = r[1]; });
+      var sp = h10.filter(function (r) { return m[r[0]] !== undefined && r[1] !== null && m[r[0]] !== null; }).map(function (r) { return [r[0], Math.round((r[1] - m[r[0]]) * 1000) / 10]; });
+      anaChart($("tch-" + id), [{ main: true, label: "10 ans", color: "#f2b01e", width: 2, pts: h10 }, { label: "2 ans", color: "#5aa9e6", width: 1.8, pts: h2 }], { h: 220, dec: 2, unit: " %", tags: true, zoom: true });
+      anaChart($("tcs-" + id), [{ main: true, label: "pente", color: "#c9a0ff", width: 2, pts: sp }], { h: 170, dec: 0, unit: " pb", tags: true, zoom: true, ref: 0 }); });
   }
   /* Règle de Taylor : le taux « juste » selon l'inflation et le chômage */
   function tcTabTaylor() {
@@ -10876,7 +10914,9 @@
     return '<section class="gxsec"><h3>Les taux en 4 idées</h3><ul class="gxlist"><li><b>Taux à 2 ans</b> : suit ce que le marché attend de la banque centrale dans les deux ans.</li><li><b>Taux à 10 ans</b> : reflète la croissance et l\'inflation attendues, et la confiance dans la dette de l\'État.</li><li><b>Taux réel</b> : le taux après inflation. C\'est lui qui compte pour l\'or : un taux réel élevé rend l\'or moins attirant.</li><li><b>Courbe inversée</b> (taux à 2 ans au-dessus du 10 ans) : le marché anticipe des baisses de taux futures, souvent avant une récession.</li></ul></section>' +
       '<section class="gxsec"><h3>Ce que ça change pour vos marchés</h3><ul class="gxlist"><li><b>Dollar</b> : taux américains en hausse = dollar soutenu.</li><li><b>Or</b> : taux réels en hausse = or sous pression.</li><li><b>EUR/USD</b> : suit l\'écart de taux entre l\'Allemagne et les États-Unis.</li><li><b>USD/JPY</b> : très sensible à l\'écart entre les taux américains et japonais.</li></ul></section>';
   }
-  document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-tctab]"); if (!t) return; e.preventDefault(); TC.tab = t.dataset.tctab; try { localStorage.setItem("mf-tc", TC.tab); } catch (x) { /* facultatif */ } tcRender(); });
+  document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-tctab],[data-tccmp],[data-tcper],[data-tcrper]"); if (!t) return; e.preventDefault();
+    if (t.dataset.tctab) TC.tab = t.dataset.tctab; if (t.dataset.tccmp) TC.cmp = t.dataset.tccmp; if (t.dataset.tcper) TC.per = +t.dataset.tcper; if (t.dataset.tcrper) TC.rper = +t.dataset.tcrper;
+    tcSave(); var y = window.scrollY; tcRender(); if (!t.dataset.tctab) window.scrollTo(0, y); });
   function lvRow(k) { for (var i = 0; i < LV_L.length; i++) if (LV_L[i][0] === k) return LV_L[i]; return null; }
   function lvSave() { try { localStorage.setItem("mf-lv", JSON.stringify({ cat: LV.cat, sel: LV.sel })); } catch (x) { /* facultatif */ } }
   /* mouvement habituel : moyenne des variations quotidiennes (en valeur absolue) sur 60 séances, et amplitude moyenne du jour */
@@ -11063,6 +11103,7 @@
     function () { if (curBr === "direct") { lvRender(); lvPollI(false); } },
     function () { if (curBr === "or") ogRender(); },
     function () { if (curBr === "banques") bcRender(); },
+    function () { if (curBr === "taux") tcRender(); },
     function () { if (WMAP && ["geo", "gpr", "adv"].indexOf(MAPIND[+$("mapInd").value][0]) >= 0) drawMap(); },
     function () { renderAnalyses(); },
     function () { renderRetail(); },
@@ -11145,7 +11186,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-03T11:30:00"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-03T11:36:50"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
