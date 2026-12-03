@@ -1743,3 +1743,11 @@ body.rdon .drawer, body.rdon .dback { visibility: hidden; }
 .bcpari h4 { margin: 0 0 4px; } .bcpr { display: grid; grid-template-columns: 200px 1fr 56px; gap: 10px; align-items: center; font-size: 13px; }
 .bcpb { height: 10px; border-radius: 5px; background: #1a1814; overflow: hidden; } .bcpb i { display: block; height: 100%; border-radius: 5px; } .bcpr b { text-align: right; }
 @media (max-width: 560px) { .bcpr { grid-template-columns: 1fr 50px; } .bcpr .bcpb { grid-column: 1 / -1; } }
+
+/* Taux et courbes (tcx) */
+.tcbar{display:inline-block;width:120px;height:8px;border-radius:4px;background:rgba(255,255,255,.06);vertical-align:middle;overflow:hidden}
+.tcbar i{display:block;height:100%;background:#f2b01e;border-radius:4px}
+.tcgap{display:inline-block;position:relative;width:140px;height:8px;border-radius:4px;background:rgba(255,255,255,.06);vertical-align:middle}
+.tcgap i{position:absolute;top:0;height:100%;border-radius:4px}
+.tcgap::after{content:"";position:absolute;left:50%;top:-2px;width:1px;height:12px;background:rgba(255,255,255,.3)}
+@media (max-width:600px){.tcbar{width:60px}.tcgap{width:80px}}
