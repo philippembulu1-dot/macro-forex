@@ -213,7 +213,7 @@ async function extractArticle(resp) {
   if (ab && ab.n > 2500) return ab;
   const paras = []; let cur = null, skip = 0;
   const rw = new HTMLRewriter()
-    .on("nav, header, footer, aside, form, figure, figcaption, [role=navigation], .newsletter, .related, .share, .social, .advert, .promo", { element(e) { skip++; e.onEndTag(() => { skip--; }); } })
+    .on("nav, footer, aside, form, figure, figcaption, [role=navigation], .newsletter, .related, .share, .social, .advert, .promo", { element(e) { skip++; e.onEndTag(() => { skip--; }); } })
     .on("p, h2, h3, li", { element(e) { if (skip) return; cur = { tag: e.tagName, t: "" }; paras.push(cur); e.onEndTag(() => { cur = null; }); }, text(t) { if (cur) cur.t += t.text; } });
   await rw.transform(new Response(html)).text();
   const out = [];
