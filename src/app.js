@@ -4775,10 +4775,10 @@
   }
   function taRead(R) { /* lecture factuelle des indicateurs */
     var n = R.v.length, p = R.v[n - 1], out = [], u = taTf === "H1" ? "bougies d'1 h" : taTf === "H4" ? "bougies de 4 h" : taTf === "W" ? "semaines" : "séances";
-    [["ma20", 20], ["ma50", 50], ["ma100", 100]].forEach(function (m) { var x = R[m[0]][n - 1]; if (x === null) out.push({ t: "Moyenne " + m[1] + " : historique trop court (" + n + " " + u + ").", d: 0 }); else { var dv = (p / x - 1) * 100; out.push({ t: "Prix " + (dv >= 0 ? "au-dessus" : "sous") + " de la moyenne " + m[1] + " (" + pct(dv) + ").", d: dv > 0.1 ? 1 : dv < -0.1 ? -1 : 0, k: m[0] }); } });
+    [["ma20", 20], ["ma50", 50], ["ma100", 100]].forEach(function (m) { var x = R[m[0]][n - 1]; if (x === null) out.push({ t: "Moyenne " + m[1] + " : historique trop court (" + n + " " + u + ").", d: 0 }); else { var dv = (p / x - 1) * 100; out.push({ t: "Prix " + (dv >= 0 ? "au-dessus de" : "sous") + " la moyenne " + m[1] + " (" + pct(dv) + ").", d: dv > 0.1 ? 1 : dv < -0.1 ? -1 : 0, k: m[0] }); } });
     var r = R.rsi[n - 1]; if (r !== null) out.push({ t: "RSI 14 à " + Math.round(r) + (r >= 70 ? " : zone de surachat (le prix a beaucoup monté, risque de pause)." : r <= 30 ? " : zone de survente (le prix a beaucoup baissé, risque de rebond)." : r >= 50 ? " : élan plutôt acheteur." : " : élan plutôt vendeur."), d: r >= 70 ? -1 : r <= 30 ? 1 : r >= 55 ? 1 : r <= 45 ? -1 : 0, k: "rsi" });
     var bu = R.bb.up[n - 1], bl = R.bb.lo[n - 1]; if (bu !== null) { var pb = (p - bl) / (bu - bl) * 100; out.push({ t: "Bollinger : prix à " + Math.round(pb) + " % de la bande (0 = bande basse, 100 = bande haute)" + (pb > 100 ? ", sorti par le haut." : pb < 0 ? ", sorti par le bas." : ".") + " Largeur " + fmtN((bu - bl) / R.bb.m[n - 1] * 100, 2) + " % du prix.", d: pb > 100 ? -1 : pb < 0 ? 1 : 0, k: "bb" }); }
-    var M = R.macd, mh = M.h[n - 1], mp = M.h[n - 2]; if (mh !== null && mp !== null) out.push({ t: "MACD " + (mh >= 0 ? "au-dessus" : "sous") + " de son signal" + ((mh >= 0) !== (mp >= 0) ? " (croisement sur la dernière bougie)" : "") + (Math.abs(mh) > Math.abs(mp) ? ", écart qui grandit." : ", écart qui se réduit."), d: mh > 0 ? 1 : mh < 0 ? -1 : 0, k: "macd" });
+    var M = R.macd, mh = M.h[n - 1], mp = M.h[n - 2]; if (mh !== null && mp !== null) out.push({ t: "MACD " + (mh >= 0 ? "au-dessus de" : "sous") + " son signal" + ((mh >= 0) !== (mp >= 0) ? " (croisement sur la dernière bougie)" : "") + (Math.abs(mh) > Math.abs(mp) ? ", écart qui grandit." : ", écart qui se réduit."), d: mh > 0 ? 1 : mh < 0 ? -1 : 0, k: "macd" });
     var K = R.S.k[n - 1], body = Math.abs(K[3] - K[0]), rng = K[1] - K[2];
     if (rng > 0) out.push({ t: "Dernière bougie " + (K[3] >= K[0] ? "verte (hausse)" : "rouge (baisse)") + " : corps = " + Math.round(body / rng * 100) + " % de l'amplitude" + (body / rng < 0.25 ? ", indécision (mèches longues)." : body / rng > 0.7 ? ", mouvement net." : "."), d: body / rng < 0.25 ? 0 : K[3] >= K[0] ? 1 : -1 });
     return out;
@@ -10854,7 +10854,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-03T10:31:36"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-03T10:38:15"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
