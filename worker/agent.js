@@ -204,7 +204,7 @@ function escH(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;")
 async function extractArticle(resp) {
   const html = (await resp.text()).slice(0, 2500000);
   for (const m of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
-    const b = m[1].match(/"articleBody"\s*:\s*"((?:[^"\]|\.){300,})"/);
+    const b = m[1].match(/"articleBody"\s*:\s*"((?:[^"\\]|\\.){300,})"/);
     if (b) { let body; try { body = JSON.parse('"' + b[1] + '"'); } catch (e) { continue; }
       const ps = body.split(/\n+/).map(x => x.trim()).filter(x => x.length > 1); const L = ps.length >= 3 ? ps : (body.match(/(?:[^.!?]+[.!?]+["»]?\s*){1,3}/g) || [body]);
       return { html: L.map(x => "<p>" + escH(x) + "</p>").join(""), how: "articleBody" }; }
