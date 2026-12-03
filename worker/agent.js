@@ -186,15 +186,56 @@ async function translate(req) {
 // Lecteur d'articles (3 déc. 2026) : le relais récupère la page publique de l'article (sites d'information connus seulement,
 // pas de contournement d'abonnement) ; le navigateur en extrait le texte. Mémoire Cloudflare 30 min.
 const READ_OK = /(^|\.)(cnbc|marketwatch|bloomberg|reuters|apnews|bbc|bbci|theguardian|aljazeera|france24|dw|npr|fxstreet|fxempire|investing|marketpulse|actionforex|gold|investinglive|forexlive|financialjuice|ing|think\.ing|ubs|home\.saxo|saxo|rabobank|bis|ecb\.europa|federalreserve|bankofengland|boj\.or|snb|rba\.gov|bankofcanada|rbnz\.govt|kitco|finance\.yahoo|yahoo|axios|cnn|politico|ft|wsj|nytimes|washingtonpost|economist|businessinsider|fortune|barrons|morningstar|seekingalpha|forbes|nasdaq|euronews|lesechos|lefigaro|lemonde|boursorama|zonebourse|bfmtv|latribune|goldmansachs|jpmorgan|morganstanley|blackrock|hsbc|db|bnpparibas|wellsfargo|imf|worldbank|oecd|treasury|bls|bea|census|eia|opec|iea)\.[a-z.]{2,8}$/i;
+// Lien Google Actualités -> adresse réelle de l'article (méthode publique de la page Google, comme le robot).
+async function gnResolve(link) {
+  const m = String(link).match(/\/(?:rss\/)?articles\/([^?]+)/); if (!m) return null;
+  const gid = m[1], UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
+  const page = await (await fetch("https://news.google.com/articles/" + gid + "?hl=en-US&gl=US&ceid=US:en", { headers: { "User-Agent": UA }, cf: { cacheTtl: 86400, cacheEverything: true } })).text();
+  const sg = page.match(/data-n-a-sg="([^"]+)"/), ts = page.match(/data-n-a-ts="([^"]+)"/); if (!sg || !ts) return null;
+  const inner = '["garturlreq",[["X","X",["X","X"],null,null,1,1,"US:en",null,1,null,null,null,null,null,0,1],"X","X",1,[1,1,1],1,1,null,0,0,null,0],"' + gid + '",' + ts[1] + ',"' + sg[1] + '"]';
+  const r = await fetch("https://news.google.com/_/DotsSplashUi/data/batchexecute", { method: "POST", headers: { "User-Agent": UA, "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" }, body: "f.req=" + encodeURIComponent(JSON.stringify([[["Fbv4je", inner]]])) });
+  const txt = await r.text(), arr = JSON.parse(txt.split("\n\n")[1]), url = JSON.parse(arr[0][2])[1];
+  return /^https?:\/\//.test(url) ? url : null;
+}
+function htmlDecode(t) { return String(t).replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;|&#x27;/g, "'").replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n)).replace(/&#x([0-9a-f]+);/gi, (m, n) => String.fromCharCode(parseInt(n, 16))).replace(/\s+/g, " ").trim(); }
+function escH(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+// Texte de l'article extrait côté serveur : 1) données structurées « articleBody » ; 2) paragraphes de la page (HTMLRewriter).
+async function extractArticle(resp) {
+  const html = (await resp.text()).slice(0, 2500000);
+  for (const m of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+    const b = m[1].match(/"articleBody"\s*:\s*"((?:[^"\]|\.){300,})"/);
+    if (b) { let body; try { body = JSON.parse('"' + b[1] + '"'); } catch (e) { continue; }
+      const ps = body.split(/\n+/).map(x => x.trim()).filter(x => x.length > 1); const L = ps.length >= 3 ? ps : (body.match(/(?:[^.!?]+[.!?]+["»]?\s*){1,3}/g) || [body]);
+      return { html: L.map(x => "<p>" + escH(x) + "</p>").join(""), how: "articleBody" }; }
+  }
+  const paras = []; let cur = null, skip = 0;
+  const rw = new HTMLRewriter()
+    .on("nav, header, footer, aside, form, figure, figcaption, [role=navigation], .newsletter, .related, .share, .social, .advert, .promo", { element(e) { skip++; e.onEndTag(() => { skip--; }); } })
+    .on("p, h2, h3, li", { element(e) { if (skip) return; cur = { tag: e.tagName, t: "" }; paras.push(cur); e.onEndTag(() => { cur = null; }); }, text(t) { if (cur) cur.t += t.text; } });
+  await rw.transform(new Response(html)).text();
+  const out = [];
+  paras.forEach(p => { const t = htmlDecode(p.t); if (!t) return; if (p.tag === "p" && t.length >= 40 && !/^(advertisement|subscribe|sign up|read more|related|share this|cookies?)/i.test(t)) out.push("<p>" + escH(t) + "</p>"); else if ((p.tag === "h2" || p.tag === "h3") && t.length > 3 && t.length < 120 && out.length) out.push("<h5>" + escH(t) + "</h5>"); });
+  return { html: out.join(""), how: "paragraphes" };
+}
 async function reader(req) {
   const h = { "Access-Control-Allow-Origin": ORIGIN, "Vary": "Origin", "Content-Type": "text/html; charset=utf-8", "Cache-Control": "max-age=1800" };
   const ip = req.headers.get("CF-Connecting-IP") || "?";
-  if (!count("a:" + ip, 3600e3, 200)) return new Response("trop de demandes", { status: 429, headers: h });
-  let target; try { target = new URL(new URL(req.url).searchParams.get("u") || ""); } catch (e) { return new Response("adresse invalide", { status: 400, headers: h }); }
+  if (!count("a:" + ip, 3600e3, 400)) return new Response("trop de demandes", { status: 429, headers: h });
+  const q = new URL(req.url).searchParams;
+  let target; try { target = new URL(q.get("u") || ""); } catch (e) { return new Response("adresse invalide", { status: 400, headers: h }); }
+  if (target.hostname === "news.google.com") {
+    try { const real = await gnResolve(target.toString()); if (!real) throw new Error("x"); target = new URL(real); h["X-Real-Url"] = real; h["Access-Control-Expose-Headers"] = "X-Real-Url"; }
+    catch (e) { return new Response("lien Google Actualités non résolu", { status: 502, headers: h }); }
+  }
   if (!/^https?:$/.test(target.protocol) || !READ_OK.test(target.hostname)) return new Response("site non autorisé", { status: 403, headers: h });
   try {
     const r = await fetch(target.toString(), { redirect: "follow", headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36", "Accept": "text/html,application/xhtml+xml", "Accept-Language": "en-US,en;q=0.9,fr;q=0.8" }, cf: { cacheTtl: 1800, cacheEverything: true } });
     if (!r.ok) return new Response("page indisponible (" + r.status + ")", { status: 502, headers: h });
+    if (q.get("x") === "1") { /* texte seul, quelques Ko au lieu de la page entière */
+      const a = await extractArticle(r);
+      if ((a.html.match(/<p>/g) || []).length < 3) return new Response("texte introuvable", { status: 422, headers: h });
+      return new Response("<article>" + a.html + "</article>", { headers: Object.assign({}, h, { "X-Extract": a.how }) });
+    }
     const t = (await r.text()).slice(0, 1500000);
     return new Response(t, { headers: h });
   } catch (e) { return new Response("page indisponible", { status: 502, headers: h }); }
