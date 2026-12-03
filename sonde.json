@@ -1,0 +1,83 @@
+{
+ "date": "2026-12-03T19:15:06Z",
+ "resultats": [
+  {
+   "nom": "BNN Bloomberg RSS",
+   "url": "https://www.bnnbloomberg.ca/arc/outboundfeeds/rss/?outputType=xml",
+   "code": 200,
+   "ms": 118,
+   "cors": null,
+   "type": "application/xml; charset=utf-8",
+   "octets": 117587,
+   "debut": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss xmlns:atom=\"http://www.w3.org/2005/Atom\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:sy=\"http://purl.org/rss/1.0/modules/syndication/\" version=\"2.0\" xmlns:media=\"http://search.yahoo.com/mrss/\"><"
+  },
+  {
+   "nom": "US News (dépêches Reuters) via Bing",
+   "url": "https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Amoney.usnews.com+Reuters",
+   "code": 200,
+   "ms": 164,
+   "cors": null,
+   "type": "application/xml; charset=utf-8",
+   "octets": 11374,
+   "debut": "<?xml version=\"1.0\" encoding=\"utf-8\" ?><rss version=\"2.0\" xmlns:News=\"https://www.bing.com/news/search?format=rss&amp;mkt=en-US&amp;q=site%3Amoney.usnews.com+Reuters\"><channel><title>site:money.usnews.com Reuters - BingNews</title><link>https://www.bing.com/news/search?format=rss&amp;mkt=en-US&amp;q"
+  },
+  {
+   "nom": "Yahoo Finance (dépêches Reuters) via Bing",
+   "url": "https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Afinance.yahoo.com+Reuters",
+   "code": 200,
+   "ms": 169,
+   "cors": null,
+   "type": "application/xml; charset=utf-8",
+   "octets": 11379,
+   "debut": "<?xml version=\"1.0\" encoding=\"utf-8\" ?><rss version=\"2.0\" xmlns:News=\"https://www.bing.com/news/search?format=rss&amp;mkt=en-US&amp;q=site%3Afinance.yahoo.com+Reuters\"><channel><title>site:finance.yahoo.com Reuters - BingNews</title><link>https://www.bing.com/news/search?format=rss&amp;mkt=en-US&amp"
+  },
+  {
+   "nom": "Investing.com actualités RSS",
+   "url": "https://www.investing.com/rss/news_25.rss",
+   "code": 200,
+   "ms": 81,
+   "cors": null,
+   "type": "application/rss+xml",
+   "octets": 4897,
+   "debut": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<rss version=\"2.0\">\n  <channel>\n    <title>Stock Market News</title>\n    <link>https://www.investing.com</link>\n    <item>\n      <enclosure url=\"https://content-media.investing.com/trkd-images/LYNXMPEMB21VV_L.jpg\" length=\"96919\" type=\"image/jpeg\"/>\n      <title"
+  },
+  {
+   "nom": "ONU Info RSS (français)",
+   "url": "https://news.un.org/feed/subscribe/fr/news/all/rss.xml",
+   "code": 406,
+   "ms": 11361,
+   "cors": null,
+   "debut": ""
+  },
+  {
+   "nom": "ONU Info via Google Actualités",
+   "url": "https://news.google.com/rss/search?q=site:news.un.org+when:7d&hl=en-US&gl=US&ceid=US:en",
+   "code": 200,
+   "ms": 344,
+   "cors": null,
+   "type": "application/xml; charset=utf-8",
+   "octets": 49905,
+   "debut": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><rss version=\"2.0\" xmlns:media=\"http://search.yahoo.com/mrss/\"><channel><generator>NFE/5.0</generator><title>\"site:news.un.org when:7d\" - Google News</title><link>https://news.google.com/search?q=site:news.un.org+when:7d&amp;hl=en-US&amp;gl=US&a"
+  },
+  {
+   "nom": "OMC via Bing",
+   "url": "https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Awto.org",
+   "code": 200,
+   "ms": 120,
+   "cors": null,
+   "type": "application/xml; charset=utf-8",
+   "octets": 8556,
+   "debut": "<?xml version=\"1.0\" encoding=\"utf-8\" ?><rss version=\"2.0\" xmlns:News=\"https://www.bing.com/news/search?format=rss&amp;mkt=en-US&amp;q=site%3Awto.org\"><channel><title>site:wto.org - BingNews</title><link>https://www.bing.com/news/search?format=rss&amp;mkt=en-US&amp;q=site%3Awto.org</link><description"
+  },
+  {
+   "nom": "BCE TARGET balances (actuel)",
+   "url": "https://data.ecb.europa.eu/data-detail-api/TGB.M.U2.N.A094T.U2.EUR.E",
+   "code": 200,
+   "ms": 970,
+   "cors": null,
+   "type": "application/json",
+   "octets": 196,
+   "debut": "{\"timestamp\":\"2026-12-03T20:15:05.325296046+01:00\",\"message\":\"No record found for provided input\",\"statusCode\":\"200\",\"path\":\"uri=\\/serieskey\\/seriesKey-info\\/datatable\\/TGB.M.U2.N.A094T.U2.EUR.E\"}"
+  }
+ ]
+}
