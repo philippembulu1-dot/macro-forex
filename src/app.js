@@ -10492,7 +10492,9 @@
     /* niveaux clés */
     var L = [], add = function (n, val, kind, note) { if (val && isFinite(val)) L.push({ n: n, v: val, k: kind, note: note || "" }); };
     if (I && I.hi > I.lo) { add("Plus haut du jour", I.hi, "jour"); add("Plus bas du jour", I.lo, "jour"); }
-    var OHL = g && g.ohlc ? g.ohlc : [], hiN = function (n) { var s = OHL.slice(-n); return s.length ? Math.max.apply(null, s.map(function (x) { return x[2]; })) : null; }, loN = function (n) { var s = OHL.slice(-n); return s.length ? Math.min.apply(null, s.map(function (x) { return x[3]; })) : null; };
+    /* bougies quotidiennes sur un an : g.ohl = [ouverture, plus haut, plus bas] (260 séances) ; g.ohlc (130 séances, datées) sert aux pivots */
+    var OHL = g && g.ohlc ? g.ohlc : [], HL = g && g.ohl && g.ohl.length ? g.ohl : OHL.map(function (x) { return [x[1], x[2], x[3]]; });
+    var hiN = function (n) { var s = HL.slice(-n); return s.length ? Math.max.apply(null, s.map(function (x) { return x[1]; })) : null; }, loN = function (n) { var s = HL.slice(-n); return s.length ? Math.min.apply(null, s.map(function (x) { return x[2]; })) : null; };
     add("Plus haut 5 séances", hiN(5), "semaine"); add("Plus bas 5 séances", loN(5), "semaine"); add("Plus haut 1 mois", hiN(21), "mois"); add("Plus bas 1 mois", loN(21), "mois");
     add("Plus haut 1 an", hiN(252), "an"); add("Plus bas 1 an", loN(252), "an");
     add("Moyenne 20 jours", ogSma(C, 20), "moyenne", "tendance courte"); add("Moyenne 50 jours", ogSma(C, 50), "moyenne", "tendance moyenne"); add("Moyenne 200 jours", ogSma(C, 200), "moyenne", "grande tendance");
@@ -10803,7 +10805,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-03T10:17:50"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-03T10:20:00"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
