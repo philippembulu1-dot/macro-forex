@@ -123,6 +123,78 @@ async function fedfunds(req) {
   }));
   return new Response(JSON.stringify({ at: Date.now(), src: "CBOT via Yahoo Finance (relais)", z: out }), { headers: h });
 }
+// Fil de news en direct (3 déc. 2026) : le relais lit lui-même les flux RSS rapides (une fois par minute pour tout le monde, mémoire
+// Cloudflare 45 s) et renvoie les titres en JSON. Évite les refus « trop de demandes » et les blocages CORS côté navigateur.
+const NEWS_FEEDS = [
+  ["FinancialJuice", "marchés", "https://www.financialjuice.com/feed.ashx?xy=rss"],
+  ["investingLive", "marchés", "https://investinglive.com/feed/news"],
+  ["CNBC Finance", "marchés", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664"],
+  ["CNBC Monde", "monde", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100727362"],
+  ["MarketWatch", "marchés", "https://feeds.content.dowjones.io/public/rss/mw_bulletins"],
+  ["FXStreet", "trader", "https://www.fxstreet.com/rss/news"],
+  ["Bloomberg", "marchés", "https://feeds.bloomberg.com/markets/news.rss"],
+  ["BBC Business", "marchés", "https://feeds.bbci.co.uk/news/business/rss.xml"],
+  ["Al Jazeera", "monde", "https://www.aljazeera.com/xml/rss/all.xml"]];
+function xmlText(s) { return String(s || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&nbsp;/g, " ").replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n)).replace(/\s+/g, " ").trim(); }
+async function news(req) {
+  const h = { "Access-Control-Allow-Origin": ORIGIN, "Vary": "Origin", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "max-age=30" };
+  const ip = req.headers.get("CF-Connecting-IP") || "?";
+  if (!count("n:" + ip, 3600e3, 300)) return new Response(JSON.stringify({ error: "trop de demandes" }), { status: 429, headers: h });
+  const out = [], ok = {};
+  await Promise.all(NEWS_FEEDS.map(async ([src, k, url]) => {
+    try {
+      const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; MacroForexTerminal/1.0)", "Accept": "application/rss+xml, application/xml, text/xml" }, cf: { cacheTtl: 45, cacheEverything: true } });
+      if (!r.ok) { ok[src] = "http " + r.status; return; }
+      const x = await r.text(), items = x.match(/<item[\s>][\s\S]*?<\/item>/g) || [];
+      let n = 0;
+      items.slice(0, 40).forEach(it => {
+        const g = tag => { const m = it.match(new RegExp("<" + tag + "[^>]*>([\\s\\S]*?)</" + tag + ">", "i")); return m ? m[1] : ""; };
+        const t = xmlText(g("title")).replace(/^FinancialJuice:\s*/i, ""), ts = Date.parse(xmlText(g("pubDate")) || xmlText(g("dc:date")));
+        let l = xmlText(g("link")); if (!l) { const m = it.match(/<link[^>]*href="([^"]+)"/i); l = m ? m[1] : ""; }
+        if (!t || isNaN(ts) || !/^https?:\/\//.test(l)) return;
+        let dx = xmlText(g("description")).slice(0, 600); if (dx === t || /^FinancialJuice/i.test(dx)) dx = "";
+        out.push({ t: t, x: dx, l: l, ts: new Date(ts).toISOString().slice(0, 16) + "Z", src: src, k: k }); n++;
+      });
+      ok[src] = n;
+    } catch (e) { ok[src] = "erreur"; }
+  }));
+  out.sort((a, b) => (a.ts < b.ts ? 1 : -1));
+  return new Response(JSON.stringify({ at: Date.now(), ok: ok, items: out.slice(0, 220) }), { headers: h });
+}
+// Traduction (3 déc. 2026) : le relais appelle le service Google gratuit (gtx) et garde chaque traduction 7 jours en mémoire
+// Cloudflare : un même titre n'est traduit qu'une fois pour tous les appareils. Réponse au même format que Google.
+async function translate(req) {
+  const h = { "Access-Control-Allow-Origin": ORIGIN, "Vary": "Origin", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "max-age=86400" };
+  const ip = req.headers.get("CF-Connecting-IP") || "?";
+  if (!count("t:" + ip, 3600e3, 1500)) return new Response(JSON.stringify({ error: "trop de demandes" }), { status: 429, headers: h });
+  const u = new URL(req.url), q = (u.searchParams.get("q") || "").slice(0, 2000), sl = /^(en|auto|de|ja|es|it)$/.test(u.searchParams.get("sl") || "") ? u.searchParams.get("sl") : "auto";
+  if (!q) return new Response(JSON.stringify({ error: "texte vide" }), { status: 400, headers: h });
+  for (const host of ["translate.googleapis.com", "translate.google.com"]) {
+    try {
+      const r = await fetch("https://" + host + "/translate_a/single?client=gtx&sl=" + sl + "&tl=fr&dt=t&q=" + encodeURIComponent(q), { headers: { "User-Agent": "Mozilla/5.0" }, cf: { cacheTtl: 604800, cacheEverything: true } });
+      if (!r.ok) continue;
+      const t = await r.text(); if (t.charAt(0) !== "[") continue;
+      return new Response(t, { headers: h });
+    } catch (e) { /* hôte suivant */ }
+  }
+  return new Response(JSON.stringify({ error: "traduction indisponible" }), { status: 502, headers: Object.assign({}, h, { "Cache-Control": "no-store" }) });
+}
+// Lecteur d'articles (3 déc. 2026) : le relais récupère la page publique de l'article (sites d'information connus seulement,
+// pas de contournement d'abonnement) ; le navigateur en extrait le texte. Mémoire Cloudflare 30 min.
+const READ_OK = /(^|\.)(cnbc|marketwatch|bloomberg|reuters|apnews|bbc|bbci|theguardian|aljazeera|france24|dw|npr|fxstreet|fxempire|investing|marketpulse|actionforex|gold|investinglive|forexlive|financialjuice|ing|think\.ing|ubs|home\.saxo|saxo|rabobank|bis|ecb\.europa|federalreserve|bankofengland|boj\.or|snb|rba\.gov|bankofcanada|rbnz\.govt|kitco|finance\.yahoo|yahoo|axios|cnn|politico|ft|wsj|nytimes|washingtonpost|economist|businessinsider|fortune|barrons|morningstar|seekingalpha|forbes|nasdaq|euronews|lesechos|lefigaro|lemonde|boursorama|zonebourse|bfmtv|latribune|goldmansachs|jpmorgan|morganstanley|blackrock|hsbc|db|bnpparibas|wellsfargo|imf|worldbank|oecd|treasury|bls|bea|census|eia|opec|iea)\.[a-z.]{2,8}$/i;
+async function reader(req) {
+  const h = { "Access-Control-Allow-Origin": ORIGIN, "Vary": "Origin", "Content-Type": "text/html; charset=utf-8", "Cache-Control": "max-age=1800" };
+  const ip = req.headers.get("CF-Connecting-IP") || "?";
+  if (!count("a:" + ip, 3600e3, 200)) return new Response("trop de demandes", { status: 429, headers: h });
+  let target; try { target = new URL(new URL(req.url).searchParams.get("u") || ""); } catch (e) { return new Response("adresse invalide", { status: 400, headers: h }); }
+  if (!/^https?:$/.test(target.protocol) || !READ_OK.test(target.hostname)) return new Response("site non autorisé", { status: 403, headers: h });
+  try {
+    const r = await fetch(target.toString(), { redirect: "follow", headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36", "Accept": "text/html,application/xhtml+xml", "Accept-Language": "en-US,en;q=0.9,fr;q=0.8" }, cf: { cacheTtl: 1800, cacheEverything: true } });
+    if (!r.ok) return new Response("page indisponible (" + r.status + ")", { status: 502, headers: h });
+    const t = (await r.text()).slice(0, 1500000);
+    return new Response(t, { headers: h });
+  } catch (e) { return new Response("page indisponible", { status: 502, headers: h }); }
+}
 // Réaction des marchés à un événement (30 nov. 2026) : cours juste avant l'heure du fait, puis 1 h, 4 h, 24 h après et maintenant (Yahoo, côté serveur).
 const HQ = ["GC=F", "BZ=F", "CL=F", "DX-Y.NYB", "^TNX", "2YY=F", "EURUSD=X", "JPY=X", "^GSPC", "^VIX", "TTF=F", "BTC-USD", "CHF=X"];
 async function history(req) {
@@ -196,6 +268,9 @@ export default {
     if (req.method === "GET" && new URL(req.url).pathname === "/h") return history(req);
     if (req.method === "GET" && new URL(req.url).pathname === "/i") return intraday(req);
     if (req.method === "GET" && new URL(req.url).pathname === "/z") return fedfunds(req);
+    if (req.method === "GET" && new URL(req.url).pathname === "/n") return news(req);
+    if (req.method === "GET" && new URL(req.url).pathname === "/t") return translate(req);
+    if (req.method === "GET" && new URL(req.url).pathname === "/a") return reader(req);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors() });
     if (req.method !== "POST") return reply({ error: "Méthode non autorisée." }, 405);
     if (req.headers.get("Origin") !== ORIGIN) return reply({ error: "Origine refusée." }, 403);
