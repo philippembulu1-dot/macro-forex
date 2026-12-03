@@ -203,12 +203,14 @@ function escH(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;")
 // Texte de l'article extrait côté serveur : 1) données structurées « articleBody » ; 2) paragraphes de la page (HTMLRewriter).
 async function extractArticle(resp) {
   const html = (await resp.text()).slice(0, 2500000);
+  let ab = null; /* texte des données structurées : parfois tronqué (CNBC) ; on garde la version la plus longue */
   for (const m of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
     const b = m[1].match(/"articleBody"\s*:\s*"((?:[^"\\]|\\.){300,})"/);
     if (b) { let body; try { body = JSON.parse('"' + b[1] + '"'); } catch (e) { continue; }
       const ps = body.split(/\n+/).map(x => x.trim()).filter(x => x.length > 1); const L = ps.length >= 3 ? ps : (body.match(/(?:[^.!?]+[.!?]+["»]?\s*){1,3}/g) || [body]);
-      return { html: L.map(x => "<p>" + escH(x) + "</p>").join(""), how: "articleBody" }; }
+      ab = { html: L.map(x => "<p>" + escH(x) + "</p>").join(""), how: "articleBody", n: body.length }; break; }
   }
+  if (ab && ab.n > 2500) return ab;
   const paras = []; let cur = null, skip = 0;
   const rw = new HTMLRewriter()
     .on("nav, header, footer, aside, form, figure, figcaption, [role=navigation], .newsletter, .related, .share, .social, .advert, .promo", { element(e) { skip++; e.onEndTag(() => { skip--; }); } })
@@ -216,7 +218,8 @@ async function extractArticle(resp) {
   await rw.transform(new Response(html)).text();
   const out = [];
   paras.forEach(p => { const t = htmlDecode(p.t); if (!t) return; if (p.tag === "p" && t.length >= 40 && !/^(advertisement|subscribe|sign up|read more|related|share this|cookies?)/i.test(t)) out.push("<p>" + escH(t) + "</p>"); else if ((p.tag === "h2" || p.tag === "h3") && t.length > 3 && t.length < 120 && out.length) out.push("<h5>" + escH(t) + "</h5>"); });
-  return { html: out.join(""), how: "paragraphes" };
+  const pg = { html: out.join(""), how: "paragraphes" };
+  return ab && ab.n >= pg.html.replace(/<[^>]+>/g, "").length ? ab : pg;
 }
 async function reader(req) {
   const h = { "Access-Control-Allow-Origin": ORIGIN, "Vary": "Origin", "Content-Type": "text/html; charset=utf-8", "Cache-Control": "max-age=1800" };
