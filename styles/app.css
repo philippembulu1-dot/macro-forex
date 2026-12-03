@@ -1720,3 +1720,15 @@ body.rdon .drawer, body.rdon .dback { visibility: hidden; }
 .cqinst.big { padding: 14px 16px; } .cqinst p { margin: 0; font-size: 13px; color: #ddd7c9; line-height: 1.45; }
 .cqih { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .cqih b { font-size: 15px; color: #f6f1e6; }
 .cqit { display: block; font: 600 11px var(--font-body); color: #8d877a; text-transform: none; margin-bottom: 1px; }
+
+/* Banques centrales (3 déc. 2026) */
+#bcx { display: grid; gap: 16px; min-width: 0; grid-column: 1 / -1; }
+#bcx .gxfil .seg { flex-wrap: wrap; max-width: 100%; width: auto; }
+.bccards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.bccard { all: unset; cursor: pointer; display: grid; gap: 6px; align-content: start; background: #0d0c0b; border: 1px solid #26231e; border-radius: 14px; padding: 12px 14px; }
+.bccard:hover, .bccard:focus-visible { border-color: #f2b01e; }
+.bch { display: flex; align-items: center; gap: 8px; } .bch b { font-size: 15px; color: #f6f1e6; } .bch small { color: #8d877a; } .bch .vpill { margin-left: auto; }
+.bcrate b { font: 600 24px var(--font-mono); color: #f6f1e6; } .bcrate small { display: block; font-size: 11.5px; color: #8d877a; }
+.bccard p { margin: 0; font-size: 13px; color: #ddd7c9; line-height: 1.45; }
+.bcprob { display: flex; width: 160px; height: 8px; border-radius: 4px; overflow: hidden; background: #1a1814; margin-bottom: 2px; }
+.bcprob i { display: block; height: 100%; } .bcprob i.u { background: #f2b01e; } .bcprob i.s { background: #5a5448; } .bcprob i.d { background: #5aa9e6; }

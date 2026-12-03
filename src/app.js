@@ -4072,7 +4072,7 @@
     { id: "geo", grp: "MARCHÉ", t: "Géopolitique", ic: "⚑", d: "Veille mondiale : dossiers d'événements, confirmation des faits, flux physiques, mesures et sanctions", blocks: [], p: ["geox", "geopol", "maritime"], g: { geopol: "Détails techniques (pour aller plus loin)" } },
     { id: "macro", grp: "MACRO", t: "Données macro", ic: "▤", d: "Indicateurs des 8 économies, cycle américain, déficits et dettes, projections Fed et BCE, indicateurs des desks, guide de lecture", p: ["indicateurs", "desk", "bce34", "cycle", "deficits", "lecture"], g: { indicateurs: "Indicateurs", bce34: "Zone euro (étape 3.4)", cycle: "Cycle et finances publiques", lecture: "Guide" } },
     { id: "carte", grp: "MACRO", t: "Carte du monde", ic: "◍", d: "En direct : devise, bourse, taux à 10 ans, taux directeur, inflation, news et prochaine annonce de chaque pays ; G8 : inflation, taux, croissance, chômage, dette, PMI avec classement et comparaison ; carte mondiale détaillée ; réserves", blocks: ["wlive", "g8"], p: ["monde", "reserves"] },
-    { id: "banques", grp: "MACRO", t: "Banques centrales", ic: "⌂", d: "Taux directeurs, probabilités de taux, prochaines réunions, comités, zone euro", blocks: ["banques"], p: ["banques", "cbhist", "cbsurp", "probas", "probasx", "cbpath", "rdiff", "fedspeak", "cbvotes", "comite", "rstar", "dotplot", "bceproj", "agenda", "fedliq", "mof", "bce"], g: { banques: "Taux et décisions", probas: "Anticipations du marché", fedspeak: "Comités et orientations", rstar: "Repères : taux neutre et projections", agenda: "Réunions", fedliq: "Liquidité, bilans et change", bce: "Zone euro : taux et BCE" } },
+    { id: "banques", grp: "MACRO", t: "Banques centrales", ic: "⌂", d: "Les 8 banques centrales en clair : taux, prochaine réunion, ce que le marché attend, effet sur la devise ; fiche détaillée par banque", blocks: [], p: ["bcx", "fedspeak", "cbvotes", "comite", "rstar", "dotplot", "bceproj", "fedliq", "mof", "bce"], g: { fedspeak: "Pour aller plus loin : comités et discours", rstar: "Repères : taux neutre et projections", fedliq: "Liquidité, bilans et change", bce: "Zone euro : taux et BCE" } },
     { id: "taux", grp: "MACRO", t: "Taux et courbes", ic: "%", d: "Pricing de la Fed, règle de Taylor, courbes US et zone euro, taux réels, VIX et dollar, écarts entre pays", p: ["pricing", "taylor", "courbe", "taux", "ezone", "ecarts"], g: { pricing: "Fed : où vont les taux", courbe: "Courbes et taux réels", ezone: "Zone euro et écarts" } },
     { id: "courbes", grp: "MACRO", t: "Courbes", ic: "∿", d: "Toutes les courbes : or, dollar, taux, volatilité, inflation, emploi, devises, positionnement COT (3 mois à maximum)", p: ["courbes"] },
     { id: "saison", grp: "MACRO", t: "Saisonnalité", ic: "◔", d: "Ce que font l'or, les devises, le dollar et les indices chaque mois depuis 20 ans, en clair : ce mois-ci, année par année, semaine par semaine", p: ["snx", "saison"] },
@@ -4111,7 +4111,7 @@
   };
 
   /* Panneaux ouverts d'office dans chaque branche (les autres sont repliés) */
-  var ESS = { matin: ["ia", "matin", "scenarios"], direct: ["marches"], or: ["or", "scorecard"], drivers: ["moteurs", "fstr"], analyse: [], guide: [], calendrier: ["calendrier"], actus: ["analyses"], geo: [], macro: ["indicateurs", "bce34"], carte: ["monde"], banques: ["banques", "probas", "probasx", "cbpath", "fedspeak"], taux: ["pricing", "courbe"], saison: ["saison"], courbes: ["courbes"], cot: ["cqx"], dmx: ["pqx"], correl: ["correl"], conf: [], alertes: [], outils: ["calc", "check"], donnees: ["robot"] };
+  var ESS = { matin: ["ia", "matin", "scenarios"], direct: ["marches"], or: ["or", "scorecard"], drivers: ["moteurs", "fstr"], analyse: [], guide: [], calendrier: ["calendrier"], actus: ["analyses"], geo: [], macro: ["indicateurs", "bce34"], carte: ["monde"], banques: ["bcx"], taux: ["pricing", "courbe"], saison: ["saison"], courbes: ["courbes"], cot: ["cqx"], dmx: ["pqx"], correl: ["correl"], conf: [], alertes: [], outils: ["calc", "check"], donnees: ["robot"] };
   function setFold(el, folded) {
     el.classList.toggle("fold", folded);
     var b = el.querySelector(":scope > .ph > .foldbtn"); if (b) { b.textContent = folded ? "Afficher ▾" : "Replier ▴"; b.setAttribute("aria-expanded", folded ? "false" : "true"); }
@@ -4245,6 +4245,7 @@
       var cur = document.querySelector('#bnav a[aria-current="page"]'); if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: "nearest", inline: "center" });
       if (id === "taux" && !rateMinisDone) { rateMinisDone = true; initRateMinis(); }
       if (id === "or") { initGoldSilver(); renderOrVol(); ogRender(); }
+      if (id === "banques") bcRender();
       if (id === "analyse") loadTa();
       if (id === "courbes") renderCourbes();
       if (id === "geo") { loadGJ(); loadAIS(); renderGeoX(); }
@@ -10588,6 +10589,79 @@
   }
   setInterval(function () { if (curBr === "or" && !document.hidden) { OG.dayDone = 0; OG.at = {}; ogRender(); } }, 120000);
   document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-ogrg]"); if (!t) return; e.preventDefault(); OG.rg = t.dataset.ogrg; ogRender(); });
+  /* ---------- Banques centrales (refaites le 3 déc. 2026) : vue d'ensemble des 8 banques, fiche détaillée, comprendre ---------- */
+  var BC = { tab: "vue", c: "USD" };
+  try { var bcS = JSON.parse(localStorage.getItem("mf-bc") || "{}"); if (bcS.tab) BC.tab = bcS.tab; if (bcS.c) BC.c = bcS.c; } catch (x) { /* facultatif */ }
+  var BC_L = { USD: ["Fed", "Réserve fédérale (États-Unis)", "dollar", "us_cpi", 2], EUR: ["BCE", "Banque centrale européenne", "euro", "cpi_EZ", 2], GBP: ["BoE", "Banque d'Angleterre", "livre", "cpi_GB", 2], JPY: ["BoJ", "Banque du Japon", "yen", "cpi_JP", 2],
+    CHF: ["BNS", "Banque nationale suisse", "franc suisse", "cpi_CH", 2], AUD: ["RBA", "Banque de réserve d'Australie", "dollar australien", "cpi_AU", 2.5], CAD: ["BoC", "Banque du Canada", "dollar canadien", "cpi_CA", 2], NZD: ["RBNZ", "Banque de réserve de Nouvelle-Zélande", "dollar néo-zélandais", "cpi_NZ", 2] };
+  var BC_TO = { USD: "au dollar", EUR: "à l'euro", GBP: "à la livre", JPY: "au yen", CHF: "au franc suisse", AUD: "au dollar australien", CAD: "au dollar canadien", NZD: "au dollar néo-zélandais" };
+  function bcSave() { try { localStorage.setItem("mf-bc", JSON.stringify({ tab: BC.tab, c: BC.c })); } catch (x) { /* facultatif */ } }
+  function bcRate(c) { var m = MACRO.filter(function (x) { return x.c === c; })[0]; return m ? policyRate(m) : null; }
+  function bcCpi(c) { var k = BC_L[c][3], x = k === "us_cpi" ? AUTO && AUTO.derived && AUTO.derived.us_cpi : AUTO && AUTO.national && AUTO.national[k]; return x && typeof x.v === "number" ? x : null; }
+  function bcNext(c) { var t0 = new Date(); t0.setHours(0, 0, 0, 0); return MEETINGS.filter(function (m) { return m.c === c && parseD(m.d) >= t0; })[0] || null; }
+  function bcMkt(c) { var b = AUTO && AUTO.cbprob && AUTO.cbprob.b && AUTO.cbprob.b[c], H = AUTO && AUTO.cbprob && AUTO.cbprob.hist && AUTO.cbprob.hist[c], h = H && H[H.length - 1]; return { b: b, h: h, H: H || [] }; }
+  /* lecture simple de ce que le marché attend à la prochaine réunion */
+  function bcNextTxt(c) { var M = bcMkt(c), b = M.b; if (!b || !b.what) return null; var w = /hike/i.test(b.what) ? "une hausse" : /cut/i.test(b.what) ? "une baisse" : "un maintien", n = b.what.match(/(\d+)\s*bp/);
+    return { w: w, p: b.p, d: b.meet, s: /hike/i.test(b.what) ? 1 : /cut/i.test(b.what) ? -1 : 0, t: "le marché parie sur <b>" + w + (n && !/^un maintien/.test(w) ? " de " + (+n[1] / 100).toLocaleString("fr-FR") + " point" : "") + "</b>" + (b.p !== null && b.p !== undefined ? " à <b>" + Math.round(b.p) + " %</b>" : "") }; }
+  function bcPath(c) { var M = bcMkt(c), h = M.h; if (!h || h.rate === null || h.rate === undefined) return null; var hz = h.r12 !== null && h.r12 !== undefined ? ["r12", "12 mois"] : h.r6 !== null && h.r6 !== undefined ? ["r6", "6 mois"] : null; return hz ? { pb: (h[hz[0]] - h.rate) * 100, h: hz[1], to: h[hz[0]] } : null; }
+  function bcTone(pb) { return pb === null || pb === undefined ? ["–", "#8d877a"] : pb >= 40 ? ["hausses de taux attendues", "#ff5c4f"] : pb >= 10 ? ["légère hausse attendue", "#f29a90"] : pb <= -40 ? ["baisses de taux attendues", "#3ddc97"] : pb <= -10 ? ["légère baisse attendue", "#8fd9b6"] : ["taux stables attendus", "#bdb6a6"]; }
+  function bcRender() {
+    var box = $("bcx"); if (!box) return;
+    if (!AUTO) { box.innerHTML = '<section class="gxsec"><p class="hint">Données du robot en attente.</p></section>'; return; }
+    var tabs = [["vue", "Vue d'ensemble"], ["banque", "Une banque en détail"], ["comprendre", "Comprendre"]];
+    var head = '<div class="gxhead"><div class="seg gxtabs" role="group">' + tabs.map(function (t) { return '<button type="button" data-bctab="' + t[0] + '" aria-pressed="' + (BC.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div></div>" +
+      '<p class="cxclair"><b>En clair :</b> une banque centrale fixe le taux d\'intérêt de sa monnaie. Quand elle monte ses taux (ou que le marché s\'attend à ce qu\'elle les monte), sa monnaie devient plus attirante et a tendance à monter ; quand elle les baisse, sa monnaie a tendance à baisser, et l\'or à monter. Ce qui compte surtout : ce que le marché <b>attend</b>, et la comparaison avec la Fed.</p>';
+    box.innerHTML = head + (BC.tab === "banque" ? bcTabBank() : BC.tab === "comprendre" ? bcTabLearn() : bcTabAll()) + '<p class="gxfoot">Sources : taux directeurs (sources officielles, BRI), anticipations (Central Bank Watch, calculées sur les contrats à terme de taux courts), inflation (BLS, Eurostat, offices nationaux), calendriers officiels. Ce n\'est pas un conseil d\'investissement.</p>';
+    if (BC.tab === "banque") setTimeout(bcCharts, 40);
+  }
+  function bcTabAll() {
+    var fedP = bcPath("USD"), rows = Object.keys(BC_L).map(function (c) { var p = bcPath(c); return { c: c, r: bcRate(c), n: bcNextTxt(c), nx: bcNext(c), p: p, cpi: bcCpi(c), d: p && fedP ? p.pb - fedP.pb : null }; });
+    var cards = rows.map(function (x) { var L = BC_L[x.c], tn = x.p ? bcTone(x.p.pb) : x.n ? (x.n.s > 0 ? ["hausse attendue", "#f29a90"] : x.n.s < 0 ? ["baisse attendue", "#8fd9b6"] : ["maintien attendu", "#bdb6a6"]) : ["–", "#8d877a"], dd = x.nx ? Math.round((parseD(x.nx.d) - new Date().setHours(0, 0, 0, 0)) / 864e5) : null;
+      return '<button type="button" class="bccard" data-bcsel="' + x.c + '"><div class="bch"><b>' + L[0] + '</b><small>' + x.c + '</small><span class="vpill" style="color:' + tn[1] + ";border-color:" + tn[1] + '">' + tn[0] + "</span></div>" +
+        '<div class="bcrate"><b class="num">' + (x.r ? fmt(x.r.v, 2) + " %" : "–") + "</b><small>taux directeur" + (x.r && x.r.since ? ", depuis le " + shortD(x.r.since) : "") + "</small></div>" +
+        "<p>" + (x.nx ? "Prochaine réunion : <b>" + shortD(x.nx.d) + "</b>" + (dd !== null ? " (dans " + dd + " j)" : "") + (x.n ? " ; " + x.n.t + "." : ".") : "Prochaine réunion non relevée.") + "</p>" +
+        "<p>" + (x.p ? "Sur " + x.p.h + " : " + (Math.abs(x.p.pb) < 10 ? "taux à peu près stables" : (x.p.pb > 0 ? "<b class=\"down\">+" : "<b class=\"up\">−") + Math.round(Math.abs(x.p.pb)) + " pb</b> attendus") + (x.c !== "USD" && x.d !== null ? " (" + (x.d >= 0 ? "+" : "−") + Math.round(Math.abs(x.d)) + " pb par rapport à la Fed : " + (x.d > 15 ? "<b class=\"up\">favorable " + BC_TO[x.c] + "</b>" : x.d < -15 ? "<b class=\"down\">défavorable " + BC_TO[x.c] + "</b>" : "neutre") + ")" : "") + "." : "Trajectoire du marché non disponible.") + "</p>" +
+        (x.cpi ? '<p><small class="muted">Inflation ' + fmt(x.cpi.v, 1) + " % (cible " + fmt(L[4], 1).replace(",0", "") + " %) · " + (x.cpi.v > L[4] + 0.5 ? "au-dessus de la cible : pousse à monter les taux" : x.cpi.v < L[4] - 0.5 ? "sous la cible : laisse de la place pour baisser" : "proche de la cible") + "</small></p>" : "") + "</button>"; }).join("");
+    var rk = rows.filter(function (x) { return x.p; }).sort(function (a, b) { return b.p.pb - a.p.pb; });
+    var rank = rk.length ? '<div class="tbl"><table class="gxt"><thead><tr><th>Banque</th><th class="r">Taux actuel</th><th class="r">Attendu dans ' + "12 mois</th><th class=\"r\">Variation</th><th class=\"r\">Écart avec la Fed</th><th>Effet sur la devise face au dollar</th></tr></thead><tbody>" +
+      rk.map(function (x) { var L = BC_L[x.c]; return "<tr><td><button type=\"button\" class=\"gxlink\" data-bcsel=\"" + x.c + "\">" + L[0] + "</button> <small class=\"muted\">" + x.c + "</small></td><td class=\"r num\">" + (x.r ? fmt(x.r.v, 2) + " %" : "–") + '</td><td class="r num">' + fmt(x.p.to, 2) + ' % <small class="muted">(' + x.p.h + ')</small></td><td class="r num ' + (x.p.pb > 0 ? "down" : x.p.pb < 0 ? "up" : "") + '">' + cqPb(x.p.pb) + '</td><td class="r num">' + (x.c === "USD" ? "–" : x.d === null ? "–" : cqPb(x.d)) + "</td><td><small>" + (x.c === "USD" ? "référence" : x.d > 15 ? '<span class="up">favorable ' + BC_TO[x.c] + "</span>" : x.d < -15 ? '<span class="down">défavorable ' + BC_TO[x.c] + "</span>" : "neutre") + "</small></td></tr>"; }).join("") + "</tbody></table></div>" : "";
+    return '<section class="gxsec"><h3>Les 8 banques centrales en un coup d\'œil</h3><p class="hint">Touchez une carte pour la fiche détaillée. « pb » = point de base (0,01 %) : +25 pb = une hausse classique de 0,25 point.</p><div class="bccards">' + cards + "</div></section>" +
+      (rank ? '<section class="gxsec"><h3>Qui va monter ses taux, qui va les baisser ?</h3><p class="hint">Classement selon ce que le marché attend sur 12 mois (6 mois quand l\'horizon 12 mois manque). Une devise dont la banque centrale monte ses taux <b>plus que la Fed</b> a un avantage face au dollar.</p>' + rank + "</section>" : "");
+  }
+  function bcTabBank() {
+    var c = BC_L[BC.c] ? BC.c : "USD", L = BC_L[c], r = bcRate(c), M = bcMkt(c), n = bcNextTxt(c), nx = bcNext(c), p = bcPath(c), fedP = bcPath("USD"), cpi = bcCpi(c), pol = AUTO.policy && AUTO.policy[c];
+    var chips = '<div class="gxfil"><div class="seg" role="group">' + Object.keys(BC_L).map(function (k) { return '<button type="button" data-bcc="' + k + '" aria-pressed="' + (k === c) + '">' + BC_L[k][0] + "</button>"; }).join("") + "</div></div>";
+    var dec = pol && pol.dec ? pol.dec.slice(-1)[0] : null;
+    var txt = "<b>" + L[1] + "</b> : taux directeur à <b class=\"num\">" + (r ? fmt(r.v, 2) + " %" : "–") + "</b>" + (dec ? ", dernière décision le " + shortD(dec[0]) + " (" + (dec[2] > 0 ? '<span class="down">hausse de ' + fmt(dec[2], 2) + " pt</span>" : dec[2] < 0 ? '<span class="up">baisse de ' + fmt(-dec[2], 2) + " pt</span>" : "maintien") + ")" : "") + "." +
+      (nx ? " Prochaine réunion le <b>" + shortD(nx.d) + "</b>" + (n ? " : " + n.t : "") + "." : "") + (p ? " Sur " + p.h + ", le marché attend " + (Math.abs(p.pb) < 10 ? "des taux à peu près stables" : (p.pb > 0 ? "<b>" + cqPb(p.pb) + "</b> de hausses" : "<b>" + cqPb(p.pb).replace("−", "") + "</b> de baisses")) + " (vers " + fmt(p.to, 2) + " %)." : "") +
+      (c !== "USD" && p && fedP ? " Face à la Fed (" + cqPb(fedP.pb) + " sur la même période selon son propre horizon) : " + (p.pb - fedP.pb > 15 ? '<b class="up">favorable ' + BC_TO[c] + "</b>" : p.pb - fedP.pb < -15 ? '<b class="down">défavorable ' + BC_TO[c] + "</b>" : "pas d'avantage net") + "." : "") +
+      (cpi ? " Inflation : " + fmt(cpi.v, 1) + " % (" + (cpi.v > L[4] + 0.5 ? "au-dessus" : cpi.v < L[4] - 0.5 ? "en dessous" : "proche") + " de la cible de " + fmt(L[4], 1).replace(",0", "") + " %)." : "");
+    var pathT = M.b && M.b.path && M.b.path.length ? '<div class="tbl"><table class="gxt"><thead><tr><th>Réunion</th><th class="r">Taux attendu après</th><th>Probabilité à cette réunion</th><th>Lecture</th></tr></thead><tbody>' + M.b.path.map(function (q) {
+      /* probabilité de bouger À CETTE réunion (pmove), dans le sens du pas attendu (step) ; q.up / q.down sont des cumuls depuis aujourd'hui */
+      var mv = Math.round(q.pmove || 0), up = q.step > 0 ? mv : 0, dn = q.step < 0 ? mv : 0, sm = Math.max(0, 100 - up - dn);
+      return "<tr><td>" + shortD(q.d) + '</td><td class="r num">' + fmt(q.rate, 2) + ' %</td><td><span class="bcprob"><i class="u" style="width:' + up + '%"></i><i class="s" style="width:' + sm + '%"></i><i class="d" style="width:' + dn + '%"></i></span><small class="muted num">hausse ' + up + " % · maintien " + sm + " % · baisse " + dn + " %</small></td><td><small>" + (up >= 50 ? '<span class="down">hausse probable</span>' : dn >= 50 ? '<span class="up">baisse probable</span>' : up >= 25 ? "maintien probable, hausse possible" : dn >= 25 ? "maintien probable, baisse possible" : "maintien probable") + "</small></td></tr>"; }).join("") + "</tbody></table></div>" : '<p class="hint">Trajectoire réunion par réunion non disponible pour cette banque.</p>';
+    var news = AUTO.cb_news && AUTO.cb_news[c], nh = news ? '<p><small class="muted">' + shortD(news.d) + " · presse</small><br>" + (typeof gxFI === "function" ? gxFI({ t: news.t, l: news.l, ts: news.d }) : esc(news.t)) + "</p>" : "";
+    if (c === "USD" && AUTO.fedspeak && AUTO.fedspeak.m) { var it = []; AUTO.fedspeak.m.forEach(function (mm) { (mm.items || []).slice(0, 1).forEach(function (q) { it.push({ n: mm.n, t: q.t, l: q.l, d: q.d || q.ts || "" }); }); }); it.sort(function (a, b) { return String(b.d).localeCompare(String(a.d)); });
+      nh += it.slice(0, 5).map(function (q) { return '<p><small class="muted">' + esc(q.n) + (q.d ? " · " + shortD(String(q.d).slice(0, 10)) : "") + "</small><br>" + (typeof gxFI === "function" ? gxFI({ t: q.t, l: q.l, ts: q.d }) : esc(q.t)) + "</p>"; }).join(""); }
+    return chips + '<section class="gxsec"><h3>' + L[1] + "</h3><p>" + txt + "</p></section>" +
+      '<section class="gxsec"><h3>Ce que le marché attend, réunion par réunion</h3><p class="hint">Calculé sur les contrats à terme de taux courts (Central Bank Watch' + (M.b && M.b.asof ? ", relevé du " + shortD(M.b.asof) : "") + '). Orange : probabilité de hausse ; gris : maintien ; bleu : baisse.</p>' + pathT + "</section>" +
+      '<section class="gxsec"><h3>Le taux directeur depuis 2024</h3><div class="uchart" id="bcRate"></div><p class="hint">Chaque marche = une décision (BRI et sources officielles).</p></section>' +
+      (M.H.length >= 2 ? '<section class="gxsec"><h3>Comment les attentes ont évolué</h3><div class="uchart" id="bcExp"></div><p class="hint">Taux attendu dans 6 et 12 mois, relevé chaque jour depuis le ' + shortD(M.H[0].d) + " : une courbe qui monte = le marché attend de plus en plus de hausses.</p></section>" : "") +
+      (nh ? '<section class="gxsec"><h3>Dernières nouvelles</h3>' + nh + "</section>" : "");
+  }
+  function bcCharts() {
+    var c = BC_L[BC.c] ? BC.c : "USD", pol = AUTO.policy && AUTO.policy[c], r = bcRate(c), M = bcMkt(c);
+    if ($("bcRate") && pol && pol.dec && pol.dec.length) { var pts = [], adj = c === "USD" ? 0.125 : 0; pol.dec.forEach(function (d, i) { if (i) pts.push([d[0], pol.dec[i - 1][1] + adj]); pts.push([d[0], d[1] + adj]); }); pts.push([new Date().toISOString().slice(0, 10), r ? r.v : pol.dec[pol.dec.length - 1][1] + adj]);
+      anaChart($("bcRate"), [{ main: true, label: BC_L[c][0], color: "#f2b01e", width: 2, pts: pts }], { h: 200, dec: 2, unit: " %", tags: true }); }
+    if ($("bcExp") && M.H.length >= 2) anaChart($("bcExp"), [{ main: true, label: "dans 12 mois", color: "#ff5c4f", width: 2, pts: M.H.filter(function (q) { return q.r12 !== null && q.r12 !== undefined; }).map(function (q) { return [q.d, q.r12]; }) }, { label: "dans 6 mois", color: "#f2b01e", width: 1.6, pts: M.H.filter(function (q) { return q.r6 !== null && q.r6 !== undefined; }).map(function (q) { return [q.d, q.r6]; }) }, { label: "prochaine réunion", color: "#5aa9e6", width: 1.4, pts: M.H.filter(function (q) { return q.rate !== null && q.rate !== undefined; }).map(function (q) { return [q.d, q.rate]; }) }], { h: 200, dec: 2, unit: " %", tags: true });
+  }
+  function bcTabLearn() {
+    return '<section class="gxsec"><h3>Pourquoi les banques centrales comptent tant</h3><ul class="gxlist"><li><b>Le taux directeur</b> est le prix de l\'argent dans une monnaie. Plus il est haut, plus placer son argent dans cette monnaie rapporte : les capitaux arrivent, la monnaie monte.</li><li><b>Ce qui fait bouger le marché, c\'est la surprise</b> : une hausse déjà attendue à 99 % ne fait presque rien ; une décision inattendue fait bouger fortement la devise.</li><li><b>On compare toujours à la Fed</b> : EUR/USD dépend de l\'écart entre la BCE et la Fed. Si la BCE monte plus vite que la Fed, l\'euro a un avantage.</li><li><b>Pour l\'or</b> : des taux américains qui montent pèsent sur l\'or (il ne rapporte pas d\'intérêts) ; des baisses le soutiennent.</li></ul></section>' +
+      '<section class="gxsec"><h3>Comment lire cette rubrique</h3><ul class="gxlist"><li><b>Taux directeur</b> : le taux actuel et la date du dernier changement.</li><li><b>« Le marché parie sur… »</b> : la probabilité de la prochaine décision, calculée à partir des contrats à terme sur les taux courts.</li><li><b>Attendu sur 12 mois</b> : où le marché voit le taux dans un an ; la différence avec aujourd\'hui dit si la banque est plutôt en train de monter (« faucon ») ou de baisser (« colombe ») ses taux.</li><li><b>Inflation contre cible</b> : une inflation au-dessus de la cible pousse la banque à monter ses taux.</li></ul></section>';
+  }
+  document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-bctab],[data-bcsel],[data-bcc]"); if (!t) return; e.preventDefault();
+    if (t.dataset.bctab) BC.tab = t.dataset.bctab; else { BC.c = t.dataset.bcsel || t.dataset.bcc; BC.tab = "banque"; }
+    bcSave(); bcRender(); if (t.dataset.bcsel) { var b = $("bcx"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); } });
   function lvRow(k) { for (var i = 0; i < LV_L.length; i++) if (LV_L[i][0] === k) return LV_L[i]; return null; }
   function lvSave() { try { localStorage.setItem("mf-lv", JSON.stringify({ cat: LV.cat, sel: LV.sel })); } catch (x) { /* facultatif */ } }
   /* mouvement habituel : moyenne des variations quotidiennes (en valeur absolue) sur 60 séances, et amplitude moyenne du jour */
@@ -10773,6 +10847,7 @@
     function () { if (curBr === "saison") snRender(); },
     function () { if (curBr === "direct") { lvRender(); lvPollI(false); } },
     function () { if (curBr === "or") ogRender(); },
+    function () { if (curBr === "banques") bcRender(); },
     function () { if (WMAP && ["geo", "gpr", "adv"].indexOf(MAPIND[+$("mapInd").value][0]) >= 0) drawMap(); },
     function () { renderAnalyses(); },
     function () { renderRetail(); },
@@ -10855,7 +10930,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-03T10:41:42"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-03T10:49:44"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
