@@ -4082,14 +4082,14 @@
      ===================================================================== */
   var BR = [
     { id: "guide", grp: "MON BIAIS", t: "Mon biais XAUUSD", ic: "◎", d: "Le guide en 8 parties : macro, Fed, marchés, positionnement, géopolitique, annonces et sentiment, États-Unis contre Europe, conclusion avec score S", blocks: ["guide"], p: [] },
-    { id: "matin", grp: "MARCHÉ", t: "Briefing du matin", ic: "☀", d: "Débriefing IA (géopolitique, budgets, macro, catalyseurs, drivers), résumé de la veille, alertes, publications du jour à l'heure de Kinshasa, biais, scénarios et régime macro", blocks: ["recap"], p: ["ia", "matin", "scenarios", "regime"], g: { ia: "Débriefing IA", matin: "Résumé du jour", scenarios: "Lecture du marché" } },
+    { id: "matin", grp: "MARCHÉ", t: "Briefing du matin", ic: "☀", d: "Débriefing IA (géopolitique, budgets, macro, catalyseurs, drivers), résumé de la veille, alertes, publications du jour à l'heure de Kinshasa, biais, scénarios et régime macro", blocks: ["recap"], p: ["p6mat", "ia", "matin", "scenarios", "regime"], g: { ia: "Débriefing IA", matin: "Résumé du jour", scenarios: "Lecture du marché" } },
     { id: "direct", grp: "MARCHÉ", t: "En direct", ic: "◉", d: "Tous les marchés en direct, par catégorie : variation, graphique du jour, plage du jour, mouvement inhabituel, fiche détaillée ; Bloomberg TV, peur et avidité, multi-actifs, sessions", blocks: ["tv"], p: ["lvx", "marches", "multi", "sessions"], g: { marches: "Humeur des marchés", multi: "Multi-actifs et sessions" } },
     { id: "or", grp: "MARCHÉ", t: "Or", ic: "◆", d: "L'or maintenant : variations, graphique de 1 jour à tout l'historique, niveaux clés ; ce qui le fait bouger (6 piliers), flux (ETF, banques centrales, fonds), volatilité", p: ["ogx", "scorecard", "flux", "orvol"], g: { scorecard: "Ce qui fait bouger l'or", orvol: "Volatilité" } },
-    { id: "drivers", grp: "MARCHÉ", t: "Drivers et devises", ic: "⇄", d: "Ce qui fait bouger le marché maintenant, régime de risque, drivers avec historique et composantes, force des devises, catalyseurs à venir", blocks: [], p: ["mkx", "moteurs", "fstr", "force", "heat", "paires", "selPanel", "~duo"], g: {} },
+    { id: "drivers", grp: "MARCHÉ", t: "Drivers et devises", ic: "⇄", d: "Ce qui fait bouger le marché maintenant, régime de risque, drivers avec historique et composantes, force des devises, catalyseurs à venir", blocks: [], p: ["p6drv", "mkx", "moteurs", "fstr", "force", "heat", "paires", "selPanel", "~duo"], g: {} },
     { id: "analyse", grp: "MARCHÉ", t: "Analyse technique", ic: "∿", d: "Graphique TradingView de chaque paire, de l'or et des indices : indicateurs, outils de dessin, toutes les unités de temps", blocks: ["ta"], p: [] },
     { id: "calendrier", grp: "MARCHÉ", t: "Calendrier économique", ic: "▦", d: "Prochaines annonces avec compte à rebours, chiffres réels contre prévus, semaine passée, surprises et réactions du marché", blocks: ["next", "rel"], p: ["calendrier", "semaine", "surprises", "reactions"], g: { calendrier: "Calendrier complet", surprises: "Surprises et réactions" } },
     { id: "actus", grp: "MARCHÉ", t: "Actualités et analyses", ic: "✎", d: "L'essentiel du jour, le fil en direct, les notes des banques, les articles à lire, les vidéos et d'où viennent les articles", p: ["nwx"] },
-    { id: "geo", grp: "MARCHÉ", t: "Géopolitique", ic: "⚑", d: "Veille mondiale : dossiers d'événements, confirmation des faits, flux physiques, mesures et sanctions", blocks: [], p: ["geox", "geopol", "maritime"], g: { geopol: "Détails techniques (pour aller plus loin)" } },
+    { id: "geo", grp: "MARCHÉ", t: "Géopolitique", ic: "⚑", d: "Veille mondiale : dossiers d'événements, confirmation des faits, flux physiques, mesures et sanctions", blocks: [], p: ["geox", "p6geo", "geopol", "maritime"], g: { geopol: "Détails techniques (pour aller plus loin)" } },
     { id: "macro", grp: "MACRO", t: "Données macro", ic: "▤", d: "Indicateurs des 8 économies, cycle américain, déficits et dettes, projections Fed et BCE, indicateurs des desks, guide de lecture", p: ["indicateurs", "desk", "bce34", "cycle", "deficits", "lecture"], g: { indicateurs: "Indicateurs", bce34: "Zone euro (étape 3.4)", cycle: "Cycle et finances publiques", lecture: "Guide" } },
     { id: "carte", grp: "MACRO", t: "Carte du monde", ic: "◍", d: "En direct : devise, bourse, taux à 10 ans, taux directeur, inflation, news et prochaine annonce de chaque pays ; G8 : inflation, taux, croissance, chômage, dette, PMI avec classement et comparaison ; carte mondiale détaillée ; réserves", blocks: ["wlive", "g8"], p: ["monde", "reserves"] },
     { id: "banques", grp: "MACRO", t: "Banques centrales", ic: "⌂", d: "Les 8 banques centrales en clair : taux, prochaine réunion, ce que le marché attend, effet sur la devise ; fiche par banque, membres de la Fed, prévisions, taux neutre, liquidité, votes, zone euro, Japon", blocks: [], p: ["bcx"] },
@@ -4267,6 +4267,7 @@
       if (id === "or") { initGoldSilver(); renderOrVol(); ogRender(); }
       if (id === "banques") bcRender();
       if (id === "actus") nwRender();
+      if (id === "drivers" || id === "matin" || id === "geo") p6Render(id);
       if (id === "taux") tcRender();
       if (id === "analyse") loadTa();
       if (id === "courbes") renderCourbes();
@@ -11184,6 +11185,80 @@
       '<p class="evsrc">Première publication : <b>' + esc(e.first.src) + "</b> · " + e.n + " titre" + (e.n > 1 ? "s" : "") + " · origines indépendantes : " + (e.origs.length ? e.origs.map(esc).join(", ") : "aucune agence") + (e.relays ? " · " + e.relays + " reprise" + (e.relays > 1 ? "s" : "") + " par des fils de flashs (non comptées)" : "") + "</p>" +
       (e.news.length ? '<ul class="evnew">' + e.news.map(function (x) { return '<li><span class="num">' + f(flashTime(x)) + "</span> " + esc(x.src) + ' : <a href="' + esc(x.l) + '" data-nwl="' + esc(x.l) + '">' + esc(String(x.t).replace(/^FinancialJuice:\s*/i, "")) + "</a></li>"; }).join("") + '</ul><p class="hint">Éléments nouveaux apparus depuis la première publication.</p>' : "") + "</div>";
   }
+  /* ---------- Phase 6 de l'audit (3 déc. 2026) : les faits vérifiés reliés aux pages Drivers, Ce matin et Géopolitique ----------
+     Le terminal montre les faits, les mécanismes et la réaction du marché ; il ne décide pas à la place de l'utilisateur et ne tire
+     jamais un biais d'un seul titre. */
+  var P6_TH = [
+    ["Fed et taux", /\b(Fed|FOMC|Powell|Warsh|Waller|rate (cut|hike)s?|interest rates?|yields?|Treasur\w*)\b/i, "Fed plus ferme (moins de baisses) → taux réels en hausse → dollar soutenu → l'or recule ; Fed plus souple → l'inverse.", "le pricing de la Fed, les taux réels et le dollar ne bougent pas dans le sens attendu"],
+    ["Inflation", /\b(CPI|PCE|inflation|consumer prices|price index)\b/i, "Inflation plus forte que prévu → Fed plus ferme attendue → taux en hausse → pression sur l'or à court terme (l'or reste une protection contre une inflation durable).", "les anticipations d'inflation (point mort à 10 ans) et le pricing de la Fed ne réagissent pas"],
+    ["Emploi", /\b(payrolls?|NFP|jobs report|unemployment|jobless|labor market|hiring)\b/i, "Emploi solide → Fed plus ferme → dollar soutenu, or sous pression ; emploi faible → baisses de taux attendues → soutien pour l'or.", "le taux à 2 ans et le pricing de la Fed restent stables après le chiffre"],
+    ["Géopolitique", /\b(war|attack\w*|missile\w*|strikes?|drone\w*|invasion|sanctions?|Iran\w*|Israel\w*|Russia\w*|Ukrain\w*|Houthi\w*|Hormuz|Red Sea|Taiwan|ceasefire|nuclear)\b/i, "Tension → demande de valeur refuge → l'or monte ; si l'offre de pétrole est menacée, le pétrole monte aussi.", "l'or, le pétrole et le VIX ne réagissent pas, ou un apaisement rapide est annoncé (cessez-le-feu, démenti)"],
+    ["Pétrole et énergie", /\b(oil|crude|OPEC\+?|Brent|WTI|gasoline|natural gas|LNG|refiner\w*|inventor\w*)\b/i, "Pétrole en hausse → inflation attendue en hausse → taux en hausse (pèse sur l'or) ; mais s'il monte par peur géopolitique, il accompagne souvent l'or.", "le pétrole ne suit pas, ou les stocks EIA montrent l'inverse"],
+    ["Or et banques centrales", /\b(gold|bullion|central bank\w* (buy|purchas)\w*|reserves)\b/i, "Achats des banques centrales et entrées dans les fonds or → demande de fond → soutien durable pour l'or.", "les achats officiels ou les positions des fonds (CFTC) reculent"],
+    ["Dollar", /\b(dollar|DXY|greenback|yen|euro|yuan|currenc\w*)\b/i, "Dollar en hausse → l'or (coté en dollars) devient plus cher pour le reste du monde → il recule ; dollar en baisse → l'inverse.", "le dollar se retourne dans la séance"]];
+  function p6Theme(e) { var t = e.items.map(function (x) { return x.t; }).join(" "); return P6_TH.filter(function (h) { return h[1].test(t); }); }
+  function p6Score(e) { var th = p6Theme(e), age = (Date.now() - e.t1) / 36e5; return (e.off ? 3 : 0) + Math.min(e.ind, 4) * 1.5 + th.length * 0.8 + (e.items.some(function (x) { return x.u; }) ? 1 : 0) - Math.min(3, age / 8); }
+  /* Les 7 critères d'un vrai driver, pour un événement */
+  function p6Driver(e) {
+    var th = p6Theme(e), st = evStatus(e), r = relInfo(e.first), ok = function (b) { return b ? '<b class="up">✓</b>' : '<b class="down">✗</b>'; };
+    var rows = [["1. Événement nouveau", ok((Date.now() - e.t0) < 36 * 36e5), "première publication " + nwAge(e.t0) + " par " + esc(e.first.src)],
+      ["2. Source vérifiable", ok(r.lvl <= 2), "niveau " + r.lvl + " · " + r.lab],
+      ["3. Importance", ok(th.length > 0), th.length ? th.map(function (h) { return h[0]; }).join(", ") : "aucun thème macro ou géopolitique majeur reconnu"],
+      ["4. Mécanisme de transmission", ok(th.length > 0), th.length ? esc(th[0][2]) : "–"],
+      ["5. Confirmations indépendantes", ok(e.ind >= 2 || e.off), st[0]],
+      ["6. Réaction effective du marché", '<span data-p6rs="' + e.t0 + '">?</span>', '<button type="button" class="chip" data-p6r="' + e.t0 + '">Mesurer : or, dollar, taux, pétrole</button><span class="p6re" data-p6o="' + e.t0 + '"></span>'],
+      ["7. Ce qui invaliderait la lecture", "", th.length ? "si " + esc(th[0][3]) + "." : "–"]];
+    return '<div class="evcard p6d"><div class="nwm"><span class="num">' + nwAge(e.t1) + "</span>" + relBadge(e.first) + '<b class="' + st[1] + '">' + st[0] + "</b></div>" + '<a href="' + esc(e.first.l) + '" data-nwl="' + esc(e.first.l) + '">' + esc(String(e.first.t).replace(/^FinancialJuice:\s*/i, "")) + "</a>" +
+      '<table class="p6crit"><tbody>' + rows.map(function (q) { return "<tr><th>" + q[0] + '</th><td class="c">' + q[1] + "</td><td>" + q[2] + "</td></tr>"; }).join("") + "</tbody></table></div>";
+  }
+  function p6Events(filter, n) { return evBuild().list.filter(filter).sort(function (a, b) { return p6Score(b) - p6Score(a); }).slice(0, n); }
+  /* Surveillance de l'or : les 11 facteurs, chacun avec sa date et son effet habituel (pas de signal) */
+  function p6Xau() {
+    var L = function (k) { var q = LIVE && LIVE.q && LIVE.q[k]; return q && typeof q.v === "number" ? q : null; }, D = (AUTO && AUTO.derived) || {}, rows = [];
+    var add = function (n, v, d, ch, eff, read) { rows.push([n, v, d, ch, eff, read]); };
+    var dx = L(".DXY"); if (dx) { var c = dx.p ? (dx.v / dx.p - 1) * 100 : null; add("Dollar (DXY)", fmt(dx.v, 2), dx.t ? new Date(dx.t).toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "–", c === null ? "–" : (c >= 0 ? "+" : "−") + fmt(Math.abs(c), 2) + " % aujourd'hui", "dollar ↑ → or ↓", c === null ? 0 : c > 0.15 ? -1 : c < -0.15 ? 1 : 0); }
+    var y10 = L("US10Y"); if (y10) { var c2 = y10.p ? (y10.v - y10.p) * 100 : null; add("Taux US 10 ans", fmt(y10.v, 3) + " %", "en séance", c2 === null ? "–" : tcPb(c2) + " aujourd'hui", "taux ↑ → or ↓", c2 === null ? 0 : c2 > 3 ? -1 : c2 < -3 ? 1 : 0); }
+    var re = fred("DFII10"); if (re) { var h = re.hist || [], m1 = h.length > 21 ? h[h.length - 22][1] : null, c3 = m1 !== null ? (re.v - m1) * 100 : null; add("Taux réel 10 ans", fmt(re.v, 2) + " %", shortD(re.asof), c3 === null ? "–" : tcPb(c3) + " sur 1 mois", "taux réel ↑ → or ↓ (le facteur le plus suivi)", c3 === null ? 0 : c3 > 10 ? -1 : c3 < -10 ? 1 : 0); }
+    var F = typeof fedWatchCalc === "function" ? fedWatchCalc() : null; if (F && F.res.length) { var nx = F.res[0], pu = 0, pd = 0, ph = 0; nx.single.forEach(function (x) { if (x.s > 0) pu += x.p; else if (x.s < 0) pd += x.p; else ph += x.p; }); var y12 = g12m(F);
+      add("Anticipations de la Fed", (pu > Math.max(ph, pd) ? "hausse " + Math.round(pu * 100) : pd > Math.max(ph, pu) ? "baisse " + Math.round(pd * 100) : "maintien " + Math.round(ph * 100)) + " % le " + shortD(nx.d), "contrats fed funds", y12 ? tcPb(y12.bp) + " attendus sur 12 mois" : "–", "Fed plus ferme → or ↓", y12 ? (y12.bp > 15 ? -1 : y12.bp < -15 ? 1 : 0) : 0); }
+    if (D.us_cpi) add("Inflation (IPC, sur 12 mois)", fmt(D.us_cpi.v, 2) + " %", shortD(D.us_cpi.asof), "avant : " + fmt(D.us_cpi.prev, 2) + " %", "inflation ↑ → Fed plus ferme → or ↓ à court terme", D.us_cpi.v > D.us_cpi.prev ? -1 : 1);
+    if (D.us_pce_core) add("Inflation sous-jacente PCE", fmt(D.us_pce_core.v, 2) + " %", shortD(D.us_pce_core.asof), "avant : " + fmt(D.us_pce_core.prev, 2) + " %", "idem (mesure suivie par la Fed)", D.us_pce_core.v > D.us_pce_core.prev ? -1 : 1);
+    if (D.us_nfp) add("Emplois créés (NFP)", (D.us_nfp.v >= 0 ? "+" : "") + fmt(D.us_nfp.v, 0) + " k", shortD(D.us_nfp.asof), "chômage " + (D.us_unemp ? fmt(D.us_unemp.v, 1) + " %" : "–"), "emploi fort → or ↓", D.us_nfp.v > 150 ? -1 : D.us_nfp.v < 50 ? 1 : 0);
+    var cx = AUTO && AUTO.cot2 && AUTO.cot2.XAU, mm = cx && cx.g && cx.g.mm; if (mm) add("Fonds spéculatifs (CFTC)", (mm.net >= 0 ? "+" : "−") + fmt(Math.abs(mm.net), 0) + " contrats", shortD(cx.date), (mm.net - mm.prev >= 0 ? "+" : "−") + fmt(Math.abs(mm.net - mm.prev), 0) + " sur la semaine · rang 3 ans " + mm.pct3y + "/100", "achats des fonds → or ↑ (extrême = risque de retournement)", mm.pct3y >= 90 || mm.pct3y <= 10 ? 0 : mm.net > mm.prev ? 1 : -1);
+    var G = typeof cbGold === "function" ? cbGold() : null; if (G) add("Achats des banques centrales", (G.m3 >= 0 ? "+" : "−") + fmt(Math.abs(G.m3), 0) + " t sur 3 mois", "FMI, mensuel", fmt(G.m12, 0) + " t sur 12 mois", "achats officiels → or ↑", G.m3 > 5 ? 1 : G.m3 < -5 ? -1 : 0);
+    var rt = AUTO && AUTO.risk_thermo; if (rt) add("Risque géopolitique et volatilité", rt.score + "/100", shortD(String(rt.asof).slice(0, 10)), "thermomètre du terminal", "tension ↑ → or ↑", rt.score >= 65 ? 1 : 0);
+    var oil = L("@CL.1"), E = AUTO && AUTO.eia, ec = E && E.rows && E.rows.filter(function (r) { return /Commercial/.test(r.k); })[0]; if (oil || ec) add("Pétrole (WTI)", oil ? fmt(oil.v, 2) + " $" : "–", oil ? "en séance" : "–", (oil && oil.p ? ((oil.v / oil.p - 1) * 100 >= 0 ? "+" : "−") + fmt(Math.abs((oil.v / oil.p - 1) * 100), 2) + " % aujourd'hui" : "") + (ec ? " · stocks EIA " + (ec.ch >= 0 ? "+" : "−") + fmt(Math.abs(ec.ch), 1) + " M (" + shortD(E.asof) + ")" : ""), "pétrole ↑ → inflation ↑ → taux ↑ (pèse) ; si peur géopolitique, il accompagne l'or", 0);
+    var R = { "1": ['<b class="up">soutient l\'or</b>'], "-1": ['<b class="down">pèse sur l\'or</b>'], "0": ['<span class="muted">neutre / ambigu</span>'] };
+    var s = rows.reduce(function (a, r) { return a + r[5]; }, 0), up = rows.filter(function (r) { return r[5] > 0; }).length, dn = rows.filter(function (r) { return r[5] < 0; }).length;
+    return '<section class="gxsec" id="p6x"><h3>Surveillance de l\'or : les faits du moment</h3><p>' + rows.length + " facteurs suivis : <b class=\"up\">" + up + " soutiennent</b>, <b class=\"down\">" + dn + " pèsent</b>, " + (rows.length - up - dn) + " neutres ou ambigus. Ce décompte n'est <b>pas un signal</b> : les facteurs n'ont pas le même poids et peuvent changer dans la journée. C'est à vous de juger.</p>" +
+      '<div class="tbl"><table class="gxt"><thead><tr><th>Facteur</th><th class="r">Valeur</th><th>Date</th><th>Variation</th><th>Effet habituel</th><th>Lecture actuelle</th></tr></thead><tbody>' +
+      rows.map(function (r) { return "<tr><td><b>" + r[0] + '</b></td><td class="r num">' + r[1] + "</td><td><small>" + r[2] + "</small></td><td><small>" + r[3] + "</small></td><td><small>" + r[4] + "</small></td><td>" + R[String(r[5])] + "</td></tr>"; }).join("") +
+      '</tbody></table></div><p class="hint">Sources : cotations du relais (différé), FRED (taux réels), contrats fed funds (CBOT), BLS et BEA (inflation, emploi : chiffres mensuels, pas du temps réel), CFTC (positions du mardi), FMI (réserves d\'or, mensuel), EIA (stocks hebdomadaires). La lecture « soutient / pèse » applique seulement l\'effet habituel à la variation récente.</p></section>';
+  }
+  function p6Render(id) {
+    if (!AUTO) return;
+    if (id === "drivers" && $("p6drv")) {
+      var E = p6Events(function (e) { return e.t1 >= Date.now() - 36 * 36e5 && p6Theme(e).length > 0 && (e.ind >= 2 || e.off || e.n >= 2); }, 5);
+      $("p6drv").innerHTML = p6Xau() + '<section class="gxsec"><h3>Les événements du moment, passés aux 7 critères d\'un driver</h3><p class="hint">Un titre ne devient pas un driver tout seul : il faut un fait nouveau, une source vérifiable, une importance macro ou géopolitique, un mécanisme, des confirmations indépendantes et une vraie réaction du marché. Le point 7 dit ce qui invaliderait la lecture.</p>' + (E.length ? E.map(p6Driver).join("") : '<p class="hint">Aucun événement des 36 dernières heures ne réunit plusieurs sources sur un thème macro ou géopolitique.</p>') + "</section>";
+    }
+    if (id === "matin" && $("p6mat")) {
+      var M = p6Events(function (e) { return e.t1 >= Date.now() - 16 * 36e5 && (e.ind >= 2 || e.off || p6Theme(e).length); }, 6);
+      $("p6mat").innerHTML = '<section class="gxsec"><h3>Les faits des dernières heures, vérifiés</h3><p class="hint">Événements regroupés (plusieurs titres = un fait), classés par sources indépendantes, présence d\'une source officielle et importance pour l\'or, le dollar et les taux.</p>' + (M.length ? '<div class="evlist">' + M.map(evCard).join("") + "</div>" : '<p class="hint">Rien de confirmé ces 16 dernières heures.</p>') + "</section>";
+    }
+    if (id === "geo" && $("p6geo")) {
+      var GE = p6Events(function (e) { return e.t1 >= Date.now() - 48 * 36e5 && P6_TH[3][1].test(e.items.map(function (x) { return x.t; }).join(" ")); }, 8);
+      $("p6geo").innerHTML = '<section class="gxsec"><h3>Événements géopolitiques : combien de sources indépendantes ?</h3><p class="hint">Conflits, sanctions, menaces sur les infrastructures et les routes commerciales, regroupés et comptés. Une seule origine = à confirmer ; une source officielle (gouvernement, ONU, AIEA…) = confirmé.</p>' + (GE.length ? '<div class="evlist">' + GE.map(evCard).join("") + "</div>" : '<p class="hint">Aucun événement géopolitique regroupé sur 48 heures.</p>') + "</section>";
+    }
+  }
+  /* réaction effective du marché depuis la première publication (relais, Yahoo, différé) */
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-p6r]"); if (!b) return; e.preventDefault(); var t = b.getAttribute("data-p6r"), o = document.querySelector('[data-p6o="' + t + '"]'), s = document.querySelector('[data-p6rs="' + t + '"]'); if (o) o.textContent = " mesure en cours…";
+    lnGet(MF_RELAY + "/h?t=" + t + "&s=" + encodeURIComponent("GC=F,DX-Y.NYB,^TNX,CL=F"), 15000).then(function (x) { var j = JSON.parse(x).q || {}, nm = { "GC=F": "or", "DX-Y.NYB": "dollar", "^TNX": "taux 10 ans", "CL=F": "pétrole" }, pc = function (v) { return v === null || v === undefined ? "–" : (v >= 0 ? "+" : "−") + fmt(Math.abs(v), 2) + " %"; };
+      var parts = Object.keys(nm).filter(function (k) { return j[k]; }).map(function (k) { return nm[k] + " " + pc(j[k].h1) + " en 1 h, " + pc(j[k].now) + " depuis"; }), g = j["GC=F"];
+      if (o) o.textContent = parts.length ? " " + parts.join(" · ") : " pas de cours disponibles pour cette heure";
+      if (s && g) s.innerHTML = Math.abs(g.now || 0) >= 0.5 || Math.abs(g.h1 || 0) >= 0.3 ? '<b class="up">✓</b>' : '<span class="muted">faible</span>';
+    }).catch(function () { if (o) o.textContent = " relais indisponible, réessayez"; });
+  });
   function nwItem(x, big) {
     var t = flashTime(x), rd = ART.read[x.l], tm = isNaN(t) ? "" : new Date(t).toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
     return '<li class="nwit' + (x.u ? " urg" : "") + (rd ? " rd" : "") + '"><div class="nwm"><span class="num">' + tm + "</span><span>" + esc(x.src || "") + "</span>" + relBadge(x) + (function () { var e = evBuild().byL[x.l]; return e && e.n > 1 ? '<span class="evn" title="' + esc(evStatus(e)[0]) + '">' + e.n + " titres · " + e.ind + " origine" + (e.ind > 1 ? "s" : "") + "</span>" : ""; })() + (x.u ? '<b class="nwu">urgent</b>' : "") + (x.a && x.a.length ? x.a.map(function (a) { return '<span class="nwa">' + esc(nwAn(a)) + "</span>"; }).join("") : "") + (rd ? "" : '<span class="nwnew">non lu</span>') + "</div>" +
@@ -11491,6 +11566,7 @@
     function () { if (curBr === "or") ogRender(); },
     function () { if (curBr === "banques") bcRender(); },
     function () { if (curBr === "actus") nwRender(); },
+    function () { if (curBr === "drivers" || curBr === "matin" || curBr === "geo") p6Render(curBr); },
     function () { if (curBr === "taux") tcRender(); },
     function () { if (WMAP && ["geo", "gpr", "adv"].indexOf(MAPIND[+$("mapInd").value][0]) >= 0) drawMap(); },
     function () { renderAnalyses(); },
@@ -11574,7 +11650,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-03T19:43:28"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-03T19:46:23"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

@@ -1854,3 +1854,12 @@ svg path.dr { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.3s cu
 .evnew li { padding: 3px 0; border-top: 1px dashed var(--line2, #26231a); }
 .evnew a { color: inherit; }
 .evn { font-size: 10.5px; color: #f2b01e; border: 1px dashed rgba(242,176,30,.5); border-radius: 999px; padding: 0 7px; }
+
+/* Phase 6 : surveillance de l'or et critères d'un driver */
+#p6drv, #p6mat, #p6geo { display: grid; gap: 16px; min-width: 0; grid-column: 1 / -1; }
+.p6crit { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+.p6crit th { text-align: left; font-weight: 500; color: var(--muted, #a9a291); padding: 4px 10px 4px 0; width: 230px; vertical-align: top; }
+.p6crit td { padding: 4px 6px; vertical-align: top; border-top: 1px dashed var(--line2, #26231a); }
+.p6crit td.c { width: 50px; text-align: center; }
+.p6re { font-size: 12.5px; color: var(--muted, #a9a291); }
+@media (max-width: 640px) { .p6crit th { width: 120px; } }
