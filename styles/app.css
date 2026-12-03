@@ -1713,3 +1713,10 @@ body.rdon .drawer, body.rdon .dback { visibility: hidden; }
 .oglv b, .ogcur b { text-align: right; } .oglv small:last-child { text-align: right; }
 .ogcur { background: rgba(242,176,30,.12); border-color: #f2b01e; } .ogcur span { font-weight: 600; color: #f2b01e; } .ogcur b { color: #f2b01e; font-size: 15px; grid-column: 2 / 4; }
 @media (max-width: 560px) { .oglv, .ogcur { grid-template-columns: 1fr auto; } .oglv small:last-child { grid-column: 2; } }
+
+/* Biais des institutionnels (3 déc. 2026) */
+.cqinsts { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+.cqinst { display: grid; gap: 6px; background: #0d0c0b; border: 1px solid #26231e; border-radius: 14px; padding: 12px 14px; }
+.cqinst.big { padding: 14px 16px; } .cqinst p { margin: 0; font-size: 13px; color: #ddd7c9; line-height: 1.45; }
+.cqih { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .cqih b { font-size: 15px; color: #f6f1e6; }
+.cqit { display: block; font: 600 11px var(--font-body); color: #8d877a; text-transform: none; margin-bottom: 1px; }

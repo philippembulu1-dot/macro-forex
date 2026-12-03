@@ -1773,6 +1773,53 @@
     return v;
   }
   function cqPill(v) { return '<span class="vpill" style="color:' + v.c + ";border-color:" + v.c + '">' + v.p + "</span>"; }
+  /* ---------- Biais des institutionnels (3 déc. 2026) : les fonds (COT) + les banques centrales, en une carte par marché ---------- */
+  var CQ_CB = { EUR: ["EUR", "la BCE", "l'euro"], GBP: ["GBP", "la Banque d'Angleterre", "la livre"], JPY: ["JPY", "la Banque du Japon", "le yen"], CHF: ["CHF", "la BNS", "le franc suisse"], AUD: ["AUD", "la RBA", "le dollar australien"], CAD: ["CAD", "la Banque du Canada", "le dollar canadien"], NZD: ["NZD", "la RBNZ", "le dollar néo-zélandais"] };
+  /* resserrement attendu (en points de base) : taux attendu dans 12 mois (ou 6) moins le taux actuel, d'après les contrats à terme de taux courts */
+  function cqTight(c, hz) {
+    var H = AUTO && AUTO.cbprob && AUTO.cbprob.hist && AUTO.cbprob.hist[c], x = H && H[H.length - 1]; if (!x) return null;
+    if (hz) return x.rate !== null && x.rate !== undefined && x[hz] !== null && x[hz] !== undefined ? { pb: (x[hz] - x.rate) * 100, h: hz === "r12" ? "12 mois" : "6 mois", d: x.d } : null;
+    if (x.rate !== null && x.rate !== undefined && x.r12 !== null && x.r12 !== undefined) return { pb: (x.r12 - x.rate) * 100, h: "12 mois", d: x.d };
+    if (x.rate !== null && x.rate !== undefined && x.r6 !== null && x.r6 !== undefined) return { pb: (x.r6 - x.rate) * 100, h: "6 mois", d: x.d };
+    if (x.what && x.p !== null && x.p !== undefined) { var w = /hike/i.test(x.what) ? 25 : /cut/i.test(x.what) ? -25 : 0; return { pb: w * x.p / 100, h: "prochaine réunion", d: x.d }; }
+    return null;
+  }
+  function cqPb(v) { return (v > 0 ? "+" : v < 0 ? "−" : "") + Math.round(Math.abs(v)) + " pb"; }
+  function cqCB(k) {
+    var fed = cqTight("USD"), m = CQ_CB[k];
+    var fedTxt = fed ? (Math.abs(fed.pb) < 10 ? "la Fed devrait garder ses taux" : "la Fed devrait " + (fed.pb > 0 ? "monter" : "baisser") + " ses taux d'environ " + Math.round(Math.abs(fed.pb)) + " pb sur " + fed.h) : null;
+    if (m) { var t = null; ["r12", "r6"].some(function (hz) { var a = cqTight(m[0], hz), b = cqTight("USD", hz); if (a && b) { t = a; fed = b; return true; } return false; }); if (!t) t = cqTight(m[0]);
+      if (fed) fedTxt = Math.abs(fed.pb) < 10 ? "la Fed devrait garder ses taux" : "la Fed devrait " + (fed.pb > 0 ? "monter" : "baisser") + " ses taux d'environ " + Math.round(Math.abs(fed.pb)) + " pb sur " + fed.h;
+      if (!t || !fed) return { s: 0, t: "Pas d'anticipation de taux disponible pour " + m[1] + "." };
+      var d = t.pb - fed.pb, s = d > 15 ? 1 : d < -15 ? -1 : 0;
+      return { s: s, t: (Math.abs(t.pb) < 10 ? m[1].replace(/^./, function (c) { return c.toUpperCase(); }) + " devrait garder ses taux" : m[1].replace(/^./, function (c) { return c.toUpperCase(); }) + " devrait " + (t.pb > 0 ? "monter" : "baisser") + " ses taux d'environ " + Math.round(Math.abs(t.pb)) + " pb sur " + t.h) + ", " + fedTxt + " : écart " + cqPb(d) + ", " + (s > 0 ? "<b class=\"up\">favorable à " + m[2] + "</b>" : s < 0 ? "<b class=\"down\">défavorable à " + m[2] + "</b>" : "sans avantage net") + "." }; }
+    if (k === "DXY") { if (!fed) return { s: 0, t: "Anticipations de la Fed indisponibles." }; var o = ["EUR", "GBP", "JPY", "CHF"].map(function (c) { return cqTight(c); }).filter(Boolean), avg = o.length ? o.reduce(function (s, x) { return s + x.pb; }, 0) / o.length : 0, dd = fed.pb - avg, s2 = dd > 15 ? 1 : dd < -15 ? -1 : 0;
+      return { s: s2, t: fedTxt.replace(/^./, function (c) { return c.toUpperCase(); }) + ", contre " + cqPb(avg) + " en moyenne pour la BCE, la BoE, la BoJ et la BNS : " + (s2 > 0 ? "<b class=\"up\">favorable au dollar</b>" : s2 < 0 ? "<b class=\"down\">défavorable au dollar</b>" : "sans avantage net pour le dollar") + "." }; }
+    if (k === "XAU") { var G = typeof cbGold === "function" ? cbGold() : null; if (!G) return { s: 0, t: "Achats d'or des banques centrales indisponibles." };
+      var s3 = G.m3 > 5 ? 1 : G.m3 < -5 ? -1 : 0; return { s: s3, t: "Les banques centrales " + (G.m3 >= 0 ? "ont <b class=\"up\">acheté " + fmt(G.m3, 0) + " tonnes</b>" : "ont <b class=\"down\">vendu " + fmt(-G.m3, 0) + " tonnes</b>") + " d'or sur 3 mois (" + fmt(G.m12, 0) + " t sur 12 mois, FMI)" + (G.top && G.top.length ? " ; plus gros acheteurs : " + G.top.map(function (r) { return esc(r.n); }).join(", ") : "") + ". " + (s3 > 0 ? "Un soutien de fond pour l'or." : "") }; }
+    if (/^(SPX|NAS|DOW|BTC|XAG|US10)$/.test(k)) { if (!fed) return { s: 0, t: "Anticipations de la Fed indisponibles." }; var s4 = fed.pb > 15 ? -1 : fed.pb < -15 ? 1 : 0;
+      return { s: s4, t: fedTxt.replace(/^./, function (c) { return c.toUpperCase(); }) + " : " + (s4 < 0 ? "des taux plus hauts <b class=\"down\">pèsent</b> sur " + (k === "US10" ? "le prix des obligations" : k === "XAG" ? "les métaux" : k === "BTC" ? "le Bitcoin" : "les actions") : s4 > 0 ? "des baisses de taux <b class=\"up\">soutiennent</b> " + (k === "US10" ? "le prix des obligations" : k === "XAG" ? "les métaux" : k === "BTC" ? "le Bitcoin" : "les actions") : "pas d'effet net attendu") + "." }; }
+    return { s: 0, t: "Pas de banque centrale directement liée à ce marché." };
+  }
+  /* biais des fonds : direction de leurs paris et de leurs achats récents ; à un extrême, on neutralise (risque de retournement) */
+  function cqFundBias(r) { var x = r.x, H = x.h52 || [], up = x.net >= 0, d4 = H.length > 4 ? (H[H.length - 1][1] - H[H.length - 1][2]) - (H[H.length - 5][1] - H[H.length - 5][2]) : 0, ix = x.idx3y;
+    if (ix >= 90 || ix <= 10) return { s: 0, t: "Les fonds sont à un extrême sur 3 ans (" + ix + "/100) : beaucoup de monde du même côté, risque de retournement." };
+    var s = up && d4 >= 0 ? 1 : !up && d4 <= 0 ? -1 : 0;
+    return { s: s, t: "Les fonds parient sur la " + (up ? "hausse" : "baisse") + " et, sur 4 semaines, ils " + (d4 >= 0 ? "achètent" : "vendent") + " (" + cqN(d4) + " contrats) : " + (s > 0 ? "<b class=\"up\">ils poussent à la hausse</b>" : s < 0 ? "<b class=\"down\">ils poussent à la baisse</b>" : "leurs paris s'essoufflent") + "." }; }
+  function cqInst(r) {
+    var f = cqFundBias(r), c = cqCB(r.k), sc = f.s + c.s, inv = r.m[2] < 0;
+    var lab = sc >= 2 ? ["biais haussier fort", "#3ddc97"] : sc === 1 ? ["biais plutôt haussier", "#8fd9b6"] : sc <= -2 ? ["biais baissier fort", "#ff5c4f"] : sc === -1 ? ["biais plutôt baissier", "#f29a90"] : ["pas de biais net", "#8d877a"];
+    return { sc: sc, lab: lab, f: f, c: c, inv: inv };
+  }
+  function cqFr(t) { return String(t).replace(/ à le /g, " au ").replace(/ à les /g, " aux "); }
+  function cqInstCard(r, big) { var b = cqInst(r); b.f.t = cqFr(b.f.t); b.c.t = cqFr(b.c.t);
+    return '<div class="cqinst' + (big ? " big" : "") + '"><div class="cqih"><b>' + esc(r.m[0]) + '</b><span class="vpill" style="color:' + b.lab[1] + ";border-color:" + b.lab[1] + '">' + b.lab[0] + "</span></div>" +
+      '<p><span class="cqit">Les fonds (COT)</span>' + b.f.t + '</p><p><span class="cqit">Les banques centrales</span>' + b.c.t + "</p>" + (b.inv ? '<p class="hint">Biais exprimé pour ' + esc(r.m[0].toLowerCase()) + " : effet inverse sur " + esc(r.m[3]) + ".</p>" : "") + "</div>"; }
+  function cqInstHtml(L) {
+    var main = ["XAU", "EUR", "GBP", "JPY", "CHF", "AUD", "CAD", "DXY", "SPX", "NAS"], byk = {}; L.forEach(function (r) { byk[r.k] = r; });
+    return '<section class="gxsec"><h3>Le biais des institutionnels</h3><p class="hint">Deux types de gros acteurs donnent un biais : les <b>fonds</b> (rapport COT : dans quel sens ils parient et s\'ils en rajoutent) et les <b>banques centrales</b> (si elles vont monter ou baisser leurs taux plus que la Fed, d\'après les contrats à terme de taux ; pour l\'or, si elles achètent). Quand les deux vont dans le même sens, le biais est fort.</p><div class="cqinsts">' +
+      main.filter(function (k) { return byk[k]; }).map(function (k) { return cqInstCard(byk[k]); }).join("") + '</div><p class="hint">Sources : CFTC (positions du mardi), Central Bank Watch (anticipations de taux, ' + (AUTO && AUTO.cbprob && AUTO.cbprob.hist && AUTO.cbprob.hist.USD ? "relevé du " + shortD(AUTO.cbprob.hist.USD[AUTO.cbprob.hist.USD.length - 1].d) : "") + "), FMI (réserves d'or). Un biais n'est pas un signal d'entrée.</p></section>";
+  }
   function cqTabAll(L) {
     L = L.slice().sort(function (a, b) { return Math.abs((b.x.idx3y === undefined ? 50 : b.x.idx3y) - 50) - Math.abs((a.x.idx3y === undefined ? 50 : a.x.idx3y) - 50); });
     var main = ["XAU", "EUR", "GBP", "JPY", "DXY", "SPX", "NAS", "XAG"], byk = {}; L.forEach(function (r) { byk[r.k] = r; });
@@ -1780,7 +1827,7 @@
       return '<button type="button" class="vcard" data-cqa="' + k + '"><span class="vn">' + esc(r.m[0]) + "</span>" + cqPill(v) + "<small>" + v.s + "</small></button>"; }).join("");
     var dv = L.map(function (r) { return { r: r, d: cqDiv(r) }; }).filter(function (z) { return z.d && !z.d.same && Math.abs(z.d.am) >= 1; });
     var fk = byk[CQ.a] ? CQ.a : "XAU", chips = '<div class="gxfil"><div class="seg" role="group" aria-label="Marché">' + main.filter(function (k) { return byk[k]; }).map(function (k) { return '<button type="button" data-cqv="' + k + '" aria-pressed="' + (k === fk) + '">' + esc(byk[k].m[0]) + "</button>"; }).join("") + "</div></div>";
-    return chips + cqBlock(fk) + '<section class="gxsec"><h3>En un coup d\'œil : les principaux marchés</h3><p class="hint">Chaque carte dit, en une phrase, ce que font les gros investisseurs (les fonds) et ce que ça veut dire pour le prix. Touchez une carte pour le détail.</p><div class="vcards">' + cards + "</div>" +
+    return chips + cqBlock(fk) + cqInstHtml(L) + '<section class="gxsec"><h3>En un coup d\'œil : les principaux marchés</h3><p class="hint">Chaque carte dit, en une phrase, ce que font les gros investisseurs (les fonds) et ce que ça veut dire pour le prix. Touchez une carte pour le détail.</p><div class="vcards">' + cards + "</div>" +
       (dv.length ? '<p><b>Désaccord prix / fonds :</b> ' + dv.map(function (z) { return '<button type="button" class="gxlink" data-cqa="' + z.r.k + '">' + esc(z.r.m[0]) + "</button> " + (z.d.am > 0 ? "monte" : "baisse") + " (" + fmt(Math.abs(z.d.am), 1) + " % en 4 semaines) alors que les fonds " + (z.d.dn > 0 ? "achètent" : "vendent"); }).join(" ; ") + ". Quand le prix va dans un sens et les fonds dans l'autre, le mouvement est fragile.</p>" : "") + "</section>" +
       '<section class="gxsec"><h3>Tous les marchés</h3><div class="tbl"><table class="gxt"><thead><tr><th>Marché</th><th>Les gros investisseurs parient sur…</th><th>Cette semaine</th><th>Par rapport aux 3 dernières années</th><th>Ce que ça veut dire</th><th>3 derniers mois</th></tr></thead><tbody>' +
       L.map(function (r) { var x = r.x, pl = x.long / Math.max(1, x.long + x.short) * 100, w = cqWeek(x), lv = cqLvl(x.idx3y), st = cqStreak(x), v = cqVerdict(r), up = x.net >= 0;
@@ -1826,7 +1873,7 @@
     var more = '<details class="cqmore"><summary>Pour aller plus loin : tous les chiffres (statistiques, courbes détaillées, tableaux)</summary><div class="cqmorein">' +
       '<p>Les spéculateurs sont ' + (x.net >= 0 ? "acheteurs nets" : "vendeurs nets") + " (" + fmt(pl, 0) + " % de positions acheteuses) ; cette semaine ils " + w[0] + " ; position " + lv[0] + " sur 3 ans" + (x.idx3y === undefined ? "" : " (" + x.idx3y + "/100)") + ".</p>" +
       cqSC(k, x, m) + "<h4>Achats et ventes séparés, semaine par semaine</h4>" + cqFlows(x, m).replace(/<\/?section[^>]*>/g, "") + "<h4>Positions par catégorie</h4>" + who + "<h4>Semaine par semaine (6 mois)</h4>" + wkt + "</div></details>";
-    return chips + cqBlock(k, "1. que font les gros investisseurs ?") + q2 + q3 + q4 + (k === "XAU" ? cqGoldFlows() : "") + '<section class="gxsec">' + more + "</section>";
+    return chips + '<section class="gxsec"><h3>' + esc(m[0]) + " · le biais des institutionnels</h3>" + cqInstCard({ k: k, x: x, m: m }, 1) + "</section>" + cqBlock(k, "1. que font les gros investisseurs ?") + q2 + q3 + q4 + (k === "XAU" ? cqGoldFlows() : "") + '<section class="gxsec">' + more + "</section>";
   }
   /* ce que les fonds ont acheté et vendu chaque semaine (achats et ventes séparés, tirés des positions du mardi) */
   function cqFlows(x, m) {
@@ -1938,10 +1985,11 @@
     var C = (AUTO && AUTO.cot) || {}, x = C[k], m = CQ_M[k]; if (!x) return "";
     var H = x.h52 || [], ix = x.idx3y === undefined || x.idx3y === null ? 50 : x.idx3y, pl = x.long / Math.max(1, x.long + x.short) * 100, v = cqVerdict({ k: k, x: x, m: m });
     var col = ix >= 90 ? "#ff5c4f" : ix <= 10 ? "#3ddc97" : "#f2b01e";
-    var zone = ix >= 90 ? "jamais aussi acheteurs depuis 3 ans : risque de retournement à la baisse" : ix <= 10 ? "jamais aussi vendeurs depuis 3 ans : risque de rachats (hausse)" : ix >= 75 ? "très acheteurs par rapport à 3 ans" : ix <= 25 ? "très vendeurs par rapport à 3 ans" : "position dans la moyenne des 3 ans";
+    var zone = x.net >= 0 ? (ix >= 90 ? "jamais aussi acheteurs depuis 3 ans : risque de retournement à la baisse" : ix >= 75 ? "plus acheteurs que d'habitude" : ix <= 10 ? "toujours acheteurs, mais jamais aussi peu depuis 3 ans" : ix <= 25 ? "acheteurs, mais beaucoup moins que d'habitude" : "acheteurs, dans leur moyenne des 3 ans")
+      : (ix <= 10 ? "jamais aussi vendeurs depuis 3 ans : risque de rachats (hausse)" : ix <= 25 ? "plus vendeurs que d'habitude" : ix >= 90 ? "toujours vendeurs, mais jamais aussi peu depuis 3 ans" : ix >= 75 ? "vendeurs, mais beaucoup moins que d'habitude" : "vendeurs, dans leur moyenne des 3 ans");
     var bar = '<div class="kgbar"><i style="width:' + pl + '%"></i><span class="up">' + Math.round(pl) + ' % des paris à la hausse</span><span class="down">' + Math.round(100 - pl) + " % à la baisse</span></div>";
-    var g = kGauge(ix, { z1: 10, z2: 90, c1: "#3ddc97", c2: "#ff5c4f", lo: "au plus bas", hi: "au plus haut", sub: "sur 100 (3 ans)", zone: zone, col: col, pill: cqPill(v), bar: bar,
-      note: "L'aiguille compare la position des fonds aux 3 dernières années : 0 = jamais autant parié sur la baisse, 100 = jamais autant parié sur la hausse. Aux extrémités, presque tout le monde est déjà placé : le mouvement peut se retourner." + (m[2] < 0 ? " Ici, sens inverse pour " + esc(m[3]) + "." : "") });
+    var g = kGauge(ix, { z1: 10, z2: 90, c1: "#3ddc97", c2: "#ff5c4f", lo: "le moins acheteurs", hi: "le plus acheteurs", sub: "sur 100 (3 ans)", zone: zone, col: col, pill: cqPill(v), bar: bar,
+      note: "L'aiguille montre à quel point les fonds sont acheteurs comparé aux 3 dernières années : 0 = le moins acheteurs (ou le plus vendeurs) de la période, 100 = le plus acheteurs. Aux extrémités, presque tout le monde est déjà placé : le mouvement peut se retourner." + (m[2] < 0 ? " Ici, sens inverse pour " + esc(m[3]) + "." : "") });
     var N = H.map(function (h) { return h[1] - h[2]; }), P = H.map(function (h) { return h[1] / Math.max(1, h[1] + h[2]) * 100; }), L = N.length;
     var ch = function (w) { if (L <= w) return ""; var dn = N[L - 1] - N[L - 1 - w], dp = P[L - 1] - P[L - 1 - w]; return (w === 1 ? "en une semaine" : "en " + w + " semaines") + ", les fonds ont " + (dn >= 0 ? "<b class=\"up\">acheté " + Math.round(dn).toLocaleString("fr-FR") + "</b>" : "<b class=\"down\">vendu " + Math.round(-dn).toLocaleString("fr-FR") + "</b>") + " contrats nets (paris à la hausse : " + fmt(P[L - 1 - w], 0) + " % → " + fmt(P[L - 1], 0) + " %)"; };
     var dv = cqDiv({ x: x, m: m });
@@ -10806,7 +10854,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-03T10:21:47"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-03T10:31:36"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
