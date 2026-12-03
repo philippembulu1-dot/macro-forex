@@ -102,6 +102,27 @@ async function intraday(req) {
   }));
   return new Response(JSON.stringify({ at: Date.now(), r: rg[1], src: "Yahoo Finance (via le relais)", q: out }), { headers: h });
 }
+// Contrats à terme fed funds en direct (3 déc. 2026) : les 16 prochains mois (CBOT via Yahoo, différé ~10 min), prix actuel, clôture
+// de la veille et cours de la séance en barres de 15 min : pour le pricing et le repricing de la Fed en temps réel. Rien n'est stocké.
+async function fedfunds(req) {
+  const h = { "Access-Control-Allow-Origin": ORIGIN, "Vary": "Origin", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "max-age=60" };
+  const ip = req.headers.get("CF-Connecting-IP") || "?";
+  if (!count("z:" + ip, 3600e3, 240)) return new Response(JSON.stringify({ error: "trop de demandes" }), { status: 429, headers: h });
+  const M = "FGHJKMNQUVXZ", now = new Date(), out = {};
+  const L = []; for (let i = 0; i < 16; i++) { const y = now.getUTCFullYear() + Math.floor((now.getUTCMonth() + i) / 12), m = (now.getUTCMonth() + i) % 12; L.push([y + "-" + String(m + 1).padStart(2, "0"), "ZQ" + M[m] + String(y % 100).padStart(2, "0") + ".CBT"]); }
+  await Promise.all(L.map(async ([ym, sym]) => {
+    try {
+      const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(sym) + "?interval=15m&range=1d", { headers: { "User-Agent": "Mozilla/5.0" }, cf: { cacheTtl: 60, cacheEverything: true } });
+      if (!r.ok) return;
+      const j = await r.json(), R = j && j.chart && j.chart.result && j.chart.result[0]; if (!R) return;
+      const m = R.meta || {}, q = (R.indicators && R.indicators.quote && R.indicators.quote[0]) || {}, T = R.timestamp || [], t = [], c = [];
+      T.forEach((v, i) => { const cl = q.close && q.close[i]; if (typeof cl === "number" && cl > 80 && cl < 101) { t.push(v); c.push(Math.round(cl * 1e4) / 1e4); } });
+      if (typeof m.regularMarketPrice !== "number" || m.regularMarketPrice < 80 || m.regularMarketPrice > 101) return;
+      out[ym] = { sym: sym, v: m.regularMarketPrice, p: typeof m.chartPreviousClose === "number" ? m.chartPreviousClose : m.previousClose, t: m.regularMarketTime ? m.regularMarketTime * 1000 : null, dl: m.exchangeDataDelayedBy || 0, it: t, ic: c };
+    } catch (e) { /* un contrat en panne n'arrête pas les autres */ }
+  }));
+  return new Response(JSON.stringify({ at: Date.now(), src: "CBOT via Yahoo Finance (relais)", z: out }), { headers: h });
+}
 // Réaction des marchés à un événement (30 nov. 2026) : cours juste avant l'heure du fait, puis 1 h, 4 h, 24 h après et maintenant (Yahoo, côté serveur).
 const HQ = ["GC=F", "BZ=F", "CL=F", "DX-Y.NYB", "^TNX", "2YY=F", "EURUSD=X", "JPY=X", "^GSPC", "^VIX", "TTF=F", "BTC-USD", "CHF=X"];
 async function history(req) {
@@ -174,6 +195,7 @@ export default {
     if (req.method === "GET" && new URL(req.url).pathname === "/q") return quotes(req);
     if (req.method === "GET" && new URL(req.url).pathname === "/h") return history(req);
     if (req.method === "GET" && new URL(req.url).pathname === "/i") return intraday(req);
+    if (req.method === "GET" && new URL(req.url).pathname === "/z") return fedfunds(req);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors() });
     if (req.method !== "POST") return reply({ error: "Méthode non autorisée." }, 405);
     if (req.headers.get("Origin") !== ORIGIN) return reply({ error: "Origine refusée." }, 403);
