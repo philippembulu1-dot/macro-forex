@@ -169,14 +169,18 @@ async function translate(req) {
   if (!count("t:" + ip, 3600e3, 1500)) return new Response(JSON.stringify({ error: "trop de demandes" }), { status: 429, headers: h });
   const u = new URL(req.url), q = (u.searchParams.get("q") || "").slice(0, 2000), sl = /^(en|auto|de|ja|es|it)$/.test(u.searchParams.get("sl") || "") ? u.searchParams.get("sl") : "auto";
   if (!q) return new Response(JSON.stringify({ error: "texte vide" }), { status: 400, headers: h });
-  for (const host of ["translate.googleapis.com", "translate.google.com"]) {
-    try {
-      const r = await fetch("https://" + host + "/translate_a/single?client=gtx&sl=" + sl + "&tl=fr&dt=t&q=" + encodeURIComponent(q), { headers: { "User-Agent": "Mozilla/5.0" }, cf: { cacheTtl: 604800, cacheEverything: true } });
-      if (!r.ok) continue;
-      const t = await r.text(); if (t.charAt(0) !== "[") continue;
-      return new Response(t, { headers: h });
-    } catch (e) { /* hôte suivant */ }
+  const tries = [], dbg = u.searchParams.get("dbg");
+  const gtx = r => r.text().then(t => { if (t.charAt(0) !== "[") throw new Error("format"); return t; });
+  const wrap = (fr) => JSON.stringify([[[fr, q, null, null, 1]], null, sl]); /* même format que Google gtx */
+  const svc = [
+    ["gtx", () => fetch("https://translate.googleapis.com/translate_a/single?client=gtx&sl=" + sl + "&tl=fr&dt=t&q=" + encodeURIComponent(q), { headers: { "User-Agent": "Mozilla/5.0" }, cf: { cacheTtl: 604800, cacheEverything: true } }).then(r => { if (!r.ok) throw new Error("http " + r.status); return gtx(r); })],
+    ["dict", () => fetch("https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=" + sl + "&tl=fr&q=" + encodeURIComponent(q), { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0" }, cf: { cacheTtl: 604800, cacheEverything: true } }).then(r => { if (!r.ok) throw new Error("http " + r.status); return r.json(); }).then(j => { const a = Array.isArray(j) ? j[0] : null, fr = Array.isArray(a) ? a[0] : a; if (typeof fr !== "string" || !fr) throw new Error("vide"); return wrap(fr); })],
+    ["lingva", () => fetch("https://lingva.ml/api/v1/" + (sl === "auto" ? "auto" : sl) + "/fr/" + encodeURIComponent(q.slice(0, 900)), { cf: { cacheTtl: 604800, cacheEverything: true } }).then(r => { if (!r.ok) throw new Error("http " + r.status); return r.json(); }).then(j => { if (!j.translation) throw new Error("vide"); return wrap(j.translation); })],
+    ["mymemory", () => fetch("https://api.mymemory.translated.net/get?langpair=" + (sl === "auto" ? "en" : sl) + "|fr&q=" + encodeURIComponent(q.slice(0, 480)), { cf: { cacheTtl: 604800, cacheEverything: true } }).then(r => { if (!r.ok) throw new Error("http " + r.status); return r.json(); }).then(j => { const fr = j && j.responseData && j.responseData.translatedText; if (!fr || /MYMEMORY WARNING|QUERY LENGTH/i.test(fr)) throw new Error("quota"); return wrap(fr); })]];
+  for (const [id, f] of svc) {
+    try { const t = await f(); return new Response(t, { headers: Object.assign({}, h, { "X-Trad": id }) }); } catch (e) { tries.push(id + ":" + (e && e.message)); }
   }
+  if (dbg) return new Response(JSON.stringify({ error: "traduction indisponible", tries: tries }), { status: 502, headers: Object.assign({}, h, { "Cache-Control": "no-store" }) });
   return new Response(JSON.stringify({ error: "traduction indisponible" }), { status: 502, headers: Object.assign({}, h, { "Cache-Control": "no-store" }) });
 }
 // Lecteur d'articles (3 déc. 2026) : le relais récupère la page publique de l'article (sites d'information connus seulement,
