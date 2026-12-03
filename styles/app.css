@@ -1732,3 +1732,9 @@ body.rdon .drawer, body.rdon .dback { visibility: hidden; }
 .bccard p { margin: 0; font-size: 13px; color: #ddd7c9; line-height: 1.45; }
 .bcprob { display: flex; width: 160px; height: 8px; border-radius: 4px; overflow: hidden; background: #1a1814; margin-bottom: 2px; }
 .bcprob i { display: block; height: 100%; } .bcprob i.u { background: #f2b01e; } .bcprob i.s { background: #5a5448; } .bcprob i.d { background: #5aa9e6; }
+
+.bcmems { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.bcmem { display: grid; gap: 4px; align-content: start; background: #0d0c0b; border: 1px solid #26231e; border-radius: 14px; padding: 12px 14px; font-size: 13px; }
+.bcmem p { margin: 4px 0 0; font-size: 12.5px; color: #ddd7c9; } .bcmem .vpill { margin-left: auto; }
+.bcvote { display: block; width: 140px; height: 8px; border-radius: 4px; background: rgba(255,92,79,.55); overflow: hidden; } .bcvote i { display: block; height: 100%; background: #3ddc97; }
+#bcx .gxtabs { flex-wrap: wrap; width: auto; }
