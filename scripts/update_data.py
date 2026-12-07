@@ -2708,7 +2708,7 @@ def parse_feed(txt):
         root = ET.fromstring(txt.encode("utf-8"))
     except ET.ParseError:
         # variante reçue par les serveurs de GitHub : en-tête <rss> et « & » non échappés ; on assainit puis on relit
-        txt = re.sub(r"<rss[^>]*>", '<rss version="2.0" xmlns:News="urn:bing-news">', txt, count=1)
+        txt = re.sub(r"<rss\b[^>]*>", '<rss version="2.0" xmlns:News="urn:bing-news">', txt, count=1)
         txt = re.sub(r"&(?!(?:[a-zA-Z][a-zA-Z0-9]*|#\d+|#x[0-9a-fA-F]+);)", "&amp;", txt)
         root = ET.fromstring(txt.encode("utf-8"))
     out = []
@@ -4086,6 +4086,107 @@ def do_treasury_fiscal(data):
     if res:
         data["ust_auct"] = res
 
+
+# ---------------------------------------------------------------- Données automatiques de « Mon biais » (7 déc. 2026)
+# Remplacent des saisies manuelles : prime de Shanghai (Bourse de l'or de Shanghai, prix de référence officiel), récession
+# (marché Kalshi), prime / décote en Inde et enquête des gérants BofA (chiffres relevés dans les dépêches, avec date et lien).
+def yahoo_daily(sym, rng="3mo"):
+    j = json.loads(http("yd_%s.json" % re.sub(r"\W", "", sym), "https://query1.finance.yahoo.com/v8/finance/chart/%s?interval=1d&range=%s" % (urllib.parse.quote(sym), rng), tries=2, timeout=20))
+    r = j["chart"]["result"][0]
+    return {datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%d"): c for t, c in zip(r["timestamp"], r["indicators"]["quote"][0]["close"]) if c}
+
+
+def do_gold_extra(data):
+    out = dict(PREVIOUS.get("gold_extra") or {})
+    # 1. Prime de Shanghai : prix SGE (yuans par gramme, fixing de l'après-midi) converti en dollars l'once, comparé à l'or à terme COMEX du même jour
+    try:
+        req = urllib.request.Request("https://en.sge.com.cn/graph/DayilyJzj", data=urllib.parse.urlencode({"start": "", "end": ""}).encode(),
+                                     headers={"User-Agent": UA, "Content-Type": "application/x-www-form-urlencoded", "Referer": "https://en.sge.com.cn/data_BenchmarkPrice"})
+        with urllib.request.urlopen(req, timeout=30) as r_:
+            sg = json.loads(r_.read().decode("utf-8"))
+        pm = {datetime.fromtimestamp(t / 1000 + 8 * 3600, timezone.utc).strftime("%Y-%m-%d"): v for t, v in (sg.get("wp") or sg.get("zp") or []) if v}  # dates SGE = minuit heure de Pékin
+        cny = yahoo_daily("CNY=X")
+        jh = json.loads(http("yh_gc60.json", "https://query1.finance.yahoo.com/v8/finance/chart/GC%3DF?interval=60m&range=3mo", tries=2, timeout=20))["chart"]["result"][0]
+        gh = {}  # or COMEX à l'heure du fixing de l'après-midi de Shanghai (15:30 heure de Pékin = 07:30 UTC) : bougie horaire de 07:00 UTC
+        for t_, c_ in zip(jh["timestamp"], jh["indicators"]["quote"][0]["close"]):
+            dt_ = datetime.fromtimestamp(t_, timezone.utc)
+            if c_ and dt_.hour == 7:
+                gh[dt_.strftime("%Y-%m-%d")] = c_
+        rows = []
+        for d_ in sorted(pm):
+            c_ = cny.get(d_)
+            g_ = gh.get(d_)
+            if c_ and g_:
+                usd = pm[d_] * 31.1035 / c_
+                rows.append([d_, round(usd - g_, 1), round((usd / g_ - 1) * 100, 2), pm[d_]])
+        if not rows:
+            raise ValueError("aucune date commune SGE / yuan / or")
+        out["sge"] = {"asof": rows[-1][0], "usd": rows[-1][1], "pct": rows[-1][2], "cny_g": rows[-1][3], "h": rows[-60:],
+                      "src": "Bourse de l'or de Shanghai (prix de référence de l'après-midi), yuan (Yahoo), or COMEX à la même heure (Yahoo, bougie horaire) : approximation"}
+        note("gold.sge", "Prime de l'or à Shanghai (SGE, prix de référence officiel)", "daily", True, rows[-1][0], url="https://en.sge.com.cn/data_BenchmarkPrice")
+    except Exception as e:
+        note("gold.sge", "Prime de l'or à Shanghai (SGE, prix de référence officiel)", "daily", False, err=e, url="https://en.sge.com.cn/data_BenchmarkPrice")
+    # 2. Probabilité de récession aux États-Unis (Kalshi, marchés « recession in 2026 / 2027 », règle NBER)
+    try:
+        rec = []
+        for tk in ("KXRECSSNBER-26", "KXRECSSNBER-27"):
+            m = json.loads(http("kalshi_%s.json" % tk, "https://api.elections.kalshi.com/trade-api/v2/markets/" + tk, tries=2, timeout=20))["market"]
+            b, a = float(m.get("yes_bid_dollars") or 0), float(m.get("yes_ask_dollars") or 0)
+            p_ = (b + a) / 2 if b and a else float(m.get("last_price_dollars") or 0)
+            if p_:
+                rec.append({"y": "20" + tk[-2:], "p": round(p_ * 100, 1), "t": m.get("title")})
+        if not rec:
+            raise ValueError("aucun prix")
+        out["recession"] = {"asof": NOW.strftime("%Y-%m-%dT%H:%MZ"), "m": rec, "src": "Kalshi (marché réglementé CFTC), règle de datation NBER"}
+        note("gold.recession", "Probabilité de récession US (Kalshi)", "daily", True, TODAY, url="https://kalshi.com/markets/kxrecssnber")
+    except Exception as e:
+        note("gold.recession", "Probabilité de récession US (Kalshi)", "daily", False, err=e, url="https://kalshi.com/markets/kxrecssnber")
+    # 3. Inde : prime ou décote des négociants, relevée dans le texte de la dépêche hebdomadaire « demande d'or en Asie » (reprise gratuitement)
+    try:
+        got = parse_feed(http("gn_gx_inde.xml", GN + urllib.parse.quote('gold demand India (discount OR premium) when:21d'), tries=1, timeout=20))[:12]
+        end, hit = time.time() + 45, None
+        for g in got:
+            if time.time() > end or hit:
+                break
+            l = g.get("l") or ""
+            if "news.google.com" in l:
+                l = gnews_resolve(l, end) or ""
+            if not l.startswith("http"):
+                continue
+            try:
+                page = http("gx_inde_%s.html" % re.sub(r"\W", "", l)[-40:], l, tries=1, timeout=20)
+            except Exception:
+                continue
+            txt = re.sub(r"\s+", " ", _html.unescape(re.sub(r"<[^>]+>", " ", page)))
+            for sent in re.split(r"(?<=[.!?])\s+", txt):
+                if re.search(r"\bIndia", sent) and re.search(r"dealers?|jewel", sent, re.I) and re.search(r"ounce", sent, re.I) and len(sent) < 350:
+                    m = re.search(r"(discount|premium)s?\b[^.$]{0,60}?\$(\d{1,3})(?:\s*(?:-|to)\s*\$?(\d{1,3}))?", sent, re.I)
+                    if m:
+                        v = int(m.group(3) or m.group(2))
+                        hit = {"t": re.sub(r"\s[-–]\s[^-–]{2,40}$", "", g.get("t") or ""), "l": l, "d": g.get("d"), "kind": m.group(1).lower(), "v": -v if m.group(1).lower().startswith("disc") else v, "phrase": sent.strip()[:300]}
+                        break
+        if hit:
+            out["inde"] = hit
+        note("gold.inde", "Or : prime ou décote en Inde (dépêche « demande d'or en Asie », texte de l'article)", "weekly", bool(hit or out.get("inde")), (hit or out.get("inde") or {}).get("d"), err=None if (hit or out.get("inde")) else "aucun chiffre trouvé dans les articles récents", url="https://news.google.com/")
+    except Exception as e:
+        note("gold.inde", "Or : prime ou décote en Inde", "weekly", False, err=e, url="https://news.google.com/")
+    # 4. Enquête mensuelle des gérants BofA : le « trade le plus encombré », tel que repris par la presse
+    try:
+        got = parse_feed(http("gn_gx_bofa.xml", GN + urllib.parse.quote('BofA "fund manager survey" "most crowded" when:45d'), tries=1, timeout=20))[:20]
+        hit = None
+        for g in got:
+            t = re.sub(r"\s[-–]\s[^-–]{2,40}$", "", g.get("t") or "")
+            m = re.search(r"(?:^|: )([A-Z][^:,;]{2,60}?) (?:is|remains|was|becomes|seen as) (?:the |still the )?(?:most crowded|most-crowded)", t) or re.search(r"most[- ]crowded trade[^:]{0,15}?(?:is|was|remains|:)\s*([^,.;]{3,50})", t, re.I)
+            if m:
+                hit = {"t": t, "l": g.get("l"), "d": g.get("d"), "what": m.group(1).strip(), "gold": bool(re.search(r"\bgold\b", m.group(1), re.I))}
+                break
+        if hit:
+            out["bofa"] = hit
+        note("gold.bofa", "Or : enquête des gérants BofA (trade le plus encombré, repris par la presse)", "monthly", True, (hit or out.get("bofa") or {}).get("d"), url="https://news.google.com/")
+    except Exception as e:
+        note("gold.bofa", "Or : enquête des gérants BofA", "monthly", False, err=e, url="https://news.google.com/")
+    data["gold_extra"] = out
+
 # ---------------------------------------------------------------- Alertes sur téléphone (ntfy.sh, gratuit, sans compte) — 30 nov. 2026
 # Le robot envoie une notification quand : une source officielle publie un fait majeur, un gazoduc tombe à zéro, un navire sous sanctions
 # est vu dans une zone sensible, le thermomètre du risque passe au-dessus de 75. Chaque alerte n'est envoyée qu'une fois.
@@ -4116,6 +4217,13 @@ def alert_fr(t):
         return t
 
 
+FLASH_ALERT_SRC = re.compile(r"^(Reuters|AP|Bloomberg|BNN Bloomberg|CNBC|FinancialJuice|investingLive|MarketWatch)", re.I)
+FLASH_ALERT_RX = re.compile(r"\b(Fed|FOMC|Powell|Warsh|ECB|Lagarde|BoJ|Ueda|BoE|SNB|rate (cut|hike|decision)s?|CPI|PCE|inflation|payrolls?|NFP|jobs report|gold|bullion|Treasury yields?|bond yields?|tariffs?|sanctions?|OPEC|oil prices?|crude|intervention|default|downgrade)\b", re.I)
+FLASH_ALERT_GEO = re.compile(r"\b(Iran|Israel|Russia|Ukrain|Taiwan|China|Hormuz|Houthi|Red Sea|tanker|NATO|North Korea)", re.I)
+FLASH_ALERT_ACT = re.compile(r"\b(strikes?|struck|attacks?|missiles?|drones?|war|blockade|invasion|ceasefire|shot down|brought down|seiz\w*|troops|nuclear)\b", re.I)
+FLASH_ALERT_NO = re.compile(r"\b(subway|crime|football|soccer|celebrity|murder|shooting at|medal|World Cup|Olympics?|bobsled|NBA|NFL|tennis|golf)\b", re.I)
+
+
 def do_alerts(data):
     sent = dict(PREVIOUS.get("alert_sent") or {})
     feed = list((PREVIOUS.get("alerts_feed") or []))
@@ -4137,6 +4245,18 @@ def do_alerts(data):
     if de and de.get("dominant") != od and (de.get("dominant") or od):
         t_ = next((t for t in de.get("themes") or [] if t["id"] == de.get("dominant")), None)
         new.append(("drv|%s|%s" % (de.get("dominant"), TODAY), "Marché : changement de driver dominant", ("Nouveau driver dominant : %s (%s), score %d, confiance %d." % (t_["n"], t_["dirt"], t_["score"], t_["conf"])) if t_ else "Plus de driver dominant clairement confirmé.", "https://philippembulu1-dot.github.io/macro-forex/#/drivers", "3"))
+    # 7 déc. 2026 : flashs importants sur le téléphone (demande de l'utilisateur) : urgences des agences et fils pros,
+    # sur les sujets qui font bouger l'or, le dollar et les taux ; au plus 3 par passage, chacune une seule fois.
+    lim_f = (NOW - timedelta(minutes=75)).strftime("%Y-%m-%dT%H:%MZ")
+    nf, today_n = 0, sum(1 for k_, d_ in sent.items() if k_.startswith("flash|") and d_ == TODAY)
+    for x in (data.get("flash") or []):
+        if nf >= 2 or today_n + nf >= 12:
+            break
+        t_ = x.get("t") or ""
+        if (x.get("ts") or "") < lim_f or not x.get("u") or not FLASH_ALERT_SRC.search(x.get("src") or "") or FLASH_ALERT_NO.search(t_) or not (FLASH_ALERT_RX.search(t_) or (FLASH_ALERT_GEO.search(t_) and FLASH_ALERT_ACT.search(t_))):
+            continue
+        new.append(("flash|" + (x.get("l") or t_)[:140], "Flash (" + (x.get("src") or "") + ")", alert_fr(re.sub(r"^FinancialJuice:\s*", "", t_)), x.get("l") or "https://philippembulu1-dot.github.io/macro-forex/#/actus", "4"))
+        nf += 1
     FS_LAB = {"faucon": "faucon (veut des taux plus hauts)", "colombe": "colombe (veut des taux plus bas)", "neutre": "neutre"}
     for c in ((data.get("fedspeak") or PREVIOUS.get("fedspeak") or {}).get("chg") or [])[:10]:
         if c.get("d") == TODAY:
@@ -7305,7 +7425,7 @@ def do_move(data):
 
 # Fréquence de chaque bloc (8 nov. 2026) : l'utile au jour le jour à chaque passage, le lent moins souvent.
 # Minutes minimales entre deux mises à jour d'un bloc (0 = à chaque passage). Le week-end, tout ce qui n'est pas 0 est espacé ×3.
-PERIOD = {"calendar": 0, "flash": 0, "markets": 0, "econoday": 0, "ais": 0, "navwarn": 55, "maroff": 55, "tradereg": 115, "officials": 25, "eiawpsr": 55, "ustfiscal": 55, "entsog": 175, "comtrade": 115, "sdnv": 1435, "usni": 355, "riskthermo": 55, "fng": 25, "rss": 25, "retail": 0, "intraday": 25, "geo": 25,
+PERIOD = {"calendar": 0, "flash": 0, "markets": 0, "econoday": 0, "ais": 0, "navwarn": 55, "maroff": 55, "tradereg": 115, "officials": 25, "goldx": 175, "eiawpsr": 55, "ustfiscal": 55, "entsog": 175, "comtrade": 115, "sdnv": 1435, "usni": 355, "riskthermo": 55, "fng": 25, "rss": 25, "retail": 0, "intraday": 25, "geo": 25,
           "crosses": 55, "daily": 55, "zq": 55, "curves": 55, "fred": 55, "move": 55, "euro": 55, "analyses": 55, "cbnews": 55,
           "videos": 115, "national": 175, "cot": 175, "cot2": 175, "fredapi": 175, "fredx": 175, "consensus": 175, "cbgold": 1435, "cbwatch": 175, "fedspeak": 115, "cbtools": 355, "hicpez": 355,
           "policy": 355, "shipping": 355, "goldetf": 355, "ism": 355, "euguide": 355, "ofr": 355,
@@ -7785,7 +7905,7 @@ def main():
         DIAG["acces"] = fr_err(e)[:120]
     data = {"fred": {}, "derived": {}, "oecd": {}, "national": {}, "cot": {}, "news": []}
     steps = [("fred", do_fred), ("oecd", do_oecd), ("national", do_national), ("cot", do_cot), ("fng", do_fng),
-             ("rss", do_rss), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("ais", do_ais), ("tradereg", do_trade_reg), ("officials", do_officials), ("eiawpsr", do_eia_wpsr), ("ustfiscal", do_treasury_fiscal), ("entsog", do_entsog), ("comtrade", do_comtrade), ("sdnv", do_sdn_vessels), ("usni", do_usni), ("riskthermo", do_riskthermo), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
+             ("rss", do_rss), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("ais", do_ais), ("tradereg", do_trade_reg), ("officials", do_officials), ("goldx", do_gold_extra), ("eiawpsr", do_eia_wpsr), ("ustfiscal", do_treasury_fiscal), ("entsog", do_entsog), ("comtrade", do_comtrade), ("sdnv", do_sdn_vessels), ("usni", do_usni), ("riskthermo", do_riskthermo), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
              ("wgcproj", lambda d: (do_wgc(d), do_wgc_figures(d))), ("ecbproj", lambda d: (do_projections(d), do_ecb_proj_table(d))), ("geo", do_geo), ("euro", do_euro), ("deficits", do_deficits), ("move", do_move), ("ism", do_ism), ("blsinfl", do_bls_infl), ("bankcot", do_bank_cot), ("euguide", do_euro_guide), ("guideauto", do_guide_auto)]
     # Widget Dukascopy : testé le 30 oct. 2026, le site refuse les serveurs de GitHub (403) ; non affiché faute de vérification.
     def run(step):
