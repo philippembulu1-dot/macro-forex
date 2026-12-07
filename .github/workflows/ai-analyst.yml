@@ -21,6 +21,7 @@ on:
 permissions:
   contents: write
   actions: write   # relais : relancer le passage suivant (GitHub saute beaucoup de passages horaires)
+# 8 déc. 2026 : un passage est resté « en file d'attente » 4 h (chaîne de relance coupée) ; un envoi sur ce fichier en relance un.
 concurrency:
   group: ai-analyst
   cancel-in-progress: false
