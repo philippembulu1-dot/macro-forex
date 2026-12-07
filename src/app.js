@@ -9880,14 +9880,21 @@
      téléchargé seulement à l'ouverture de la branche « Briefing du matin » : aucun coût au démarrage du site.
      Sans fichier (clé non configurée) ou en cas d'erreur réseau : message clair, le reste du terminal n'est pas touché. */
   var IAD = null, IAT = 0, IAERR = "";
-  function loadIA() {
+  function loadIA(quiet) {
     iaagLoadCfg();
-    if (IAT && Date.now() - IAT < 240000 && (IAD || IAERR)) { renderIA(); return; } /* pas plus d'une relecture toutes les 4 minutes */
+    if (IAT && Date.now() - IAT < 240000 && (IAD || IAERR)) { if (!quiet) renderIA(); return; } /* pas plus d'une relecture toutes les 4 minutes */
     IAT = Date.now();
     var urls = AUTO_URLS.map(function (u) { return u.replace("macro.json", "ai-analyst.json"); }), p = Promise.reject(new Error("start"));
     urls.forEach(function (u) { p = p.catch(function () { return getJson(u).then(function (j) { if (!j || typeof j !== "object" || !(j.debrief || j.sessions || j.releases || j.scenarios || j.status)) throw new Error("format"); return j; }); }); });
-    p.then(function (j) { IAD = j; IAERR = ""; }).catch(function (e) { IAERR = String((e && e.message) || e); }).then(renderIA);
+    var k0 = iaKey(IAD), e0 = IAERR;
+    p.then(function (j) { IAD = j; IAERR = ""; }).catch(function (e) { IAERR = String((e && e.message) || e); }).then(function () {
+      if (quiet && iaKey(IAD) === k0 && IAERR === e0 && $("iaBody") && $("iaBody").querySelector(".dbf")) return; /* rien de nouveau : on ne redessine pas pendant la lecture */
+      renderIA();
+    });
   }
+  function iaKey(j) { if (!j) return ""; var S = j.sessions || {}; return [j.generated, j.status, j.debrief && j.debrief.gen, Object.keys(S).map(function (k) { return S[k] && S[k].gen; }).join(","), (j.releases || []).length, (j.scenarios || []).length].join("|"); }
+  /* 7 déc. 2026 : relecture automatique toutes les 5 min tant que la page Briefing du matin est ouverte */
+  setInterval(function () { if (!document.hidden && typeof curBr !== "undefined" && curBr === "matin") loadIA(true); }, 300000);
   /* ---------- Agent IA (chat) : relais Cloudflare lu dans ai/agent.json ; code d'accès gardé dans ce navigateur seulement ---------- */
   var IAG = { url: null, hist: [], busy: false, code: "", bad: false };
   function iaagLoadCfg() {
@@ -9961,7 +9968,7 @@
     return /hausse|haussier/.test(v) ? '<span class="up">▲ ' + esc(v) + "</span>" : /baisse|baissier/.test(v) ? '<span class="down">▼ ' + esc(v) + "</span>" : '<span class="iamut">' + esc(v || "–") + "</span>";
   }
   function iaUl(a) { a = (a || []).filter(Boolean); return a.length ? '<ul class="iap">' + a.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : ""; }
-  function iaWarn(o) { return o && o.a_verifier && o.a_verifier.length ? '<div class="iawarn">Chiffres cités par l\'IA et absents des données du terminal, à vérifier : ' + o.a_verifier.map(esc).join(", ") + ".</div>" : ""; }
+  function iaWarn(o) { return o && o.a_verifier && o.a_verifier.length ? '<div class="iawarn">Chiffres de l\'IA à vérifier (introuvables dans les données du terminal, ou rattachés à autre chose) : ' + o.a_verifier.map(esc).join(", ") + ".</div>" : ""; }
   /* ---------- Débriefing IA : affichage refait le 7 déc. 2026 (charte docs/DESIGN.md) ---------- */
   var IAV = "deb";
   try { IAV = localStorage.getItem("mf-iav") || "deb"; } catch (e) { /* stockage indisponible */ }
@@ -12394,7 +12401,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-07T18:45:04"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-07T18:54:05"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

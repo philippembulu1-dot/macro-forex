@@ -288,6 +288,22 @@ def upcoming_events(d, cfg, hours=None):
     return out
 
 
+def fix_catalysts(obj, d):
+    """La devise d'un catalyseur vient du calendrier (l'IA se trompe parfois : « RBA » noté USD)."""
+    evs = (d.get("calendar") or {}).get("events") or []
+    for c in obj.get("catalyseurs") or []:
+        name = str(c.get("evenement") or "").lower()
+        t = parse_ts(str(c.get("quand") or "").replace(" ", "T"))
+        best = None
+        for e in evs:
+            et, title = parse_ts(e.get("d")), str(e.get("t") or "").lower()
+            if title and (title in name or name in title) and (not t or not et or abs((et - t).total_seconds()) <= 3600):
+                best = e
+                break
+        if best and best.get("c"):
+            c["devises"] = [best["c"]]
+
+
 def calendar_lines(d, cfg):
     ups = upcoming_events(d, cfg)
     hi = [e for t, e in ups if e.get("i") == "High"][:16]
@@ -560,8 +576,31 @@ def norm_nums(text):
     return out
 
 
+# Mots sans valeur pour rattacher un chiffre à ce qu'il mesure
+_STOP = set("le la les de des du un une et ou au aux en sur sous pour par avec dans son sa ses ce cet cette qui que est sont été plus moins très qu leur leurs pas encore environ contre depuis jour jours semaine séance séances clôture importance high medium low réel publié publiée niveau niveaux autour près hausse baisse".split())
+_SYN = {"hike": "hausse", "cut": "baisse", "bps": "pb", "rate": "taux", "yield": "rendement", "maintains": "maintien", "futures": "or", "gold": "or", "xau": "or", "brent": "pétrole", "wti": "pétrole", "dxy": "dollar", "prévision": "prévu", "prévisions": "prévu", "attendu": "prévu", "consensus": "prévu"}
+
+
+def _toks(text):
+    out = set()
+    for w in re.findall(r"[a-zà-ÿ]{2,}", (text or "").lower()):
+        if w in _STOP:
+            continue
+        out.add(w)
+        if w in _SYN:
+            out.add(_SYN[w])
+    return out
+
+
 def unverified_numbers(obj, ctx):
-    have = norm_nums(ctx)
+    """Chiffres à vérifier : absents du contexte, OU présents mais rattachés à autre chose
+    (ex. 3,57 % présenté comme une inflation alors que c'est la variation de l'or sur 5 séances)."""
+    lines = (ctx or "").split("\n")
+    L = []
+    for i, ln in enumerate(lines):
+        ns = norm_nums(ln)
+        if ns:
+            L.append((ns, _toks(" ".join(lines[max(0, i - 2):i + 1]))))
     texts = []
 
     def walk(x):
@@ -587,7 +626,17 @@ def unverified_numbers(obj, ctx):
                 continue
             if 1990 <= v <= 2035 and "." not in s:  # années
                 continue
-            ok = any(abs(v - h) <= max(0.051, h * 0.0006) for h in have)
+            a0, b0 = m.start(), m.end()
+            if (b0 < len(t) and t[b0] in ":hH" and b0 + 1 < len(t) and t[b0 + 1].isdigit()) or (a0 > 0 and t[a0 - 1] in ":-/" and a0 > 1 and t[a0 - 2].isdigit()):
+                continue                              # heures (19:00) et morceaux de dates (2026-12-09)
+            dec = len(s.split(".")[1]) if "." in s else 0
+            tol = 0.5 * 10 ** -dec + 1e-9             # « 3,57 » doit valoir 3,565 à 3,575 dans le contexte, pas 3,6
+            hits = [tk for ns, tk in L if any(abs(v - h) <= max(tol, h * 0.0006) for h in ns)]
+            if not hits:
+                ok = False
+            else:
+                win = _toks(t[max(0, m.start() - 70):m.end() + 50])
+                ok = not win or any(win & tk for tk in hits)
             if not ok and raw not in bad:
                 bad.append(raw)
     return bad[:8]
@@ -678,7 +727,7 @@ class Runner:
             return False
         return True
 
-    def generate(self, kind, tier, system, prompt, ctx):
+    def generate(self, kind, tier, system, prompt, ctx, retry=True):
         """Un appel à l'IA. Retourne (objet JSON, modèle, chiffres à vérifier) ou None.
         Les modèles du palier demandé sont essayés d'abord, puis ceux de l'autre palier en dernier recours.
         Une erreur de surcharge (503) ne compte pas dans le plafond du jour : seule une réponse reçue compte."""
@@ -725,6 +774,10 @@ class Runner:
                 else:
                     self.state["calls"] += 1
                 continue
+        if models and transients == len(models) and retry:   # surcharge passagère de tous les modèles : une seconde tentative 60 s plus tard
+            print("  tous les modèles surchargés : nouvel essai dans 60 s")
+            time.sleep(60)
+            return self.generate(kind, tier, system, prompt, ctx, retry=False)
         self.state["last_error"] = "%s : %s" % (kind, last)
         if models and transients == len(models):   # tous les modèles surchargés : on s'arrête et on réessaie plus tard
             self.stop = "service d'IA surchargé (%s)" % last
@@ -831,6 +884,7 @@ def main():
             if r:
                 obj, model, bad = r
                 obj.update({"gen": stamp, "model": model, "a_verifier": bad, "donnees_du": d.get("generated")})
+                fix_catalysts(obj, d)
                 out["debrief"] = obj
                 state["debrief_fp"] = extra
                 state["debriefs_today"] = state.get("debriefs_today", 0) + 1
