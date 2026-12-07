@@ -2430,3 +2430,11 @@ table.calv2{width:100%;border-collapse:collapse;font-size:13px}
 .calhol2 time{text-align:right;color:#bdb6a5;font-size:12px;white-space:nowrap}.calhol2 time small{display:block;color:#8d877a;font-size:10.5px}
 .calhol2.half b{color:#bdb6a5}
 .calv2 tr.calhol td:first-child{box-shadow:inset 3px 0 0 #6d84d6}
+.calwk-hd .calwk-tg{margin-left:auto;width:28px;height:28px;border-radius:50%;border:1px solid #34312b;background:#1d1b17;color:#ddd7c9;font-size:16px;line-height:1;cursor:pointer;transition:border-color .2s}
+.calwk-tg:hover,.calwk-tg:focus-visible{border-color:#f2b01e;color:#f2b01e}
+.calgrid.calside-off{grid-template-columns:minmax(0,1fr) 44px}
+.calside.off{padding:0;background:none;border:0}
+.calwk-open{display:flex;flex-direction:column;align-items:center;gap:10px;width:44px;padding:12px 0;border-radius:14px;border:1px solid #262420;background:#121110;color:#ddd7c9;cursor:pointer;transition:border-color .2s}
+.calwk-open:hover,.calwk-open:focus-visible{border-color:#f2b01e}
+.calwk-open span{font-size:16px;color:#f2b01e}.calwk-open b{writing-mode:vertical-rl;transform:rotate(180deg);font-size:12.5px;font-weight:600;letter-spacing:.3px}
+@media (max-width:1100px){.calgrid.calside-off{grid-template-columns:1fr}.calwk-open{flex-direction:row;width:100%;justify-content:center;padding:10px}.calwk-open b{writing-mode:horizontal-tb;transform:none}.calwk-open span{transform:rotate(-90deg)}.calwk-hd .calwk-tg{transform:rotate(-90deg)}}

@@ -3351,6 +3351,9 @@
   }
   function calSide(c, wStart, now) {
     var box = $("calSide"); if (!box) return;
+    var off = false; try { off = localStorage.getItem("mf-calside") === "0"; } catch (x) { /* facultatif */ }
+    box.classList.toggle("off", off); if (box.parentNode) box.parentNode.classList.toggle("calside-off", off);
+    if (off) { box.innerHTML = '<button type="button" class="calwk-open" data-calside="1" aria-expanded="false" title="Ouvrir le panneau « La semaine »"><span>‹</span><b>La semaine</b></button>'; return; }
     var IW = { High: 3, Medium: 2, Low: 1 }, days = [];
     for (var i = 0; i < 5; i++) { var d = new Date(wStart); d.setDate(d.getDate() + i); days.push({ t: d, k: calDk(d), L: [] }); }
     var ev = c.events.filter(function (e) { var t = Date.parse(e.d); return t >= wStart && t < wStart + 7 * 864e5 && calCur[e.c] && !/holiday/i.test(e.t); });
@@ -3360,7 +3363,7 @@
     var top = function (D) { return D.L.slice().sort(function (x, y) { return (IW[calImpOf(y)] || 0) * 10 + (y.c === "USD") - (IW[calImpOf(x)] || 0) * 10 - (x.c === "USD") || Date.parse(x.d) - Date.parse(y.d); })[0]; };
     var dw = function (D) { return D.t.toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", ""); }, HD = {};
     holidays(days[0].t.getFullYear()).concat(days[0].t.getFullYear() !== days[4].t.getFullYear() ? holidays(days[4].t.getFullYear()) : []).forEach(function (h) { if (calCur[h.c] && (!HD[h.d] || h.c === "USD")) HD[h.d] = h; });
-    box.innerHTML = '<div class="calwk-hd"><h3>La semaine</h3><span class="sub num">' + days[0].t.getDate() + "–" + days[4].t.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) + "</span></div>" +
+    box.innerHTML = '<div class="calwk-hd"><h3>La semaine</h3><span class="sub num">' + days[0].t.getDate() + "–" + days[4].t.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) + '</span><button type="button" class="calwk-tg" data-calside="0" aria-expanded="true" title="Fermer le panneau" aria-label="Fermer le panneau « La semaine »">›</button></div>' +
       '<div class="calwk-days">' + days.map(function (D) {
         var n = D.L.filter(function (e) { return calImpOf(e) === "High"; }).length, L = D.L.slice().sort(function (x, y) { return (IW[calImpOf(y)] || 0) - (IW[calImpOf(x)] || 0); }).slice(0, 30);
         return '<button type="button" class="calwk-d' + (D.k === tk ? " today" : D.k < tk ? " past" : "") + '" data-calgo="' + D.k + '" title="' + D.L.length + " annonce(s), dont " + n + ' à fort impact"><small>' + dw(D) + '</small><b class="num">' + D.t.getDate() + '</b><strong class="num">' + n + "</strong>" + (HD[D.k] ? '<em class="calwk-fe" title="' + esc(HD[D.k].t) + '">' + (HD[D.k].half ? "courte" : "férié") + "</em>" : "") + '<span class="calwk-dots">' + L.map(function (e) { return '<i class="' + calImpOf(e) + '"></i>'; }).join("") + "</span></button>";
@@ -3373,6 +3376,11 @@
       calHolList(now) +
       '<p class="calwk-f"><b class="num">' + nh + "</b> annonce" + (nh > 1 ? "s" : "") + " à fort impact sur la semaine (" + CAL_CUR.filter(function (x) { return calCur[x]; }).join(", ") + ").</p>";
   }
+  document.addEventListener("click", function (ev) {
+    var t = ev.target.closest && ev.target.closest("[data-calside]"); if (!t) return;
+    try { localStorage.setItem("mf-calside", t.getAttribute("data-calside")); } catch (x) { /* facultatif */ }
+    renderCal();
+  });
   document.addEventListener("click", function (ev) {
     var b = ev.target.closest && ev.target.closest("[data-calgo]"); if (!b) return;
     var r = $("calD-" + b.getAttribute("data-calgo")); if (r && r.scrollIntoView) r.scrollIntoView({ block: "start", behavior: CALM ? "auto" : "smooth" });
@@ -12539,7 +12547,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-07T22:08:00"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-07T22:12:48"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
