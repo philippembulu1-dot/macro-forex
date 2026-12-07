@@ -1146,7 +1146,7 @@
     }).catch(function () { box.innerHTML = '<p class="anaempty">Graphique indisponible : la bibliothèque uPlot n\'a pas pu être chargée.</p>'; });
   }
   /* Bandeau sous une courbe d'analyse : variations de la série principale (1 j à 1 an) jusqu'au dernier point ou à la date épinglée */
-  var ANA_PER = [["1 j", 1], ["1 sem.", 7], ["1 mois", 30], ["3 mois", 91], ["1 an", 365]];
+  var ANA_CHG = [["1 j", 1], ["1 sem.", 7], ["1 mois", 30], ["3 mois", 91], ["1 an", 365]];
   function anaBarHtml(X, cols, series, mi, pin, opt) {
     var col = cols[mi], dec = opt.dec, unit = opt.unit || "";
     var end = pin !== null ? pin : X.length - 1; while (end >= 0 && (col[end] === null || col[end] === undefined)) end--;
@@ -1154,16 +1154,16 @@
     var dfmt = function (d) { var pb = unit === " %" && (dec || 0) >= 2, v = pb ? d * 100 : d, t = pb ? fmt(Math.abs(v), 0) + " pb" : anaNum(Math.abs(v), dec) + unit;
       return Math.abs(v) < (pb ? 0.5 : Math.pow(10, -(dec || 0)) / 2) ? '<b class="num">= 0</b>' : '<b class="num">' + (v > 0 ? "▲ +" : "▼ −") + t.trim() + "</b>"; };
     var fut = X[end] * 1e3 > Date.now() + 2 * 864e5; /* projection (dates futures) : pas de variation dans le temps */
-    var chg = fut ? "" : ANA_PER.map(function (p) {
+    var chg = fut ? "" : ANA_CHG.map(function (p) {
       var tgt = X[end] - p[1] * 86400, tol = Math.max(3, p[1] * 0.35) * 86400, j = end - 1;
       while (j >= 0 && (X[j] > tgt || col[j] === null || col[j] === undefined)) j--;
       if (j < 0 || X[j] < tgt - tol) return "";
       return "<span><small>" + p[0] + "</small>" + dfmt(col[end] - col[j]) + "</span>"; }).filter(Boolean).join("");
     var dt = new Date(X[end] * 1e3).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
     var vals = pin === null ? "" : series.map(function (s, k) { var v = cols[k][pin]; return v === null || v === undefined ? "" : '<span class="anav"><i style="background:' + s.color + '"></i>' + esc(s.label) + ' <b class="num">' + anaNum(v, dec) + unit + "</b></span>"; }).join("");
-    return '<div class="anvb-h">' + (pin === null ? '<span class="muted">' + (fut ? "Projection jusqu'au " + dt : "Variation de « " + esc(series[mi].label) + " » jusqu'au " + dt) + "</span>" : '<span class="anapin">📌 ' + dt + "</span>" + vals) +
+    return '<div class="anvb-h">' + (pin === null ? '<span class="muted">' + (fut ? "Projection jusqu'au " + dt : "Variation" + (series[mi].label ? " de « " + esc(series[mi].label) + " »" : "") + " jusqu'au " + dt) + "</span>" : '<span class="anapin">📌 ' + dt + "</span>" + vals) +
       (pin === null ? '<span class="muted anahint">Cliquez sur la courbe pour épingler une date</span>' : '<button type="button" class="anax" data-anax="1" aria-label="Retirer la date épinglée">×</button>') + "</div>" +
-      (chg ? '<div class="anachg">' + (pin === null ? "" : '<small class="muted">variation de « ' + esc(series[mi].label) + " » sur</small>") + chg + "</div>" : "");
+      (chg ? '<div class="anachg">' + (pin === null ? "" : '<small class="muted">variation' + (series[mi].label ? " de « " + esc(series[mi].label) + " »" : "") + " sur</small>") + chg + "</div>" : "");
   }
   /* Phrase de lecture automatique, en français simple */
   function anaRead(s, row, f) {
@@ -2697,7 +2697,7 @@
   }
   /* ---------- Courbes : historiques du robot, sans rien inventer ---------- */
   var CV_PER = "1A", CV_PERS = [["3M", "3 mois", 92], ["6M", "6 mois", 183], ["1A", "1 an", 366], ["MAX", "Maximum", 0]];
-  var CV_DATA = {}, cvKey = "";
+
   function cvD(k) { var x = AUTO && AUTO.daily && AUTO.daily[k]; return x && x.c; }
   function cvF(k) { var f = fred(k); return f && f.hist; }
   function cvL(k) { var l = AUTO && AUTO.signals && AUTO.signals.long; return l && l[k]; }
@@ -2803,77 +2803,167 @@
     keep[lo] = keep[hi] = keep[n - 1] = 1;
     return P.filter(function (q, j) { return keep[j]; });
   }
-  function cvDraw(id, ser, zero, dec) {
-    var W = 360, H = 156, L = 6, R = 46, T = 10, B = 20, lo = Infinity, hi = -Infinity, t0 = Infinity, t1 = -Infinity;
-    ser.forEach(function (x) { x.p.forEach(function (r) { var t = Date.parse(r[0].slice(0, 10) + "T00:00:00Z"); r[2] = t; lo = Math.min(lo, r[1]); hi = Math.max(hi, r[1]); t0 = Math.min(t0, t); t1 = Math.max(t1, t); }); });
-    if (zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
-    var sp0 = (hi - lo) || 1, ts = (t1 - t0) || 1; lo -= sp0 * .08; hi += sp0 * .08; var sp = hi - lo;
-    var X = function (t) { return L + (t - t0) / ts * (W - L - R); }, Y = function (v) { return T + (hi - v) / sp * (H - T - B); };
-    var g = '<defs>', col0 = ser[0].c || "#f2b01e";
-    g += '<linearGradient id="gr' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + col0 + '" stop-opacity=".30"/><stop offset="1" stop-color="' + col0 + '" stop-opacity="0"/></linearGradient></defs>';
-    cvNice(lo, hi, 4).forEach(function (v) {
-      var y = Y(v).toFixed(1);
-      var near = ser.some(function (x) { return Math.abs(Y(x.p[x.p.length - 1][1]) - Y(v)) < 11; });   /* pas de repère sous l'étiquette de la dernière valeur */
-      g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="#26231a" stroke-width="1"/>' + (near ? "" : '<text x="' + (W - R + 5) + '" y="' + (+y + 3) + '">' + cvFmt(v, dec) + '</text>');
-    });
-    /* repères de temps : début de chaque mois (ou trimestre si la période est longue) */
-    var d0 = new Date(t0), step = ts > 400 * 864e5 ? 3 : ts > 150 * 864e5 ? 2 : 1, mo = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + 1, 1)), M = ["janv", "févr", "mars", "avr", "mai", "juin", "juil", "août", "sept", "oct", "nov", "déc"], k = 0;
-    if (ts > 20 * 864e5) for (; mo.getTime() < t1; mo = new Date(Date.UTC(mo.getUTCFullYear(), mo.getUTCMonth() + step, 1)), k++) {
-      var x0 = X(mo.getTime()); if (x0 < L + 14 || x0 > W - R - 14) continue;
-      g += '<line x1="' + x0.toFixed(1) + '" x2="' + x0.toFixed(1) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#1c1a12"/><text x="' + x0.toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + M[mo.getUTCMonth()] + (mo.getUTCMonth() === 0 ? " " + String(mo.getUTCFullYear()).slice(2) : "") + '</text>';
-    } else g += '<text x="' + L + '" y="' + (H - 6) + '">' + ser[0].p[0][0].slice(0, 10) + '</text>';
-    if (zero) g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(0).toFixed(1) + '" y2="' + Y(0).toFixed(1) + '" stroke="#8d8878" stroke-width="1" stroke-dasharray="4 3"/>';
-    ser.forEach(function (x, i) {
-      var c = x.c || "#f2b01e", xy = kThin(x.p.map(function (r) { return [X(r[2]), Y(r[1])]; }), 110), sm = kSmooth(xy), lp = x.p[x.p.length - 1], mn = x.p[0], mx = x.p[0];
-      if (i === 0 && ser.length === 1) g += '<path class="cvar" d="' + sm + "L" + X(lp[2]).toFixed(1) + " " + (H - B) + "L" + X(x.p[0][2]).toFixed(1) + " " + (H - B) + 'Z" fill="url(#gr' + id + ')"/>';
-      g += '<path class="cvln" pathLength="1" d="' + sm + '" fill="none" stroke="' + c + '" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" style="animation-delay:' + (i * 0.15) + 's"/>';
-      var ly = Y(lp[1]).toFixed(1);
-      g += '<line x1="' + X(lp[2]).toFixed(1) + '" x2="' + (W - R) + '" y1="' + ly + '" y2="' + ly + '" stroke="' + c + '" stroke-opacity=".5" stroke-dasharray="2 3"/><circle class="cvpulse" cx="' + X(lp[2]).toFixed(1) + '" cy="' + ly + '" r="3" fill="' + c + '"/><circle cx="' + X(lp[2]).toFixed(1) + '" cy="' + ly + '" r="3" fill="' + c + '" stroke="#060607" stroke-width="1.2"/>';
-      g += '<rect x="' + (W - R + 1) + '" y="' + (ly - 8) + '" width="' + (R - 2) + '" height="14" rx="3" fill="' + c + '"/><text x="' + (W - R + 3) + '" y="' + (+ly + 2.5) + '" style="fill:#060607;font-weight:600">' + cvFmt(lp[1], dec) + '</text>';
-      if (ser.length === 1) {
-        x.p.forEach(function (r) { if (r[1] < mn[1]) mn = r; if (r[1] > mx[1]) mx = r; });
-        [[mx, -5], [mn, 11]].forEach(function (q) { var xx = Math.max(L + 18, Math.min(W - R - 18, X(q[0][2]))); g += '<circle cx="' + X(q[0][2]).toFixed(1) + '" cy="' + Y(q[0][1]).toFixed(1) + '" r="2" fill="#060607" stroke="' + c + '"/><text x="' + xx.toFixed(1) + '" y="' + (Y(q[0][1]) + q[1]).toFixed(1) + '" text-anchor="middle" style="fill:#c9c2ad">' + cvFmt(q[0][1], dec) + '</text>'; });
-      }
-    });
-    g += '<line class="cvx" x1="0" x2="0" y1="' + T + '" y2="' + (H - B) + '" stroke="#ece8dc" stroke-opacity=".55" style="display:none"/>';
-    ser.forEach(function (x, i) { g += '<circle class="cvd" r="3.5" fill="' + (x.c || "#f2b01e") + '" stroke="#ece8dc" stroke-width="1.2" style="display:none"/>'; });
-    CV_DATA[id] = { ser: ser, X: X, Y: Y, t0: t0, ts: ts, W: W, L: L, R: R, dec: dec };
-    return '<svg class="cvsvg" data-cv="' + id + '" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Courbe">' + g + "</svg>";
+  /* ---------- Page Courbes, refaite le 8 déc. 2026 ----------
+     Deux vues : « Une économie » (tous les indicateurs relevés d'un pays, par thème, avec une lecture du cycle et la
+     comparaison avec un autre pays) et « Marchés et taux » (les séries de marché du robot, groupées).
+     Toutes les courbes passent par anaChart (uPlot) : bulle au survol, date épinglée au clic, variations 1 j à 1 an
+     (sauf les prix). Données : historiques du robot (calendrier économique, FRED, CFTC, Yahoo) ; rien n'est inventé. */
+  var CVK = { v: "eco", c: "USD", cmp: "", per: "2a" };
+  try { var cvkq = JSON.parse(localStorage.getItem("mf-cvk") || "{}"); ["v", "c", "cmp", "per"].forEach(function (k) { if (cvkq[k] !== undefined) CVK[k] = cvkq[k]; }); } catch (x) { /* facultatif */ }
+  function cvkSave() { try { localStorage.setItem("mf-cvk", JSON.stringify(CVK)); } catch (x) { /* facultatif */ } }
+  var CVK_NAME = { USD: "États-Unis", EUR: "Zone euro", GBP: "Royaume-Uni", JPY: "Japon", CHF: "Suisse", AUD: "Australie", CAD: "Canada", NZD: "Nouvelle-Zélande" };
+  var CVK_PERS = [["1a", "1 an", 366], ["2a", "2 ans", 731], ["max", "Tout", 0]];
+  /* thèmes de la vue « Une économie » : titre, comment lire, indicateurs (clés de IND) */
+  var CVK_TH = [
+    ["Croissance et activité", "Le PIB mesure la production. Un PMI au-dessus de 50 annonce une activité qui progresse, en dessous une activité qui recule.", ["gdpy", "gdpq", "pmim", "pmis", "ismm", "isms", "retail", "conf"]],
+    ["Inflation", "La hausse des prix sur 12 mois. Au-dessus de la cible (2 % en général), la banque centrale a des raisons de garder des taux élevés.", ["cpi", "core", "pce", "pcec", "supercore", "shelter", "ppi", "impp", "mich1", "mich5"]],
+    ["Emploi et salaires", "Un chômage bas et des salaires qui montent soutiennent la consommation, mais peuvent entretenir l'inflation.", ["unemp", "nfp", "claims", "jolts", "wage", "ahe", "eci"]],
+    ["Commerce extérieur", "Un excédent (chiffre positif) fait entrer des devises dans le pays.", ["trade"]]
+  ];
+  /* groupes de prix de la vue « Marchés » : pas de bandeau de variations (règle des courbes de prix) */
+  var CVK_PRICE = { "Or et dollar": 1, "Devises (clôtures quotidiennes)": 1, "Actions, énergie, bitcoin": 1 };
+
+  /* ===== données ===== */
+  function cvkInd(k) { return IND.filter(function (r) { return r.k === k; })[0]; }
+  function cvkGet(k, c) {
+    var row = cvkInd(k); if (!row || !ANA[k]) return null;
+    var rows = anaMain(k, c), st = anaStats(rows); if (!st) return null;
+    var dec = row.d === "auto" ? 1 : row.d;
+    return { k: k, row: row, rows: rows, st: st, dec: dec, u: row.u || "", f: function (v) { return v === null || v === undefined ? "–" : fmtN(v, dec) + (row.u || ""); } };
   }
+  function cvkCut(rows) {
+    var p = CVK_PERS.filter(function (x) { return x[0] === CVK.per; })[0], lim = p && p[2] ? new Date(Date.now() - p[2] * 864e5).toISOString().slice(0, 10) : "";
+    return rows.filter(function (e) { return e.a !== null && e.a !== undefined && e.d >= lim; });
+  }
+  /* tendance : dernier chiffre comparé à celui d'il y a n publications */
+  function cvkTrend(G, n) { if (!G) return null; var d = G.rows.filter(function (e) { return e.a !== null && e.a !== undefined; }); if (d.length <= n) return null; return d[d.length - 1].a - d[d.length - 1 - n].a; }
+  /* lecture du cycle : croissance (PIB a/a, sinon PMI) et inflation (IPC a/a), chacune comparée à 3 publications plus tôt */
+  function cvkCycle(c) {
+    var pick = function (list) { for (var i = 0; i < list.length; i++) { var G = cvkGet(list[i][0], c), d = cvkTrend(G, list[i][1]); if (d !== null) return { G: G, d: d, n: list[i][1] }; } return null; };
+    var P = pick([["gdpy", 2], ["pmim", 3], ["pmis", 3], ["gdpy", 1], ["pmim", 1], ["pmis", 1]]), Q0 = pick([["cpi", 3], ["cpi", 1]]);
+    if (!P || !Q0) return null;
+    var g = P.G, i = Q0.G, dg = P.d, di = Q0.d, gl = (g.k === "gdpy" ? "PIB sur un an" : g.row.l.split(" (")[0]) + (P.n > 1 ? "" : " (vs précédent)");
+    var tg = g.k.indexOf("pm") === 0 ? 0.5 : 0.1, gu = dg > tg, gd = dg < -tg, iu = di > 0.1, id = di < -0.1; /* un PMI bouge de quelques dixièmes sans signal */
+    var Q = gu && iu ? ["Surchauffe", "l'activité accélère et l'inflation monte : la banque centrale a des raisons de rester ferme, ce qui soutient en général la devise.", "#e5586c"]
+      : gu && !iu ? ["Reprise saine", "l'activité accélère sans que l'inflation monte : le scénario le plus favorable pour l'économie.", "#3fbf86"]
+      : !gu && iu ? ["Stagflation", "l'activité " + (gd ? "ralentit" : "stagne") + " alors que l'inflation monte : cas difficile pour la banque centrale.", "#f2b01e"]
+      : gd && id ? ["Ralentissement", "l'activité et l'inflation ralentissent : la porte s'ouvre à des baisses de taux, ce qui pèse en général sur la devise.", "#5aa9e6"]
+      : ["Stabilité", "pas de mouvement net de l'activité ni de l'inflation sur les dernières publications.", "#8d877a"];
+    return { q: Q, g: g, i: i, dg: dg, di: di, gl: gl };
+  }
+
+  /* ===== blocs HTML ===== */
+  function cvkSeg(attr, cur, list) { return '<div class="cvk-seg" role="group">' + list.map(function (x) { return '<button type="button" ' + attr + '="' + x[0] + '" aria-pressed="' + (x[0] === cur) + '">' + x[1] + "</button>"; }).join("") + "</div>"; }
+  function cvkArrow(v, dec, u) { if (v === null || v === undefined) return ""; var a = Math.abs(v) < Math.pow(10, -dec) / 2 ? "= " : v > 0 ? "▲ +" : "▼ −"; return a + fmtN(Math.abs(v), dec) + (u || ""); }
+  function cvkCountries() {
+    return '<div class="cvk-ctys">' + IND_C.map(function (c) { return '<button type="button" data-cvkc="' + c + '" aria-pressed="' + (c === CVK.c) + '"><i style="background:' + ANA_COL[c] + '"></i>' + CVK_NAME[c] + "</button>"; }).join("") + "</div>";
+  }
+  function cvkCmpChips() {
+    return '<div class="cvk-cmp"><span class="muted">Comparer avec</span>' + [["", "personne"]].concat(IND_C.filter(function (c) { return c !== CVK.c; }).map(function (c) { return [c, c]; })).map(function (x) {
+      return '<button type="button" class="pzchip" data-cvkcmp="' + x[0] + '" aria-pressed="' + (x[0] === CVK.cmp) + '">' + (x[0] ? '<i style="background:' + ANA_COL[x[0]] + '"></i>' : "") + x[1] + "</button>"; }).join("") + "</div>";
+  }
+  function cvkSummary(c) {
+    var C = cvkCycle(c), R = bcRate(c), tile = function (lab, G, n) {
+      if (!G) return kTile(lab, "–", "non relevé");
+      var d = cvkTrend(G, n || 1);
+      return kTile(lab, G.f(G.st.last.a), shortD(G.st.last.d) + (d === null ? "" : " · " + cvkArrow(d, G.dec)) + " · rang " + G.st.rank + " %");
+    };
+    var g = cvkGet("gdpy", c) || cvkGet("pmim", c);
+    var tiles = '<div class="ksts cvk-k">' + tile(g && g.k === "gdpy" ? "PIB sur un an" : "PMI manufacturier", g) + tile("Inflation (IPC)", cvkGet("cpi", c)) + tile("Inflation sous-jacente", cvkGet("core", c)) +
+      tile("Chômage", cvkGet("unemp", c)) + kTile("Taux directeur", R ? fmt(R.v, 2) + " %" : "–", R ? (BC_L[c] ? BC_L[c][0] + " · " : "") + shortD(R.d) : "non relevé") + "</div>";
+    var cyc = C ? '<div class="cvk-cyc" style="--qc:' + C.q[2] + '"><div class="cvk-q"><small>Phase du cycle (lecture automatique)</small><b>' + C.q[0] + "</b></div><p><b>" + esc(CVK_NAME[c]) + "</b> : " + C.q[1] +
+      ' <span class="muted">' + esc(C.gl) + " " + cvkArrow(C.dg, C.g.dec) + ", inflation " + cvkArrow(C.di, C.i.dec, " pt") + ". Ce n'est pas un conseil d'investissement.</span></p></div>"
+      : '<div class="cvk-cyc"><p class="muted">Pas assez de publications relevées pour lire la phase du cycle de ' + esc(CVK_NAME[c]) + ".</p></div>";
+    return '<div class="pzcard cvk-top">' + cyc + tiles + "</div>";
+  }
+  function cvkCard(G, c) {
+    var st = G.st, d = cvkTrend(G, 1), tone = d === null ? "" : d * (G.row.dir || 1) > 0 ? "up" : d * (G.row.dir || 1) < 0 ? "down" : "";
+    var sur = st.sLast === null ? "" : '<span class="cvk-t">surprise <b class="num ' + (st.sLast * (G.row.dir || 1) > 0 ? "up" : st.sLast * (G.row.dir || 1) < 0 ? "down" : "") + '">' + cvkArrow(st.sLast, G.dec) + "</b></span>";
+    return '<div class="cvk-c"><div class="cvk-ch"><div><b>' + esc(G.row.l) + "</b><small>publié le " + shortD(st.last.d) + (st.next ? " · prochain le " + shortD(st.next.d) : "") + '</small></div><div class="cvk-v"><b class="num">' + G.f(st.last.a) + '</b><span class="num ' + tone + '">' + (d === null ? "" : cvkArrow(d, G.dec) + " vs précédent") + "</span></div></div>" +
+      '<div class="cvk-tags">' + sur + '<span class="cvk-t">rang <b class="num">' + st.rank + ' %</b> de l\'historique</span><span class="cvk-t">' + st.n + " publications</span></div>" +
+      '<div class="uchart cvk-ch2" id="cvkc-' + G.k + '"></div><button type="button" class="cvk-more" data-cvkana="' + G.k + '">Analyse complète ›</button></div>';
+  }
+  function cvkEco() {
+    var c = CVK.c, n = 0, body = CVK_TH.map(function (th) {
+      var cards = th[2].map(function (k) { var G = cvkGet(k, c); if (!G) return ""; n++; return cvkCard(G, c); }).join("");
+      return cards ? '<section class="cvk-th"><div class="cvk-thh"><h3>' + th[0] + '</h3><p class="pzhow">' + th[1] + '</p></div><div class="cvk-grid">' + cards + "</div></section>" : "";
+    }).join("");
+    return cvkCountries() + '<div class="cvk-bar">' + cvkCmpChips() + cvkSeg("data-cvkper", CVK.per, CVK_PERS) + "</div>" + cvkSummary(c) +
+      (body || '<p class="pzempty">Aucun indicateur relevé pour ' + esc(CVK_NAME[c]) + " pour le moment.</p>") +
+      '<p class="hint">' + n + " indicateurs pour " + esc(CVK_NAME[c]) + " · source : calendrier économique relevé par le robot (chiffres publiés, consensus quand il existe). Pointillés gris = consensus. Cliquez une courbe pour épingler une date, « Analyse complète » pour l'historique détaillé.</p>";
+  }
+  function cvkMarkets() {
+    var h = "", n = 0, miss = [];
+    CV.forEach(function (grp, gi) {
+      var price = !!CVK_PRICE[grp[0]], cards = "";
+      grp[1].forEach(function (c, ci) {
+        var ser = []; c.s().forEach(function (x) { var p = cvCut(x.p); if (p && p.length >= 3) ser.push({ p: p, nm: x.nm, c: x.c }); });
+        if (!ser.length) { miss.push(c.n); return; }
+        n++; var f = ser[0].p, a = f[0][1], z = f[f.length - 1][1], ch = z - a, pctU = !(c.u === " %" || c.u === " pt" || (c.zero && Math.abs(a) < 20));
+        var chTxt = pctU ? (a ? (ch >= 0 ? "▲ +" : "▼ −") + fmt(Math.abs(ch / Math.abs(a)) * 100, 1) + " %" : "–") : (ch >= 0 ? "▲ +" : "▼ −") + fmt(Math.abs(ch), c.d < 1 ? 1 : 2) + (c.u === " %" ? " pt" : c.u);
+        var unit = c.u && c.u.charAt(0) !== " " ? " " + c.u : c.u;
+        cards += '<div class="cvk-c"><div class="cvk-ch"><div><b>' + esc(c.n) + "</b><small>dernier point le " + shortD(f[f.length - 1][0].slice(0, 10)) + "</small></div>" +
+          (ser.length > 1 ? "" : '<div class="cvk-v"><b class="num">' + cvFmt(z, c.d) + esc(unit) + '</b><span class="num ' + (ch > 0 ? "up" : ch < 0 ? "down" : "") + '">' + chTxt + " sur la période</span></div>") + "</div>" +
+          '<div class="uchart cvk-ch2" id="cvkm-' + gi + "-" + ci + '" data-price="' + (price && ser.length === 1 ? 1 : 0) + '"></div></div>';
+      });
+      if (cards) h += '<section class="cvk-th"><div class="cvk-thh"><h3>' + esc(grp[0]) + "</h3></div><div class=\"cvk-grid\">" + cards + "</div></section>";
+    });
+    CVK.miss = miss; CVK.n = n;
+    return '<div class="cvk-bar"><span class="muted">Période</span>' + cvkSeg("data-cvper", CV_PER, CV_PERS) + "</div>" + (h || '<p class="pzempty">Aucune série disponible pour le moment.</p>') +
+      '<p class="hint">Séries relevées par le robot (Fed, Trésor US, CBOE, BLS, BEA, CFTC, Yahoo Finance). COT = position nette des spéculateurs (longs − courts), publiée le vendredi pour le mardi précédent.' + (miss.length ? " Indisponibles pour l'instant : " + esc(miss.join(", ")) + "." : "") + "</p>";
+  }
+
+  /* ===== dessin des courbes ===== */
+  function cvkCharts() {
+    if (CVK.v === "eco") {
+      var c = CVK.c, k2 = CVK.cmp;
+      CVK_TH.forEach(function (th) { th[2].forEach(function (k) {
+        var el = $("cvkc-" + k), G = el && cvkGet(k, c); if (!G) return;
+        var rows = cvkCut(G.rows), S = [{ main: true, label: c, color: ANA_COL[c], width: 2.2, dots: rows.length <= 40, pts: rows.map(function (e) { return [e.d, e.a]; }) }];
+        var cons = rows.filter(function (e) { return e.f !== null && e.f !== undefined; });
+        if (cons.length >= 2) S.push({ label: "consensus", color: "#8d877a", width: 1.2, dash: [4, 4], noTag: true, pts: cons.map(function (e) { return [e.d, e.f]; }) });
+        var H = k2 && cvkGet(k, k2); if (H) S.push({ label: k2, color: ANA_COL[k2], width: 1.6, pts: cvkCut(H.rows).map(function (e) { return [e.d, e.a]; }) });
+        anaChart(el, S, { h: 170, dec: G.dec, unit: G.u, tags: true });
+      }); });
+      return;
+    }
+    CV.forEach(function (grp, gi) { grp[1].forEach(function (c, ci) {
+      var el = $("cvkm-" + gi + "-" + ci); if (!el) return;
+      var ser = []; c.s().forEach(function (x) { var p = cvCut(x.p); if (p && p.length >= 3) ser.push({ p: p, nm: x.nm, c: x.c }); });
+      var unit = c.u && c.u.charAt(0) !== " " ? " " + c.u : c.u;
+      anaChart(el, ser.map(function (x, i) { return { main: i === 0, label: ser.length === 1 ? "" : x.nm, color: x.c || "#f2b01e", width: i ? 1.6 : 2.2, fill: ser.length === 1 && !c.zero ? "rgba(242,176,30,.07)" : undefined, pts: x.p }; }),
+        { h: 170, dec: Math.abs(ser[0].p[ser[0].p.length - 1][1]) >= 1000 ? 0 : c.d, unit: unit === " $" ? "" : unit, tags: true, zoom: true, price: el.getAttribute("data-price") === "1" });
+    }); });
+  }
+
+  /* ===== assemblage et interactions ===== */
+  var cvKey = "";
   function renderCourbes() {
     var host = $("courbes"); if (!host) return;
-    var bar = $("cvBar"), body = $("cvBody"), key = (AUTO && AUTO.generated) + "|" + CV_PER; if (AUTO && cvKey === key && body.firstChild) return; if (AUTO) cvKey = key;
+    var body = $("cvBody"), bar = $("cvBar"), key = (AUTO && AUTO.generated) + "|" + JSON.stringify(CVK) + "|" + CV_PER;
+    if (bar) bar.hidden = true; /* ancienne barre de périodes : gardée invisible (anciennes versions du programme en mémoire) */
     if (!AUTO) { $("cvMeta").textContent = "en attente des données du robot"; return; }
-    if (!bar.firstChild) {
-      bar.innerHTML = CV_PERS.map(function (x) { return '<button type="button" data-per="' + x[0] + '" aria-pressed="' + (x[0] === CV_PER) + '">' + x[1] + "</button>"; }).join("");
-      bar.addEventListener("click", function (e) { var b = e.target.closest("button[data-per]"); if (!b) return; CV_PER = b.getAttribute("data-per"); Array.prototype.forEach.call(bar.children, function (c) { c.setAttribute("aria-pressed", c === b ? "true" : "false"); }); renderCourbes(); });
-      var tipFor = function (e) {
-        var sv = e.target.closest && e.target.closest(".cvsvg"); if (!sv) return;
-        var D = CV_DATA[sv.getAttribute("data-cv")], card = sv.closest(".cvc"), tip = card.querySelector(".cvtip"), ln = sv.querySelector(".cvx"); if (!D) return;
-        var bb = sv.getBoundingClientRect(), fx = Math.max(0, Math.min(1, (e.clientX - bb.left) / bb.width)), t = D.t0 + ((fx * D.W - D.L) / (D.W - D.L - D.R)) * D.ts, parts = [];
-        var dots = sv.querySelectorAll(".cvd"); D.ser.forEach(function (x, i) { var best = x.p[0]; x.p.forEach(function (r) { if (Math.abs(r[2] - t) < Math.abs(best[2] - t)) best = r; }); parts.push((x.nm ? x.nm + " " : "") + cvFmt(best[1], D.dec) + " · " + best[0].slice(0, 10)); if (dots[i]) { dots[i].setAttribute("cx", D.X(best[2])); dots[i].setAttribute("cy", D.Y(best[1])); dots[i].style.display = ""; } if (x === D.ser[0]) { ln.setAttribute("x1", D.X(best[2])); ln.setAttribute("x2", D.X(best[2])); ln.style.display = ""; } });
-        tip.textContent = parts.join("  |  "); tip.style.display = "block";
-      };
-      body.addEventListener("pointermove", tipFor); body.addEventListener("pointerdown", tipFor);
-      body.addEventListener("pointerleave", function () { Array.prototype.forEach.call(body.querySelectorAll(".cvtip"), function (t) { t.style.display = "none"; }); Array.prototype.forEach.call(body.querySelectorAll(".cvx,.cvd"), function (t) { t.style.display = "none"; }); });
-    }
-    var h = "", n = 0, miss = [], lastD = "";
-    CV.forEach(function (grp) {
-      var cards = "";
-      grp[1].forEach(function (c, ci) {
-        var raw = c.s(), ser = [];
-        raw.forEach(function (x) { var p = cvCut(x.p); if (p && p.length >= 3) ser.push({ p: p.map(function (r) { return [r[0], r[1]]; }), nm: x.nm, c: x.c }); });
-        if (!ser.length) { miss.push(c.n); return; }
-        n++; var f = ser[0].p, a = f[0][1], z = f[f.length - 1][1], ch = z - a, id = "cv" + CV.indexOf(grp) + "_" + ci;
-        if (f[f.length - 1][0] > lastD) lastD = f[f.length - 1][0];
-        var chTxt = c.u === " %" || c.u === " pt" || c.u === "" && Math.abs(a) < 20 && c.zero ? (ch >= 0 ? "+" : "−") + fmt(Math.abs(ch), c.d < 1 ? 1 : 2) + (c.u === " %" ? " pt" : c.u) : (a ? (ch >= 0 ? "+" : "−") + fmt(Math.abs(ch / Math.abs(a)) * 100, 1) + " %" : "–");
-        var leg = ser.length > 1 ? '<div class="cvleg">' + ser.map(function (x) { return '<span><i style="background:' + x.c + '"></i>' + x.nm + "</span>"; }).join("") + "</div>" : "";
-        cards += '<div class="cvc"><div class="cvh"><b>' + esc(c.n) + '</b><span class="cvv">' + (ser.length > 1 ? "" : cvFmt(z, c.d) + esc(c.u.charAt(0) === " " || !c.u ? c.u : " " + c.u)) + '</span></div><div class="cvs"><span>' + f[f.length - 1][0].slice(0, 10) + '</span><span class="' + (ch >= 0 ? "up" : "down") + '">' + (ser.length > 1 ? "" : chTxt + " sur la période") + "</span></div>" + leg + cvDraw(id, ser, c.zero, c.d) + '<div class="cvtip"></div></div>';
-      });
-      if (cards) h += '<h3 class="cvg">' + esc(grp[0]) + '</h3><div class="cvgrid">' + cards + "</div>";
-    });
-    body.innerHTML = h || '<p class="note">Aucune série disponible pour le moment.</p>';
-    $("cvMeta").textContent = n + " courbes · robot " + (AUTO.generated || "").slice(0, 16).replace("T", " ") + " UTC" + (miss.length ? " · indisponibles : " + miss.join(", ") : "");
+    if (cvKey === key && body.firstChild) return; cvKey = key;
+    if (!body.__cvk) { body.__cvk = 1; body.addEventListener("click", cvkClick); }
+    anaRO.forEach(function (r) { r.disconnect(); }); anaRO = [];
+    var y = window.scrollY;
+    body.innerHTML = '<div class="cvk">' + '<div class="cvk-head">' + cvkSeg("data-cvkv", CVK.v, [["eco", "Une économie"], ["mkt", "Marchés et taux"]]) +
+      '<p class="pzhow">' + (CVK.v === "eco" ? "Choisissez un pays : sa croissance, son inflation, son emploi et son commerce, avec la phase du cycle et la comparaison avec un autre pays." : "Or, dollar, taux, volatilité, conditions financières, devises, actions et positionnement des spéculateurs.") + "</p></div>" +
+      (CVK.v === "eco" ? cvkEco() : cvkMarkets()) + "</div>";
+    $("cvMeta").textContent = (CVK.v === "eco" ? CVK_NAME[CVK.c] : (CVK.n || 0) + " courbes") + " · robot " + (AUTO.generated || "").slice(0, 16).replace("T", " ") + " UTC";
+    setTimeout(cvkCharts, 30);
+    window.scrollTo(0, y);
+  }
+  function cvkClick(e) {
+    var t = e.target.closest && e.target.closest("[data-cvkv],[data-cvkc],[data-cvkcmp],[data-cvkper],[data-cvper],[data-cvkana]"); if (!t) return;
+    var d = t.dataset; e.preventDefault();
+    if (d.cvkana) { openAna(d.cvkana, CVK.c); return; }
+    if (d.cvkv) CVK.v = d.cvkv;
+    if (d.cvkc) { CVK.c = d.cvkc; if (CVK.cmp === CVK.c) CVK.cmp = ""; }
+    if (d.cvkcmp !== undefined) CVK.cmp = d.cvkcmp;
+    if (d.cvkper) CVK.per = d.cvkper;
+    if (d.cvper) CV_PER = d.cvper;
+    cvkSave(); renderCourbes();
   }
   /* ---------- Saisonnalité (réécrite le 30 nov. 2026) : ce mois-ci, par actif année par année, comprendre ---------- */
   var SN = { tab: "mois", a: "GOLD" };
@@ -4022,11 +4112,11 @@
     GLOSS.forEach(function (g) { if (out.indexOf(g[0]) >= 0) { out = out.split(g[0]).join(g[1]); hit = true; } });
     return { t: out, ok: hit };
   }
-  var MOIS_EN = { JAN: "janv.", FEB: "févr.", MAR: "mars", APR: "avr.", MAY: "mai", JUN: "juin", JUL: "juil.", AUG: "août", SEP: "sept.", OCT: "oct.", NOV: "nov.", DEC: "déc." };
+  var MOIS_EN3 = { JAN: "janv.", FEB: "févr.", MAR: "mars", APR: "avr.", MAY: "mai", JUN: "juin", JUL: "juil.", AUG: "août", SEP: "sept.", OCT: "oct.", NOV: "nov.", DEC: "déc." };
   var MONTHS_EN = { January: "janvier", February: "février", March: "mars", April: "avril", May: "mai", June: "juin", July: "juillet", August: "août", September: "septembre", October: "octobre", November: "novembre", December: "décembre" };
   function bpsFr(n) { return (n / 100).toFixed(2).replace(".", ",") + " pt"; }
   function kalshiTitle(x) {
-    var m = /-(\d{2})([A-Z]{3})/.exec(x.ev || ""), when = m ? (MOIS_EN[m[2]] || m[2]) + " 20" + m[1] : "";
+    var m = /-(\d{2})([A-Z]{3})/.exec(x.ev || ""), when = m ? (MOIS_EN3[m[2]] || m[2]) + " 20" + m[1] : "";
     if (x.s === "KXFEDDECISION") return "Décision de la Fed, réunion de " + when;
     if (x.s === "KXFED") return "Taux de la Fed (borne haute) après la réunion de " + when;
     return x.t || x.ev;
@@ -8200,7 +8290,7 @@
       var pAbove = function (x) { var r = null; th.forEach(function (q) { if (Math.abs(q[0] - x) < 1e-6) r = q[1]; }); return r; };
       var up = cu !== null ? pAbove(cu) : null, dn = cu !== null && pAbove(cu - 0.25) !== null ? 1 - pAbove(cu - 0.25) : null;
       var mo = /-(\d{2})([A-Z]{3})/.exec(k);
-      return { k: k, close: e.close, label: mo ? (MOIS_EN[mo[2]] || mo[2]) + " " + mo[1] : e.close, exp: med, up: up, dn: dn };
+      return { k: k, close: e.close, label: mo ? (MOIS_EN3[mo[2]] || mo[2]) + " " + mo[1] : e.close, exp: med, up: up, dn: dn };
     }).filter(Boolean).sort(function (a, b) { return a.close < b.close ? -1 : 1; }).slice(0, 8);
   }
   function lineChart(svg, W, H, series, opts) {
@@ -12079,7 +12169,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-07T15:44:53"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-07T15:55:27"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

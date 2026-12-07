@@ -2037,3 +2037,47 @@ svg path.dr { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.3s cu
 .anachg span { display: inline-flex; align-items: baseline; gap: 6px; background: #161512; border: 1px solid #26231e; border-radius: 999px; padding: 3px 10px; }
 .anachg small { color: #8d877a; font-size: 11px; }
 .anachg b { color: #f6f1e6; font-weight: 600; }
+
+/* ===== Page Courbes (8 déc. 2026) : vue « Une économie » et vue « Marchés et taux » (charte docs/DESIGN.md) ===== */
+.cvk { display: grid; gap: 16px; }
+.cvk h3 { margin: 0; font-size: 16px; color: #f6f1e6; }
+.cvk-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.cvk-head .pzhow { margin: 0; }
+.cvk-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; background: #161512; border: 1px solid #26231e; border-radius: 999px; padding: 3px; }
+.cvk-seg button { border: 0; background: transparent; color: #8d877a; font: 600 12px var(--font-sans, "IBM Plex Sans", sans-serif); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.cvk-seg button:hover { color: #ddd7c9; }
+.cvk-seg button[aria-pressed="true"] { background: #f6f1e6; color: #111; }
+.cvk-ctys { display: flex; flex-wrap: wrap; gap: 6px; }
+.cvk-ctys button { display: inline-flex; align-items: center; gap: 7px; background: #0d0c0b; border: 1px solid #26231e; color: #ddd7c9; border-radius: 999px; padding: 7px 14px; font: 600 13px var(--font-sans, "IBM Plex Sans", sans-serif); cursor: pointer; }
+.cvk-ctys button i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.cvk-ctys button:hover { border-color: #4a443a; }
+.cvk-ctys button[aria-pressed="true"] { background: #f6f1e6; color: #111; border-color: #f6f1e6; }
+.cvk-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.cvk-cmp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cvk-top { display: grid; gap: 14px; }
+.cvk-cyc { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.cvk-cyc p { margin: 0; flex: 1 1 320px; color: #ddd7c9; line-height: 1.55; }
+.cvk-q { display: grid; gap: 2px; padding: 10px 16px; border-radius: 14px; background: color-mix(in srgb, var(--qc, #8d877a) 14%, #0d0c0b); border: 1px solid color-mix(in srgb, var(--qc, #8d877a) 45%, transparent); min-width: 170px; }
+.cvk-q small { font-size: 11px; color: #8d877a; }
+.cvk-q b { font-size: 20px; color: var(--qc, #f6f1e6); }
+.cvk-k { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.cvk-th { display: grid; gap: 10px; }
+.cvk-thh .pzhow { margin-top: 2px; }
+.cvk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+.cvk-c { background: linear-gradient(180deg, #121110, #0b0a09); border: 1px solid #26231e; border-radius: 20px; padding: 16px 16px 12px; min-width: 0; box-shadow: 0 10px 24px rgba(0,0,0,.3); display: flex; flex-direction: column; gap: 8px; }
+.cvk-ch { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.cvk-ch > div:first-child { min-width: 0; }
+.cvk-ch b { font-size: 13px; color: #f6f1e6; font-weight: 600; }
+.cvk-ch small { display: block; margin-top: 2px; font-size: 11px; color: #8d877a; }
+.cvk-v { text-align: right; display: grid; gap: 2px; flex-shrink: 0; }
+.cvk-v b { font: 600 20px var(--font-mono); color: #f6f1e6; }
+.cvk-v span { font: 11px var(--font-mono); color: #8d877a; }
+.cvk-v span.up { color: #3fbf86; } .cvk-v span.down { color: #e5586c; }
+.cvk-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.cvk-t { font-size: 11px; color: #8d877a; background: #0d0c0b; border: 1px solid #1f1d19; border-radius: 999px; padding: 2px 9px; }
+.cvk-t b { color: #ddd7c9; font-weight: 600; } .cvk-t b.up { color: #3fbf86; } .cvk-t b.down { color: #e5586c; }
+.cvk-ch2 { min-height: 170px; }
+.cvk-c .anvb { margin: 0; }
+.cvk-more { align-self: flex-start; background: transparent; border: 0; color: #f2b01e; font: 600 12px var(--font-sans, "IBM Plex Sans", sans-serif); cursor: pointer; padding: 2px 0; }
+.cvk-more:hover { text-decoration: underline; }
+@media (max-width: 700px) { .cvk-grid { grid-template-columns: 1fr; } .cvk-c { border-radius: 16px; } }
