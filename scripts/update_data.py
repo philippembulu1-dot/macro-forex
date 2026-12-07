@@ -1594,8 +1594,15 @@ def do_cbwatch(data):
         h.append({"d": TODAY, "meet": v["meet"], "what": v.get("what"), "p": v.get("p"), "rate": (v.get("path") or [{}])[0].get("rate"),
                   "r6": at_horizon(v.get("path"), 182), "r12": at_horizon(v.get("path"), 365)})
         hist[cur] = h[-120:]
+    # 7 déc. 2026 : photo quotidienne de la trajectoire complète (taux implicite et variation attendue par réunion), 40 jours,
+    # pour comparer le pricing d'aujourd'hui à celui d'il y a 1 jour, 1 semaine et 1 mois (comme l'outil FedWatch)
+    ph = dict((PREVIOUS.get("cbprob") or {}).get("ph") or {})
+    for cur, v in out.items():
+        h = [x for x in ph.get(cur, []) if x.get("d") != TODAY]
+        h.append({"d": TODAY, "p": [[x.get("d"), x.get("rate"), x.get("step")] for x in (v.get("path") or [])]})
+        ph[cur] = h[-40:]
     if out:
-        data["cbprob"] = {"b": out, "hist": hist, "src": "Central Bank Watch (calcul à partir des contrats à terme de taux courts)", "fetched": NOW.strftime("%Y-%m-%dT%H:%MZ")}
+        data["cbprob"] = {"b": out, "hist": hist, "ph": ph, "src": "Central Bank Watch (calcul à partir des contrats à terme de taux courts)", "fetched": NOW.strftime("%Y-%m-%dT%H:%MZ")}
     note("cbw.prob", "Probabilités de taux des banques centrales (Central Bank Watch, site tiers) %d/8" % len(out), "daily", bool(out),
          max((v["asof"] for v in out.values()), default=None), err="; ".join(errs)[:160] if not out else None, url="https://centralbank.watch/")
     if errs:

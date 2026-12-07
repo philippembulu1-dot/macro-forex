@@ -1931,3 +1931,17 @@ svg path.dr { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.3s cu
 .rdmv-c.up { color: #3ddc97; background: rgba(61,220,151,.08); }
 .rdmv-c.down { color: #ff5c4f; background: rgba(255,92,79,.08); }
 .rdmv-c.na { opacity: .5; }
+
+/* Pricing des banques centrales, façon FedWatch */
+.pzbanks{flex-wrap:wrap;margin-bottom:10px}
+.pzbanks small{opacity:.7;margin-left:4px}
+.pzbar-h{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.pzsel select{background:var(--bg2,#14161a);color:inherit;border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:5px 8px;margin-left:6px;font-family:"IBM Plex Mono",monospace}
+.pzgrid{display:grid;grid-template-columns:1fr;gap:18px;margin-top:12px;align-items:start}
+@media (max-width:1000px){.pzgrid{grid-template-columns:1fr}}
+.pzchart{width:100%;height:auto;max-height:320px}
+.pzcmp i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
+.pzcmp[disabled]{opacity:.4;cursor:not-allowed}
+.pztbl tr[data-pzm2]{cursor:pointer}
+.pztbl tr.on td{outline:1px solid rgba(242,176,30,.5)}
+.pztbl td.pzc{border-radius:4px}
