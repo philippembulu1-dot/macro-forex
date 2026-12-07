@@ -53,15 +53,16 @@ Créé le 8 déc. 2026 après le diagnostic complet du terminal, puis revu aprè
   - En cas d'échec, l'alerte arrive sur ton téléphone (ntfy) et par e-mail.
 - **Validé quand** : une erreur volontaire de test est bien détectée, puis retirée.
 
-### Étape 3 : découper `app.js` en modules — FAITE le 8 déc. (en attente de ta validation)
+### Étape 3 : découper `app.js` en modules — FAITE et validée le 8 déc.
 - **Problème** : 12 700 lignes dans un seul fichier, ce qui rend chaque correction risquée.
 - **Travail** : séparer par branche (tableau de bord, macro, banques, marchés, géopolitique, actualités et calendrier, analyses, sources). On le fait **un module par sous-étape**, chacun testé et envoyé seul. Aucun changement visible pour toi.
 - **Fait** : 11 modules dans `src/parts/` (de 185 à 1 754 lignes), assemblés en `src/app.js` par `python scripts/build_app.py`. Le programme reçu par le navigateur est identique (vérifié octet pour octet), donc aucun risque de casser les liens entre les parties. Le contrôle automatique refuse un `src/app.js` modifié directement. Le rangement fin par thème se fera page par page à l'étape 4.
 - **Validé quand** : les 22 pages s'ouvrent comme avant, le contrôle de l'étape 2 passe et le site charge au moins aussi vite.
 
-### Étape 4 : refaire les pages restées à l'ancienne
+### Étape 4 : refaire les pages restées à l'ancienne — FAITE le 8 déc. (en attente de ta validation)
 Dans cet ordre, une page à la fois, selon la charte : Données macro, Mon biais, Confluences, Alertes, Sources et qualité.
 Puis les restes de l'ancien aspect encore présents dans Or, En direct, Drivers et le détail Géopolitique, et les anciens panneaux cachés dans `index.html`, remplacés par des éléments invisibles.
+- **Fait** : Mon biais, Confluences, Alertes en cartes de la charte (sélecteur en piste pour les 8 parties, champs et boutons arrondis, avis haussier/baissier en pastilles colorées) ; Données macro et Sources et qualité : badges sans capitales, bloc « Mes données » refait ; en-têtes des anciennes pages et encadré « idée » de Drivers arrondis. Tableau de Mon biais qui chevauchait la colonne voisine corrigé. Or, En direct, Géopolitique : aucun reste trouvé. Les anciens panneaux cachés de `index.html` restent cachés (les retirer ferait planter un ancien `app.js` encore en mémoire).
 - **Validé quand** : chaque page a le même aspect que le reste du terminal et toutes ses données sont datées.
 
 ### Étape 5 : défauts connus
