@@ -1718,7 +1718,7 @@ def do_cbtools(data):
             if not ser["US"]:
                 raise ValueError("série r* vide")
             out["rstar"] = {"day": TODAY, "final": fin.replace("Final data point:", "").strip(), "s": {k: v[-40:] for k, v in ser.items()}}
-        note("nyfed.rstar", "Taux neutre r* (modèle HLW, Fed de New York)", "quarterly", True, out["rstar"]["s"]["US"][-1][0], url="https://www.newyorkfed.org/research/policy/rstar")
+        note("nyfed.rstar", "Taux neutre r* (modèle HLW, Fed de New York)", "quarterly", True, q_end(out["rstar"]["s"]["US"][-1][0]), url="https://www.newyorkfed.org/research/policy/rstar")
     except Exception as e:
         if old.get("rstar"):
             out["rstar"] = old["rstar"]
@@ -3979,7 +3979,7 @@ def do_riskthermo(data):
 GN = "https://news.google.com/rss/search?hl=en-US&gl=US&ceid=US:en&q="
 OFFICIAL_FEEDS = [
     # (identifiant, nom affiché, catégorie, adresse, via)
-    ("eia", "EIA (énergie, États-Unis) : communiqués", "énergie", "https://www.eia.gov/rss/press_rss.xml", ""),
+    ("eia", "EIA (énergie, États-Unis) : Today in Energy", "énergie", "https://www.eia.gov/rss/todayinenergy.xml", ""),  # 7 déc. 2026 : le flux des communiqués ne publie qu'une fois par mois
     ("eiatie", "EIA : Today in Energy", "énergie", "https://www.eia.gov/rss/todayinenergy.xml", ""),
     ("iea", "AIE (Agence internationale de l'énergie)", "énergie", GN + "site:iea.org+when:30d", "Google Actualités"),
     ("opec", "OPEP", "énergie", GN + "site:opec.org+when:30d", "Google Actualités"),
@@ -5572,6 +5572,16 @@ def pw_baseline(url0, sh):
             note("imf.portwatch.base", lab + " — dernière normale valide conservée", "weekly", True, NOW.strftime("%Y-%m-%d"), url="https://portwatch.imf.org/")
         else:
             note("imf.portwatch.base", lab, "weekly", False, err=e, url="https://portwatch.imf.org/")
+
+
+def q_end(d):
+    """Date de début de trimestre (AAAA-MM-01) -> dernier jour de ce trimestre : la valeur couvre tout le trimestre."""
+    try:
+        y, m = int(d[:4]), int(d[5:7])
+        m2 = (m - 1) // 3 * 3 + 3
+        return (datetime(y + (m2 == 12), m2 % 12 + 1, 1) - timedelta(days=1)).strftime("%Y-%m-%d")
+    except Exception:
+        return d
 
 
 def pw_date(v):
@@ -7866,7 +7876,7 @@ def due(name):
     return age >= per
 
 
-RETIRED = set()  # 7 déc. 2026 : NGA répond de nouveau (maintenance) : remis en essai  # sources retirées (site mort) : leur ancien état n'est plus recopié (3 déc. 2026)
+RETIRED = {"geom.Splash247", "geo.adv", "geo.usgs"}  # 7 déc. 2026 : fonctions retirées du site (Splash247 lu via Google Actualités) ; 7 déc. 2026 : NGA répond de nouveau (maintenance) : remis en essai  # sources retirées (site mort) : leur ancien état n'est plus recopié (3 déc. 2026)
 
 
 def merge_previous(data):
