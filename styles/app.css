@@ -2019,3 +2019,21 @@ svg path.dr { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.3s cu
 .pzempty { padding: 14px 16px; background: #0d0c0b; border: 1px solid #1f1d19; border-radius: 14px; color: #ddd7c9; }
 .pzmeth { margin: 0; }
 @media (max-width: 700px) { .pzcard { border-radius: 16px; padding: 14px; } .pzseg b { display: none; } }
+
+/* Courbes d'analyse (anaChart) : apparition, date épinglée, bandeau des variations */
+.anafx .u-wrap canvas { animation: anareveal .9s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes anareveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@media (prefers-reduced-motion: reduce) { .anafx .u-wrap canvas { animation: none; } }
+.anafx .u-over { cursor: crosshair; }
+.anvb { grid-column: 1 / -1; margin: 8px 0 4px; padding: 9px 12px; background: #0d0c0b; border: 1px solid #1f1d19; border-radius: 12px; font-size: 12px; color: #ddd7c9; }
+.anvb-h { display: flex; width: 100%; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.anvb .anahint { margin-left: auto; font-size: 11px; }
+.anvb .anapin { font: 600 12px var(--font-mono); color: #f2b01e; }
+.anvb .anav { display: inline-flex; align-items: center; gap: 6px; }
+.anvb .anav i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.anvb .anax { margin-left: auto; width: 22px; height: 22px; border-radius: 50%; border: 1px solid #26231e; background: transparent; color: #8d877a; cursor: pointer; line-height: 1; }
+.anvb .anax:hover { color: #f6f1e6; border-color: #4a443a; }
+.anachg { display: flex; width: 100%; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.anachg span { display: inline-flex; align-items: baseline; gap: 6px; background: #161512; border: 1px solid #26231e; border-radius: 999px; padding: 3px 10px; }
+.anachg small { color: #8d877a; font-size: 11px; }
+.anachg b { color: #f6f1e6; font-weight: 600; }

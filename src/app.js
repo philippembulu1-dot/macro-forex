@@ -533,7 +533,7 @@
       '<div class="uchart" id="rdiffChart1" style="padding:4px 10px 0"></div><div class="uchart" id="rdiffChart2" style="padding:4px 10px 0"></div>' +
       '<p class="note">Écart = taux directeur ' + A + " − taux directeur " + B + " (Fed : milieu de fourchette), d'après l'historique des décisions de la BRI et le taux actuel. Pointillés : écart attendu par le marché dans 6 et 12 mois (Central Bank Watch, site tiers). Cours : clôtures quotidiennes relues par le robot (dernière : " + shortD(p1 === undefined ? today : px[px.length - 1][0]) + ").</p>";
     anaChart($("rdiffChart1"), [{ main: true, label: "Écart", color: "#f2b01e", width: 2, pts: dif }, { label: "Attendu", color: "#8d877a", dash: [5, 5], dots: true, pts: fut.length && now !== null ? [[today, now]].concat(fut) : [] }], { h: 210, dec: 2, unit: " pt", tags: true });
-    anaChart($("rdiffChart2"), [{ main: true, label: pr[1], color: ANA_COL[A === "USD" ? B : A], width: 1.8, pts: px }], { h: 210, dec: k === "jpy" ? 2 : 4, tags: true });
+    anaChart($("rdiffChart2"), [{ main: true, label: pr[1], color: ANA_COL[A === "USD" ? B : A], width: 1.8, pts: px }], { h: 210, dec: k === "jpy" ? 2 : 4, tags: true, price: true });
     $("rdiffMeta").innerHTML = "robot · BRI, Central Bank Watch, clôtures";
   }
   document.addEventListener("click", function (e) {
@@ -1087,8 +1087,15 @@
       var dec = opt.dec, unit = opt.unit || "", fv = function (v) { return anaNum(v, dec) + unit; };
       var tip = document.createElement("div"); tip.className = "anatip";
       var pr = uPlot.pxRatio || 1;
+      /* 7 déc. 2026 : courbes d'analyse (pas les prix) : apparition animée, date épinglée au clic, variations sur 1 j / 1 sem. / 1 mois / 3 mois / 1 an */
+      var fx = !opt.spark && !opt.price && !opt.hourly && !series.some(function (x) { return x.bars; }), pin = null, mi = 0;
+      for (var q0 = 0; q0 < series.length; q0++) if (series[q0].main) { mi = q0; break; }
       var plug = { hooks: {
         draw: function (u) {
+          if (pin !== null) { var px = u.valToPos(X[pin], "x", true), c0 = u.ctx; c0.save(); c0.strokeStyle = "#f2b01e"; c0.globalAlpha = .7; c0.lineWidth = pr; c0.setLineDash([4 * pr, 4 * pr]);
+            c0.beginPath(); c0.moveTo(px, u.bbox.top); c0.lineTo(px, u.bbox.top + u.bbox.height); c0.stroke(); c0.setLineDash([]); c0.globalAlpha = 1;
+            for (var s0 = 1; s0 < u.series.length; s0++) { var v0 = u.data[s0][pin]; if (v0 === null || v0 === undefined) continue; c0.fillStyle = series[s0 - 1].color; c0.beginPath(); c0.arc(px, u.valToPos(v0, "y", true), 4 * pr, 0, 7); c0.fill(); }
+            c0.restore(); }
           if (!opt.tags) return;
           var ctx = u.ctx, bb = u.bbox, tags = [];
           for (var s = 1; s < u.series.length; s++) { if (series[s - 1].noTag) continue; var col = u.data[s], j = col.length - 1; while (j >= 0 && (col[j] === null || col[j] === undefined)) j--; if (j < 0) continue;
@@ -1128,7 +1135,35 @@
           return o; })),
         axes: opt.spark ? [{ show: false }, { show: false }] : [Object.assign({}, ax, opt.hourly ? { values: function (u, v) { return v.map(function (t) { var d = new Date(t * 1e3 + 36e5), h = d.getUTCHours(); return h === 0 ? d.getUTCDate() + "/" + (d.getUTCMonth() + 1) : String(h).padStart(2, "0") + "h"; }); } } : {}), Object.assign({ size: 54, values: function (u, v) { return v.map(function (x) { return x == null ? "" : anaNum(x, dec) + unit; }); } }, ax)] }, [X].concat(cols), box);
       if (window.ResizeObserver) { var ro = new ResizeObserver(function () { var w = box.clientWidth; if (w && Math.abs(w - u.width) > 2) u.setSize({ width: w, height: opt.h || 300 }); }); ro.observe(box); anaRO.push(ro); }
+      if (!fx) { if (box.__bar && box.__bar.parentNode) box.__bar.remove(); return; }
+      box.classList.add("anafx");
+      var bar = box.__bar || (box.__bar = document.createElement("div")); bar.className = "anvb";
+      if (bar.previousSibling !== box && box.parentNode) box.parentNode.insertBefore(bar, box.nextSibling);
+      var render = function () { bar.innerHTML = anaBarHtml(X, cols, series, mi, pin, opt); };
+      u.over.addEventListener("click", function (e) { var i = u.posToIdx(e.clientX - u.over.getBoundingClientRect().left); if (i === null || i === undefined || i < 0) return; pin = pin === i ? null : i; u.redraw(false); render(); });
+      bar.onclick = function (e) { if (e.target.closest("[data-anax]")) { pin = null; u.redraw(false); render(); } };
+      render();
     }).catch(function () { box.innerHTML = '<p class="anaempty">Graphique indisponible : la bibliothèque uPlot n\'a pas pu être chargée.</p>'; });
+  }
+  /* Bandeau sous une courbe d'analyse : variations de la série principale (1 j à 1 an) jusqu'au dernier point ou à la date épinglée */
+  var ANA_PER = [["1 j", 1], ["1 sem.", 7], ["1 mois", 30], ["3 mois", 91], ["1 an", 365]];
+  function anaBarHtml(X, cols, series, mi, pin, opt) {
+    var col = cols[mi], dec = opt.dec, unit = opt.unit || "";
+    var end = pin !== null ? pin : X.length - 1; while (end >= 0 && (col[end] === null || col[end] === undefined)) end--;
+    if (end < 0) return "";
+    var dfmt = function (d) { var pb = unit === " %" && (dec || 0) >= 2, v = pb ? d * 100 : d, t = pb ? fmt(Math.abs(v), 0) + " pb" : anaNum(Math.abs(v), dec) + unit;
+      return Math.abs(v) < (pb ? 0.5 : Math.pow(10, -(dec || 0)) / 2) ? '<b class="num">= 0</b>' : '<b class="num">' + (v > 0 ? "▲ +" : "▼ −") + t.trim() + "</b>"; };
+    var fut = X[end] * 1e3 > Date.now() + 2 * 864e5; /* projection (dates futures) : pas de variation dans le temps */
+    var chg = fut ? "" : ANA_PER.map(function (p) {
+      var tgt = X[end] - p[1] * 86400, tol = Math.max(3, p[1] * 0.35) * 86400, j = end - 1;
+      while (j >= 0 && (X[j] > tgt || col[j] === null || col[j] === undefined)) j--;
+      if (j < 0 || X[j] < tgt - tol) return "";
+      return "<span><small>" + p[0] + "</small>" + dfmt(col[end] - col[j]) + "</span>"; }).filter(Boolean).join("");
+    var dt = new Date(X[end] * 1e3).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+    var vals = pin === null ? "" : series.map(function (s, k) { var v = cols[k][pin]; return v === null || v === undefined ? "" : '<span class="anav"><i style="background:' + s.color + '"></i>' + esc(s.label) + ' <b class="num">' + anaNum(v, dec) + unit + "</b></span>"; }).join("");
+    return '<div class="anvb-h">' + (pin === null ? '<span class="muted">' + (fut ? "Projection jusqu'au " + dt : "Variation de « " + esc(series[mi].label) + " » jusqu'au " + dt) + "</span>" : '<span class="anapin">📌 ' + dt + "</span>" + vals) +
+      (pin === null ? '<span class="muted anahint">Cliquez sur la courbe pour épingler une date</span>' : '<button type="button" class="anax" data-anax="1" aria-label="Retirer la date épinglée">×</button>') + "</div>" +
+      (chg ? '<div class="anachg">' + (pin === null ? "" : '<small class="muted">variation de « ' + esc(series[mi].label) + " » sur</small>") + chg + "</div>" : "");
   }
   /* Phrase de lecture automatique, en français simple */
   function anaRead(s, row, f) {
@@ -1917,12 +1952,12 @@
     var H = (x.h52 || []).slice(-(CQ.w || 52)), P = cqPx(m[1]), d0 = H.length ? H[0][0] : "";
     var D = function (f) { return H.map(function (h) { return [h[0], f(h)]; }); };
     if ($("cqNet2") && (x.h52 || []).length) kInterDraw("cqNet2", [{ main: true, label: "Position", color: "#f2b01e", width: 2, pts: x.h52.map(function (h) { return [h[0], h[1] - h[2]]; }) }], { maN: 4, dec: 0, h: 190 });
-    if ($("cqPx2") && P.length) anaChart($("cqPx2"), [{ main: true, label: m[3], color: "#5aa9e6", width: 1.8, pts: P.filter(function (p) { return !x.h52.length || p[0] >= x.h52[0][0]; }) }], { h: 150, dec: P[P.length - 1][1] > 100 ? 1 : 4, tags: true, zoom: true });
+    if ($("cqPx2") && P.length) anaChart($("cqPx2"), [{ main: true, label: m[3], color: "#5aa9e6", width: 1.8, pts: P.filter(function (p) { return !x.h52.length || p[0] >= x.h52[0][0]; }) }], { h: 150, dec: P[P.length - 1][1] > 100 ? 1 : 4, tags: true, zoom: true, price: true });
     if ($("cqvLS") && (x.h52 || []).length) kInterDraw("cqvLS", [{ main: true, label: "Achats", color: "#3ddc97", width: 2, pts: x.h52.map(function (h) { return [h[0], h[1]]; }) }, { main: true, label: "Ventes", color: "#ff5c4f", width: 2, pts: x.h52.map(function (h) { return [h[0], h[2]]; }) }], { maN: 4, dec: 0, h: 200 });
     if ($("cqLS") && H.length) kInterDraw("cqLS", [{ main: true, label: "Achats", color: "#3ddc97", width: 2, pts: D(function (h) { return h[1]; }) }, { main: true, label: "Ventes", color: "#ff5c4f", width: 2, pts: D(function (h) { return h[2]; }) }], { maN: 4, dec: 0 });
     if ($("cqNet") && H.length) kInterDraw("cqNet", [{ main: true, label: "Net", color: "#f2b01e", width: 2, pts: D(function (h) { return h[1] - h[2]; }) }], { maN: 4, dec: 0, h: 190 });
     if ($("cqPct") && H.length) kInterDraw("cqPct", [{ main: true, label: "% hausse", color: "#c9a0ff", width: 2, pts: D(function (h) { return h[1] / Math.max(1, h[1] + h[2]) * 100; }) }], { maN: 4, dec: 1, h: 170, unit: " %" });
-    if ($("cqPx") && P.length) anaChart($("cqPx"), [{ main: true, label: m[3], color: "#5aa9e6", width: 1.8, pts: P.filter(function (p) { return p[0] >= d0; }) }], { h: 140, dec: P[P.length - 1][1] > 100 ? 1 : 4, tags: true });
+    if ($("cqPx") && P.length) anaChart($("cqPx"), [{ main: true, label: m[3], color: "#5aa9e6", width: 1.8, pts: P.filter(function (p) { return p[0] >= d0; }) }], { h: 140, dec: P[P.length - 1][1] > 100 ? 1 : 4, tags: true, price: true });
   }
   /* courbe heure par heure (SVG simple : uPlot ne garde qu'un point par jour) */
   function kSvg(T, S, opt) {
@@ -3885,7 +3920,7 @@
     var dd = {}; H.forEach(function (q) { dd[q[0].slice(0, 10)] = q[1]; }); var P = Object.keys(dd).sort().map(function (d) { return [d, dd[d]]; });
     if ($("pqPos")) { var w = PQ.w || 48, last = H[H.length - 1], lim = last ? new Date(Date.parse(last[0] + ":00Z") - w * 36e5).toISOString().slice(0, 13) : "", Q = H.filter(function (q) { return q[0] >= lim && q.length >= 4 && q[2] !== null; });
       if (Q.length >= 2) kInterDraw("pqPos", [{ main: true, label: "Achats", color: "#3ddc97", width: 2, pts: Q.map(function (q) { return [q[0] + ":00:00Z", q[2] - Q[0][2]]; }) }, { main: true, label: "Ventes", color: "#ff5c4f", width: 2, pts: Q.map(function (q) { return [q[0] + ":00:00Z", q[3] - Q[0][3]]; }) }], { hourly: true, maN: 6, dec: 0 }); }
-    if ($("pqP") && p && p.pts.length) anaChart($("pqP"), [{ main: true, label: pqName(k), color: "#5aa9e6", width: 1.8, pts: p.pts.slice(-130) }], { h: 140, dec: pqDec(k), tags: true });
+    if ($("pqP") && p && p.pts.length) anaChart($("pqP"), [{ main: true, label: pqName(k), color: "#5aa9e6", width: 1.8, pts: p.pts.slice(-130) }], { h: 140, dec: pqDec(k), tags: true, price: true });
   }
   function pqTabLearn() {
     return '<section class="gxsec"><h3>Pourquoi lire les particuliers à l\'envers</h3><ul class="gxlist"><li><b>Ils perdent en majorité :</b> les courtiers européens doivent publier la part de leurs clients particuliers qui perdent de l\'argent, souvent entre 70 et 80 %.</li><li><b>Ils vont contre la tendance :</b> ils achètent une paire qui baisse (« elle est moins chère ») et vendent une paire qui monte. Quand la foule est très acheteuse, le prix baisse souvent encore.</li><li><b>Ils gardent leurs pertes :</b> le prix moyen des acheteurs perdants indique où beaucoup pourraient abandonner (et vendre), ce qui accélère le mouvement.</li></ul></section>' +
@@ -6445,7 +6480,7 @@
         return '<p><button type="button" class="gxlink" data-gxdos="' + d.id + '"><b>' + esc(d.t) + "</b></button><br><small>" + esc(d.tr.map(function (t) { return t[0]; }).join(" · ")) + "</small>" + (c ? "<br>" + gxPill(c) + " <small>" + gxWhen(c.t1) + "</small> " + gxFA(c) : "") + "</p>"; }).join("") : '<p class="hint">Aucun dossier géopolitique suivi ne vise directement cet actif.</p>') +
       '<p class="hint">Un mouvement de cet actif peut aussi venir des chiffres économiques ou des banques centrales. Ce n\'est pas un conseil d\'investissement.</p>';
     openDetail({ t: a.n, val: fmt(a.c, a.c > 100 ? 1 : 3), sub: gxSign(a.c1, 2) + u + " sur 1 jour · clôture du " + shortD(a.d), extra: h, src: "Géopolitique" });
-    if (pts.length > 5) setTimeout(function () { var el = $("gxAsCh"); if (el) anaChart(el, [{ main: true, label: a.n, color: "#f2b01e", width: 2, pts: pts }], { h: 200, dec: a.c > 100 ? 1 : 3, tags: true }); }, 80);
+    if (pts.length > 5) setTimeout(function () { var el = $("gxAsCh"); if (el) anaChart(el, [{ main: true, label: a.n, color: "#f2b01e", width: 2, pts: pts }], { h: 200, dec: a.c > 100 ? 1 : 3, tags: true, price: true }); }, 80);
   }
   /* Un titre seul (incident, alerte, avis officiel) ouvre aussi la fiche d'un fait */
   function gxFI(x) {
@@ -6678,7 +6713,7 @@
       (c !== "USD" ? "<h3>Avec quoi elle bouge en ce moment (60 jours)</h3><p>" + cor.map(function (x) { var r = dxCorr(S, x[1], 60); return esc(x[0]) + " : <b class=\"num\">" + (r === null ? "–" : fmt(r, 2)) + "</b>"; }).join(" · ") + '</p><p class="hint">Corrélation des variations quotidiennes de la devise (en dollars) avec chaque actif.</p>' : "") +
       "<h3>Catalyseurs à venir (7 jours)</h3>" + (E.length ? dxCatList(E, 20) : '<p class="hint">Aucune publication importante prévue pour cette devise dans les 7 jours.</p>');
     openDetail({ t: c + " · " + DX_CCYN[c], val: dxNum(st[0]) ? gxSign(st[0], 2) + " % aujourd'hui" : "", sub: "Force relative contre les 8 grandes devises", extra: h, src: "Drivers et devises" });
-    setTimeout(function () { var el = $("dxCcyCh"); if (el && S.length) anaChart(el, [{ main: true, label: c, color: "#f2b01e", width: 2, pts: S.slice(-252) }], { h: 200, dec: c === "JPY" ? 5 : 4, tags: true }); }, 80);
+    setTimeout(function () { var el = $("dxCcyCh"); if (el && S.length) anaChart(el, [{ main: true, label: c, color: "#f2b01e", width: 2, pts: S.slice(-252) }], { h: 200, dec: c === "JPY" ? 5 : 4, tags: true, price: true }); }, 80);
   }
   function dxTabCata() {
     var E = dxCats(7), cb = dxCB(), G = geoData(), gc = ((G.cal || [])).filter(function (c) { return c[1] >= iso(new Date()); }).slice(0, 5);
@@ -6703,8 +6738,8 @@
   function dxHistCharts() {
     var n = +DX.hp || 252, A = dxHistA(), B = dxD(DX.hb), an = (DX_HA.filter(function (x) { return x[0] === DX.ha; })[0] || ["", ""])[1], bn = (DX_HB.filter(function (x) { return x[0] === DX.hb; })[0] || ["", ""])[1];
     var e1 = $("dxHA"), e2 = $("dxHB"), e3 = $("dxRegY");
-    if (e1 && A.length) anaChart(e1, [{ main: true, label: an.split(" (")[0], color: "#f2b01e", width: 2, pts: A.slice(-n) }], { h: 180, dec: 2, tags: true });
-    if (e2 && B.length) anaChart(e2, [{ main: true, label: bn, color: "#5aa9e6", width: 2, pts: B.slice(-n) }], { h: 180, dec: 2, tags: true });
+    if (e1 && A.length) anaChart(e1, [{ main: true, label: an.split(" (")[0], color: "#f2b01e", width: 2, pts: A.slice(-n) }], { h: 180, dec: 2, tags: true, price: true });
+    if (e2 && B.length) anaChart(e2, [{ main: true, label: bn, color: "#5aa9e6", width: 2, pts: B.slice(-n) }], { h: 180, dec: 2, tags: true, price: true });
     var R = dxRiskHist(); if (e3 && R.length) anaChart(e3, [{ main: true, label: "Régime", color: "#3ddc97", width: 1.8, pts: R }], { h: 170, dec: 0, tags: true });
   }
   document.addEventListener("click", function (e) {
@@ -6891,8 +6926,8 @@
     setTimeout(function () {
       var e1 = $("cxRoll"); if (e1 && roll.length) anaChart(e1, [{ main: true, label: "Corrélation 60 j", color: "#f2b01e", width: 2, pts: roll }], { h: 180, dec: 2, tags: true });
       var pa = (D.P[a] || []).slice(-126), pb = (D.P[b] || []).slice(-126);
-      if ($("cxPa") && pa.length) anaChart($("cxPa"), [{ main: true, label: cxName(a), color: "#5aa9e6", width: 1.8, pts: pa }], { h: 140, dec: 2, tags: true });
-      if ($("cxPb") && pb.length) anaChart($("cxPb"), [{ main: true, label: cxName(b), color: "#e5586c", width: 1.8, pts: pb }], { h: 140, dec: 2, tags: true });
+      if ($("cxPa") && pa.length) anaChart($("cxPa"), [{ main: true, label: cxName(a), color: "#5aa9e6", width: 1.8, pts: pa }], { h: 140, dec: 2, tags: true, price: true });
+      if ($("cxPb") && pb.length) anaChart($("cxPb"), [{ main: true, label: cxName(b), color: "#e5586c", width: 1.8, pts: pb }], { h: 140, dec: 2, tags: true, price: true });
     }, 80);
   }
   document.addEventListener("click", function (e) {
@@ -8417,7 +8452,7 @@
       var draw = function () {
         var x = PER.filter(function (q) { return q[0] === cur; })[0], lim = x && x[2] ? new Date(Date.parse(arr[arr.length - 1][0]) - x[2] * 864e5).toISOString().slice(0, 10) : "";
         var v = arr.filter(function (p) { return p[0] >= lim; }), last = arr[arr.length - 1][1];
-        anaChart(wrap.querySelector(".dbox"), [{ main: true, label: "Dernier", color: "#f2b01e", width: 2, fill: "rgba(242,176,30,.08)", pts: v }], { h: 240, tags: true, dec: Math.abs(last) >= 1000 ? 0 : Math.abs(last) >= 100 ? 1 : 2 });
+        anaChart(wrap.querySelector(".dbox"), [{ main: true, label: "Dernier", color: "#f2b01e", width: 2, fill: "rgba(242,176,30,.08)", pts: v }], { h: 240, tags: true, price: true, dec: Math.abs(last) >= 1000 ? 0 : Math.abs(last) >= 100 ? 1 : 2 });
       };
       wrap.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-dper]"); if (!b) return; cur = b.getAttribute("data-dper"); [].forEach.call(wrap.querySelectorAll("[data-dper]"), function (y) { y.classList.toggle("on", y === b); }); draw(); });
       draw();
@@ -12044,7 +12079,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-07T15:31:54"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-07T15:44:53"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
