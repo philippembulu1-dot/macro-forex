@@ -1,6 +1,24 @@
 # Plan de travail : tout régler, étape par étape
 
-Créé le 8 déc. 2026 après le diagnostic complet du terminal. Ce fichier sert de consigne à Claude pour les prochaines sessions.
+Créé le 8 déc. 2026 après le diagnostic complet du terminal, puis revu après un second passage page par page, onglet par onglet, sur ordinateur et sur téléphone. Ce fichier sert de consigne à Claude pour les prochaines sessions.
+
+## Déjà réglé dans la nuit du 7 au 8 déc. (vérifié en ligne)
+
+- Porte-avions USNI à jour (le flux lu jusqu'ici était bloqué au 16 nov.).
+- Détroits : le dernier jour incomplet de PortWatch est retiré (fausse chute du Bosphore).
+- Géopolitique : « Les faits les plus repris » ne mélangent plus des titres sans rapport.
+- Inflation officielle du Japon lue sans clé (fichier public d'e-Stat), à jour d'octobre.
+- EIA, r* et 3 sources fantômes corrigés.
+- Analyste IA relancé (il était bloqué depuis 19 h 17).
+- Téléphone : la page ne glisse plus sur le côté (Géopolitique, Drivers, COT, Corrélations, Saisonnalité, Or, calendrier).
+
+## Vérifié et sain (8 déc.)
+
+- 22 pages et leurs onglets s'ouvrent sans erreur de programme.
+- Relais Cloudflare : toutes les routes répondent.
+- Alertes téléphone (ntfy) et e-mail : envoyées par le robot.
+- Application Windows : à jour (elle ouvre le vrai site).
+- Saisies manuelles d'octobre : plus utilisées nulle part (remplacées par les sources automatiques).
 
 ## Règle de fonctionnement
 
@@ -30,7 +48,8 @@ Créé le 8 déc. 2026 après le diagnostic complet du terminal. Ce fichier sert
 - **Travail** : un automatisme GitHub qui vérifie à chaque envoi :
   - la syntaxe de `app.js` (Node sur GitHub) et du robot (Python) ;
   - les noms en double dans `app.js` ;
-  - l'ouverture des 22 pages sans erreur (audit du vrai site).
+  - l'ouverture des 22 pages sans erreur (audit du vrai site, qui ne tourne plus depuis le 28 nov. : il passera chaque jour) ;
+  - l'affichage sur téléphone (aucune page plus large que l'écran).
   - En cas d'échec, l'alerte arrive sur ton téléphone (ntfy) et par e-mail.
 - **Validé quand** : une erreur volontaire de test est bien détectée, puis retirée.
 
@@ -41,6 +60,7 @@ Créé le 8 déc. 2026 après le diagnostic complet du terminal. Ce fichier sert
 
 ### Étape 4 : refaire les pages restées à l'ancienne
 Dans cet ordre, une page à la fois, selon la charte : Données macro, Mon biais, Confluences, Alertes, Sources et qualité.
+Puis les restes de l'ancien aspect encore présents dans Or, En direct, Drivers et le détail Géopolitique, et les anciens panneaux cachés dans `index.html`, remplacés par des éléments invisibles.
 - **Validé quand** : chaque page a le même aspect que le reste du terminal et toutes ses données sont datées.
 
 ### Étape 5 : défauts connus
@@ -48,11 +68,14 @@ Dans cet ordre, une page à la fois, selon la charte : Données macro, Mon biais
 - La recherche trouve les sigles (NFCI, CPI, PCE, ISM…).
 - Les noms des sources restent dans leur langue d'origine (pas de traduction automatique).
 - Les graphiques restants passent à uPlot (`anaChart`).
+- Géopolitique, onglet Pays : les petits territoires (ex. « Ahvenanmaa », îles Åland) sont regroupés avec leur pays, et les noms sont en français.
+- Actualités, « D'où viennent les articles » : quand le relais ne répond pas, CNBC est marqué « relais injoignable » au lieu d'« erreur ».
 - **Validé quand** : chaque point est testé sur le site.
 
 ### Étape 6 : robot plus régulier
 - **Problème** : GitHub saute des passages programmés (exemple : un trou de 1 h 40 le 7 déc.).
 - **Travail** : renforcer le relais de relance (robot et analyste IA). Si un passage reste bloqué en file d'attente, une alerte part sur ton téléphone.
+- Le passage de l'analyste IA du 7 déc. à 19 h 17, bloqué en file d'attente, est à annuler par toi dans l'onglet Actions de GitHub. Claude n'a pas le droit de le faire.
 - **Validé quand** : 24 h sans trou de plus de 30 min en semaine.
 
 ### Étape 7 : confirmations en conditions réelles
