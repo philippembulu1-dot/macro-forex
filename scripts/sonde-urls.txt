@@ -1,19 +1,5 @@
-# Sonde du 7 déc. 2026 : phase 2 (sources manquantes). Format : nom | adresse
-Banque du Canada Valet : taux directeur | https://www.bankofcanada.ca/valet/observations/V39079/json?recent=3
-Banque du Canada Valet : USD/CAD | https://www.bankofcanada.ca/valet/observations/FXUSDCAD/json?recent=2
-Banque du Canada Valet : liste des séries | https://www.bankofcanada.ca/valet/lists/series/json
-Chine NBS : communiqués (anglais) | https://www.stats.gov.cn/english/PressRelease/
-Chine NBS : communiqué IPC octobre | https://www.stats.gov.cn/english/PressRelease/202611/t20261111_1965808.html
-Chine NBS : interface de données | https://data.stats.gov.cn/english/easyquery.htm?m=QueryData&dbcode=hgyd&rowcode=zb&colcode=sj&wds=%5B%5D&dfwds=%5B%7B%22wdcode%22%3A%22zb%22%2C%22valuecode%22%3A%22A01010101%22%7D%5D
-WGC prime Inde et Chine (fsapi) | https://fsapi.gold.org/api/v11/charts/local-gold-price-premiums?cache=false
-WGC flux ETF hebdomadaires (fsapi) | https://fsapi.gold.org/api/v11/charts/etfv2/revised/flows-chart2
-WGC encours ETF (fsapi) | https://fsapi.gold.org/api/v11/charts/etfv2/revised/holdings-chart2
+# Sonde du 7 déc. 2026 (2) : structure des pages à analyser. Format : nom | adresse
 S&P Global PMI : communiqués | https://www.pmi.spglobal.com/Public/Release/PressReleases
-LBMA prix (json public) | https://prices.lbma.org.uk/json/gold_pm.json
-NGA avis de navigation (API) | https://msi.nga.mil/api/publications/broadcast-warn?output=json&status=active
 UKHO avis radio de navigation | https://msi.admiralty.co.uk/RadioNavigationalWarnings
-MARAD avis MSCI | https://www.maritime.dot.gov/msci-advisories
-e-Stat API (sans clé) | https://api.e-stat.go.jp/rest/3.0/app/json/getStatsList?limit=1
-ACLED API (sans jeton) | https://acleddata.com/api/acled/read?limit=1
-OMC API (sans clé) | https://api.wto.org/timeseries/v1/indicators?lang=1
+Chine NBS : communiqué PMI novembre | https://www.stats.gov.cn/english/PressRelease/202612/t20261201_1965979.html
 OMC page d'actualité | https://www.wto.org/english/news_e/news26_e/news26_e.htm

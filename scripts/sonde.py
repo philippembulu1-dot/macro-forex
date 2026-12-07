@@ -15,6 +15,7 @@ import time
 import urllib.error
 import urllib.request
 
+PAGE_N = 0
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 
 SONDES = [
@@ -39,8 +40,13 @@ def sonde(nom, url):
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Origin": "https://philippembulu1-dot.github.io", "Accept": "*/*"})
     try:
         with urllib.request.urlopen(req, timeout=25) as r:
-            body = r.read(200000)
-            return {"nom": nom, "url": url, "code": r.status, "ms": int((time.time() - t0) * 1000),
+            body = r.read(600000)
+            global PAGE_N
+            PAGE_N += 1
+            os.makedirs("sonde-out/pages", exist_ok=True)  # 7 déc. 2026 : page gardée pour étudier sa structure
+            with open("sonde-out/pages/%02d.txt" % PAGE_N, "wb") as f_:
+                f_.write(body)
+            return {"nom": nom, "url": url, "code": r.status, "page": "pages/%02d.txt" % PAGE_N, "ms": int((time.time() - t0) * 1000),
                     "cors": r.headers.get("Access-Control-Allow-Origin"), "type": r.headers.get("Content-Type"),
                     "octets": len(body), "debut": body[:300].decode("utf-8", "replace")}
     except urllib.error.HTTPError as e:
