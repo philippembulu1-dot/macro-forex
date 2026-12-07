@@ -26,6 +26,10 @@ for i in 1 2 3 4 5 6; do
     blob=$(git hash-object -w "$f")
     git update-index --add --cacheinfo 100644,"$blob","data/$(basename "$f")"
   done
+  # 8 déc. 2026 : data/version.json = empreinte de chaque fichier publié ; le site ne relit que les fichiers qui ont changé
+  vj="$pub/.version.json"
+  git ls-tree "$(git write-tree)" data/ | awk '$4 != "data/version.json" { sub("^data/", "", $4); printf "%s\"%s\": \"%s\"", (n++ ? ", " : ""), $4, substr($3, 1, 12) } END { print "" }' | { read -r body; printf '{"f": {%s}}\n' "$body"; } > "$vj"
+  git update-index --add --cacheinfo 100644,"$(git hash-object -w "$vj")","data/version.json"
   tree=$(git write-tree)
   if [ -n "$base" ] && [ "$tree" = "$(git rev-parse "$base^{tree}")" ]; then echo "Rien de nouveau"; exit 0; fi
   commit=$(echo "$msg" | git commit-tree "$tree")   # commit sans parent : la branche ne garde pas d'historique

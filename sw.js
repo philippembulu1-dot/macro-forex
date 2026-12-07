@@ -46,6 +46,7 @@ self.addEventListener("fetch", function (e) {
   var req = e.request; if (req.method !== "GET") return;
   var u = new URL(req.url);
   if (/acces\.json$/.test(u.pathname)) return;
+  if (/\/data\/version\.json$/.test(u.pathname) || /\/build\.json$/.test(u.pathname)) return; /* 8 déc. 2026 : petites empreintes, toujours lues en direct */
   var own = u.origin === self.location.origin, raw = u.hostname === "raw.githubusercontent.com" && /\/data\/[^/]+\.json$/.test(u.pathname);
   if (req.mode === "navigate" && own) { e.respondWith(nf(new Request(self.registration.scope))); return; }
   if (own && /\/data\/[^/]+\.json$/.test(u.pathname)) { e.respondWith(swr(req, "data")); return; }

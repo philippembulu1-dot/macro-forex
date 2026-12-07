@@ -7,4 +7,5 @@ m = re.search(r'var APP_BUILD = "([^"]+)"', s)
 new = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
 s = s.replace(m.group(0), 'var APP_BUILD = "%s"' % new, 1)
 open(p, "w", encoding="utf-8", newline="").write(s)
+open("build.json", "w", encoding="utf-8", newline="\n").write('{"b": "%s"}\n' % new)  # 8 déc. 2026 : lu par le site pour l'avis de nouvelle version
 print(m.group(1), "->", new)

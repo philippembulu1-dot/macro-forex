@@ -5718,7 +5718,7 @@
     if (GJ_LOAD === 1 || (GJ && Date.now() - GJ_LOAD < 10 * 6e4)) return; GJ_LOAD = 1;
     var p = Promise.reject(new Error("start")), t = Math.floor(Date.now() / 3e5);
     AUTO_URLS.forEach(function (u) { p = p.catch(function () { return fetch(u.replace("macro.json", "geo-journal.json") + "?t=" + t, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); }).then(function (j) { if (!j || !j.it) throw new Error("format"); return j; }); }); });
-    p.then(function (j) { GJ = j; GJ_LOAD = Date.now(); renderGeoX(); }).catch(function () { GJ_LOAD = Date.now(); renderGeoX(); });
+    return p.then(function (j) { GJ = j; GJ_LOAD = Date.now(); renderGeoX(); }).catch(function () { GJ_LOAD = Date.now(); renderGeoX(); });
   }
   /* Dossiers suivis : régions et catégories demandées. kw = mots du titre ; st = passages PortWatch ; as = actifs concernés */
   var GX_D = [
@@ -6355,7 +6355,7 @@
     if (AIS_LOAD === 1 || (AIS_LOAD && Date.now() - AIS_LOAD < 3 * 6e4)) return; AIS_LOAD = 1;
     var p = Promise.reject(new Error("start")), t = Math.floor(Date.now() / 6e4);
     AUTO_URLS.forEach(function (u) { p = p.catch(function () { return fetch(u.replace("macro.json", "ais.json") + "?t=" + t, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); }).then(function (j) { if (!j || !j.zones) throw new Error("format"); return j; }); }); });
-    p.then(function (j) { var ch = !AIS || AIS.generated !== j.generated; AIS = j; AIS_LOAD = Date.now(); if (ch) gxRefresh(); }).catch(function () { AIS_LOAD = Date.now(); });
+    return p.then(function (j) { var ch = !AIS || AIS.generated !== j.generated; AIS = j; AIS_LOAD = Date.now(); if (ch) gxRefresh(); }).catch(function () { AIS_LOAD = Date.now(); });
   }
   function gxRefresh() { var b = $("geox"); if (!b || !b.offsetParent) return; if (GX.tab === "carte" && $("gxGlobe")) { GLB.ck = null; gxGlobeDraw(); } else renderGeoX(); }
   setInterval(function () { var b = $("geox"); if (!b || !b.offsetParent || document.hidden) return; loadGJ(); loadAIS(); if (GX.tab === "jour") renderGeoX(); }, 6e4);
@@ -12648,6 +12648,32 @@
   /* chaque relecture automatique des données repart le compte à rebours */
   var mfLoadAuto0 = loadAuto;
   loadAuto = function () { MFR.t = Date.now(); var f = $("mfFoot"); if (f) { f.classList.remove("mf-pulse"); void f.offsetWidth; f.classList.add("mf-pulse"); } return mfLoadAuto0.apply(this, arguments); };
+  /* ---------- Économie de données mobiles (8 déc. 2026) ----------
+     Le robot publie data/version.json (empreinte de chaque fichier, quelques centaines d'octets). Avant de relire un gros fichier
+     (macro.json 690 Ko, journal géopolitique, AIS, calendrier), le site compare son empreinte : identique = rien n'est téléchargé.
+     Sans version.json (site local, panne), tout marche comme avant. */
+  var DV = { at: 0, p: null, ld: {} };
+  function dvGet() {
+    if (DV.p && Date.now() - DV.at < 45e3) return DV.p; DV.at = Date.now();
+    var u = AUTO_URLS[0]; if (!/raw\.githubusercontent\.com/.test(u)) return (DV.p = Promise.resolve(null));
+    DV.p = fetch(u.replace("macro.json", "version.json") + "?t=" + Math.floor(Date.now() / 3e4), { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { return j && j.f || null; }).catch(function () { return null; });
+    return DV.p;
+  }
+  function dvWrap(name, fn, has) {
+    return function () {
+      var self = this, a = arguments;
+      return dvGet().then(function (v) {
+        var k = v && v[name]; if (k && DV.ld[name] === k && has()) return;
+        var r = fn.apply(self, a); if (!r || typeof r.then !== "function") return r;
+        return r.then(function (x) { if (k && has()) DV.ld[name] = k; return x; });
+      });
+    };
+  }
+  loadAuto = dvWrap("macro.json", loadAuto, function () { return !!AUTO && !autoErr; });
+  loadGJ = dvWrap("geo-journal.json", loadGJ, function () { return !!GJ; });
+  loadAIS = dvWrap("ais.json", loadAIS, function () { return !!AIS; });
+  loadCalF = dvWrap("calendar.json", loadCalF, function () { return !!CALF; });
   /* entrée dans une page : barre de progression en haut, titre qui se dévoile, trait doré, blocs qui montent (déjà en place) */
   window.addEventListener("hashchange", function () {
     var p = $("mfProg"); if (p) { p.classList.remove("go"); void p.offsetWidth; p.classList.add("go"); }
@@ -12681,7 +12707,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-07T23:21:23"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-07T23:24:17"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
@@ -12703,8 +12729,9 @@
   var mfUpdLater = 0;
   function mfUpdCheck() {
     if (document.hidden || Date.now() - mfUpdLater < 15 * 6e4 || !/^https?:$/.test(location.protocol)) return;
-    fetch("src/app.js?b=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) {
-      var m = /var APP_BUILD = "([^"]+)"/.exec(t || ""); if (m && m[1] > APP_BUILD) mfUpdShow(m[1]);
+    fetch("build.json?b=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) {
+      /* 8 déc. 2026 : build.json (quelques octets) au lieu de tout app.js (550 Ko toutes les 2 min) */
+      var m = /"b": *"([^"]+)"/.exec(t || ""); if (m && m[1] > APP_BUILD) mfUpdShow(m[1]);
     }).catch(function () { });
   }
   setTimeout(mfUpdCheck, 8000); setInterval(mfUpdCheck, 2 * 6e4);
