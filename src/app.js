@@ -2285,7 +2285,7 @@
     ["CB", "Banques centrales", "banques"], ["ECO", "Indicateurs macro", "indicateurs"], ["CAL", "Calendrier économique", "calendrier"],
     ["AG", "Prochaines réunions", "agenda"], ["DESK", "Indicateurs des desks", "desk"], ["TX", "Taux, VIX, dollar", "taux"], ["DIFF", "Écarts de taux", "ecarts"],
     ["COT", "Positions COT", "cot"], ["SEAS", "Saisonnalité 20 ans", "saison"], ["HEAT", "Carte thermique", "heat"], ["CORR", "Corrélations", "correl"],
-    ["VOL", "Volatilité", "vola"], ["MAP", "Carte du monde", "monde"], ["CONS", "Consensus des banques", "consensus"], ["COM", "Comités", "comite"],
+    ["VOL", "Volatilité", "vola"], ["CONS", "Consensus des banques", "consensus"], ["COM", "Comités", "comite"],
     ["FED", "Probabilités de taux", "probas"], ["SENT", "Sentiment des particuliers", "sentiment"], ["PIV", "Pivots et convertisseur", "outils"],
     ["LIVE", "Marchés en direct", "marches"], ["NEWS", "Communiqués", "actus"], ["VID", "Vidéos d'analyse", "videos"], ["CALC", "Calculateur de position", "calc"], ["RISK", "Gestion du risque", "conseils"],
     ["CHK", "Checklist", "check"], ["TAYL", "Règle de Taylor", "taylor"], ["VOLC", "Volatilité de l'or", "orvol"], ["ECSU", "Surprises économiques", "surprises"], ["WIRA", "Réserves des banques centrales", "reserves"], ["DATA", "Fraîcheur des données", "robot"], ["NOTE", "Notes rapides", "notes"]
@@ -4216,7 +4216,6 @@
     { id: "actus", grp: "MARCHÉ", t: "Actualités et analyses", ic: "✎", d: "L'essentiel du jour, le fil en direct, les notes des banques, les articles à lire, les vidéos et d'où viennent les articles", p: ["nwx"] },
     { id: "geo", grp: "MARCHÉ", t: "Géopolitique", ic: "⚑", d: "Veille mondiale : dossiers d'événements, confirmation des faits, flux physiques, mesures et sanctions", blocks: [], p: ["geox", "p6geo", "geopol", "maritime"], g: { geopol: "Détails techniques (pour aller plus loin)" } },
     { id: "macro", grp: "MACRO", t: "Données macro", ic: "▤", d: "Indicateurs des 8 économies, cycle américain, déficits et dettes, projections Fed et BCE, indicateurs des desks, guide de lecture", p: ["indicateurs", "desk", "bce34", "cycle", "deficits", "lecture"], g: { indicateurs: "Indicateurs", bce34: "Zone euro (étape 3.4)", cycle: "Cycle et finances publiques", lecture: "Guide" } },
-    { id: "carte", grp: "MACRO", t: "Carte du monde", ic: "◍", d: "En direct : devise, bourse, taux à 10 ans, taux directeur, inflation, news et prochaine annonce de chaque pays ; G8 : inflation, taux, croissance, chômage, dette, PMI avec classement et comparaison ; carte mondiale détaillée ; réserves", blocks: ["wlive", "g8"], p: ["monde", "reserves"] },
     { id: "banques", grp: "MACRO", t: "Banques centrales", ic: "⌂", d: "Les 8 banques centrales en clair : taux, prochaine réunion, ce que le marché attend, effet sur la devise ; fiche par banque, membres de la Fed, prévisions, taux neutre, liquidité, votes, zone euro, Japon", blocks: [], p: ["bcx"] },
     { id: "taux", grp: "MACRO", t: "Taux et courbes", ic: "%", d: "Les taux maintenant, courbes US et zone euro, règle de Taylor, écarts de la zone euro et avec le dollar", p: ["tcx"] },
     { id: "courbes", grp: "MACRO", t: "Courbes", ic: "∿", d: "Toutes les courbes : or, dollar, taux, volatilité, inflation, emploi, devises, positionnement COT (3 mois à maximum)", p: ["courbes"] },
@@ -4316,7 +4315,7 @@
      sous-pages avec leur adresse d'origine (#/or, #/banques…) : les favoris continuent de marcher. « » = tableau de bord. */
   var SECT = [
     { id: "tableau", t: "Tableau de bord", ic: "▣", p: ["", "matin", "conf", "alertes"] },
-    { id: "macro", t: "Macro", ic: "▤", p: ["macro", "courbes", "carte"] },
+    { id: "macro", t: "Macro", ic: "▤", p: ["macro", "courbes"] },
     { id: "bc", t: "Banques centrales et taux", ic: "⌂", p: ["banques", "taux"] },
     { id: "marches", t: "Marchés", ic: "◆", p: ["direct", "or", "drivers", "analyse", "correl", "saison", "cot", "dmx"] },
     { id: "geo", t: "Géopolitique", ic: "⚑", p: ["geo"] },
@@ -8150,19 +8149,18 @@
     return '<div class="sessbar"><div class="shead"><b>' + (fw ? "Marché des changes fermé (week-end)" : act.length ? "Session" + (act.length > 1 ? "s" : "") + " en cours : " + act.join(" + ") : "Entre deux sessions") + '</b><span class="num">' + now.toLocaleTimeString("fr-FR", { timeZone: KIN, hour: "2-digit", minute: "2-digit", second: "2-digit" }) + " · " + now.toLocaleDateString("fr-FR", { timeZone: KIN, weekday: "long", day: "numeric", month: "long" }) + " · Kinshasa</span></div>" + bars +
       '<div class="srow"><span></span><span class="strk axis">' + [0, 6, 12, 18].map(function (x) { return '<em style="left:' + (x / 24 * 100) + '%">' + x + " h</em>"; }).join("") + '<b class="now" style="left:' + pos(h) + '%"></b></span></div></div>';
   }
+  /* ---------- Tableau de bord (refait le 7 déc. 2026, charte docs/DESIGN.md) ---------- */
   var DASH = [
     { id: "brief", t: "Briefing du jour", f: briefHtml, w: 1 },
     { id: "recap", t: "Récap des sessions", f: rcHtml, w: 1 },
-    { id: "wlive", t: "Carte du monde en direct", f: wlHtml, w: 1 },
     { id: "next", t: "Prochaines annonces", f: nextHtml },
     { id: "cours", t: "Cours en direct", f: coursHtml, w: 1 },
     { id: "drivers", t: "Drivers et biais par marché", f: function () { return drvHtml(true); }, w: 1 },
     { id: "conf", t: "Confluences", f: confHtml, w: 1 },
-    { id: "ta", t: "Analyse technique : graphique et indicateurs", f: taHtml, w: 1 },
-    { id: "force", t: "Force et performance des devises", f: forceHtml },
-    { id: "cot", t: "COT : positions et extrêmes", f: cotHtml, w: 1 },
+    { id: "ta", t: "Analyse technique", f: taHtml, w: 1 },
+    { id: "force", t: "Force des devises", f: forceHtml },
+    { id: "cot", t: "COT : positions des fonds", f: cotHtml, w: 1 },
     { id: "rel", t: "Dernières publications", f: relHtml },
-    { id: "g8", t: "Carte et classement du G8", f: g8Html, w: 1 },
     { id: "dmx", t: "Particuliers : positions et prix moyens", f: dmxHtml },
     { id: "corr", t: "Corrélations", f: corrHtml, w: 1 },
     { id: "risque", t: "Sentiment de risque", f: riskHtml },
@@ -8178,27 +8176,95 @@
     { id: "tv", t: "Bloomberg TV en direct", f: tvHtml },
     { id: "alertes", t: "Mes alertes", f: alertsHtml }
   ];
+  /* rubrique à ouvrir et phrase de lecture de chaque bloc */
+  var DK_META = {
+    brief: ["matin", "L'essentiel du jour avant d'ouvrir un graphique."], recap: ["direct", "Ce qui s'est passé à Tokyo, Londres et New York."],
+    next: ["calendrier", "Annonces à venir, à l'heure de Kinshasa."], cours: ["direct", "Cours relevés en continu ; chaque cours garde son heure."],
+    drivers: ["drivers", "Ce qui pousse chaque marché et le biais qui en sort."], conf: ["conf", "Les signaux qui vont dans le même sens."],
+    ta: ["analyse", "Graphique et indicateurs techniques."], force: ["drivers", "Les devises qui montent ou baissent le plus."],
+    cot: ["cot", "Positions des grands fonds (CFTC, chaque vendredi)."], rel: ["calendrier", "Derniers chiffres publiés et surprise par rapport au consensus."],
+    dmx: ["dmx", "Ce que font les particuliers : à lire à contre-courant aux extrêmes."], corr: ["correl", "Les marchés qui bougent ensemble."],
+    risque: ["direct", "Appétit ou peur du risque sur les marchés."], banques: ["banques", "Prochaines décisions de taux."],
+    geo: ["geo", "Tensions qui peuvent faire bouger l'or et les devises."], flash: ["actus", "Dernières nouvelles des marchés."],
+    tv: ["direct", "Chaîne d'information en direct."], alertes: ["alertes", "Vos alertes de prix, d'annonces et de biais."]
+  };
+  var DK_DEF = ["brief", "next", "cours", "drivers", "flash", "banques", "risque", "alertes"];
   var dashCfg = null;
-  try { dashCfg = JSON.parse(localStorage.getItem("mf-dash") || "null"); } catch (e) { dashCfg = null; }
+  try { dashCfg = JSON.parse(localStorage.getItem("mf-dash2") || "null"); } catch (e) { dashCfg = null; }
   function dashOrder() {
-    var ids = DASH.filter(function (b) { return !b.nodash; }).map(function (b) { return b.id; }), cfg = dashCfg && Array.isArray(dashCfg.order) ? dashCfg.order.filter(function (i) { return ids.indexOf(i) >= 0; }) : [];
+    var ids = DASH.filter(function (b) { return !b.nodash; }).map(function (b) { return b.id; });
+    ids = DK_DEF.filter(function (i) { return ids.indexOf(i) >= 0; }).concat(ids.filter(function (i) { return DK_DEF.indexOf(i) < 0; }));
+    var cfg = dashCfg && Array.isArray(dashCfg.order) ? dashCfg.order.filter(function (i) { return ids.indexOf(i) >= 0; }) : [];
     ids.forEach(function (i) { if (cfg.indexOf(i) < 0) cfg.push(i); });
     return cfg;
   }
-  function dashHidden(id) { return !!(dashCfg && dashCfg.hide && dashCfg.hide.indexOf(id) >= 0); }
-  function saveDash() { try { localStorage.setItem("mf-dash", JSON.stringify(dashCfg)); } catch (e) { /* stockage indisponible */ } }
+  function dashHidden(id) { return dashCfg && dashCfg.hide ? dashCfg.hide.indexOf(id) >= 0 : DK_DEF.indexOf(id) < 0; }
+  function dkCfg() {
+    if (!dashCfg) { var o = dashOrder(); dashCfg = { order: o, hide: o.filter(function (i) { return DK_DEF.indexOf(i) < 0; }), fold: [] }; }
+    dashCfg.hide = dashCfg.hide || []; dashCfg.fold = dashCfg.fold || []; return dashCfg;
+  }
+  function dkFolded(id) { return !!(dashCfg && dashCfg.fold && dashCfg.fold.indexOf(id) >= 0); }
+  function saveDash() { try { localStorage.setItem("mf-dash2", JSON.stringify(dashCfg)); } catch (e) { /* stockage indisponible */ } }
   var dashEdit = false;
   function renderDashBlock(id) {
     var b = DASH.filter(function (x) { return x.id === id; })[0]; if (!b) return;
     var anim = typeof UACT !== "undefined" && Date.now() - UACT < 900;
-    Array.prototype.forEach.call(document.querySelectorAll('.dblk[data-blk="' + id + '"] .dbody'), function (el) { if (el.closest(".branch") && !el.closest(".branch.on")) return; if (id === "ta" && taView === "tv" && !taForce && el.querySelector(".tatvbox[data-m]")) return; if (document.activeElement && /TEXTAREA|INPUT/.test(document.activeElement.tagName) && el.contains(document.activeElement)) return; /* ne pas effacer une saisie en cours */ var y = window.scrollY; try { el.innerHTML = b.f(); } catch (e) { el.innerHTML = '<p class="hint">Bloc indisponible pour le moment.</p>'; } if (anim) { el.classList.remove("swap"); void el.offsetWidth; el.classList.add("swap"); } if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y); });
+    Array.prototype.forEach.call(document.querySelectorAll('.dblk[data-blk="' + id + '"] .dbody'), function (el) { if (el.closest(".branch") && !el.closest(".branch.on")) return; if (el.closest(".dk-b.fold")) return; if (id === "ta" && taView === "tv" && !taForce && el.querySelector(".tatvbox[data-m]")) return; if (document.activeElement && /TEXTAREA|INPUT/.test(document.activeElement.tagName) && el.contains(document.activeElement)) return; /* ne pas effacer une saisie en cours */ var y = window.scrollY; try { el.innerHTML = b.f(); } catch (e) { el.innerHTML = '<p class="hint">Bloc indisponible pour le moment.</p>'; } if (anim) { el.classList.remove("swap"); void el.offsetWidth; el.classList.add("swap"); } if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y); });
+  }
+  /* chiffres clés : cours en direct (CNBC) si récent, sinon dernière clôture relevée par le robot, toujours avec sa date */
+  var DK_PULSE = [["XAU=", "Or", "gold", 2, " $", "or"], [".DXY", "Dollar (DXY)", "dxy", 2, "", "drivers"], ["EUR=", "EUR/USD", "eur", 4, "", "drivers"], ["US10Y", "US 10 ans", "us10", 3, " %", "taux"], [".VIX", "VIX", "vix", 2, "", "direct"]];
+  function dkQ(p) {
+    var q = typeof LIVE !== "undefined" && LIVE && LIVE.q[p[0]], D = AUTO && AUTO.daily && AUTO.daily[p[2]] && AUTO.daily[p[2]].c;
+    var sp = D ? D.slice(-40).map(function (r) { return r[1]; }) : [];
+    if (q && q.v !== null && q.p !== null && q.p !== undefined && (liveFresh(q) || Math.abs(q.v - q.p) > 1e-12)) {
+      if (sp.length) sp.push(q.v);
+      return { v: q.v, ch: q.v - q.p, pc: (q.v / q.p - 1) * 100, live: liveFresh(q), t: q.t, sp: sp };
+    }
+    if (D && D.length > 1) { var a = D[D.length - 2][1], b = D[D.length - 1][1]; return { v: b, ch: b - a, pc: (b / a - 1) * 100, live: false, d: D[D.length - 1][0], sp: sp }; }
+    if (q && q.v !== null) return { v: q.v, ch: null, pc: null, live: liveFresh(q), t: q.t, sp: [] };
+    return null;
+  }
+  function dkSpark(sp, up) {
+    if (sp.length < 3) return "";
+    var lo = Math.min.apply(null, sp), hi = Math.max.apply(null, sp), r = hi - lo || 1, n = sp.length;
+    var pts = sp.map(function (v, i) { return (i / (n - 1) * 100).toFixed(1) + "," + (26 - (v - lo) / r * 22).toFixed(1); }).join(" ");
+    return '<svg class="dk-sp" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="' + (up ? "#3fbf86" : "#e5586c") + '" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>';
+  }
+  function dkPulse() {
+    var h = DK_PULSE.map(function (p) {
+      var x = dkQ(p);
+      if (!x) return '<a class="dk-p" href="#/' + p[5] + '"><small>' + p[1] + '</small><b class="num">–</b><em>pas encore de donnée</em></a>';
+      var rate = p[4] === " %", up = (x.ch || 0) >= 0;
+      var chg = x.ch === null ? "" : rate ? (up ? "+" : "−") + fmt(Math.abs(x.ch * 100), 1) + " pb" : (up ? "+" : "−") + fmt(Math.abs(x.pc), 2) + " %";
+      var when = x.live ? "direct · " + new Date(x.t).toLocaleTimeString("fr-FR", { timeZone: KIN, hour: "2-digit", minute: "2-digit" }) : x.d ? "clôture du " + shortD(x.d) : x.t ? "relevé du " + new Date(x.t).toLocaleDateString("fr-FR", { timeZone: KIN, day: "numeric", month: "short" }) : "";
+      return '<a class="dk-p" href="#/' + p[5] + '"><small>' + (x.live ? '<i class="dk-live"></i>' : "") + p[1] + '</small><b class="num">' + fmtN(x.v, p[3]) + p[4] + '</b><span class="num ' + (x.ch === null ? "" : up ? "up" : "down") + '">' + chg + "</span>" + dkSpark(x.sp, up) + "<em>" + when + "</em></a>";
+    }).join("");
+    var L = typeof nextEvents === "function" ? nextEvents(6) : [], hi = L.filter(function (e) { return e.i === "High"; })[0] || L[0];
+    if (hi) { var t = Date.parse(hi.d); h += '<a class="dk-p dk-pn" href="#/calendrier"><small>Prochaine annonce</small><b class="num" data-cd="' + t + '">' + cd(t - Date.now()) + "</b><span>" + esc(hi.c) + " · " + esc(hi.t) + "</span><em>" + new Date(t).toLocaleString("fr-FR", { timeZone: KIN, weekday: "short", hour: "2-digit", minute: "2-digit" }) + " à Kinshasa</em></a>"; }
+    else h += '<a class="dk-p dk-pn" href="#/calendrier"><small>Prochaine annonce</small><b class="num">–</b><em>calendrier vide pour le moment</em></a>';
+    return h;
+  }
+  function dkClock() {
+    var now = new Date(), src = "";
+    if (AUTO && AUTO.sources && typeof srcTally === "function") { var tl = srcTally(), bad = tl.old + tl.st + tl.ko; src = ' · <a href="#/donnees">' + tl.ok + " / " + tl.tot + " sources à jour" + (bad ? ", " + bad + " à surveiller" : "") + "</a>"; }
+    return now.toLocaleDateString("fr-FR", { timeZone: KIN, weekday: "long", day: "numeric", month: "long" }) + ' · <span class="num">' + now.toLocaleTimeString("fr-FR", { timeZone: KIN, hour: "2-digit", minute: "2-digit" }) + "</span> à Kinshasa" + src;
+  }
+  function dkBlock(id) {
+    var b = DASH.filter(function (x) { return x.id === id; })[0], m = DK_META[id] || ["", ""], fo = dkFolded(id), body = "";
+    if (!fo) { try { body = b.f(); } catch (e) { body = '<p class="hint">Bloc indisponible pour le moment.</p>'; } }
+    return '<section class="dblk dk-b' + (b.w ? " dw2" : "") + (fo ? " fold" : "") + '" data-blk="' + id + '"><header class="dk-bh"><button type="button" class="dk-fold" data-dkf="' + id + '" aria-expanded="' + !fo + '" aria-label="' + (fo ? "Déplier" : "Replier") + '">' + (fo ? "▸" : "▾") + '</button><div><h2>' + b.t + "</h2>" + (m[1] ? "<p>" + m[1] + "</p>" : "") + "</div>" + (m[0] ? '<a class="dk-go" href="#/' + m[0] + '">Ouvrir →</a>' : "") + '</header><div class="dbody">' + body + "</div></section>";
   }
   function dashHtml() {
     var ord = dashOrder();
-    var edit = dashEdit ? '<div class="dedit"><b>Composer mon tableau de bord</b> : cochez les blocs à afficher, flèches pour réordonner.<ul>' + ord.map(function (id, i) { var b = DASH.filter(function (x) { return x.id === id; })[0]; return '<li><label class="chk"><input type="checkbox" data-dshow="' + id + '"' + (dashHidden(id) ? "" : " checked") + "> " + b.t + '</label><span><button type="button" class="btn" data-dmv="' + id + ':-1"' + (i ? "" : " disabled") + ' aria-label="Monter">▲</button><button type="button" class="btn" data-dmv="' + id + ':1"' + (i < ord.length - 1 ? "" : " disabled") + ' aria-label="Descendre">▼</button></span></li>'; }).join("") + '</ul><button type="button" class="btn" data-dreset="1">Remettre par défaut</button> <button type="button" class="btn" data-dedit="0">Terminé</button></div>' : "";
-    return '<div class="dhead"><h1>MON TABLEAU DE BORD</h1><span>L\'essentiel en un écran · les rubriques détaillées sont en bas</span><button type="button" class="btn" data-dedit="' + (dashEdit ? 0 : 1) + '">' + (dashEdit ? "Terminé" : "✎ Composer mon tableau de bord") + "</button></div>" + edit +
-      '<div id="dsess">' + sessHtml() + "</div>" + '<div class="dgrid">' + ord.filter(function (id) { return !dashHidden(id); }).map(function (id) { var b = DASH.filter(function (x) { return x.id === id; })[0]; var body; try { body = b.f(); } catch (e) { body = '<p class="hint">Bloc indisponible pour le moment.</p>'; } return '<section class="dblk' + (b.w ? " dw2" : "") + '" data-blk="' + id + '"><h2>' + b.t + '</h2><div class="dbody">' + body + "</div></section>"; }).join("") + "</div>";
+    var edit = dashEdit ? '<div class="dk-edit"><div class="dk-edit-h"><div><h3>Composer mon tableau de bord</h3><p>Activez les blocs à afficher ; les flèches changent l\'ordre.</p></div><div class="dk-edit-a"><button type="button" class="btn" data-dreset="1">Revenir au choix par défaut</button><button type="button" class="btn dk-pri" data-dedit="0">Terminé</button></div></div><ul>' + ord.map(function (id, i) { var b = DASH.filter(function (x) { return x.id === id; })[0]; return '<li><label class="dk-sw"><input type="checkbox" data-dshow="' + id + '"' + (dashHidden(id) ? "" : " checked") + '><i></i><span>' + b.t + '</span></label><span class="dk-mv"><button type="button" data-dmv="' + id + ':-1"' + (i ? "" : " disabled") + ' aria-label="Monter">▲</button><button type="button" data-dmv="' + id + ':1"' + (i < ord.length - 1 ? "" : " disabled") + ' aria-label="Descendre">▼</button></span></li>'; }).join("") + "</ul></div>" : "";
+    return '<div class="dk-head"><div><h1>Mon tableau de bord</h1><p id="dkclk">' + dkClock() + '</p></div><button type="button" class="btn' + (dashEdit ? " dk-pri" : "") + '" data-dedit="' + (dashEdit ? 0 : 1) + '">' + (dashEdit ? "Terminé" : "✎ Composer") + "</button></div>" + edit +
+      '<div class="dk-pulse">' + dkPulse() + '</div><div id="dsess">' + sessHtml() + '</div><div class="dgrid dk-grid">' + ord.filter(function (id) { return !dashHidden(id); }).map(dkBlock).join("") + "</div>";
   }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-dkf]"); if (!t) return;
+    var c = dkCfg(), id = t.dataset.dkf, i = c.fold.indexOf(id); if (i >= 0) c.fold.splice(i, 1); else c.fold.push(id); saveDash();
+    var s = t.closest(".dk-b"); if (s) s.outerHTML = dkBlock(id);
+  });
   document.addEventListener("click", function (e) {
     var t = e.target.closest && e.target.closest("[data-g8i],[data-g8y],[data-g8c],[data-dmxk],[data-cotthr],[data-cotsel],[data-corrw],[data-flkw],[data-fhz],[data-drvtab],[data-flf],[data-tvgo],[data-dedit],[data-dshow],[data-dmv],[data-dreset],[data-aldel],[data-alperm]"); if (!t) return;
     if (t.dataset.fhz) { fHz = t.dataset.fhz; renderDashBlock("force"); return; }
@@ -8214,9 +8280,9 @@
     else if (t.dataset.flf) { flashF = t.dataset.flf; renderDashBlock("flash"); }
     else if (t.dataset.tvgo) { tvOn = t.dataset.tvgo === "1"; renderDashBlock("tv"); }
     else if (t.dataset.dedit) { dashEdit = t.dataset.dedit === "1"; renderHub(); }
-    else if (t.dataset.dshow) { dashCfg = dashCfg || { order: dashOrder(), hide: [] }; dashCfg.hide = dashCfg.hide || []; var i = dashCfg.hide.indexOf(t.dataset.dshow); if (t.checked && i >= 0) dashCfg.hide.splice(i, 1); if (!t.checked && i < 0) dashCfg.hide.push(t.dataset.dshow); saveDash(); renderHub(); }
-    else if (t.dataset.dmv) { var p = t.dataset.dmv.split(":"), o = dashOrder(), k = o.indexOf(p[0]), j = k + (+p[1]); if (j >= 0 && j < o.length) { o.splice(k, 1); o.splice(j, 0, p[0]); dashCfg = dashCfg || { hide: [] }; dashCfg.order = o; saveDash(); renderHub(); } }
-    else if (t.dataset.dreset) { dashCfg = null; try { localStorage.removeItem("mf-dash"); } catch (x) { } renderHub(); }
+    else if (t.dataset.dshow) { dkCfg(); var i = dashCfg.hide.indexOf(t.dataset.dshow); if (t.checked && i >= 0) dashCfg.hide.splice(i, 1); if (!t.checked && i < 0) dashCfg.hide.push(t.dataset.dshow); saveDash(); renderHub(); }
+    else if (t.dataset.dmv) { var p = t.dataset.dmv.split(":"), o = dashOrder(), k = o.indexOf(p[0]), j = k + (+p[1]); if (j >= 0 && j < o.length) { o.splice(k, 1); o.splice(j, 0, p[0]); dkCfg().order = o; saveDash(); renderHub(); } }
+    else if (t.dataset.dreset) { dashCfg = null; try { localStorage.removeItem("mf-dash2"); } catch (x) { } renderHub(); }
     else if (t.dataset.aldel) { ALERTS.splice(+t.dataset.aldel, 1); saveAlerts(); renderDashBlock("alertes"); }
     else if (t.dataset.alperm) { try { Notification.requestPermission().then(function () { renderDashBlock("alertes"); }); } catch (x) { } }
   });
@@ -8229,7 +8295,7 @@
     saveAlerts(); checkAlerts(); renderDashBlock("alertes");
   });
   setInterval(function () { Array.prototype.forEach.call(document.querySelectorAll("[data-cd]"), function (x) { x.textContent = cd(+x.dataset.cd - Date.now()); }); }, 1000);
-  setInterval(function () { if (document.hidden) return; renderDashBlock("cours"); var ds = $("dsess"); if (ds && !curBr) ds.innerHTML = sessHtml(); }, 15000);
+  setInterval(function () { if (document.hidden) return; renderDashBlock("cours"); var ds = $("dsess"); if (ds && !curBr) ds.innerHTML = sessHtml(); var dp = document.querySelector(".dk-pulse"); if (dp && !curBr) dp.innerHTML = dkPulse(); var dc = $("dkclk"); if (dc && !curBr) dc.innerHTML = dkClock(); }, 15000);
   setInterval(function () { if (!document.hidden) { renderDashBlock("next"); renderDashBlock("rel"); } checkAlerts(); }, 30000);
 
   /* ---------- Tuiles de l'accueil (chiffres vivants) ---------- */
@@ -8248,7 +8314,7 @@
     var cal = AUTO && AUTO.calendar;
     if (cal && cal.events) { var n7 = cal.events.filter(function (e) { var x = Date.parse(e.d); return e.i === "High" && x > Date.now() && x < Date.now() + 7 * 864e5; }).length; T.calendrier = [n7 + " publications", "à fort impact d'ici 7 jours"]; }
     var an = AUTO && AUTO.analyses; if (an && an.length) T.actus = [an.length + " articles", "dernier : " + (an[0].d ? shortD(an[0].d) : "–") + (an[0].bank ? " · " + esc(an[0].bank) : "")];
-    var hz = typeof straitStats === "function" && straitStats("Strait of Hormuz"); if (!hz && WMAP) T.carte = ["176 pays", "carte macro et trafic maritime"]; if (hz) T.geo = ["Ormuz " + fmt(hz.a, 0) + " navires/j", hz.ch === null ? "" : '<span class="' + cls(hz.ch) + '">' + pct(hz.ch) + "</span> sur 7 j · FMI"];
+    var hz = typeof straitStats === "function" && straitStats("Strait of Hormuz"); if (hz) T.geo = ["Ormuz " + fmt(hz.a, 0) + " navires/j", hz.ch === null ? "" : '<span class="' + cls(hz.ch) + '">' + pct(hz.ch) + "</span> sur 7 j · FMI"];
     var v = fred("VIXCLS"), fg = AUTO && AUTO.fng; if (v) T.direct = ["VIX " + fmt(v.v, 1), fg ? "Peur et avidité : " + Math.round(fg.score) : ""];
     var cg = AUTO && AUTO.cot && AUTO.cot.XAU; if (cg) T.cot = ["Or : " + (cg.net >= 0 ? "+" : "−") + Math.abs(cg.net).toLocaleString("fr-FR"), "positions nettes des fonds · " + shortD(cg.date)];
     T.outils = ["Lots, pivots", "calculs instantanés"];
@@ -8256,12 +8322,10 @@
     var calE = (AUTO && AUTO.calendar && AUTO.calendar.events) || [], nT = calE.filter(function (e) { var d = new Date(e.d); return !isNaN(d) && kinDay(d) === kinDay() && e.i === "High"; }).length;
     var gS = dSeries("gold"); T.matin = [nT ? nT + " publication" + (nT > 1 ? "s" : "") + " forte" + (nT > 1 ? "s" : "") : "Pas de publication forte",  gS ? 'or hier <span class="' + cls(gS.last[1] - gS.prev[1]) + '">' + pct((gS.last[1] / gS.prev[1] - 1) * 100) + "</span> · résumé en un écran" : "résumé en un écran"];
     if (AUTO && AUTO.sources) { var tl = srcTally(); T.donnees = [tl.ok + " / " + tl.tot, "sources à jour" + (tl.old + tl.st + tl.ko ? " · " + (tl.old + tl.st + tl.ko) + " à surveiller" : "")]; }
-    hub.innerHTML = '<div class="dash" style="grid-column:1/-1">' + dashHtml() + '</div><div class="hubhead" style="grid-column:1/-1"><h1>TOUTES LES RUBRIQUES</h1><span>Touchez une rubrique pour le détail · ou tapez une recherche en haut (ex. zone euro, Ormuz, inflation)</span></div>' + SECT.map(function (s) { /* étape 3c : tuiles rangées par section */
-      return '<h2 class="hubgrp" style="grid-column:1/-1">' + s.ic + " " + s.t + "</h2>" + s.p.filter(function (id) { return id; }).map(function (id) { return BR.filter(function (x) { return x.id === id; })[0]; }).filter(Boolean).map(function (b) {
-      var gh = "";
-      var x = T[b.id] || ["–", ""];
-      return gh + '<a class="tilecard" href="#/' + b.id + '"><div class="tk">' + b.t + "<i>" + b.ic + '</i></div><div class="big">' + x[0] + '</div><div class="sub">' + x[1] + '</div><div class="desc">' + b.d + '</div><div class="go">Entrer →</div></a>';
-    }).join(""); }).join("");
+    hub.innerHTML = '<div class="dash dk" style="grid-column:1/-1">' + dashHtml() + '</div><div class="dk-rub" style="grid-column:1/-1"><div class="dk-rh"><h2>Toutes les rubriques</h2><p>Touchez une rubrique pour le détail, ou cherchez en haut (ex. zone euro, Ormuz, inflation).</p></div>' + SECT.map(function (s) {
+      var L = s.p.filter(function (id) { return id; }).map(function (id) { return BR.filter(function (x) { return x.id === id; })[0]; }).filter(Boolean); if (!L.length) return "";
+      return '<section class="dk-sec"><h3><i>' + s.ic + "</i>" + s.t + '</h3><div class="dk-tiles">' + L.map(function (b) { var x = T[b.id]; return '<a class="dk-t" href="#/' + b.id + '"><span class="dk-tn">' + b.t + "</span>" + (x ? '<b class="num">' + x[0] + "</b><small>" + x[1] + "</small>" : "<small>" + b.d + "</small>") + "</a>"; }).join("") + "</div></section>";
+    }).join("") + "</div>";
   }
 
   /* ---------- Taux & pricing ---------- */
@@ -8412,7 +8476,6 @@
     var nq = norm(q).trim(), out = []; if (nq.length < 2) return out;
     var hit = function (txt) { return norm(txt).indexOf(nq) >= 0; };
     if (/zone ?euro|eurozone|^euro|bce|^eur/.test(nq)) {
-      out.push({ k: "Carte", t: "Zone euro sur la carte", e: "Les 21 pays, taux BCE, inflation", a: function () { mapPt = ""; $("mapInd").value = "1"; mapSel = "EZ"; goBranch("carte"); setTimeout(drawMap, 60); } });
       out.push({ k: "Banque", t: "BCE : taux, réunions, communiqués", e: "Branche Banques centrales", a: function () { openPanel("banques"); } });
       out.push({ k: "Taux", t: "Courbe des taux zone euro vs États-Unis", e: "Branche Taux & pricing", a: function () { openPanel("pricing"); } });
       out.push({ k: "Calendrier", t: "Publications de la zone euro (EUR)", e: "Calendrier filtré sur l'euro", a: function () { CAL_CUR.forEach(function (c) { calCur[c] = c === "EUR"; }); Array.prototype.forEach.call(document.querySelectorAll("#calCur input"), function (i) { i.checked = i.getAttribute("data-c") === "EUR"; }); renderCal(); openPanel("calendrier"); } });
@@ -8422,9 +8485,9 @@
     BR.forEach(function (b) { if (hit(b.t + " " + b.d)) out.push({ k: "Branche", t: b.t, e: b.d, a: function () { goBranch(b.id); } }); });
     Object.keys(CUR_AL).forEach(function (c) { if (hit(c + " " + CUR_AL[c])) out.push({ k: "Devise", t: c + " : calendrier, banque, analyses", e: CUR_AL[c].split(" ").slice(0, 3).join(" "), a: function () { CAL_CUR.forEach(function (x) { calCur[x] = x === c; }); Array.prototype.forEach.call(document.querySelectorAll("#calCur input"), function (i) { i.checked = i.getAttribute("data-c") === c; }); renderCal(); openPanel("calendrier"); } }); });
     PAIRS.forEach(function (p) { if (hit(p.n) || hit(p.id)) out.push({ k: "Paire", t: p.n, e: "Graphique, force, volatilité", a: function () { state.sel = p.id; renderPairs(); drawPair(); openPanel("selPanel"); } }); });
-    SHIPFR.forEach(function (s) { if (hit(s[1]) || hit(s[0])) { var full = WMAP && WMAP.pts ? Object.keys(WMAP.pts).filter(function (k) { return k.indexOf(s[0]) >= 0; })[0] : null; if (full) out.push({ k: "Détroit", t: s[1], e: "Trafic maritime et navires en direct", a: function () { $("mapInd").value = "0"; mapPt = full; goBranch("carte"); setTimeout(drawMap, 60); } }); } });
+    SHIPFR.forEach(function (s) { if (hit(s[1]) || hit(s[0])) { var full = WMAP && WMAP.pts ? Object.keys(WMAP.pts).filter(function (k) { return k.indexOf(s[0]) >= 0; })[0] : null; if (full) out.push({ k: "Détroit", t: s[1], e: "Sur le globe de Géopolitique", a: function () { GX.tab = "carte"; goBranch("geo"); setTimeout(function () { gxGo(full); }, 1500); } }); } });
     Object.keys(KW).forEach(function (id) { var el = $(id), h2 = el && el.querySelector("h2"); if (h2 && hit(h2.textContent + " " + KW[id])) out.push({ k: "Outil", t: h2.textContent, e: "Branche " + (BR.filter(function (b) { return b.id === PANEL_BR[id]; })[0] || {}).t, a: function () { openPanel(id); } }); });
-    if (WMAP) WMAP.c.forEach(function (c) { if (c[0] && hit(c[1])) out.push({ k: "Pays", t: c[1], e: "Fiche détaillée : tension géopolitique, avis officiels, économie, historique", a: function () { mapPt = ""; if (MAPIND[+$("mapInd").value][0] === "ship") $("mapInd").value = "1"; mapSel = c[0]; $("mapCty").value = c[0]; goBranch("carte"); setTimeout(drawMap, 60); } }); });
+    if (WMAP) WMAP.c.forEach(function (c) { if (c[0] && hit(c[1])) out.push({ k: "Pays", t: c[1], e: "Fiche pays dans Géopolitique : tension, avis officiels, commerce", a: function () { GX.tab = "pays"; GXF.q = c[1]; goBranch("geo"); } }); });
     ((AUTO && AUTO.analyses) || []).forEach(function (x) { if (out.length < 40 && hit(x.t + " " + (x.bank || ""))) out.push({ k: "Analyse", t: x.t, e: x.src + (x.d ? " · " + shortD(x.d) : ""), a: function () { if (/^https?:/.test(x.l)) window.open(x.l, "_blank", "noopener"); } }); });
     var seen = {}; return out.filter(function (r) { var k = r.k + r.t; if (seen[k]) return false; seen[k] = 1; return true; }).slice(0, 14);
   }
@@ -12169,7 +12232,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-07T15:55:27"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-07T18:22:28"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
