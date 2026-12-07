@@ -4532,6 +4532,26 @@ FLASH_ALERT_ACT = re.compile(r"\b(strikes?|struck|attacks?|missiles?|drones?|war
 FLASH_ALERT_NO = re.compile(r"\b(subway|crime|football|soccer|celebrity|murder|shooting at|medal|World Cup|Olympics?|bobsled|NBA|NFL|tennis|golf)\b", re.I)
 
 
+def send_alert_mail(items):
+    """Alertes du robot par e-mail (7 déc. 2026) : un seul message par passage, envoyé par Gmail (SMTP, mot de passe d'application)
+    à l'adresse du propriétaire. Secrets GitHub GMAIL_USER, GMAIL_APP_PASSWORD, ALERT_EMAIL (facultatif). Sans secret : rien."""
+    user, pw = os.environ.get("GMAIL_USER", "").strip(), re.sub(r"\s+", "", os.environ.get("GMAIL_APP_PASSWORD", ""))
+    if not user or not pw:
+        return
+    import smtplib
+    from email.mime.text import MIMEText
+    from email.header import Header
+    to = os.environ.get("ALERT_EMAIL", "").strip() or user
+    subj = items[0][0] if len(items) == 1 else "%d alertes : %s" % (len(items), items[0][0])
+    txt = "\n\n".join("■ %s\n%s\n%s" % (t, b, l) for t, b, l in items[:20])
+    txt += "\n\nHeure : %s UTC\n— Envoyé par le robot du terminal Macro Forex. Information, pas un conseil financier." % NOW.strftime("%d/%m/%Y %H:%M")
+    m = MIMEText(txt, "plain", "utf-8")
+    m["Subject"], m["From"], m["To"] = Header("[Macro Forex] " + subj[:150], "utf-8"), user, to
+    with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=20) as s_:
+        s_.login(user, pw)
+        s_.sendmail(user, [to], m.as_string())
+
+
 def do_alerts(data):
     sent = dict(PREVIOUS.get("alert_sent") or {})
     feed = list((PREVIOUS.get("alerts_feed") or []))
@@ -4574,11 +4594,12 @@ def do_alerts(data):
     rt = data.get("risk_thermo") or {}
     if (rt.get("score") or 0) >= 75 and ((PREVIOUS.get("risk_thermo") or {}).get("score") or 0) < 75:
         new.append(("thermo|" + TODAY, "Thermomètre du risque élevé", "Score %s/100 : volatilité et actualité géopolitique au-dessus de leur normale d'un an." % rt.get("score"), "https://philippembulu1-dot.github.io/macro-forex/#/geo", "4"))
-    n = 0
+    n, mails = 0, []
     for key, title, body, link, prio in new:
         if key in sent:
             continue
         sent[key] = TODAY
+        mails.append((title, body, link))
         feed.insert(0, {"t": title, "x": body[:300], "l": link, "ts": NOW.strftime("%Y-%m-%dT%H:%MZ")})
         try:
             req = urllib.request.Request("https://ntfy.sh/" + NTFY_TOPIC, data=body[:400].encode("utf-8"), method="POST",
@@ -4587,6 +4608,12 @@ def do_alerts(data):
             n += 1
         except Exception as e:
             DIAG["ntfy"] = fr_err(e)[:80]
+    if mails:
+        try:
+            send_alert_mail(mails)
+            note("alerts_mail", "Alertes par e-mail : %d alerte(s) envoyée(s) à ce passage" % len(mails), "intraday", True, TODAY)
+        except Exception as e:
+            note("alerts_mail", "Alertes par e-mail en échec : " + fr_err(e)[:120], "intraday", False, TODAY)
     data["alert_sent"] = dict(sorted(sent.items(), key=lambda kv: kv[1], reverse=True)[:600])
     data["alerts_feed"] = feed[:40]
     data["alerts_topic"] = NTFY_TOPIC

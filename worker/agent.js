@@ -2,6 +2,7 @@
 // Relais de l'agent IA du terminal macro-forex (Cloudflare Worker, offre gratuite).
 // Rôle : garder la clé Gemini secrète, vérifier le code d'accès, limiter l'usage, puis répondre à partir des données du terminal.
 // Secrets à créer dans Cloudflare (Settings > Variables and Secrets, type « Secret ») : GEMINI_API_KEY et AGENT_CODE.
+import { connect } from "cloudflare:sockets";
 const ORIGIN = "https://philippembulu1-dot.github.io";
 // Étape 3b (29 nov. 2026) : contexte à jour sur la branche « data » ; main n'en garde qu'un instantané par jour (secours).
 const CONTEXT_URLS = ["https://raw.githubusercontent.com/philippembulu1-dot/macro-forex/data/data/ai-context.json",
@@ -356,6 +357,47 @@ async function retail(req, env, ctx) {
     return new Response(JSON.stringify({ error: String(e && e.message || e).replace(env.MYFXBOOK_EMAIL, "***").replace(env.MYFXBOOK_PASSWORD, "***").slice(0, 120) }), { status: 502, headers: h });
   }
 }
+// ---------- Alertes par e-mail (7 déc. 2026) : le site envoie { t, b } ; le relais écrit à l'adresse Gmail du propriétaire ----------
+// Secrets du relais (copiés depuis GitHub par deploy-agent.yml, jamais affichés) : GMAIL_USER, GMAIL_APP_PASSWORD, ALERT_EMAIL (facultatif).
+// Destinataire fixe : personne ne peut s'en servir pour écrire à quelqu'un d'autre. Limites : 40 e-mails par jour, 6 par 10 min, doublons ignorés.
+function b64(s) { const by = new TextEncoder().encode(s); let x = ""; for (let i = 0; i < by.length; i += 0x8000) x += String.fromCharCode.apply(null, by.subarray(i, i + 0x8000)); return btoa(x); }
+async function smtpSend(env, subject, text) {
+  const user = env.GMAIL_USER, to = env.ALERT_EMAIL || user;
+  const sock = connect({ hostname: "smtp.gmail.com", port: 465 }, { secureTransport: "on", allowHalfOpen: false });
+  const w = sock.writable.getWriter(), r = sock.readable.getReader(), enc = new TextEncoder(), dec = new TextDecoder();
+  let buf = "";
+  const read = async () => {
+    for (;;) {
+      const L = buf.split("\r\n");
+      for (let i = 0; i < L.length - 1; i++) if (/^\d{3} /.test(L[i])) { buf = L.slice(i + 1).join("\r\n"); return L[i].slice(0, 3); }
+      const { value, done } = await r.read(); if (done) throw new Error("connexion SMTP fermée"); buf += dec.decode(value, { stream: true });
+    }
+  };
+  const step = async (line, ok) => { if (line !== null) await w.write(enc.encode(line + "\r\n")); const c = await read(); if (c !== ok) throw new Error("SMTP " + c + " à l'étape " + ok); };
+  try {
+    await step(null, "220"); await step("EHLO macro-agent", "250"); await step("AUTH LOGIN", "334"); await step(b64(user), "334"); await step(b64(String(env.GMAIL_APP_PASSWORD).replace(/\s+/g, "")), "235");
+    await step("MAIL FROM:<" + user + ">", "250"); await step("RCPT TO:<" + to + ">", "250"); await step("DATA", "354");
+    const body = b64(text).replace(/.{1,76}/g, "$&\r\n");
+    const msg = ["From: =?UTF-8?B?" + b64("Terminal Macro Forex") + "?= <" + user + ">", "To: <" + to + ">", "Subject: =?UTF-8?B?" + b64(subject) + "?=", "Date: " + new Date().toUTCString(), "MIME-Version: 1.0", "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", body].join("\r\n");
+    await step(msg + "\r\n.", "250");
+    try { await w.write(enc.encode("QUIT\r\n")); } catch (e) { /* fin */ }
+  } finally { try { await sock.close(); } catch (e) { /* déjà fermé */ } }
+}
+const mailSeen = new Map();
+async function mail(req, env) {
+  if (req.headers.get("Origin") !== ORIGIN) return reply({ error: "Origine refusée." }, 403);
+  if (!env.GMAIL_USER || !env.GMAIL_APP_PASSWORD) return reply({ error: "E-mail non configuré : secrets GMAIL_USER et GMAIL_APP_PASSWORD absents du relais." }, 503);
+  let b; try { b = await req.json(); } catch (e) { return reply({ error: "Requête illisible." }, 400); }
+  const t = String(b.t || "").replace(/[\r\n]+/g, " ").trim().slice(0, 160), x = String(b.b || "").trim().slice(0, 3000);
+  if (!t) return reply({ error: "Titre vide." }, 400);
+  const k = t + "|" + x, now = Date.now();
+  if (mailSeen.has(k) && now - mailSeen.get(k) < 600e3) return reply({ ok: true, dup: true });
+  if (!count("mail10", 600e3, 6) || !count("mailday", 86400e3, 40)) return reply({ error: "Limite d'e-mails atteinte (6 par 10 min, 40 par jour)." }, 429);
+  mailSeen.set(k, now);
+  try { await smtpSend(env, "[Macro Forex] " + t, x + "\n\n— Envoyé par le terminal Macro Forex : https://philippembulu1-dot.github.io/macro-forex/\nInformation, pas un conseil financier."); return reply({ ok: true }); }
+  catch (e) { mailSeen.delete(k); return reply({ error: "Envoi impossible : " + String(e && e.message || e).slice(0, 200) }, 502); }
+}
+
 export default {
   async fetch(req, env, ctx) {
     if (req.method === "GET" && new URL(req.url).pathname === "/r") return retail(req, env, ctx);
@@ -367,6 +409,7 @@ export default {
     if (req.method === "GET" && new URL(req.url).pathname === "/t") return translate(req);
     if (req.method === "GET" && new URL(req.url).pathname === "/a") return reader(req);
     if (req.method === "GET" && new URL(req.url).pathname === "/s") return altArticle(req);
+    if (req.method === "POST" && new URL(req.url).pathname === "/mail") return mail(req, env);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors() });
     if (req.method !== "POST") return reply({ error: "Méthode non autorisée." }, 405);
     if (req.headers.get("Origin") !== ORIGIN) return reply({ error: "Origine refusée." }, 403);

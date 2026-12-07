@@ -45,3 +45,12 @@ jobs:
         run: |
           if [ -n "$MYFXBOOK_EMAIL" ]; then printf '%s' "$MYFXBOOK_EMAIL" | npx --yes wrangler@4 secret put MYFXBOOK_EMAIL; else echo "MYFXBOOK_EMAIL absent"; fi
           if [ -n "$MYFXBOOK_PASSWORD" ]; then printf '%s' "$MYFXBOOK_PASSWORD" | tr -d '\r\n' | npx --yes wrangler@4 secret put MYFXBOOK_PASSWORD; else echo "MYFXBOOK_PASSWORD absent"; fi
+      - name: Envoyer les identifiants Gmail au relais (alertes par e-mail, sans jamais les afficher)
+        env:
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
+        run: |
+          if [ -n "$GMAIL_USER" ]; then printf '%s' "$GMAIL_USER" | tr -d '\r\n ' | npx --yes wrangler@4 secret put GMAIL_USER; else echo "GMAIL_USER absent : alertes par e-mail désactivées"; fi
+          if [ -n "$GMAIL_APP_PASSWORD" ]; then printf '%s' "$GMAIL_APP_PASSWORD" | tr -d '\r\n ' | npx --yes wrangler@4 secret put GMAIL_APP_PASSWORD; else echo "GMAIL_APP_PASSWORD absent"; fi
+          if [ -n "$ALERT_EMAIL" ]; then printf '%s' "$ALERT_EMAIL" | tr -d '\r\n ' | npx --yes wrangler@4 secret put ALERT_EMAIL; fi

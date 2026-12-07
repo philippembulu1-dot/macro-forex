@@ -52,6 +52,10 @@ jobs:
           ACLED_EMAIL: ${{ secrets.ACLED_EMAIL }}
           ACLED_PASSWORD: ${{ secrets.ACLED_PASSWORD }}
           WTO_API_KEY: ${{ secrets.WTO_API_KEY }}
+          # 7 déc. 2026 : alertes du robot aussi par e-mail (Gmail, mot de passe d'application), inactif sans ces secrets
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
           MF_FULL: ${{ github.event_name == 'push' && '1' || '0' }}
         run: python scripts/update_data.py
       - name: Publier sur la branche data

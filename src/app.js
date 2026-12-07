@@ -2286,9 +2286,9 @@
     ["AG", "Prochaines réunions", "agenda"], ["DESK", "Indicateurs des desks", "desk"], ["TX", "Taux, VIX, dollar", "taux"], ["DIFF", "Écarts de taux", "ecarts"],
     ["COT", "Positions COT", "cot"], ["SEAS", "Saisonnalité 20 ans", "saison"], ["HEAT", "Carte thermique", "heat"], ["CORR", "Corrélations", "correl"],
     ["VOL", "Volatilité", "vola"], ["CONS", "Consensus des banques", "consensus"], ["COM", "Comités", "comite"],
-    ["FED", "Probabilités de taux", "probas"], ["SENT", "Sentiment des particuliers", "sentiment"], ["PIV", "Pivots et convertisseur", "outils"],
-    ["LIVE", "Marchés en direct", "marches"], ["NEWS", "Communiqués", "actus"], ["VID", "Vidéos d'analyse", "videos"], ["CALC", "Calculateur de position", "calc"], ["RISK", "Gestion du risque", "conseils"],
-    ["CHK", "Checklist", "check"], ["TAYL", "Règle de Taylor", "taylor"], ["VOLC", "Volatilité de l'or", "orvol"], ["ECSU", "Surprises économiques", "surprises"], ["WIRA", "Réserves des banques centrales", "reserves"], ["DATA", "Fraîcheur des données", "robot"], ["NOTE", "Notes rapides", "notes"]
+    ["FED", "Probabilités de taux", "probas"], ["SENT", "Sentiment des particuliers", "sentiment"],
+    ["LIVE", "Marchés en direct", "marches"], ["NEWS", "Communiqués", "actus"], ["VID", "Vidéos d'analyse", "videos"],
+    ["TAYL", "Règle de Taylor", "taylor"], ["VOLC", "Volatilité de l'or", "orvol"], ["ECSU", "Surprises économiques", "surprises"], ["WIRA", "Réserves des banques centrales", "reserves"], ["DATA", "Fraîcheur des données", "robot"], ["NOTE", "Notes rapides", "notes"]
   ];
   function initCmd() {
     var inp = $("cmdIn"), msg = $("cmdMsg");
@@ -4294,7 +4294,7 @@
     { id: "correl", grp: "POSITIONNEMENT", t: "Corrélations", ic: "≈", d: "Quels marchés bougent ensemble ou en sens inverse, en clair : par actif, matrice des grands marchés, relations qui changent, fiche de chaque couple", blocks: [], p: ["cxr", "correl", "vola"] },
     { id: "conf", grp: "POSITIONNEMENT", t: "Confluences", ic: "✓", d: "Faits haussiers et baissiers tirés de tous les outils, pour chaque paire et pour l'or", blocks: ["conf"], p: [] },
     { id: "alertes", grp: "OUTILS", t: "Alertes", ic: "⏰", d: "Alertes de prix, d'annonce et de changement de biais, notifications", blocks: ["alertes"], p: [] },
-    { id: "outils", grp: "OUTILS", t: "Outils", ic: "⚙", d: "Calcul de lots, checklist, gestion du risque, pivots et convertisseur, notes, liens", p: ["calc", "check", "conseils", "outils", "notes", "liens"], g: { calc: "Avant d'entrer", outils: "Outils, notes et liens" } },
+    { id: "outils", grp: "OUTILS", t: "Outils", ic: "⚙", d: "Notes rapides enregistrées sur cet appareil", p: ["notes"] },
     { id: "donnees", grp: "OUTILS", t: "Données", ic: "✓", d: "Fraîcheur de chaque source (robot) et liens", p: ["robot"] }
   ];
 ;
@@ -4319,12 +4319,12 @@
     correl: "quels actifs bougent ensemble ou à l'opposé, pour éviter de prendre deux fois le même risque.",
     conf: "tous les arguments pour et contre une paire, réunis en une liste. Ce n'est pas un signal d'achat ou de vente.",
     alertes: "être prévenu au bon moment, même si vous regardez ailleurs (site ouvert).",
-    outils: "calculer la taille de vos positions et vérifier votre checklist avant d'entrer.",
+    outils: "garder vos notes rapides sur cet appareil.",
     donnees: "l'état du robot : la date de chaque source et ce qui est en panne."
   };
 
   /* Panneaux ouverts d'office dans chaque branche (les autres sont repliés) */
-  var ESS = { matin: ["ia", "matin", "scenarios"], direct: ["marches"], or: ["or", "scorecard"], drivers: ["moteurs", "fstr"], analyse: [], guide: [], calendrier: ["calendrier"], actus: ["analyses"], geo: [], macro: ["indicateurs", "bce34"], carte: ["monde"], banques: ["bcx"], taux: ["pricing", "courbe"], saison: ["saison"], courbes: ["courbes"], cot: ["cqx"], dmx: ["pqx"], correl: ["correl"], conf: [], alertes: [], outils: ["calc", "check"], donnees: ["robot"] };
+  var ESS = { matin: ["ia", "matin", "scenarios"], direct: ["marches"], or: ["or", "scorecard"], drivers: ["moteurs", "fstr"], analyse: [], guide: [], calendrier: ["calendrier"], actus: ["analyses"], geo: [], macro: ["indicateurs", "bce34"], carte: ["monde"], banques: ["bcx"], taux: ["pricing", "courbe"], saison: ["saison"], courbes: ["courbes"], cot: ["cqx"], dmx: ["pqx"], correl: ["correl"], conf: [], alertes: [], outils: ["notes"], donnees: ["robot"] };
   function setFold(el, folded) {
     el.classList.toggle("fold", folded);
     var b = el.querySelector(":scope > .ph > .foldbtn"); if (b) { b.textContent = folded ? "Afficher ▾" : "Replier ▴"; b.setAttribute("aria-expanded", folded ? "false" : "true"); }
@@ -4635,20 +4635,34 @@
     var t = $("dtoast"); if (t) { t.innerHTML = "<b>" + esc(title) + "</b><span>" + esc(body) + "</span>"; t.classList.add("on"); clearTimeout(notify.tm); notify.tm = setTimeout(function () { t.classList.remove("on"); }, 12000); }
     try { if (window.Notification && Notification.permission === "granted") new Notification(title, { body: body }); } catch (e) { /* notifications indisponibles */ }
   }
+  /* alertes envoyées aussi par e-mail (7 déc. 2026) : le relais écrit à l'adresse Gmail du propriétaire (secrets GitHub), jamais ailleurs */
+  var ALMAIL = { on: true, st: "" };
+  try { ALMAIL.on = localStorage.getItem("mf-almail") !== "0"; } catch (e) { /* facultatif */ }
+  function alertMail(title, body, test) {
+    if (!ALMAIL.on && !test) return;
+    try {
+      fetch("https://macro-agent.philippembulu1.workers.dev/mail", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ t: title, b: body + "\n\nHeure : " + new Date().toLocaleString("fr-FR", { timeZone: KIN }) + " (Kinshasa)" }) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { ALMAIL.st = r.ok ? "E-mail envoyé " + new Date().toLocaleTimeString("fr-FR", { timeZone: KIN, hour: "2-digit", minute: "2-digit" }) + "." : "E-mail non envoyé : " + (j.error || "erreur " + r.status); var el = $("almailSt"); if (el) el.textContent = ALMAIL.st; }); })
+        .catch(function () { ALMAIL.st = "E-mail non envoyé : relais injoignable."; var el = $("almailSt"); if (el) el.textContent = ALMAIL.st; });
+    } catch (e) { /* hors ligne */ }
+  }
+  function alertFire(title, body) { notify(title, body); alertMail(title, body); }
+  document.addEventListener("change", function (e) { if (e.target && e.target.dataset && e.target.dataset.almail) { ALMAIL.on = e.target.checked; try { localStorage.setItem("mf-almail", ALMAIL.on ? "1" : "0"); } catch (x) { /* facultatif */ } } });
+  document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-almailt]"); if (!b) return; var el = $("almailSt"); if (el) el.textContent = "Envoi…"; alertMail("E-mail de test", "Si vous lisez ceci, les alertes du terminal arrivent bien dans votre boîte Gmail.", true); });
   function checkAlerts() {
     var now = Date.now(), changed = false;
     ALERTS.forEach(function (a) {
       if (a.k === "px") {
         var q = LIVE.q[a.s]; if (!q || !liveFresh(q) || a.done) return;
-        if ((a.dir === "up" && q.v >= a.v) || (a.dir === "down" && q.v <= a.v)) { a.done = now; changed = true; notify("Alerte prix", alertDesc(a) + " (" + fmtN(q.v, liveDef(a.s)[2]) + ")"); }
+        if ((a.dir === "up" && q.v >= a.v) || (a.dir === "down" && q.v <= a.v)) { a.done = now; changed = true; alertFire("Alerte prix", alertDesc(a) + " (" + fmtN(q.v, liveDef(a.s)[2]) + ")"); }
       } else if (a.k === "cal") {
         nextEvents(10).filter(function (e) { return e.i === "High"; }).forEach(function (e) {
           var x = Date.parse(e.d), key = e.c + e.t + e.d; a.seen = a.seen || [];
-          if (x - now > 0 && x - now <= a.v * 6e4 && a.seen.indexOf(key) < 0) { a.seen.push(key); a.seen = a.seen.slice(-40); changed = true; notify("Annonce dans " + Math.round((x - now) / 6e4) + " min", e.c + " · " + e.t); }
+          if (x - now > 0 && x - now <= a.v * 6e4 && a.seen.indexOf(key) < 0) { a.seen.push(key); a.seen = a.seen.slice(-40); changed = true; alertFire("Annonce dans " + Math.round((x - now) / 6e4) + " min", e.c + " · " + e.t); }
         });
       } else if (a.k === "bias") {
         var r = mkDrv(DRV_MK.filter(function (m) { return m.id === a.s; })[0]); if (!r) return;
-        if (a.last && a.last !== r.bias) { notify("Changement de biais", r.mk.t + " : " + a.last + " → " + r.bias + " (confiance " + r.conf + " %)"); changed = true; }
+        if (a.last && a.last !== r.bias) { alertFire("Changement de biais", r.mk.t + " : " + a.last + " → " + r.bias + " (confiance " + r.conf + " %)"); changed = true; }
         if (a.last !== r.bias) { a.last = r.bias; changed = true; }
       }
     });
@@ -4661,7 +4675,8 @@
       '<select name="s" aria-label="Actif">' + opts + '</select><select name="dir" aria-label="Sens"><option value="up">au-dessus de</option><option value="down">en dessous de</option></select>' +
       '<input name="v" inputmode="decimal" placeholder="niveau (ex. 4100)" aria-label="Niveau ou minutes" size="10"><button class="btn" type="submit">Ajouter</button></form>' + perm +
       '<ul class="allist">' + (ALERTS.length ? ALERTS.map(function (a, i) { return "<li" + (a.done ? ' class="done"' : "") + "><span>" + esc(alertDesc(a)) + (a.done ? " · déclenchée " + new Date(a.done).toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : a.k === "bias" && a.last ? " · actuel : " + a.last : "") + '</span><button type="button" class="btn" data-aldel="' + i + '" aria-label="Supprimer l\'alerte">✕</button></li>'; }).join("") : '<li class="hint">Aucune alerte. Exemple : Or spot au-dessus de 4 100.</li>') + "</ul>" +
-      '<p class="hint">Vérifiées toutes les 30 s tant que le site est ouvert (téléphone ou PC). Enregistrées sur cet appareil.</p>';
+      '<div class="almail"><label class="chk"><input type="checkbox" data-almail="1"' + (ALMAIL.on ? " checked" : "") + '> Recevoir aussi chaque alerte par e-mail (Gmail)</label> <button type="button" class="btn" data-almailt="1">Envoyer un e-mail de test</button> <small id="almailSt" class="hint">' + esc(ALMAIL.st) + "</small></div>" +
+      '<p class="hint">Vérifiées toutes les 30 s tant que le site ou l\'application Windows est ouvert. Enregistrées sur cet appareil. Les alertes du robot (géopolitique, flashs, gazoducs, driver dominant) arrivent par e-mail même site fermé.</p>';
   }
 
   /* ---------- Blocs du tableau de bord ---------- */
@@ -8667,7 +8682,7 @@
     probas: "probabilité fedwatch kalshi polymarket", agenda: "réunion prochaine décision", comite: "comité hawkish dovish", actus: "communiqué actualité news", calendrier: "calendrier cpi nfp pib pmi publication",
     indicateurs: "inflation chômage pib salaires pmi indicateurs", analyses: "analyse banque note article ing goldman", consensus: "consensus prévision banques", videos: "vidéo youtube",
     monde: "carte monde pays", maritime: "maritime navires détroits pétrole ormuz suez", marches: "marchés direct graphique peur avidité", cot: "cot positions fonds cftc", sentiment: "sentiment retail particuliers",
-    calc: "calculateur lot position risque", outils: "pivots convertisseur", robot: "fraîcheur données sources", heat: "carte thermique heatmap", correl: "corrélation", vola: "volatilité pips" };
+    robot: "fraîcheur données sources", heat: "carte thermique heatmap", correl: "corrélation", vola: "volatilité pips" };
   function norm(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
   function searchAll(q) {
     var nq = norm(q).trim(), out = []; if (nq.length < 2) return out;
@@ -12547,7 +12562,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-07T22:12:48"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-07T22:18:12"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
