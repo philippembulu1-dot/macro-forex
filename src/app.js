@@ -5428,6 +5428,80 @@
     renderDashBlock("wlive");
   });
 
+  /* ---------- Animation commune de tous les outils (7 déc. 2026) ----------
+     Courbes qui se tracent, barres qui poussent, points et textes qui apparaissent, graphiques uPlot dévoilés de gauche à droite,
+     cartes qui montent en douceur au défilement. Se joue à l'ouverture d'une page, après un clic, ou quand l'élément arrive à l'écran ;
+     jamais lors des mises à jour automatiques d'un élément déjà visible (pas de clignotement toutes les 15 s). */
+  var MX = { nav: Date.now(), q: [], raf: 0, io: null, seen: [] };
+  var MX_CARD = ".dk-b, .dk-p, .dk-t, .dbf-c, .dbfa, .dbf-hero, .cvk-c, .pzcard, .rccell, .rcbox, .kst, .brblk > .dblk";
+  var MX_EASE = "cubic-bezier(.25,.8,.25,1)";
+  window.addEventListener("hashchange", function () { MX.nav = Date.now(); });
+  function mxRecent() { return Date.now() - MX.nav < 1800 || (typeof UACT !== "undefined" && Date.now() - UACT < 1200); }
+  function mxVisible(el) { if (!el.isConnected || el.offsetParent === null && getComputedStyle(el).position !== "fixed") return false; var r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight && r.width > 0; }
+  function mxFade(el, delay, dur) { try { el.animate([{ opacity: 0 }, { opacity: getComputedStyle(el).opacity || 1 }], { duration: dur || 500, delay: delay || 0, easing: "ease-out", fill: "backwards" }); } catch (e) { /* ancien navigateur */ } }
+  function mxSvg(svg) {
+    if (svg.__mx || svg.querySelector(".pzbar, .rcx-ln, .dr, .fd, .dbf-needle, .anafx")) return; svg.__mx = 1;
+    var vb = svg.viewBox && svg.viewBox.baseVal, vw = vb && vb.width ? vb.width : svg.clientWidth || 300;
+    var els = svg.querySelectorAll("path, polyline, polygon, line, rect, circle, text"); if (!els.length || els.length > 1200) return;
+    var nb = 0;
+    Array.prototype.forEach.call(els, function (el) {
+      if (el.closest("defs, clipPath, mask, .rcx-cur, .xc")) return;
+      var tag = el.tagName.toLowerCase(), cs = getComputedStyle(el), dashed = cs.strokeDasharray && cs.strokeDasharray !== "none";
+      try {
+        if ((tag === "path" || tag === "polyline") && cs.fill === "none" && cs.stroke !== "none" && !dashed) {
+          var L = el.getTotalLength ? el.getTotalLength() : 0; if (L < 24) { mxFade(el, 200); return; }
+          el.animate([{ strokeDasharray: L + " " + L, strokeDashoffset: L }, { strokeDasharray: L + " " + L, strokeDashoffset: 0 }], { duration: Math.min(1500, 700 + L * 0.6), easing: MX_EASE, fill: "backwards" });
+        } else if (tag === "rect") {
+          var bb = el.getBBox(); if (bb.width > vw * 0.45 || bb.height < 1.5) { mxFade(el, 0, 400); return; }
+          el.animate([{ transform: "scaleY(0)", transformOrigin: "50% 100%", transformBox: "fill-box" }, { transform: "scaleY(1)", transformOrigin: "50% 100%", transformBox: "fill-box" }], { duration: 650, delay: Math.min(500, nb++ * 18), easing: MX_EASE, fill: "backwards" });
+        } else if (tag === "path" || tag === "polygon") mxFade(el, 250, 900);   /* zones colorées sous les courbes */
+        else if (tag === "circle") mxFade(el, 650, 400);
+        else mxFade(el, tag === "text" ? 300 : 100, 500);
+      } catch (e) { /* élément sans géométrie */ }
+    });
+  }
+  function mxPlot(u) { if (u.__mx) return; u.__mx = 1; if (u.closest(".anafx")) return; try { u.animate([{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0 0 0)" }], { duration: 1000, easing: MX_EASE, fill: "backwards" }); } catch (e) { /* clip-path non animable */ } }
+  function mxCard(el, i) { if (el.__mx) return; el.__mx = 1; try { el.animate([{ opacity: 0, transform: "translateY(18px) scale(.985)" }, { opacity: 1, transform: "none" }], { duration: 620, delay: Math.min(8, i || 0) * 55, easing: MX_EASE, fill: "backwards" }); } catch (e) { /* ancien navigateur */ } }
+  function mxPlay(el, i) { if (el.tagName && el.tagName.toLowerCase() === "svg") mxSvg(el); else if (el.classList.contains("uplot")) mxPlot(el); else mxCard(el, i); }
+  function mxTargets(root) {
+    var out = [];
+    var add = function (el) { if (out.indexOf(el) < 0) out.push(el); };
+    var svgOk = function (s) { if (s.closest("button, a.btn, .bnav, header, nav, .rip")) return false; var vb = s.viewBox && s.viewBox.baseVal; return !!(vb && vb.width >= 90) || s.clientWidth >= 90; };
+    if (root.matches) {
+      if (root.matches("svg") && svgOk(root)) add(root);
+      if (root.matches(".uplot")) add(root);
+      if (root.matches(MX_CARD) && !root.closest(".panel")) add(root);
+    }
+    if (root.querySelectorAll) {
+      Array.prototype.forEach.call(root.querySelectorAll("svg"), function (s) { if (svgOk(s) && !s.parentNode.closest("svg")) add(s); });
+      Array.prototype.forEach.call(root.querySelectorAll(".uplot"), add);
+      Array.prototype.forEach.call(root.querySelectorAll(MX_CARD), function (c) { if (!c.closest(".panel")) add(c); });
+    }
+    return out;
+  }
+  function mxFlush() {
+    MX.raf = 0; var roots = MX.q; MX.q = []; var recent = mxRecent(), k = 0;
+    roots.forEach(function (r) {
+      if (!r.isConnected) return;
+      mxTargets(r).forEach(function (el) {
+        if (el.__mx) return;
+        if (mxVisible(el)) { if (recent && !(el.matches && el.matches(MX_CARD))) mxPlay(el, k++); else el.__mx = 1; }   /* déjà à l'écran : seulement à l'ouverture d'une page (les cartes ont déjà leur entrée de page) */
+        else if (MX.io) { MX.io.observe(el); MX.seen.push(el); }
+      });
+    });
+  }
+  if (!CALM && "MutationObserver" in window && Element.prototype.animate) {
+    if ("IntersectionObserver" in window) MX.io = new IntersectionObserver(function (es) {
+      var k = 0; es.forEach(function (x) { if (!x.isIntersecting) return; MX.io.unobserve(x.target); if (!x.target.__mx) mxPlay(x.target, k++); });
+    }, { rootMargin: "0px 0px -6% 0px" });
+    new MutationObserver(function (ms) {
+      ms.forEach(function (m) { Array.prototype.forEach.call(m.addedNodes, function (n) { if (n.nodeType === 1) MX.q.push(n); }); });
+      if (MX.q.length && !MX.raf) MX.raf = requestAnimationFrame(mxFlush);
+    }).observe(document.body, { childList: true, subtree: true });
+    /* ménage : les éléments remplacés avant d'avoir été vus ne restent pas surveillés */
+    setInterval(function () { MX.seen = MX.seen.filter(function (el) { if (el.isConnected && !el.__mx) return true; if (MX.io) MX.io.unobserve(el); return false; }); }, 60000);
+  }
+
   /* ---------- Réponse au toucher : effet d'appui sur tous les boutons, tuiles et lignes cliquables ---------- */
   var UACT = 0;
   document.addEventListener("pointerdown", function (e) {
@@ -9697,8 +9771,8 @@
   var CALM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   function countUp(root) {
     if (CALM || !root) return;
-    Array.prototype.forEach.call(root.querySelectorAll(".tile b, .stat b, .tilecard .big, .dval"), function (el) {
-      if (el.children.length || el.__cu || /\d\s*[–-]\s*\d/.test(el.textContent)) return; /* pas d'animation sur les fourchettes (ex. 3,75–4,00 %) */
+    Array.prototype.forEach.call(root.querySelectorAll(".tile b, .stat b, .tilecard .big, .dval, .dk-p b, .kst b, .rccell b, .dk-t b, .pzk b"), function (el) {
+      if (el.children.length || el.__cu || el.hasAttribute("data-cd") || /\d\s*[–-]\s*\d/.test(el.textContent)) return; /* pas d'animation sur les fourchettes (ex. 3,75–4,00 %) */
       var txt = el.textContent, m = /-?\d{1,3}(?:[\s  ]\d{3})+(?:,\d+)?|-?\d+(?:,\d+)?/.exec(txt); if (!m) return;
       var raw = m[0], sep = /[\s  ]/.test(raw), dec = (raw.split(",")[1] || "").length;
       var target = parseFloat(raw.replace(/[\s  ]/g, "").replace(",", ".")); if (!isFinite(target) || target === 0) return;
@@ -12401,7 +12475,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-07T18:54:05"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-07T19:00:59"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
