@@ -3297,6 +3297,20 @@
     $("calWk").addEventListener("click", function (e) { var b = e.target.closest("[data-calwk]"); if (!b) return; CAL_WK = +b.getAttribute("data-calwk"); [].forEach.call(this.querySelectorAll("[data-calwk]"), function (x) { x.setAttribute("aria-pressed", String(x === b)); }); renderCal(); });
     $("calQ").addEventListener("input", renderCal);
     $("calCur").addEventListener("change", function (e) { var c = e.target.getAttribute("data-c"); if (c) { calCur[c] = e.target.checked; renderCal(); } });
+    /* dessin pro (7 déc. 2026) : barre en deux lignes, tableau et panneau « La semaine » côte à côte (éléments existants déplacés, rien de retiré) */
+    var tools = $("calTools"), lab = function (id) { return $(id).closest("label"); };
+    if (tools && !$("calSide")) {
+      tools.classList.add("calbar");
+      var r1 = document.createElement("div"), r2 = document.createElement("div"); r1.className = r2.className = "calbar-r";
+      r1.appendChild($("calWk")); r1.insertAdjacentHTML("beforeend", '<span class="calwk-lab num" id="calWkLab"></span><button type="button" class="calbtn2" id="calToday">Aujourd\'hui</button>');
+      var lc = document.createElement("span"); lc.className = "chk calcurs"; lc.appendChild(document.createTextNode("Devises ")); lc.appendChild($("calCur"));
+      lab("calImp").firstChild.nodeValue = "Impact "; lab("calType").firstChild.nodeValue = "Catégories "; lab("calQ").firstChild.nodeValue = "⌕ "; lab("calQ").classList.add("calq"); $("calQ").placeholder = "Rechercher : CPI, emploi, PMI…";
+      [lc, lab("calImp"), lab("calType"), lab("calQ")].forEach(function (x) { r2.appendChild(x); });
+      tools.insertBefore(r2, tools.firstChild); tools.insertBefore(r1, r2);
+      var tw = $("calTbl").parentNode, g = document.createElement("div"), m = document.createElement("div"); g.className = "calgrid"; m.className = "calmain";
+      tools.parentNode.insertBefore(g, tools); m.appendChild(tools); m.appendChild(tw); g.appendChild(m); g.insertAdjacentHTML("beforeend", '<aside class="calside" id="calSide" aria-label="Résumé de la semaine"></aside>');
+      $("calToday").addEventListener("click", function () { CAL_WK = 0; [].forEach.call(document.querySelectorAll("#calWk [data-calwk]"), function (x) { x.setAttribute("aria-pressed", String(x.getAttribute("data-calwk") === "0")); }); renderCal(); var r = $("calD-" + calDk(new Date())); if (r) r.scrollIntoView({ block: "start", behavior: CALM ? "auto" : "smooth" }); });
+    }
     if ($("calTV")) $("calTV").addEventListener("click", function () {
       tvEmbed($("calTVBox"), "embed-widget-events.js", { colorTheme: "dark", isTransparent: true, width: "100%", height: 520, locale: "fr", importanceFilter: "0,1", countryFilter: "us,eu" }, "Calendrier TradingView");
       this.disabled = true;
@@ -3318,6 +3332,39 @@
   /* adjudications et chiffres de détail : impact faible comme sur Forex Factory (sauf rendement des 10 et 30 ans) */
   function calImpOf(e) { if (/Auction|Bid-to-Cover|Allotted|Total Accepted|MBA |Mortgage (Rate|Market|Applications|Points)|Redbook|API Crude|EIA (?!Crude Oil Stocks Change)|Baker Hughes|Total Vehicle|Foreign Bond Investment|Stock Investment by Foreigners/i.test(e.t) && !/^(10|30)-Year (Note|Bond) Auction$/i.test(e.t)) return "Low"; return e.i || "Low"; }
   function calGood(e, a, f) { var pb = (typeof PB !== "undefined" ? PB.filter(function (p) { return p[0].test(e.t); })[0] : null), dir = pb ? pb[3] : (/Unemployment|Claims|Jobless|Inventories/i.test(e.t) ? -1 : 1); return a === f ? 0 : (a > f ? 1 : -1) * (dir || 1); }
+  /* ---------- Calendrier, dessin pro (7 déc. 2026) : jour en bandeau, drapeau, point d'impact, panneau « La semaine » ---------- */
+  function calDk(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function calFlag(c) {
+    if (c === "USD") { var st = ""; for (var i = 0; i < 7; i++) st += '<rect y="' + (i * 12 / 6.5).toFixed(2) + '" width="18" height="' + (12 / 13).toFixed(2) + '" fill="#b22234"/>'; return '<svg class="calflag" viewBox="0 0 18 12" aria-hidden="true"><rect width="18" height="12" fill="#fff"/>' + st + '<rect width="7.6" height="6.5" fill="#3c3b6e"/></svg>'; }
+    if (c === "EUR") { var d = ""; for (var k = 0; k < 12; k++) { var an = k * Math.PI / 6; d += '<circle cx="' + (9 + 3.6 * Math.cos(an)).toFixed(2) + '" cy="' + (6 + 3.6 * Math.sin(an)).toFixed(2) + '" r=".55" fill="#ffcc00"/>'; } return '<svg class="calflag" viewBox="0 0 18 12" aria-hidden="true"><rect width="18" height="12" fill="#003399"/>' + d + "</svg>"; }
+    return '<span class="calflag calflag-x"></span>';
+  }
+  function calSide(c, wStart, now) {
+    var box = $("calSide"); if (!box) return;
+    var IW = { High: 3, Medium: 2, Low: 1 }, days = [];
+    for (var i = 0; i < 5; i++) { var d = new Date(wStart); d.setDate(d.getDate() + i); days.push({ t: d, k: calDk(d), L: [] }); }
+    var ev = c.events.filter(function (e) { var t = Date.parse(e.d); return t >= wStart && t < wStart + 7 * 864e5 && calCur[e.c] && !/holiday/i.test(e.t); });
+    ev.forEach(function (e) { var k = calDk(new Date(e.d)); days.forEach(function (D) { if (D.k === k) D.L.push(e); }); });
+    var nh = ev.filter(function (e) { return calImpOf(e) === "High"; }).length, tk = calDk(new Date());
+    var nx = ev.filter(function (e) { return calImpOf(e) === "High" && Date.parse(e.d) > now; }).sort(function (x, y) { return Date.parse(x.d) - Date.parse(y.d); })[0];
+    var top = function (D) { return D.L.slice().sort(function (x, y) { return (IW[calImpOf(y)] || 0) * 10 + (y.c === "USD") - (IW[calImpOf(x)] || 0) * 10 - (x.c === "USD") || Date.parse(x.d) - Date.parse(y.d); })[0]; };
+    var dw = function (D) { return D.t.toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", ""); };
+    box.innerHTML = '<div class="calwk-hd"><h3>La semaine</h3><span class="sub num">' + days[0].t.getDate() + "–" + days[4].t.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) + "</span></div>" +
+      '<div class="calwk-days">' + days.map(function (D) {
+        var n = D.L.filter(function (e) { return calImpOf(e) === "High"; }).length, L = D.L.slice().sort(function (x, y) { return (IW[calImpOf(y)] || 0) - (IW[calImpOf(x)] || 0); }).slice(0, 30);
+        return '<button type="button" class="calwk-d' + (D.k === tk ? " today" : D.k < tk ? " past" : "") + '" data-calgo="' + D.k + '" title="' + D.L.length + " annonce(s), dont " + n + ' à fort impact"><small>' + dw(D) + '</small><b class="num">' + D.t.getDate() + '</b><strong class="num">' + n + '</strong><span class="calwk-dots">' + L.map(function (e) { return '<i class="' + calImpOf(e) + '"></i>'; }).join("") + "</span></button>";
+      }).join("") + "</div>" +
+      (nx ? '<div class="calwk-nx"><small>Prochaine annonce forte</small><div>' + calFlag(nx.c) + " <b>" + esc(frEvent(nx.t).t) + '</b></div><b class="num" data-cd="' + Date.parse(nx.d) + '">' + cd(Date.parse(nx.d) - now) + '</b> <small class="num">' + new Date(nx.d).toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" }) + "</small></div>" : "") +
+      '<div class="calwk-h">Annonce principale du jour</div>' + days.map(function (D) {
+        var e = top(D); if (!e) return '<div class="calwk-top off"><span>' + dw(D) + "</span><span></span><em>rien de prévu</em><time></time></div>";
+        return '<div class="calwk-top' + (D.k < tk ? " past" : "") + '" data-calgo="' + D.k + '"><span>' + dw(D) + "</span><span>" + calFlag(e.c) + ' <b>' + esc(e.c) + '</b></span><em title="' + esc(frEvent(e.t).t) + '">' + esc(frEvent(e.t).t) + '</em><time class="num">' + new Date(e.d).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) + "</time></div>";
+      }).join("") +
+      '<p class="calwk-f"><b class="num">' + nh + "</b> annonce" + (nh > 1 ? "s" : "") + " à fort impact sur la semaine (" + CAL_CUR.filter(function (x) { return calCur[x]; }).join(", ") + ").</p>";
+  }
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest && ev.target.closest("[data-calgo]"); if (!b) return;
+    var r = $("calD-" + b.getAttribute("data-calgo")); if (r && r.scrollIntoView) r.scrollIntoView({ block: "start", behavior: CALM ? "auto" : "smooth" });
+  });
   function renderCal() {
     var c = CAL(), tb = $("calTbl"); if (!tb) return;
     if (!c || !c.events || !c.events.length) { tb.innerHTML = '<tbody><tr><td>Pas de calendrier du robot pour l\'instant.</td></tr></tbody>'; $("calMeta").textContent = "robot : en attente"; $("calSurp").innerHTML = ""; return; }
@@ -3347,33 +3394,35 @@
     var byDay = [], cur = null;
     rows.forEach(function (e) { var t = new Date(e.d), dk = t.toDateString(); if (!cur || cur.k !== dk) { cur = { k: dk, t: t, L: [] }; byDay.push(cur); } cur.L.push(e); });
     var nextIdx = rows.findIndex ? rows.findIndex(function (e) { return !e.hol && Date.parse(e.d) >= now; }) : -1, nextEv = nextIdx >= 0 ? rows[nextIdx] : null;
-    var body = byDay.map(function (D, di) {
-      var lab = D.t.toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", ""), lab2 = D.t.toLocaleDateString("fr-FR", { day: "numeric", month: "long" }), today = D.t.toDateString() === new Date().toDateString();
-      var lastTime = "";
-      return D.L.map(function (e, i) {
-        if (e.hol) { lastTime = ""; return '<tr class="calrow calhol' + (i === 0 ? " dfirst" : "") + (today ? " today" : "") + '">' + (i === 0 ? '<td class="calday" rowspan="' + D.L.length + '"><b>' + lab + "</b><small>" + lab2 + "</small></td>" : "") + '<td class="num caltime">Journée</td><td><b>' + esc(e.c) + '</b></td><td class="c"><span class="ffimp Holiday" title="Jour férié"></span></td><td class="calev" colspan="7"><b>Jour férié : ' + esc(e.hol.t) + "</b> <small>" + esc(e.hol.w) + " · liquidité faible, mouvements parfois brusques</small></td></tr>"; }
+    var band = function (e) { var m = ecoFor(e), r = m && m.row; if (!r || !r.lo) return '<td class="r num c-hi"></td><td class="r num c-lo"></td>'; var av = ecoVal(r.a) !== null ? ecoVal(r.a) : ecoVal(e.a), lo = ecoVal(r.lo), hi = ecoVal(r.hi); return '<td class="r num c-hi' + (av !== null && av > hi ? " hit up" : "") + '" title="Prévision la plus haute des économistes (Econoday) : au-dessus = surprise à la hausse">' + dec(r.hi) + '</td><td class="r num c-lo' + (av !== null && av < lo ? " hit down" : "") + '" title="Prévision la plus basse des économistes (Econoday) : en dessous = surprise à la baisse">' + dec(r.lo) + "</td>"; };
+    var body = byDay.map(function (D) {
+      var today = D.t.toDateString() === new Date().toDateString(), real = D.L.filter(function (e) { return !e.hol; }), nh = real.filter(function (e) { return calImpOf(e) === "High"; }).length;
+      var dl = D.t.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }), lastTime = "";
+      return '<tr class="calhd' + (today ? " today" : "") + '" id="calD-' + calDk(D.t) + '"><td colspan="10"><b>' + dl.charAt(0).toUpperCase() + dl.slice(1) + "</b>" + (today ? "<em>aujourd'hui</em>" : "") + '<small class="num">' + real.length + " annonce" + (real.length > 1 ? "s" : "") + " · " + nh + " forte" + (nh > 1 ? "s" : "") + "</small></td></tr>" + D.L.map(function (e) {
+        if (e.hol) { lastTime = ""; return '<tr class="calrow calhol"><td class="num caltime">Journée</td><td class="calcur">' + calFlag(e.c) + "<b>" + esc(e.c) + '</b></td><td class="c"><span class="calimp Holiday" title="Jour férié"></span></td><td class="calev" colspan="7"><b>Jour férié : ' + esc(e.hol.t) + "</b> <small>" + esc(e.hol.w) + " · liquidité faible, mouvements parfois brusques</small></td></tr>"; }
         var t = new Date(e.d), hh = t.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }), allDay = /holiday|bank holiday|election/i.test(e.t) || (e.i === "Holiday");
-        var tm = allDay ? "Toute la journée" : hh; var showT = tm !== lastTime; lastTime = tm;
+        var tm = allDay ? "Journée" : hh; var showT = tm !== lastTime; lastTime = tm;
         var a = numOf(e.a), f = numOf(e.f), pv = numOf(e.p), g = a !== null && f !== null ? calGood(e, a, f) : 0;
         var rev = "", pa = numOf(e._prevA);
         if (pa !== null && pv !== null && Math.abs(pa - pv) > 1e-9) { var gr = calGood(e, pv, pa); rev = ' <span class="calrev ' + (gr > 0 ? "up" : gr < 0 ? "down" : "") + '" title="Révisé : publié à ' + dec(e._prevA) + ", corrigé à " + dec(e.p) + '">◂</span>'; }
-        var isNext = nextEv === e, past = t.getTime() < now;
-        return '<tr data-det="ev:' + c.events.indexOf(e) + '" class="calrow ff' + (past ? " past" : "") + (isNext ? " calnext" : "") + (i === 0 ? " dfirst" : "") + (today ? " today" : "") + '">' +
-          (i === 0 ? '<td class="calday" rowspan="' + D.L.length + '"><b>' + lab + "</b><small>" + lab2 + "</small></td>" : "") +
+        var isNext = nextEv === e, past = t.getTime() < now, ie = calImpOf(e), ix = c.events.indexOf(e), il = IMPL[ie] || "Impact faible";
+        return '<tr data-det="ev:' + ix + '" class="calrow i-' + esc(ie) + (past ? " past" : "") + (isNext ? " calnext" : "") + '">' +
           '<td class="num caltime">' + (showT ? (isNext ? '<span class="calnx">Prochain</span>' : "") + tm : "") + "</td>" +
-          "<td><b>" + esc(e.c) + "</b></td>" +
-          '<td class="c"><span class="ffimp ' + esc(calImpOf(e)) + '" title="' + (IMPL[calImpOf(e)] || "Impact faible") + '" aria-label="' + (IMPL[calImpOf(e)] || "Impact faible") + '"></span></td>' +
-          '<td class="calev" title="' + esc(e.t) + '">' + esc(frEvent(e.t).t) + (kxFor(e) ? ' <span class="pill kxpill" title="Attentes du marché disponibles (Kalshi) : ouvrez la fiche">marché</span>' : "") + '<span class="calmob">' + (e.a ? 'Réel <b class="' + (g > 0 ? "up" : g < 0 ? "down" : "") + '">' + dec(e.a) + "</b> · " : "") + (e.f ? "Prévu " + dec(e.f) + " · " : "") + (function () { var m = ecoFor(e), r = m && m.row; return r && r.lo ? "Bande " + dec(r.lo) + " à " + dec(r.hi) + " · " : ""; })() + (e.p ? "Préc. " + dec(e.p) + rev : "") + "</span></td>" +
-          '<td class="r num calA ' + (g > 0 ? "up" : g < 0 ? "down" : "") + '">' + (e.a ? dec(e.a) + (e.ao ? ' <small title="Chiffre officiel relevé par le robot">off.</small>' : "") : "") + "</td>" +
-          '<td class="r num">' + dec(e.f) + "</td>" +
-          (function () { var m = ecoFor(e), r = m && m.row; if (!r || !r.lo) return '<td class="r num calband"></td><td class="r num calband"></td>'; var av = ecoVal(r.a) !== null ? ecoVal(r.a) : ecoVal(e.a), lo = ecoVal(r.lo), hi = ecoVal(r.hi); return '<td class="r num calband' + (av !== null && av < lo ? " hit down" : "") + '" title="Prévision la plus basse des économistes (Econoday) : en dessous = surprise à la baisse">' + dec(r.lo) + '</td><td class="r num calband' + (av !== null && av > hi ? " hit up" : "") + '" title="Prévision la plus haute des économistes (Econoday) : au-dessus = surprise à la hausse">' + dec(r.hi) + "</td>"; })() +
-          '<td class="r num">' + dec(e.p) + rev + "</td>" +
-          '<td class="c calic"><button type="button" class="calbtn" data-calx="spec:' + c.events.indexOf(e) + '" aria-expanded="false" title="Détails de l\'indicateur" aria-label="Détails de l\'indicateur">📁</button><button type="button" class="calbtn" data-calx="graph:' + c.events.indexOf(e) + '" aria-expanded="false" title="Graphique : réel contre prévu" aria-label="Graphique">📊</button></td></tr>';
+          '<td class="calcur">' + calFlag(e.c) + "<b>" + esc(e.c) + "</b></td>" +
+          '<td class="c"><span class="calimp ' + esc(ie) + '" title="' + il + '" aria-label="' + il + '"></span></td>' +
+          '<td class="calev" title="' + esc(e.t) + '">' + esc(frEvent(e.t).t) + (kxFor(e) ? ' <span class="pill kxpill" title="Attentes du marché disponibles (Kalshi) : ouvrez la fiche">marché</span>' : "") + '<span class="calmob">' + (e.a ? 'Publié <b class="' + (g > 0 ? "up" : g < 0 ? "down" : "") + '">' + dec(e.a) + "</b> · " : "") + (e.f ? "Prévu " + dec(e.f) + " · " : "") + (function () { var m = ecoFor(e), r = m && m.row; return r && r.lo ? "Bande " + dec(r.lo) + " à " + dec(r.hi) + " · " : ""; })() + (e.p ? "Préc. " + dec(e.p) + rev : "") + "</span></td>" +
+          '<td class="r num calA c-a ' + (g > 0 ? "up" : g < 0 ? "down" : "") + '">' + (e.a ? dec(e.a) + (e.ao ? ' <small title="Chiffre officiel relevé par le robot">off.</small>' : "") : "") + "</td>" +
+          '<td class="r num c-f">' + dec(e.f) + "</td>" +
+          '<td class="r num c-p">' + dec(e.p) + rev + "</td>" + band(e) +
+          '<td class="c calic"><button type="button" class="calbtn" data-calx="spec:' + ix + '" aria-expanded="false" title="Détails de l\'indicateur" aria-label="Détails de l\'indicateur">📁</button><button type="button" class="calbtn" data-calx="graph:' + ix + '" aria-expanded="false" title="Graphique : réel contre prévu" aria-label="Graphique">📊</button></td></tr>';
       }).join("");
     }).join("");
-    tb.className = "caltbl";
-    tb.innerHTML = '<thead><tr><th>Date</th><th>Heure</th><th>Dev.</th><th class="c">Impact</th><th>Événement</th><th class="r">Réel</th><th class="r">Prévu</th><th class="r" title="Prévision la plus basse des économistes">Bande basse</th><th class="r" title="Prévision la plus haute des économistes">Bande haute</th><th class="r">Précédent</th><th class="c">Détails</th></tr></thead><tbody>' +
-      (body || '<tr><td colspan="11">Aucun événement cette semaine avec ces filtres.</td></tr>') + "</tbody>";
+    tb.className = "calv2";
+    tb.innerHTML = '<thead><tr><th>Heure</th><th>Devise</th><th class="c" title="Impact"></th><th>Événement</th><th class="r c-a">Publié</th><th class="r c-f">Prévu</th><th class="r c-p">Précédent</th><th class="r c-hi" title="Prévision la plus haute des économistes">Haut</th><th class="r c-lo" title="Prévision la plus basse des économistes">Bas</th><th class="c">Détails</th></tr></thead><tbody>' +
+      (body || '<tr><td colspan="10" class="calnone">Aucun événement cette semaine avec ces filtres.</td></tr>') + "</tbody>";
+    var we = new Date(wStart); we.setDate(we.getDate() + 4);
+    if ($("calWkLab")) $("calWkLab").textContent = "Semaine du " + new Date(wStart).getDate() + (new Date(wStart).getMonth() !== we.getMonth() ? " " + new Date(wStart).toLocaleDateString("fr-FR", { month: "short" }) : "") + " au " + we.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+    calSide(c, wStart, now);
     var fa = ageDays(c.fetched.slice(0, 10)), st = fa <= 1 ? "ok" : fa <= 8 ? "old" : "ko";
     $("calMeta").innerHTML = "relevé " + shortD(c.fetched.slice(0, 10)) + " " + badge(st);
     renderSurprise(c.events);
@@ -9303,7 +9352,7 @@
     if (open) { var same = open.dataset.kind === kind; calXRemove(open); if (same) return; }
     var row = document.createElement("tr"); row.className = "calxrow"; row.dataset.kind = kind; row.dataset.ev = id; row.dataset.rg = "max"; row.dataset.mode = "bar";
     var dc = calDayCell(tr); if (dc) dc.rowSpan++;
-    var td = document.createElement("td"); td.colSpan = 8; td.innerHTML = kind === "spec" ? evInlineSpec(e) : evInlineGraph(e, "max", "bar"); row.appendChild(td);
+    var td = document.createElement("td"); td.colSpan = 10; td.innerHTML = kind === "spec" ? evInlineSpec(e) : evInlineGraph(e, "max", "bar"); row.appendChild(td);
     tr.parentNode.insertBefore(row, tr.nextSibling); b.setAttribute("aria-expanded", "true");
   }, true);
   /* Historique d'un indicateur du calendrier (8 nov. 2026) : séries TradingView du robot (États-Unis : ism.series, autres : eu_guide.tv) + calendrier */
@@ -12475,7 +12524,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-07T19:00:59"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-07T22:06:08"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
