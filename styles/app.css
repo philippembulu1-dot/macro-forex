@@ -1945,3 +1945,28 @@ svg path.dr { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.3s cu
 .pztbl tr[data-pzm2]{cursor:pointer}
 .pztbl tr.on td{outline:1px solid rgba(242,176,30,.5)}
 .pztbl td.pzc{border-radius:4px}
+/* graphique du pricing : animation, survol, niveau épinglé */
+.pzcw{position:relative}
+.pzchart:focus{outline:none}
+.pzchart:focus-visible{outline:1px solid rgba(242,176,30,.5);border-radius:8px}
+.pzbar{transform-box:fill-box;transform-origin:50% 100%;animation:pzgrow .6s cubic-bezier(.2,.8,.2,1) both}
+.pzval{animation:pzfade .5s ease both}
+@keyframes pzgrow{from{transform:scaleY(0)}}
+@keyframes pzfade{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.pzbar,.pzval{animation:none}}
+.pzg{cursor:pointer}
+.pzband{fill:transparent;transition:fill .15s}
+.pzg:hover .pzband{fill:rgba(255,255,255,.04)}
+.pzg.on .pzband{fill:rgba(242,176,30,.08);stroke:rgba(242,176,30,.35)}
+.pzg:hover .pzbar{filter:brightness(1.15)}
+.pztip{position:absolute;pointer-events:none;z-index:5;min-width:180px;background:#1b1d22;border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:8px 10px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.pztip h5{margin:0 0 6px;font-size:12px;font-family:"IBM Plex Mono",monospace}
+.pztip h5 small{opacity:.6;margin-left:6px}
+.pztip div{display:flex;align-items:center;gap:6px;line-height:1.7}
+.pztip div i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.pztip div b{margin-left:auto;padding-left:12px}
+.pztip .pzdv{margin-top:4px;border-top:1px solid rgba(255,255,255,.08);padding-top:4px}
+.pzdet{min-height:1.6em;margin:6px 0 0}
+.pzdet .chip{margin-left:6px;padding:1px 8px;font-size:11px}
+.pzstep{background:transparent;border:1px solid rgba(255,255,255,.12);color:inherit;border-radius:8px;width:28px;height:28px;margin-left:6px;cursor:pointer}
+.pzstep[disabled]{opacity:.3;cursor:default}
