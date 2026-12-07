@@ -2439,3 +2439,4 @@ table.calv2{width:100%;border-collapse:collapse;font-size:13px}
 .calwk-open span{font-size:16px;color:#f2b01e}.calwk-open b{writing-mode:vertical-rl;transform:rotate(180deg);font-size:12.5px;font-weight:600;letter-spacing:.3px}
 @media (max-width:1100px){.calgrid.calside-off{grid-template-columns:1fr}.calwk-open{flex-direction:row;width:100%;justify-content:center;padding:10px}.calwk-open b{writing-mode:horizontal-tb;transform:none}.calwk-open span{transform:rotate(-90deg)}.calwk-hd .calwk-tg{transform:rotate(-90deg)}}
 .calv2 .calA small.caldir{color:#3fbf86;font-size:10px;font-weight:500;margin-left:3px}
+#tv{display:none!important}
