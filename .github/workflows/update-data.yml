@@ -61,8 +61,11 @@ jobs:
           git fetch -q origin main
           last=$(git log -1 --format=%cd --date=format:%Y-%m-%d origin/main -- data/macro.json)
           if [ "$last" = "$(date -u +%F)" ]; then echo "Instantané du jour déjà fait ($last)"; exit 0; fi
-          mkdir -p /tmp/snap && for f in macro.json seasonal.json acces.json ai-analyst.json ai-context.json tr.json; do [ -f data/$f ] && cp data/$f /tmp/snap/; done
-          git fetch -q origin data && for f in ai-analyst.json ai-context.json tr.json; do git show FETCH_HEAD:data/$f > /tmp/snap/$f 2>/dev/null || rm -f /tmp/snap/$f; done
+          # 7 déc. 2026 : « [ -f x ] && cp » renvoyait une erreur quand le dernier fichier manquait, et l'étape échouait (set -e)
+          mkdir -p /tmp/snap
+          for f in macro.json seasonal.json acces.json ai-analyst.json ai-context.json tr.json; do if [ -f "data/$f" ]; then cp "data/$f" /tmp/snap/; fi; done
+          if git fetch -q origin data; then for f in ai-analyst.json ai-context.json tr.json; do git show "FETCH_HEAD:data/$f" > "/tmp/snap/$f" 2>/dev/null || rm -f "/tmp/snap/$f"; done; fi
+          ls /tmp/snap/*.json >/dev/null 2>&1 || { echo "Rien à copier"; exit 0; }
           for i in 1 2 3; do
             git fetch -q origin main && git reset -q --hard origin/main
             cp /tmp/snap/*.json data/
