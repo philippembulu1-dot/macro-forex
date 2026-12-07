@@ -3868,8 +3868,23 @@ def do_usni(data):
     lab = "Porte-avions américains (USNI Fleet and Marine Tracker)"
     try:
         import html as _html
-        s_ = http("usni.xml", "https://news.usni.org/category/fleet-tracker/feed", timeout=40, tries=2)
-        it = re.search(r"<item>(.*?)</item>", s_, re.S).group(1)
+        # 7 déc. 2026 : le flux de la catégorie « fleet-tracker » est resté bloqué au 16 nov. ; le flux principal a les articles récents.
+        # On prend l'article « Fleet and Marine Tracker » le plus récent des deux flux.
+        best_it, best_ts = None, ""
+        for fn, fu in (("usni_main.xml", "https://news.usni.org/feed"), ("usni.xml", "https://news.usni.org/category/fleet-tracker/feed")):
+            try:
+                for it_ in re.findall(r"<item>(.*?)</item>", http(fn, fu, timeout=40, tries=2), re.S):
+                    if "Fleet and Marine Tracker" not in it_ or "<content:encoded>" not in it_:
+                        continue
+                    ts_ = parse_ts(re.search(r"<pubDate>(.*?)</pubDate>", it_, re.S).group(1)) or ""
+                    if ts_ > best_ts:
+                        best_it, best_ts = it_, ts_
+                    break
+            except Exception as e:
+                DIAG.setdefault("usni_erreurs", []).append("%s : %s" % (fn, fr_err(e)))
+        if not best_it:
+            raise ValueError("aucun article Fleet and Marine Tracker dans les flux")
+        it = best_it
         title = _html.unescape(re.search(r"<title>(.*?)</title>", it, re.S).group(1)).strip()
         link = re.search(r"<link>(.*?)</link>", it, re.S).group(1).strip()
         pub = parse_ts(re.search(r"<pubDate>(.*?)</pubDate>", it, re.S).group(1))
@@ -5499,6 +5514,11 @@ def do_shipping(data):
             if not name:
                 continue
             rows.sort()
+            # dernier jour encore incomplet chez PortWatch (ex. Bosphore 1 navire au lieu de ~50) : retiré, sinon fausse alerte de blocage
+            prev7 = sorted(r[1] for r in rows[-8:-1] if isinstance(r[1], (int, float)))
+            if len(prev7) >= 5 and prev7[len(prev7) // 2] >= 10 and isinstance(rows[-1][1], (int, float)) and rows[-1][1] < 0.3 * prev7[len(prev7) // 2]:
+                DIAG.setdefault("portwatch_jour_partiel", []).append("%s %s" % (name, rows[-1][0]))
+                rows = rows[:-1]
             out[name] = rows[-60:]
             newest = max(newest, rows[-1][0])
         DIAG["portwatch"] = {"lignes": len(feats), "passages": len(out), "dernier_jour": newest}

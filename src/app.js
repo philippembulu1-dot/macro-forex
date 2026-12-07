@@ -5826,10 +5826,12 @@
   function gxClusters(items) {
     var C = [];
     items.slice().sort(function (a, b) { return a.ts < b.ts ? -1 : 1; }).forEach(function (x) {
-      var w = gxWords(x.t + (x.o ? " " + (x.x || "") : "")), t = Date.parse(x.ts), best = null, bs = 0;
-      C.forEach(function (c) { if (Math.abs(t - c.t1) > 36 * 36e5) return; var s = gxSim(w, c.w); if (s > bs) { bs = s; best = c; } });
-      if (best && bs >= 0.26) { best.it.push(x); best.t1 = Math.max(best.t1, t); for (var k in w) best.w[k] = 1; }
-      else C.push({ it: [x], t0: t, t1: t, w: w });
+      /* 7 déc. 2026 : comparaison titre contre titre (et plus contre l'ensemble des mots du groupe, qui grossissait et avalait
+         des faits sans rapport) ; le résumé des sources officielles n'entre plus dans la comparaison. */
+      var w = gxWords(x.t), t = Date.parse(x.ts), best = null, bs = 0;
+      C.forEach(function (c) { if (Math.abs(t - c.t1) > 36 * 36e5) return; c.ws.forEach(function (cw) { var s = gxSim(w, cw); if (s > bs) { bs = s; best = c; } }); });
+      if (best && bs >= 0.3) { best.it.push(x); best.t1 = Math.max(best.t1, t); best.ws.push(w); }
+      else C.push({ it: [x], t0: t, t1: t, ws: [w] });
     });
     C.forEach(function (c) {
       var src = {}; c.it.forEach(function (x) { src[gxSrc(x.src)] = 1; });
@@ -12679,7 +12681,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-07T22:33:22"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-07T22:41:43"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
