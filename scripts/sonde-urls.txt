@@ -1,5 +1,2 @@
-# Sonde du 7 déc. 2026 (2) : structure des pages à analyser. Format : nom | adresse
-S&P Global PMI : communiqués | https://www.pmi.spglobal.com/Public/Release/PressReleases
-UKHO avis radio de navigation | https://msi.admiralty.co.uk/RadioNavigationalWarnings
-Chine NBS : communiqué PMI novembre | https://www.stats.gov.cn/english/PressRelease/202612/t20261201_1965979.html
-OMC page d'actualité | https://www.wto.org/english/news_e/news26_e/news26_e.htm
+# Sonde du 7 déc. 2026 (3) : structure d un communiqué PMI. Format : nom | adresse
+PMI Royaume-Uni manufacturier | https://www.pmi.spglobal.com/Public/Home/PressRelease/a97de0368eb24384a9258ea14ed42516
