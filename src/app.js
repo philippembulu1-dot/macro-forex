@@ -5237,23 +5237,77 @@
     });
     return { t: T, L: L };
   }
+  /* ---------- Graphiques du récap (refaits le 7 déc. 2026) : courbes lissées, survol avec heure et valeur, devises à mettre en avant ---------- */
+  var RCX = { n: 0, hl: null };
+  var RCX_DEC = { gold: 1, dxy: 2, EURUSD: 4, GBPUSD: 4, USDJPY: 2, AUDUSD: 4, nq: 0, es: 0, oil: 2, btc: 0, us10: 3 };
+  /* l'animation de tracé ne se joue qu'au premier affichage ou après un clic, pas à chaque cotation */
+  function rcxA() { var a = !RCX.at || Date.now() - RCX.at < 400 || (typeof UACT !== "undefined" && Date.now() - UACT < 900); if (!RCX.at) RCX.at = Date.now(); return a ? " rcx-ln" : ""; }
+  function rcxHm(t) { return new Date(t).toLocaleTimeString("fr-FR", { timeZone: KIN, hour: "2-digit", minute: "2-digit" }); }
+  function rcSpark(p, up, m) {
+    var W = 220, H = 64, v = p.map(function (x) { return x[1]; }), mn = Math.min.apply(null, v), mx = Math.max.apply(null, v), n = v.length, r = (mx - mn) || Math.abs(mx) * 1e-4 || 1;
+    var X = function (i) { return 4 + i / (n - 1) * (W - 8); }, Y = function (y) { return 6 + (mx - y) / r * (H - 14); };
+    var P = v.map(function (y, i) { return [X(i), Y(y)]; }), d = kSmooth(P), col = up ? "#3fbf86" : "#e5586c", id = "rcg" + (++RCX.n);
+    var hi = v.indexOf(mx), lo = v.indexOf(mn);
+    var meta = esc(JSON.stringify({ t: p.map(function (x) { return x[0]; }), v: v, d: m ? (RCX_DEC[m.k] === undefined ? 2 : RCX_DEC[m.k]) : 2, pc: m ? m.pct : 1 }));
+    return '<div class="rcx-sp"><svg class="rcsp2" viewBox="0 0 ' + W + " " + H + '" data-rcx="' + meta + '" aria-hidden="true"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + col + '" stop-opacity=".32"/><stop offset="1" stop-color="' + col + '" stop-opacity="0"/></linearGradient></defs>' +
+      '<line x1="4" x2="' + (W - 4) + '" y1="' + Y(v[0]).toFixed(1) + '" y2="' + Y(v[0]).toFixed(1) + '" stroke="#5b564c" stroke-dasharray="3 3" stroke-width="1"/>' +
+      '<path d="' + d + "L" + X(n - 1).toFixed(1) + " " + H + "L" + X(0).toFixed(1) + " " + H + 'Z" fill="url(#' + id + ')"/>' +
+      '<path class="' + rcxA().trim() + '" d="' + d + '" fill="none" stroke="' + col + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" pathLength="1"/>' +
+      (n > 3 ? '<circle cx="' + X(hi).toFixed(1) + '" cy="' + Y(mx).toFixed(1) + '" r="2.2" fill="#f6f1e6" opacity=".7"/><circle cx="' + X(lo).toFixed(1) + '" cy="' + Y(mn).toFixed(1) + '" r="2.2" fill="#f6f1e6" opacity=".7"/>' : "") +
+      '<circle cx="' + X(n - 1).toFixed(1) + '" cy="' + Y(v[n - 1]).toFixed(1) + '" r="3.2" fill="' + col + '" stroke="#0b0a09" stroke-width="1.5"/><g class="rcx-cur"></g></svg>' +
+      '<div class="rcx-cap num">' + rcxHm(p[0][0]) + " → " + rcxHm(p[n - 1][0]) + " · haut " + fmtN(mx, m ? RCX_DEC[m.k] : 2) + " · bas " + fmtN(mn, m ? RCX_DEC[m.k] : 2) + "</div></div>";
+  }
   function rcStrSvg(ST) {
-    var W = 640, H = 210, pl = 6, pr = 84, top = 10, bot = 20, n = ST.t.length, all = [];
+    var W = 720, H = 270, pl = 44, pr = 96, top = 12, bot = 26, n = ST.t.length, all = [];
     TA_CUR.forEach(function (c) { all = all.concat(ST.L[c]); });
-    var mx = Math.max(0.05, Math.max.apply(null, all.map(Math.abs))) * 1.1, X = function (i) { return pl + i / (n - 1) * (W - pl - pr); }, Y = function (v) { return top + (mx - v) / (2 * mx) * (H - top - bot); };
-    var ends = TA_CUR.map(function (c) { return [c, ST.L[c][n - 1]]; }).sort(function (a, b) { return b[1] - a[1]; }), lab = [], lastY = -99;
-    ends.forEach(function (e) { var y = Math.max(Y(e[1]), lastY + 12); lastY = y; lab.push([e[0], y, e[1]]); });
-    var hm = function (t) { return new Date(t).toLocaleTimeString("fr-FR", { timeZone: KIN, hour: "2-digit", minute: "2-digit" }); };
-    return '<svg class="rcstr" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Force des devises pendant la session">' +
-      '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(0) + '" y2="' + Y(0) + '" stroke="#2a2822" stroke-dasharray="3 3"/>' +
-      TA_CUR.map(function (c) { return '<polyline fill="none" stroke="' + RC_COL[c] + '" stroke-width="' + (c === ends[0][0] || c === ends[7][0] ? 2.4 : 1.3) + '" opacity="' + (c === ends[0][0] || c === ends[7][0] ? 1 : 0.55) + '" points="' + ST.L[c].map(function (v, i) { return X(i).toFixed(1) + "," + Y(v).toFixed(1); }).join(" ") + '"/>'; }).join("") +
-      lab.map(function (l) { return '<text x="' + (W - pr + 6) + '" y="' + (l[1] + 4).toFixed(1) + '" class="tax" style="fill:' + RC_COL[l[0]] + ';font-weight:700">' + l[0] + " " + (l[2] >= 0 ? "+" : "−") + fmt(Math.abs(l[2]), 2) + "</text>"; }).join("") +
-      '<text x="' + pl + '" y="' + (H - 4) + '" class="tax">' + hm(ST.t[0]) + '</text><text x="' + (W - pr) + '" y="' + (H - 4) + '" class="tax" text-anchor="end">' + hm(ST.t[n - 1]) + "</text></svg>";
+    var mx = Math.max(0.05, Math.max.apply(null, all.map(Math.abs))) * 1.12, X = function (i) { return pl + i / (n - 1) * (W - pl - pr); }, Y = function (v) { return top + (mx - v) / (2 * mx) * (H - top - bot); };
+    var ends = TA_CUR.map(function (c) { return [c, ST.L[c][n - 1]]; }).sort(function (a, b) { return b[1] - a[1]; });
+    var hl = RCX.hl && TA_CUR.indexOf(RCX.hl) >= 0 ? [RCX.hl] : [ends[0][0], ends[7][0]];
+    var stp = [0.05, 0.1, 0.2, 0.25, 0.5, 1, 2].filter(function (s) { return mx / s <= 3; })[0] || 2, g = "";
+    for (var k = -Math.floor(mx / stp); k <= Math.floor(mx / stp); k++) { var y = Y(k * stp); g += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="' + (k ? "rgba(255,255,255,.05)" : "#3a362e") + '"' + (k ? "" : ' stroke-dasharray="4 4"') + '/><text x="' + (pl - 6) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end" class="rcx-ax">' + (k > 0 ? "+" : k < 0 ? "−" : "") + fmt(Math.abs(k * stp), stp < 0.1 ? 2 : 1) + "</text>"; }
+    var every = Math.max(1, Math.ceil(n / 9));
+    ST.t.forEach(function (t, i) { if (i % every && i !== n - 1) return; g += '<text x="' + X(i).toFixed(1) + '" y="' + (H - 7) + '" text-anchor="middle" class="rcx-ax">' + rcxHm(t) + "</text>"; });
+    var anim = rcxA().trim();
+    var lines = TA_CUR.map(function (c) { var on = hl.indexOf(c) >= 0; return '<path class="' + anim + (on ? " on" : "") + '" d="' + kSmooth(ST.L[c].map(function (v, i) { return [X(i), Y(v)]; })) + '" fill="none" stroke="' + RC_COL[c] + '" stroke-width="' + (on ? 2.8 : 1.4) + '" opacity="' + (on ? 1 : 0.32) + '" stroke-linejoin="round" stroke-linecap="round" pathLength="1"/>'; });
+    /* les courbes mises en avant sont dessinées en dernier, au-dessus des autres */
+    lines = TA_CUR.map(function (c, i) { return [hl.indexOf(c) >= 0 ? 1 : 0, lines[i]]; }).sort(function (a, b) { return a[0] - b[0]; }).map(function (x) { return x[1]; }).join("");
+    var lab = [], lastY = -99;
+    ends.forEach(function (e) { var y = Math.max(Y(e[1]), lastY + 15); lastY = y; lab.push([e[0], y, e[1]]); });
+    var tags = lab.map(function (l) { var on = hl.indexOf(l[0]) >= 0, w = 82, x = W - pr + 8; return '<g opacity="' + (on ? 1 : 0.6) + '"><rect x="' + x + '" y="' + (l[1] - 7).toFixed(1) + '" width="' + w + '" height="14" rx="4" fill="' + (on ? RC_COL[l[0]] : "#161512") + '" stroke="' + RC_COL[l[0]] + '" stroke-width="' + (on ? 0 : 1) + '"/><text x="' + (x + 6) + '" y="' + (l[1] + 3.5).toFixed(1) + '" class="rcx-tg" style="fill:' + (on ? "#0b0a09" : RC_COL[l[0]]) + '">' + l[0] + " " + (l[2] >= 0 ? "+" : "−") + fmt(Math.abs(l[2]), 2) + " %</text></g>"; }).join("");
+    var meta = esc(JSON.stringify({ t: ST.t, L: ST.L, pl: pl, pr: pr, W: W, H: H, top: top, bot: bot, mx: mx }));
+    var chips = '<div class="rcx-chips" role="group" aria-label="Devise à mettre en avant"><button type="button" data-rcxh="" aria-pressed="' + !RCX.hl + '">Plus forte et plus faible</button>' + TA_CUR.map(function (c) { return '<button type="button" data-rcxh="' + c + '" aria-pressed="' + (RCX.hl === c) + '"><i style="background:' + RC_COL[c] + '"></i>' + c + "</button>"; }).join("") + "</div>";
+    return chips + '<div class="rcx-wrap"><svg class="rcstr2" viewBox="0 0 ' + W + " " + H + '" data-rcx="' + meta + '" role="img" aria-label="Force des devises pendant la session">' + g + lines + tags + '<g class="rcx-cur"></g></svg><div class="rcx-tip" hidden></div></div>' +
+      '<p class="rcx-note">Au-dessus de 0 : la devise a gagné face à la moyenne des 8. Survolez pour lire chaque heure ; touchez une devise pour la suivre.</p>';
   }
-  function rcSpark(p, up) {
-    var W = 120, H = 34, v = p.map(function (x) { return x[1]; }), mn = Math.min.apply(null, v), mx = Math.max.apply(null, v), n = v.length;
-    return '<svg class="rcsp" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="' + (up ? "#3ddc97" : "#ff5c4f") + '" stroke-width="1.6" vector-effect="non-scaling-stroke" points="' + v.map(function (y, i) { return (i / (n - 1) * W).toFixed(1) + "," + (3 + (mx - y) / ((mx - mn) || 1) * (H - 6)).toFixed(1); }).join(" ") + '"/></svg>';
+  /* survol (souris ou doigt) des graphiques du récap */
+  function rcxMove(e) {
+    var svg = e.target.closest && e.target.closest(".rcsp2, .rcstr2"); if (!svg) return;
+    var M; try { M = JSON.parse(svg.getAttribute("data-rcx")); } catch (x) { return; }
+    var r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal, px = ((e.touches ? e.touches[0].clientX : e.clientX) - r.left) / r.width * vb.width, cur = svg.querySelector(".rcx-cur");
+    if (svg.classList.contains("rcsp2")) {
+      var n = M.v.length, i = Math.max(0, Math.min(n - 1, Math.round((px - 4) / (vb.width - 8) * (n - 1)))), mn = Math.min.apply(null, M.v), mx = Math.max.apply(null, M.v), rr = (mx - mn) || Math.abs(mx) * 1e-4 || 1;
+      var x = 4 + i / (n - 1) * (vb.width - 8), y = 6 + (mx - M.v[i]) / rr * (vb.height - 14);
+      cur.innerHTML = '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="0" y2="' + vb.height + '" stroke="#f2b01e" stroke-width="1" opacity=".6"/><circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3.5" fill="#f2b01e"/>';
+      var ch = M.pc ? (M.v[i] / M.v[0] - 1) * 100 : (M.v[i] - M.v[0]) * 100, cap = svg.parentNode.querySelector(".rcx-cap");
+      if (cap) { if (!cap.dataset.def) cap.dataset.def = cap.innerHTML; cap.innerHTML = "<b>" + rcxHm(M.t[i]) + "</b> · " + fmtN(M.v[i], M.d) + ' · <span class="' + (ch >= 0 ? "up" : "down") + '">' + (ch >= 0 ? "+" : "−") + fmt(Math.abs(ch), M.pc ? 2 : 1) + (M.pc ? " %" : " pb") + "</span> depuis le début"; }
+      return;
+    }
+    var nn = M.t.length, j = Math.max(0, Math.min(nn - 1, Math.round((px - M.pl) / (M.W - M.pl - M.pr) * (nn - 1)))), xx = M.pl + j / (nn - 1) * (M.W - M.pl - M.pr);
+    var Yv = function (v) { return M.top + (M.mx - v) / (2 * M.mx) * (M.H - M.top - M.bot); };
+    cur.innerHTML = '<line x1="' + xx.toFixed(1) + '" x2="' + xx.toFixed(1) + '" y1="' + M.top + '" y2="' + (M.H - M.bot) + '" stroke="#f2b01e" stroke-width="1" opacity=".55" stroke-dasharray="3 3"/>' + TA_CUR.map(function (c) { return '<circle cx="' + xx.toFixed(1) + '" cy="' + Yv(M.L[c][j]).toFixed(1) + '" r="3" fill="' + RC_COL[c] + '"/>'; }).join("");
+    var tip = svg.parentNode.querySelector(".rcx-tip"); if (!tip) return;
+    tip.innerHTML = "<em>" + rcxHm(M.t[j]) + " (Kinshasa)</em>" + TA_CUR.map(function (c) { return [c, M.L[c][j]]; }).sort(function (a, b) { return b[1] - a[1]; }).map(function (q) { return '<div><i style="background:' + RC_COL[q[0]] + '"></i>' + q[0] + '<b class="num ' + (q[1] >= 0 ? "up" : "down") + '">' + (q[1] >= 0 ? "+" : "−") + fmt(Math.abs(q[1]), 2) + " %</b></div>"; }).join("");
+    tip.hidden = false; var left = xx / M.W * r.width; tip.style.left = (left > r.width * 0.6 ? left - tip.offsetWidth - 12 : left + 12) + "px";
   }
+  function rcxOut(e) {
+    var svg = e.target.closest && e.target.closest(".rcsp2, .rcstr2"); if (!svg || (e.relatedTarget && svg.contains(e.relatedTarget))) return;
+    var cur = svg.querySelector(".rcx-cur"); if (cur) cur.innerHTML = "";
+    var cap = svg.parentNode.querySelector(".rcx-cap"); if (cap && cap.dataset.def) cap.innerHTML = cap.dataset.def;
+    var tip = svg.parentNode.querySelector(".rcx-tip"); if (tip) tip.hidden = true;
+  }
+  document.addEventListener("mousemove", rcxMove); document.addEventListener("mouseout", rcxOut);
+  document.addEventListener("touchstart", rcxMove, { passive: true }); document.addEventListener("touchmove", rcxMove, { passive: true });
+  document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-rcxh]"); if (!t) return; RCX.hl = t.dataset.rcxh || null; renderDashBlock("recap"); });
   function rcHtml() {
     var W = rcWindows(); if (!W.length) return '<p class="hint">Pas de session récente.</p>';
     var i = rcSel >= 0 && rcSel < W.length ? rcSel : 0, w = W[i];
@@ -5286,7 +5340,7 @@
     var head = '<div class="rchead"><div><h3>Session ' + (w.n === "Asie" ? "asiatique" : w.n === "Europe" ? "européenne" : "de New York") + "</h3><span>" + day(w.a + 4 * 36e5).replace(/^./, function (c) { return c.toUpperCase(); }) + " · " + hm(w.a) + " – " + hm(w.b) + " (Kinshasa)</span></div>" +
       '<div class="rcchips"><span class="rcst ' + (w.on ? "on" : "") + '">' + (w.on ? "● En cours" : "Terminée") + '</span><span class="rcmood ' + mood[1] + '">' + mood[0] + "</span></div></div>";
     var key = pts.length ? '<div class="rckey"><h4>Ce qu\'il faut retenir</h4><ul>' + pts.map(function (p) { return "<li>" + p + "</li>"; }).join("") + "</ul></div>" : '<p class="hint">Cotations horaires pas encore disponibles pour cette session.</p>';
-    var grid = M.length ? '<div class="rcgrid">' + M.map(function (m) { return '<div class="rccell"><div><small>' + m.n + '</small><b class="num ' + cls(m.ch) + '">' + (m.pct ? pct(m.ch) : (m.ch >= 0 ? "+" : "−") + fmt(Math.abs(m.ch), 1) + " pb") + "</b></div>" + rcSpark(m.p, m.ch >= 0) + "</div>"; }).join("") + "</div>" : "";
+    var grid = M.length ? '<div class="rcgrid">' + M.map(function (m) { return '<div class="rccell"><div><small>' + m.n + '</small><b class="num ' + cls(m.ch) + '">' + (m.pct ? pct(m.ch) : (m.ch >= 0 ? "+" : "−") + fmt(Math.abs(m.ch), 1) + " pb") + "</b></div>" + rcSpark(m.p, m.ch >= 0, m) + "</div>"; }).join("") + "</div>" : "";
     var str = ST ? '<div class="rcbox"><h4>Force des 8 devises pendant la session</h4>' + rcStrSvg(ST) + "</div>" : "";
     /* moments clés : annonces, news urgentes, grosses bougies, dans l'ordre */
     var mom = [];
@@ -12340,7 +12394,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-07T18:40:19"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-07T18:45:04"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
