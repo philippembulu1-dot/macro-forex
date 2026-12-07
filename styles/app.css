@@ -2528,3 +2528,17 @@ header.top { padding: 4px 2px; }
   header.top .brand .mflogo { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: linear-gradient(160deg, #f6c65a, #f2b01e 45%, #b97f0c); }
   header.top .brand .mflogo svg { width: 18px; height: 18px; fill: #120e05; stroke: #120e05; stroke-width: 1.6; stroke-linecap: round; }
 }
+
+/* ---------- Téléphone : barres d'onglets qui dépassaient l'écran (8 déc. 2026) ----------
+   Géopolitique, Drivers et COT élargissaient toute la page (jusqu'à 960 px) : la barre défile maintenant seule, au doigt. */
+.seg { max-width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.seg::-webkit-scrollbar { display: none; }
+.seg button { flex: 0 0 auto; white-space: nowrap; }
+.gxhead { grid-template-columns: minmax(0, 1fr); }
+.gxhead > *, .gxfresh > * { min-width: 0; }
+/* grilles sans colonnes déclarées : la colonne prenait la largeur du contenu (page Or, calendrier) */
+@media (max-width: 760px) {
+  .gxsec, .kint, .calgrid { grid-template-columns: minmax(0, 1fr); }
+  .calbar-r { min-width: 0; max-width: 100%; }
+  .calbar-r > * { min-width: 0; }
+}
