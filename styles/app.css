@@ -2538,7 +2538,11 @@ header.top { padding: 4px 2px; }
 .gxhead > *, .gxfresh > * { min-width: 0; }
 /* grilles sans colonnes déclarées : la colonne prenait la largeur du contenu (page Or, calendrier) */
 @media (max-width: 760px) {
-  .gxsec, .kint, .calgrid { grid-template-columns: minmax(0, 1fr); }
+  .calgrid { grid-template-columns: minmax(0, 1fr); }
   .calbar-r { min-width: 0; max-width: 100%; }
   .calbar-r > * { min-width: 0; }
 }
+/* toutes tailles (8 déc. 2026, relevé par le contrôle automatique) : la page Drivers dépassait de 46 px sur ordinateur */
+.gxsec, .kint { grid-template-columns: minmax(0, 1fr); }
+.p6crit { table-layout: fixed; }
+.p6crit td { white-space: normal; overflow-wrap: anywhere; }
