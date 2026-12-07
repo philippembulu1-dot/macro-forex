@@ -6,7 +6,7 @@ Historique complet du projet (sources vérifiées, pièges, décisions, détail 
 ## Le projet
 - Site : https://philippembulu1-dot.github.io/macro-forex/ — dépôt `philippembulu1-dot/macro-forex`, on travaille directement sur **`main`** (pousser soi-même, sans demander ; jamais de force-push).
 - Focus : or (XAU/USD), indices, 8 devises majeures. Budget zéro : tout gratuit, sans carte bancaire.
-- Site : `index.html` (coquille), **`src/app.js`** (programme), **`styles/app.css`** (style), `sw.js` (application installable). Toute modification du site se fait dans `src/app.js` et `styles/app.css`.
+- Site : `index.html` (coquille), **`src/parts/*.js`** (programme en 11 modules, assemblés en `src/app.js` par `python scripts/build_app.py` ; ne jamais modifier `src/app.js` directement), **`styles/app.css`** (style), `sw.js` (application installable).
 - Robot : `scripts/update_data.py` (Python standard), workflow `.github/workflows/update-data.yml` (toutes les 15 min en semaine, 1 h le week-end, + job « relais » qui relance le passage suivant car le cron GitHub saute des passages). Données publiées sur la branche **`data`** (un seul commit réécrit), instantané quotidien sur `main`. Le robot ne tourne que depuis `main`.
 - Autres : `ai-analyst.yml` (analyste IA, horaire), `sonde.yml` (tester une adresse depuis GitHub avant de la déclarer utilisable), `site-audit.yml` (audit du vrai site), `desktop/` (application Windows).
 
@@ -21,12 +21,14 @@ Historique complet du projet (sources vérifiées, pièges, décisions, détail 
 
 ## Façon de travailler
 - Un changement = un commit clair en français ; tester en local avant de pousser.
-- **Avant chaque envoi qui modifie le site : `python scripts/bump_build.py`** (numéro `APP_BUILD`) : sinon l'utilisateur ne reçoit pas l'avis « Nouvelle version disponible ».
+- **Avant chaque envoi qui modifie le site : `python scripts/bump_build.py`** (numéro `APP_BUILD` + `build.json`, réassemble `src/app.js`) : sinon l'utilisateur ne reçoit pas l'avis « Nouvelle version disponible ».
+- Contrôle : `python scripts/check_static.py` en local ; le workflow `verif.yml` teste les 22 pages (ordinateur + téléphone) à chaque envoi et alerte par ntfy.
+- Plan de travail en cours : **`docs/PLAN-TRAVAIL.md`** (une étape à la fois, validation de l'utilisateur entre chaque).
 - Test local : serveur `python -m http.server 8765` (`.claude/launch.json` « site-local ») ; débloquer en copiant `h` de `data/acces.json` dans `localStorage["mf-acces"]` ; **désinscrire le service worker et recharger `src/app.js` / `styles/app.css` avec `fetch(..., {cache: "reload"})`** sinon l'ancienne version s'affiche.
 - Git est dans `C:\Program Files\Git\cmd` ; Node n'est pas installé (vérifier la syntaxe JS dans le navigateur).
 - Fin de chaque étape : ce qui marche, ce qui est en échec (source et cause), étape suivante proposée.
 
 ## Pistes ouvertes (voir `docs/HISTORIQUE.md` §17-18)
 - Confirmer la première publication du robot sur la branche `data` (workflow « Mise à jour des données »).
-- Étape 4 de la refonte : découper `src/app.js` en modules, uPlot dans les autres graphiques, format compact d'`intraday`.
+- Suivre `docs/PLAN-TRAVAIL.md` (étapes 1 à 3 faites le 8 déc. 2026).
 - Défauts connus : pas d'or dans le calculateur de position ; alertes de prix sans repli PAXG ; la recherche ne trouve pas les sigles (« NFCI ») ; noms de sources traduits ; jours fériés dans le calendrier.

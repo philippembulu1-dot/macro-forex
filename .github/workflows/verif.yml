@@ -4,7 +4,7 @@ name: Contrôle du site
 on:
   push:
     branches: [main]
-    paths: ["src/**", "styles/**", "index.html", "sw.js", "build.json", "scripts/check_static.py", "scripts/check_site.js", ".github/workflows/verif.yml"]
+    paths: ["src/**", "styles/**", "index.html", "sw.js", "build.json", "scripts/check_static.py", "scripts/check_site.js", "scripts/build_app.py", ".github/workflows/verif.yml"]
   schedule:
     - cron: "10 5 * * *"   # chaque jour à 6 h 10 (heure de Kinshasa)
   workflow_dispatch:

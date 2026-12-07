@@ -3,9 +3,13 @@
 - syntaxe de tous les scripts Python ;
 - numéro de version : build.json doit correspondre à APP_BUILD (sinon l'avis « Nouvelle version disponible » ne part pas).
 Sortie : code 1 s'il y a un problème, avec la liste en français."""
-import collections, glob, json, py_compile, re, sys
+import collections, glob, json, py_compile, re, subprocess, sys
 
 pb = []
+# src/app.js doit être l'assemblage exact des modules de src/parts/ (sinon une modification faite au mauvais endroit serait perdue)
+r = subprocess.run([sys.executable, "scripts/build_app.py", "--check"], capture_output=True, text=True)
+if r.returncode:
+    pb.append(r.stdout.strip())
 lines = open("src/app.js", encoding="utf-8").read().split("\n")
 seen = collections.defaultdict(list)
 for i, l in enumerate(lines, 1):

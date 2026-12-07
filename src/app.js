@@ -1,4 +1,5 @@
-/* Programme principal du terminal (sorti d'index.html le 29 nov. 2026, étape 3c). Script classique, même ordre d'exécution qu'avant. */
+/* Programme principal du terminal (sorti d'index.html le 29 nov. 2026, étape 3c). Script classique, même ordre d'exécution qu'avant.
+   8 déc. 2026 : FICHIER ASSEMBLÉ. Ne pas modifier src/app.js : modifier les modules de src/parts/ puis lancer python scripts/build_app.py. */
 (function () {
   "use strict";
   var CUR = ["EUR", "USD", "GBP", "JPY", "CHF", "AUD", "CAD", "NZD"];
@@ -12706,7 +12707,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-07T23:35:49"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-07T23:43:00"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

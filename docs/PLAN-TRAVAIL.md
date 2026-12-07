@@ -53,9 +53,10 @@ Créé le 8 déc. 2026 après le diagnostic complet du terminal, puis revu aprè
   - En cas d'échec, l'alerte arrive sur ton téléphone (ntfy) et par e-mail.
 - **Validé quand** : une erreur volontaire de test est bien détectée, puis retirée.
 
-### Étape 3 : découper `app.js` en modules
+### Étape 3 : découper `app.js` en modules — FAITE le 8 déc. (en attente de ta validation)
 - **Problème** : 12 700 lignes dans un seul fichier, ce qui rend chaque correction risquée.
 - **Travail** : séparer par branche (tableau de bord, macro, banques, marchés, géopolitique, actualités et calendrier, analyses, sources). On le fait **un module par sous-étape**, chacun testé et envoyé seul. Aucun changement visible pour toi.
+- **Fait** : 11 modules dans `src/parts/` (de 185 à 1 754 lignes), assemblés en `src/app.js` par `python scripts/build_app.py`. Le programme reçu par le navigateur est identique (vérifié octet pour octet), donc aucun risque de casser les liens entre les parties. Le contrôle automatique refuse un `src/app.js` modifié directement. Le rangement fin par thème se fera page par page à l'étape 4.
 - **Validé quand** : les 22 pages s'ouvrent comme avant, le contrôle de l'étape 2 passe et le site charge au moins aussi vite.
 
 ### Étape 4 : refaire les pages restées à l'ancienne
