@@ -58,8 +58,10 @@ jobs:
         run: |
           git config user.name "macro-forex-robot"
           git config user.email "actions@users.noreply.github.com"
-          git fetch -q origin main
-          last=$(git log -1 --format=%cd --date=format:%Y-%m-%d origin/main -- data/macro.json)
+          # 7 déc. 2026 : historique d'un seul commit = git croyait l'instantané déjà fait (le commit du jour « contenait » le fichier).
+          # On récupère de l'historique et on cherche le dernier vrai instantané du robot.
+          git fetch -q --depth=300 origin main
+          last=$(git log -1 --author=macro-forex-robot --grep="Instantané quotidien" --format=%cd --date=format:%Y-%m-%d origin/main)
           if [ "$last" = "$(date -u +%F)" ]; then echo "Instantané du jour déjà fait ($last)"; exit 0; fi
           # 7 déc. 2026 : « [ -f x ] && cp » renvoyait une erreur quand le dernier fichier manquait, et l'étape échouait (set -e)
           mkdir -p /tmp/snap
