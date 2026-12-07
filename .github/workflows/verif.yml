@@ -1,0 +1,43 @@
+name: Contrôle du site
+# 8 déc. 2026 (étape 2 du plan) : à chaque envoi qui touche le site, et chaque matin, contrôle du code et des 22 pages
+# (ordinateur et téléphone) dans un vrai navigateur. En cas de problème : alerte sur le téléphone (ntfy) et e-mail de GitHub.
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "styles/**", "index.html", "sw.js", "build.json", "scripts/check_static.py", "scripts/check_site.js", ".github/workflows/verif.yml"]
+  schedule:
+    - cron: "10 5 * * *"   # chaque jour à 6 h 10 (heure de Kinshasa)
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: verif
+  cancel-in-progress: true
+jobs:
+  verif:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v5
+        with: { node-version: "20" }
+      - name: Contrôle du code (noms en double, scripts Python, numéro de version)
+        run: python scripts/check_static.py
+      - name: Syntaxe JavaScript
+        run: node --check src/app.js && node --check sw.js && echo "Syntaxe correcte"
+      - name: Données récentes (branche data)
+        run: git fetch -q origin data && git checkout -q FETCH_HEAD -- data/ && git reset -q && echo "Données reprises"
+      - name: Navigateur de test
+        run: npm i --no-save playwright@1.48.2 && npx playwright install --with-deps chromium
+      - name: Contrôle des pages (ordinateur et téléphone)
+        run: |
+          python -m http.server 8765 >/dev/null 2>&1 &
+          sleep 2
+          node scripts/check_site.js
+      - name: Alerte sur le téléphone en cas de problème
+        if: failure()
+        run: |
+          msg=$(head -c 900 verif-problemes.txt 2>/dev/null || echo "Une étape du contrôle a échoué : voir l'onglet Actions de GitHub.")
+          curl -s -H "Title: Terminal : contrôle du site en échec" -H "Priority: high" -H "Tags: warning" -d "$msg" https://ntfy.sh/macroforex-geo-k7q2v9 || true
