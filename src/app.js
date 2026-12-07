@@ -3339,6 +3339,16 @@
     if (c === "EUR") { var d = ""; for (var k = 0; k < 12; k++) { var an = k * Math.PI / 6; d += '<circle cx="' + (9 + 3.6 * Math.cos(an)).toFixed(2) + '" cy="' + (6 + 3.6 * Math.sin(an)).toFixed(2) + '" r=".55" fill="#ffcc00"/>'; } return '<svg class="calflag" viewBox="0 0 18 12" aria-hidden="true"><rect width="18" height="12" fill="#003399"/>' + d + "</svg>"; }
     return '<span class="calflag calflag-x"></span>';
   }
+  /* jours fériés et séances courtes aux États-Unis : les 6 prochains (calcul des règles officielles de la Bourse de New York) */
+  function calHolList(now) {
+    var y = new Date(now).getFullYear(), t0 = calDk(new Date(now));
+    var L = holidays(y).concat(holidays(y + 1)).filter(function (h) { return h.c === "USD" && h.d >= t0; }).slice(0, 6);
+    if (!L.length) return "";
+    return '<div class="calwk-h">Jours fériés aux États-Unis</div><div class="calhols">' + L.map(function (h) {
+      var d = new Date(h.d + "T12:00:00"), n = Math.round((Date.parse(h.d + "T00:00:00") - Date.parse(t0 + "T00:00:00")) / 864e5);
+      return '<div class="calhol2' + (h.half ? " half" : "") + '" title="' + esc(h.w) + '">' + calFlag("USD") + '<span><b>' + esc(h.t) + "</b><small>" + (h.half ? "Séance courte · fermeture à 13 h (New York)" : "Bourse fermée" + (function (r) { return r ? " · " + esc(r) : ""; })(h.w.replace(/^Bourse de New York( et marché obligataire)? fermée?s?[ ,;]*/, ""))) + '</small></span><time class="num">' + d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) + "<small>" + (n === 0 ? "aujourd'hui" : n === 1 ? "demain" : "dans " + n + " j") + "</small></time></div>";
+    }).join("") + "</div>";
+  }
   function calSide(c, wStart, now) {
     var box = $("calSide"); if (!box) return;
     var IW = { High: 3, Medium: 2, Low: 1 }, days = [];
@@ -3348,17 +3358,19 @@
     var nh = ev.filter(function (e) { return calImpOf(e) === "High"; }).length, tk = calDk(new Date());
     var nx = ev.filter(function (e) { return calImpOf(e) === "High" && Date.parse(e.d) > now; }).sort(function (x, y) { return Date.parse(x.d) - Date.parse(y.d); })[0];
     var top = function (D) { return D.L.slice().sort(function (x, y) { return (IW[calImpOf(y)] || 0) * 10 + (y.c === "USD") - (IW[calImpOf(x)] || 0) * 10 - (x.c === "USD") || Date.parse(x.d) - Date.parse(y.d); })[0]; };
-    var dw = function (D) { return D.t.toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", ""); };
+    var dw = function (D) { return D.t.toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", ""); }, HD = {};
+    holidays(days[0].t.getFullYear()).concat(days[0].t.getFullYear() !== days[4].t.getFullYear() ? holidays(days[4].t.getFullYear()) : []).forEach(function (h) { if (calCur[h.c] && (!HD[h.d] || h.c === "USD")) HD[h.d] = h; });
     box.innerHTML = '<div class="calwk-hd"><h3>La semaine</h3><span class="sub num">' + days[0].t.getDate() + "–" + days[4].t.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) + "</span></div>" +
       '<div class="calwk-days">' + days.map(function (D) {
         var n = D.L.filter(function (e) { return calImpOf(e) === "High"; }).length, L = D.L.slice().sort(function (x, y) { return (IW[calImpOf(y)] || 0) - (IW[calImpOf(x)] || 0); }).slice(0, 30);
-        return '<button type="button" class="calwk-d' + (D.k === tk ? " today" : D.k < tk ? " past" : "") + '" data-calgo="' + D.k + '" title="' + D.L.length + " annonce(s), dont " + n + ' à fort impact"><small>' + dw(D) + '</small><b class="num">' + D.t.getDate() + '</b><strong class="num">' + n + '</strong><span class="calwk-dots">' + L.map(function (e) { return '<i class="' + calImpOf(e) + '"></i>'; }).join("") + "</span></button>";
+        return '<button type="button" class="calwk-d' + (D.k === tk ? " today" : D.k < tk ? " past" : "") + '" data-calgo="' + D.k + '" title="' + D.L.length + " annonce(s), dont " + n + ' à fort impact"><small>' + dw(D) + '</small><b class="num">' + D.t.getDate() + '</b><strong class="num">' + n + "</strong>" + (HD[D.k] ? '<em class="calwk-fe" title="' + esc(HD[D.k].t) + '">' + (HD[D.k].half ? "courte" : "férié") + "</em>" : "") + '<span class="calwk-dots">' + L.map(function (e) { return '<i class="' + calImpOf(e) + '"></i>'; }).join("") + "</span></button>";
       }).join("") + "</div>" +
       (nx ? '<div class="calwk-nx"><small>Prochaine annonce forte</small><div>' + calFlag(nx.c) + " <b>" + esc(frEvent(nx.t).t) + '</b></div><b class="num" data-cd="' + Date.parse(nx.d) + '">' + cd(Date.parse(nx.d) - now) + '</b> <small class="num">' + new Date(nx.d).toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" }) + "</small></div>" : "") +
       '<div class="calwk-h">Annonce principale du jour</div>' + days.map(function (D) {
         var e = top(D); if (!e) return '<div class="calwk-top off"><span>' + dw(D) + "</span><span></span><em>rien de prévu</em><time></time></div>";
         return '<div class="calwk-top' + (D.k < tk ? " past" : "") + '" data-calgo="' + D.k + '"><span>' + dw(D) + "</span><span>" + calFlag(e.c) + ' <b>' + esc(e.c) + '</b></span><em title="' + esc(frEvent(e.t).t) + '">' + esc(frEvent(e.t).t) + '</em><time class="num">' + new Date(e.d).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) + "</time></div>";
       }).join("") +
+      calHolList(now) +
       '<p class="calwk-f"><b class="num">' + nh + "</b> annonce" + (nh > 1 ? "s" : "") + " à fort impact sur la semaine (" + CAL_CUR.filter(function (x) { return calCur[x]; }).join(", ") + ").</p>";
   }
   document.addEventListener("click", function (ev) {
@@ -3398,8 +3410,8 @@
     var body = byDay.map(function (D) {
       var today = D.t.toDateString() === new Date().toDateString(), real = D.L.filter(function (e) { return !e.hol; }), nh = real.filter(function (e) { return calImpOf(e) === "High"; }).length;
       var dl = D.t.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }), lastTime = "";
-      return '<tr class="calhd' + (today ? " today" : "") + '" id="calD-' + calDk(D.t) + '"><td colspan="10"><b>' + dl.charAt(0).toUpperCase() + dl.slice(1) + "</b>" + (today ? "<em>aujourd'hui</em>" : "") + '<small class="num">' + real.length + " annonce" + (real.length > 1 ? "s" : "") + " · " + nh + " forte" + (nh > 1 ? "s" : "") + "</small></td></tr>" + D.L.map(function (e) {
-        if (e.hol) { lastTime = ""; return '<tr class="calrow calhol"><td class="num caltime">Journée</td><td class="calcur">' + calFlag(e.c) + "<b>" + esc(e.c) + '</b></td><td class="c"><span class="calimp Holiday" title="Jour férié"></span></td><td class="calev" colspan="7"><b>Jour férié : ' + esc(e.hol.t) + "</b> <small>" + esc(e.hol.w) + " · liquidité faible, mouvements parfois brusques</small></td></tr>"; }
+      return '<tr class="calhd' + (today ? " today" : "") + '" id="calD-' + calDk(D.t) + '"><td colspan="9"><b>' + dl.charAt(0).toUpperCase() + dl.slice(1) + "</b>" + (today ? "<em>aujourd'hui</em>" : "") + '<small class="num">' + real.length + " annonce" + (real.length > 1 ? "s" : "") + " · " + nh + " forte" + (nh > 1 ? "s" : "") + "</small></td></tr>" + D.L.map(function (e) {
+        if (e.hol) { lastTime = ""; return '<tr class="calrow calhol"><td class="num caltime">Journée</td><td class="calcur">' + calFlag(e.c) + "<b>" + esc(e.c) + '</b></td><td class="c"><span class="calimp Holiday" title="Jour férié"></span></td><td class="calev" colspan="5"><b>' + (e.hol.half ? "Séance courte : " : "Jour férié : ") + esc(e.hol.t) + "</b> <small>" + esc(e.hol.w) + " · liquidité faible, mouvements parfois brusques</small></td></tr>"; }
         var t = new Date(e.d), hh = t.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }), allDay = /holiday|bank holiday|election/i.test(e.t) || (e.i === "Holiday");
         var tm = allDay ? "Journée" : hh; var showT = tm !== lastTime; lastTime = tm;
         var a = numOf(e.a), f = numOf(e.f), pv = numOf(e.p), g = a !== null && f !== null ? calGood(e, a, f) : 0;
@@ -3414,12 +3426,12 @@
           '<td class="r num calA c-a ' + (g > 0 ? "up" : g < 0 ? "down" : "") + '">' + (e.a ? dec(e.a) + (e.ao ? ' <small title="Chiffre officiel relevé par le robot">off.</small>' : "") : "") + "</td>" +
           '<td class="r num c-f">' + dec(e.f) + "</td>" +
           '<td class="r num c-p">' + dec(e.p) + rev + "</td>" + band(e) +
-          '<td class="c calic"><button type="button" class="calbtn" data-calx="spec:' + ix + '" aria-expanded="false" title="Détails de l\'indicateur" aria-label="Détails de l\'indicateur">📁</button><button type="button" class="calbtn" data-calx="graph:' + ix + '" aria-expanded="false" title="Graphique : réel contre prévu" aria-label="Graphique">📊</button></td></tr>';
+          '</tr>';
       }).join("");
     }).join("");
     tb.className = "calv2";
-    tb.innerHTML = '<thead><tr><th>Heure</th><th>Devise</th><th class="c" title="Impact"></th><th>Événement</th><th class="r c-a">Publié</th><th class="r c-f">Prévu</th><th class="r c-p">Précédent</th><th class="r c-hi" title="Prévision la plus haute des économistes">Haut</th><th class="r c-lo" title="Prévision la plus basse des économistes">Bas</th><th class="c">Détails</th></tr></thead><tbody>' +
-      (body || '<tr><td colspan="10" class="calnone">Aucun événement cette semaine avec ces filtres.</td></tr>') + "</tbody>";
+    tb.innerHTML = '<thead><tr><th>Heure</th><th>Devise</th><th class="c" title="Impact"></th><th>Événement</th><th class="r c-a">Publié</th><th class="r c-f">Prévu</th><th class="r c-p">Précédent</th><th class="r c-hi" title="Prévision la plus haute des économistes">Haut</th><th class="r c-lo" title="Prévision la plus basse des économistes">Bas</th></tr></thead><tbody>' +
+      (body || '<tr><td colspan="9" class="calnone">Aucun événement cette semaine avec ces filtres.</td></tr>') + "</tbody>";
     var we = new Date(wStart); we.setDate(we.getDate() + 4);
     if ($("calWkLab")) $("calWkLab").textContent = "Semaine du " + new Date(wStart).getDate() + (new Date(wStart).getMonth() !== we.getMonth() ? " " + new Date(wStart).toLocaleDateString("fr-FR", { month: "short" }) : "") + " au " + we.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
     calSide(c, wStart, now);
@@ -9515,13 +9527,16 @@
     add("USD", U(10, 11), "Veterans Day", "marché obligataire fermé, actions ouvertes");
     add("USD", nthDow(y, 10, 4, 4), "Thanksgiving", "Bourse de New York fermée ; le lendemain, séance courte");
     add("USD", observed(U(11, 25)), "Noël", "Bourse de New York fermée");
+    /* séances courtes de la Bourse de New York (fermeture à 13 h, heure de New York ; marché obligataire à 14 h) */
+    var half = function (d, t) { if (d.getUTCDay() === 0 || d.getUTCDay() === 6) return; if (L.some(function (h) { return h.c === "USD" && h.d === d.toISOString().slice(0, 10); })) return; L.push({ c: "USD", d: d.toISOString().slice(0, 10), t: t, w: "Bourse de New York fermée à 13 h (heure de New York), liquidité faible", half: true }); };
+    half(U(6, 3), "Veille de la fête de l'indépendance"); half(new Date(nthDow(y, 10, 4, 4).getTime() + 864e5), "Lendemain de Thanksgiving"); half(U(11, 24), "Veille de Noël");
     add("EUR", U(0, 1), "Jour de l'an", "système de paiement TARGET2 fermé");
     add("EUR", new Date(E.getTime() - 2 * 864e5), "Vendredi saint", "TARGET2 fermé, la plupart des bourses européennes fermées");
     add("EUR", new Date(E.getTime() + 864e5), "Lundi de Pâques", "TARGET2 fermé, la plupart des bourses européennes fermées");
     add("EUR", U(4, 1), "Fête du travail", "TARGET2 fermé");
     add("EUR", U(11, 25), "Noël", "TARGET2 fermé");
     add("EUR", U(11, 26), "Saint-Étienne (26 déc.)", "TARGET2 fermé");
-    return L.filter(function (h) { var w = new Date(h.d + "T12:00:00Z").getUTCDay(); return w !== 0 && w !== 6; });
+    return L.filter(function (h) { var w = new Date(h.d + "T12:00:00Z").getUTCDay(); return w !== 0 && w !== 6; }).sort(function (x, z) { return x.d < z.d ? -1 : x.d > z.d ? 1 : 0; });
   }
   /* ---------- D'où vient l'inflation (29 nov. 2026) ----------
      Zone euro : contributions officielles d'Eurostat (en points) de chaque poste à l'inflation annuelle (AUTO.hicp_ez).
@@ -12524,7 +12539,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-07T22:06:08"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-07T22:08:00"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

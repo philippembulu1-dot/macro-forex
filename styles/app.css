@@ -2423,3 +2423,10 @@ table.calv2{width:100%;border-collapse:collapse;font-size:13px}
 .calwk-top>span:first-child{color:#8d877a}.calwk-top b{font-size:11.5px;color:#ddd7c9}
 .calwk-top em{font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#ddd7c9}.calwk-top time{color:#8d877a}
 .calwk-f{color:#8d877a;font-size:12px;margin:10px 0 0}.calwk-f b{color:#ece6d6}
+.calwk-fe{display:block;font-style:normal;font-size:9.5px;color:#9db4ff;margin:-4px 0 4px}
+.calhols{display:flex;flex-direction:column}
+.calhol2{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 4px;border-bottom:1px solid #1d1b17;font-size:12.5px}
+.calhol2 b{color:#ddd7c9;font-weight:500;display:block}.calhol2 span small{display:block;color:#8d877a;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.calhol2 time{text-align:right;color:#bdb6a5;font-size:12px;white-space:nowrap}.calhol2 time small{display:block;color:#8d877a;font-size:10.5px}
+.calhol2.half b{color:#bdb6a5}
+.calv2 tr.calhol td:first-child{box-shadow:inset 3px 0 0 #6d84d6}
