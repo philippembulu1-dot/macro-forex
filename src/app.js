@@ -9940,9 +9940,64 @@
       '<g class="dbf-needle" style="--a:' + ang + "deg;animation-delay:" + (0.15 + i * 0.12).toFixed(2) + 's"><line x1="60" y1="56" x2="60" y2="18" stroke="' + c + '" stroke-width="3" stroke-linecap="round"/></g><circle cx="60" cy="56" r="5" fill="' + c + '"/></svg>' +
       "<small>" + lab + "</small><b>" + esc(b || "–") + "</b>" + (why ? "<p>" + esc(why) + "</p>" : "") + "</div>";
   }
+  /* ---------- L'analyse de l'IA, présentée pour être lue facilement (7 déc. 2026) ---------- */
+  var IA_GLOSS = [
+    [/\bpb\b|points? de base/i, "pb (point de base)", "0,01 point de pourcentage : 25 pb = 0,25 %."],
+    [/\bFed\b|Réserve fédérale/i, "Fed", "La banque centrale des États-Unis. Elle fixe le taux directeur du dollar."],
+    [/\bFOMC\b/, "FOMC", "Le comité de la Fed qui vote les taux d'intérêt."],
+    [/\bBCE\b/, "BCE", "La Banque centrale européenne, qui fixe les taux de l'euro."],
+    [/taux directeur/i, "Taux directeur", "Le taux fixé par la banque centrale. Plus il est haut, plus le crédit est cher et plus la devise attire les capitaux."],
+    [/10 ans|rendement|obligataire/i, "Taux à 10 ans (rendement)", "L'intérêt payé par l'État sur 10 ans. Quand il monte, l'or, qui ne rapporte aucun intérêt, attire moins."],
+    [/taux réels?/i, "Taux réel", "Le taux d'intérêt moins l'inflation. Quand il monte, l'or a souvent du mal."],
+    [/\bDXY\b/, "DXY", "L'indice du dollar face à six grandes devises (dont l'euro). S'il monte, le dollar se renforce."],
+    [/\bBrent\b|\bWTI\b/, "Brent / WTI", "Les prix de référence du pétrole."],
+    [/Ormuz/i, "Détroit d'Ormuz", "Passage maritime clé pour les exportations de pétrole du Golfe. Un incident là-bas fait monter le pétrole et la peur."],
+    [/hawkish|durcissement|resserrement|restrictif|rigueur monétaire/i, "Ton ferme (« hawkish »)", "La banque centrale veut freiner l'inflation, quitte à monter ses taux : plutôt favorable à sa devise."],
+    [/dovish|accommodant|assouplissement/i, "Ton souple (« dovish »)", "La banque centrale penche vers des baisses de taux : plutôt défavorable à sa devise."],
+    [/divergence/i, "Divergence", "Deux banques centrales vont dans des directions opposées : la devise de celle qui garde des taux plus hauts tend à gagner."],
+    [/refuge/i, "Valeur refuge", "Ce qu'on achète quand on a peur : or, franc suisse, yen, parfois le dollar."],
+    [/aversion au risque|actifs risqués/i, "Aversion au risque", "Les investisseurs vendent ce qui est risqué (actions) et cherchent la sécurité."],
+    [/prime[s]? de risque/i, "Prime de risque", "Le supplément de prix lié à la peur d'un événement (guerre, blocage du pétrole…)."],
+    [/\bNasdaq\b|S&P ?500/i, "Nasdaq / S&P 500", "Les grands indices des actions américaines (technologie / 500 grandes entreprises)."],
+    [/Kalshi/i, "Kalshi", "Un marché de prédiction autorisé aux États-Unis ; ses prix donnent la probabilité d'une décision de la Fed."],
+    [/intégré|price/i, "« Intégré » dans les prix", "Le marché s'y attend déjà : si cela arrive, l'effet est faible ; la surprise vient de l'inverse."],
+    [/régime/i, "Régime de marché", "Ce qui domine les prix en ce moment (taux, peur, croissance…)."]
+  ];
+  /* sens d'une phrase d'effet : seulement une aide de lecture, le texte de l'IA reste affiché en entier */
+  function iaSense(t) {
+    t = String(t || "").toLowerCase();
+    var u = /(hausse|monter|progress|envol|rebond|grimp|renforc|soutenu|bénéfici|apprécier|consolider ses positions)/.test(t), d = /(baisse|recul|sous pression|pression|chute|repli|affaibl|pèse|déprécier)/.test(t);
+    return u && !d ? 1 : d && !u ? -1 : 0;
+  }
+  function iaSentences(s) { return String(s || "").replace(/\.\s+(?=[A-ZÀ-Ý«])/g, ".\u0001").split("\u0001").map(function (x) { return x.trim(); }).filter(Boolean); }
+  function iaAnaView(an, deb) {
+    if (!an) return "";
+    var all = [an.situation, an.conclusion].concat(an.chaine_causale || [], an.ce_qui_changerait_la_vue || []).concat([an.scenario_central, an.scenario_alternatif].map(function (o) { return o ? [o.description, o.conditions, o.effet && o.effet.or, o.effet && o.effet.dollar, o.effet && o.effet.euro].join(" ") : ""; })).join(" ");
+    var gl = IA_GLOSS.filter(function (g) { return g[0].test(all); });
+    var step = function (n, t, sub, inner) { return '<div class="dbfa-s"><div class="dbfa-n num">' + n + '</div><div class="dbfa-b"><h4>' + t + "</h4>" + (sub ? '<p class="dbfa-sub">' + sub + "</p>" : "") + inner + "</div></div>"; };
+    var n = 0, h = [];
+    if (an.conclusion) h.push(step(++n, "En bref", "Ce qu'il faut retenir.", '<p class="dbfa-big">' + esc(an.conclusion) + "</p>"));
+    if (an.situation) h.push(step(++n, "La situation", "Ce qui se passe sur les marchés.", '<ul class="dbfa-sit">' + iaSentences(an.situation).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>"));
+    var ch = an.chaine_causale || [];
+    if (ch.length) h.push(step(++n, "Pourquoi : l'enchaînement", "Chaque ligne se lit de gauche à droite : une cause, ce qu'elle provoque, l'effet final.", '<div class="dbfa-chains">' + ch.map(function (c) {
+      var parts = String(c).split(/\s*(?:→|->|=>)\s*/).filter(Boolean);
+      return '<div class="dbfa-ch">' + parts.map(function (p, i) { return '<span class="' + (i === 0 ? "c" : i === parts.length - 1 ? "e" : "m") + '"><small>' + (i === 0 ? "Cause" : i === parts.length - 1 ? "Effet" : "Donc") + "</small>" + esc(p.replace(/\.$/, "")) + "</span>"; }).join('<b class="dbfa-ar" aria-hidden="true">→</b>') + "</div>";
+    }).join("") + "</div>"));
+    var scn = function (o, t, cl) {
+      if (!o) return "";
+      var eff = o.effet ? [["Or", o.effet.or], ["Dollar", o.effet.dollar], ["Euro", o.effet.euro]].filter(function (e) { return e[1]; }) : [];
+      return '<div class="dbfa-sc ' + cl + '"><h5>' + t + "</h5><p>" + esc(o.description) + "</p>" + (o.conditions ? '<p class="dbfa-if"><b>À surveiller :</b> ' + esc(o.conditions) + "</p>" : "") +
+        (eff.length ? '<div class="dbfa-eff">' + eff.map(function (e) { var s = iaSense(e[1]); return '<div class="' + (s > 0 ? "up" : s < 0 ? "down" : "flat") + '"><i>' + (s > 0 ? "▲" : s < 0 ? "▼" : "◆") + "</i><b>" + e[0] + "</b><span>" + esc(e[1]) + "</span></div>"; }).join("") + "</div>" : "") + "</div>";
+    };
+    if (an.scenario_central || an.scenario_alternatif) h.push(step(++n, "Et ensuite ? Deux scénarios", "Le plus probable, et ce qui se passerait si les choses tournaient autrement. Flèche = sens général déduit du texte de l'IA.", '<div class="dbfa-scs">' + scn(an.scenario_central, "Le plus probable", "main") + scn(an.scenario_alternatif, "Si ça tourne autrement", "alt") + "</div>"));
+    if ((an.ce_qui_changerait_la_vue || []).length) h.push(step(++n, "Ce qui ferait changer d'avis", "Si l'un de ces événements arrive, cette analyse ne tient plus.", '<ul class="dbfa-warn">' + an.ce_qui_changerait_la_vue.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>"));
+    return '<section class="dbfa"><div class="dbfa-h"><div><small>Analyse de l\'IA</small><h3>Ce qui se passe, pourquoi, et ce qui peut arriver</h3><p>Lecture générée par l\'IA à partir des données du terminal' + (deb && deb.gen ? " (" + esc(iaWhen(deb.gen)) + ")" : "") + ". Indicatif, jamais un conseil.</p></div></div>" + h.join("") +
+      (gl.length ? '<details class="dbfa-gl"><summary>Mots à connaître (' + gl.length + ")</summary><dl>" + gl.map(function (g) { return "<div><dt>" + g[1] + "</dt><dd>" + g[2] + "</dd></div>"; }).join("") + "</dl></details>" : "") + "</section>";
+  }
   function iaDebView(deb) {
     if (!deb) return '<div class="dbf-empty">Pas encore de débriefing : il est généré chaque matin à partir des données du robot.</div>';
     var h = [], an = deb.analyse, L = deb.lignes || [];
+    h.push(iaAnaView(an, deb));
     if (L.length) h.push('<div class="dbf-c dbf-key"><div class="dbf-ch"><h3>L\'essentiel en ' + L.length + " points</h3></div>" + '<p class="dbf-top">' + esc(L[0]) + "</p>" +
       (L.length > 1 ? '<ol class="dbf-lines" start="2">' + L.slice(1).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ol>" : "") + "</div>");
     var DR = deb.drivers || [];
@@ -9954,15 +10009,6 @@
         '<div class="tbl"><table class="dbf-mx"><thead><tr><th>Moteur</th><th>Or</th><th>Dollar</th><th>Euro</th></tr></thead><tbody>' + DR.map(function (r) {
           return "<tr><td><b>" + esc(r.nom) + "</b><p>" + esc(r.pourquoi) + "</p></td>" + cell(r.or) + cell(r.dollar) + cell(r.euro) + "</tr>";
         }).join("") + '</tbody><tfoot><tr><td>Bilan des moteurs</td>' + ["or", "dollar", "euro"].map(function (k) { var t = tot[k]; return '<td class="num"><span class="up">' + t[0] + '▲</span> <span class="down">' + t[1] + "▼</span></td>"; }).join("") + "</tr></tfoot></table></div>"));
-    }
-    if (an) {
-      var ch = an.chaine_causale || [];
-      h.push(iaCard("Ce qui se passe et pourquoi", "Lecture de l'IA à partir des données du terminal.", (an.situation ? '<p class="dbf-lead">' + esc(an.situation) + "</p>" : "") +
-        (ch.length ? '<div class="dbf-flow">' + ch.map(function (x, i) { return '<div style="animation-delay:' + (i * 0.08).toFixed(2) + 's"><i class="num">' + (i + 1) + "</i><span>" + esc(x) + "</span></div>"; }).join("") + "</div>" : "") +
-        (an.conclusion ? '<p class="dbf-concl">' + esc(an.conclusion) + "</p>" : "")));
-      var scn = function (t, o, cl) { return o ? '<div class="dbf-c dbf-scn ' + cl + '"><div class="dbf-ch"><h3>' + t + "</h3></div><p>" + esc(o.description) + "</p>" + (o.conditions ? '<p class="dbf-src"><b>Conditions :</b> ' + esc(o.conditions) + "</p>" : "") + (o.effet ? '<div class="dbf-eff">' + [["Or", o.effet.or], ["Dollar", o.effet.dollar], ["Euro", o.effet.euro]].map(function (e) { return "<span><small>" + e[0] + "</small>" + iaChip(e[1] || "n.d.") + "</span>"; }).join("") + "</div>" : "") + "</div>" : ""; };
-      if (an.scenario_central || an.scenario_alternatif) h.push('<div class="dbf-2">' + scn("Scénario central", an.scenario_central, "main") + scn("Scénario alternatif", an.scenario_alternatif, "alt") + "</div>");
-      if ((an.ce_qui_changerait_la_vue || []).length) h.push(iaCard("Ce qui changerait cette lecture", "", iaUl(an.ce_qui_changerait_la_vue)));
     }
     var CA = deb.catalyseurs || [];
     if (CA.length) {
@@ -12294,7 +12340,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-07T18:35:01"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-07T18:40:19"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
