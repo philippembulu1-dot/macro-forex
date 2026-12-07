@@ -9908,76 +9908,110 @@
   }
   function iaUl(a) { a = (a || []).filter(Boolean); return a.length ? '<ul class="iap">' + a.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : ""; }
   function iaWarn(o) { return o && o.a_verifier && o.a_verifier.length ? '<div class="iawarn">Chiffres cités par l\'IA et absents des données du terminal, à vérifier : ' + o.a_verifier.map(esc).join(", ") + ".</div>" : ""; }
+  /* ---------- Débriefing IA : affichage refait le 7 déc. 2026 (charte docs/DESIGN.md) ---------- */
+  var IAV = "deb";
+  try { IAV = localStorage.getItem("mf-iav") || "deb"; } catch (e) { /* stockage indisponible */ }
+  function iaSign(v) { v = String(v || "").toLowerCase(); return /hausse|haussier/.test(v) ? 1 : /baisse|baissier/.test(v) ? -1 : 0; }
+  function iaChip(v) { var s = iaSign(v); if (String(v || "").length > 26) return '<span class="dbf-dtx ' + (s > 0 ? "up" : s < 0 ? "down" : "flat") + '">' + esc(v) + "</span>"; return '<span class="dbf-dir ' + (s > 0 ? "up" : s < 0 ? "down" : "flat") + '">' + (s > 0 ? "▲ " : s < 0 ? "▼ " : "• ") + esc(v || "–") + "</span>"; }
+  function iaCard(t, sub, inner, cl) { return '<div class="dbf-c' + (cl ? " " + cl : "") + '">' + (t ? '<div class="dbf-ch"><h3>' + t + "</h3>" + (sub ? "<p>" + sub + "</p>" : "") + "</div>" : "") + inner + "</div>"; }
+  function iaSessC(s) { /* récap complet d'une séance : marchés, géopolitique, macro, banques centrales, catalyseurs, suite */
+    var mv = s.mouvements || [], M = s.marches || {}, rows = [["or", "Or"], ["dollar", "Dollar"], ["devises", "Devises"], ["actions", "Actions"], ["taux", "Taux"], ["energie", "Énergie"]].filter(function (r) { return M[r[0]] && !/^pas de donn/i.test(M[r[0]]); });
+    function sec(t, a) { a = (a || []).filter(Boolean); return a.length ? "<h4>" + t + "</h4>" + iaUl(a) : ""; }
+    return iaCard(esc(s.label) + " · " + esc(s.jour), s.gen ? "généré " + esc(iaWhen(s.gen)) : "",
+      (mv.length ? '<div class="dbf-mv">' + mv.map(function (m) { return '<span><small>' + esc(m.actif) + '</small><b class="num ' + cls(m.pct) + '">' + (m.pct >= 0 ? "+" : "−") + fmt(Math.abs(m.pct), 2) + " %</b></span>"; }).join("") + '</div><p class="dbf-src">Mouvements calculés par le terminal (bougies horaires du robot).</p>' : "") +
+      '<p class="dbf-lead">' + esc(s.resume) + "</p>" +
+      (rows.length ? '<h4>Marchés</h4><ul class="iap">' + rows.map(function (r) { return "<li><b>" + r[1] + " :</b> " + esc(M[r[0]]) + "</li>"; }).join("") + "</ul>" : "") +
+      sec("Géopolitique", s.geopolitique) + sec("Macro et publications", s.macro) + sec("Banques centrales", s.banques_centrales) + sec("Ce qui a déclenché les mouvements", s.catalyseurs) +
+      (s.points && !s.marches ? iaUl(s.points) : "") +
+      (s.lecture ? '<p class="dbf-next"><b>Pour la suite :</b> ' + esc(s.lecture) + "</p>" : "") + sec("À surveiller", s.a_surveiller) +
+      (s.limites ? '<p class="dbf-src"><b>Limites :</b> ' + esc(s.limites) + "</p>" : "") + iaWarn(s), "dbf-sess");
+  }
+  function iaDebView(deb) {
+    if (!deb) return '<div class="dbf-empty">Pas encore de débriefing : il est généré chaque matin à partir des données du robot.</div>';
+    var h = [], A = deb.actifs || {}, an = deb.analyse;
+    var bias = [["or", "Or"], ["dollar", "Dollar"], ["euro", "Euro"]].filter(function (k) { return A[k[0]]; });
+    if (bias.length) h.push('<div class="dbf-bias">' + bias.map(function (k) { var s = iaSign(A[k[0]].biais); return '<div class="dbf-b ' + (s > 0 ? "up" : s < 0 ? "down" : "flat") + '"><small>' + k[1] + "</small><b>" + (s > 0 ? "▲ " : s < 0 ? "▼ " : "• ") + esc(A[k[0]].biais || "–") + "</b><p>" + esc(A[k[0]].pourquoi) + "</p></div>"; }).join("") + "</div>" + '<p class="dbf-src">Biais indicatif proposé par l\'IA, jamais un ordre.</p>');
+    if ((deb.lignes || []).length) h.push(iaCard("L'essentiel en " + deb.lignes.length + " points", "", '<ol class="dbf-lines">' + deb.lignes.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ol>"));
+    if (an) {
+      var ch = an.chaine_causale || [];
+      h.push(iaCard("Ce qui se passe et pourquoi", "Lecture de l'IA à partir des données du terminal.", (an.situation ? '<p class="dbf-lead">' + esc(an.situation) + "</p>" : "") +
+        (ch.length ? '<div class="dbf-chain">' + ch.map(function (x, i) { return '<div><i class="num">' + (i + 1) + "</i><span>" + esc(x) + "</span></div>"; }).join("") + "</div>" : "") +
+        (an.conclusion ? '<p class="dbf-concl">' + esc(an.conclusion) + "</p>" : "")));
+      var scn = function (t, o, cl) { return o ? '<div class="dbf-c dbf-scn ' + cl + '"><div class="dbf-ch"><h3>' + t + "</h3></div><p>" + esc(o.description) + "</p>" + (o.conditions ? '<p class="dbf-src"><b>Conditions :</b> ' + esc(o.conditions) + "</p>" : "") + (o.effet ? '<div class="dbf-eff">' + [["Or", o.effet.or], ["Dollar", o.effet.dollar], ["Euro", o.effet.euro]].map(function (e) { return "<span><small>" + e[0] + "</small>" + iaChip(e[1] || "n.d.") + "</span>"; }).join("") + "</div>" : "") + "</div>" : ""; };
+      if (an.scenario_central || an.scenario_alternatif) h.push('<div class="dbf-2">' + scn("Scénario central", an.scenario_central, "main") + scn("Scénario alternatif", an.scenario_alternatif, "alt") + "</div>");
+      if ((an.ce_qui_changerait_la_vue || []).length) h.push(iaCard("Ce qui changerait cette lecture", "", iaUl(an.ce_qui_changerait_la_vue)));
+    }
+    if ((deb.drivers || []).length) h.push(iaCard("Drivers : ce qui fait bouger le marché", "Effet de chaque moteur sur l'or, le dollar et l'euro.", '<div class="dbf-drv">' + deb.drivers.map(function (r) {
+      return '<div class="dbf-dr"><div><b>' + esc(r.nom) + "</b><p>" + esc(r.pourquoi) + '</p></div><div class="dbf-eff">' + [["Or", r.or], ["Dollar", r.dollar], ["Euro", r.euro]].map(function (e) { return "<span><small>" + e[0] + "</small>" + iaChip(e[1]) + "</span>"; }).join("") + "</div></div>";
+    }).join("") + "</div>"));
+    if ((deb.catalyseurs || []).length) h.push(iaCard("Catalyseurs à venir", "Heure de votre appareil.", '<div class="dbf-tl">' + deb.catalyseurs.map(function (c) {
+      return '<div><span class="num">' + esc(iaWhen(c.quand)) + "</span><div><b>" + esc(c.evenement) + ((c.devises || []).length ? ' <em class="num">' + esc(c.devises.join(", ")) + "</em>" : "") + "</b><p>" + esc(c.pourquoi) + "</p></div></div>";
+    }).join("") + "</div>"));
+    if ((deb.sections || []).length) h.push('<div class="dbf-2">' + deb.sections.map(function (s) { return iaCard(esc(s.titre), "", '<p class="dbf-lead">' + esc(s.resume) + "</p>" + iaUl(s.points)); }).join("") + "</div>");
+    if ((deb.a_surveiller || []).length) h.push(iaCard("À surveiller aujourd'hui", "", iaUl(deb.a_surveiller), "dbf-watch"));
+    if (deb.limites) h.push('<p class="dbf-src"><b>Limites :</b> ' + esc(deb.limites) + "</p>");
+    return h.join("");
+  }
+  function iaRelView(R) {
+    if (!R.length) return '<div class="dbf-empty">Pas encore de publication commentée.</div>';
+    return '<div class="dbf-2">' + R.map(function (r) {
+      var ec = r.ecart_calcule || r.ecart || "", im = r.impact || {};
+      return iaCard('<span class="dbf-cur num">' + esc(r.devise) + "</span>" + esc(r.titre), esc(iaWhen(r.date)),
+        '<div class="dbf-mv"><span><small>Réel</small><b class="num">' + esc(r.reel || "n.d.") + '</b></span><span><small>Prévu</small><b class="num">' + esc(r.prevu || "n.d.") + '</b></span><span><small>Précédent</small><b class="num">' + esc(r.precedent || "n.d.") + "</b></span>" + (ec ? '<span><small>Écart</small><b class="num">' + esc(ec) + "</b></span>" : "") + "</div>" +
+        '<p class="dbf-lead">' + esc(r.lecture) + "</p>" + iaUl([im.dollar && "Dollar : " + im.dollar, im.euro && "Euro : " + im.euro, im.or && "Or : " + im.or]) +
+        (r.reaction_marche ? '<p class="dbf-src">Réaction du marché : ' + esc(r.reaction_marche) + "</p>" : "") + iaWarn(r));
+    }).join("") + "</div>";
+  }
+  function iaScnView(C) {
+    if (!C.length) return '<div class="dbf-empty">Pas de grosse annonce à venir commentée par l\'IA.</div>';
+    return C.map(function (c) {
+      var s = c.scenarios || {};
+      function col(k, t, cl) { var x = s[k] || {}; return '<div class="dbf-sc ' + cl + '"><b>' + t + "</b>" + (x.condition ? "<p>" + esc(x.condition) + "</p>" : "") + '<div class="dbf-eff">' + [["Dollar", x.dollar], ["Euro", x.euro], ["Or", x.or]].map(function (e) { return "<span><small>" + e[0] + "</small>" + iaChip(e[1]) + "</span>"; }).join("") + "</div></div>"; }
+      return iaCard('<span class="dbf-cur num">' + esc(c.devise) + "</span>" + esc(c.titre), esc(iaWhen(c.date)) + " · prévu " + esc(c.prevu || "n.d.") + " · précédent " + esc(c.precedent || "n.d."),
+        '<p class="dbf-lead">' + esc(c.enjeu) + '</p><div class="dbf-3">' + col("au_dessus", "Au-dessus du prévu", "up") + col("dans_les_attentes", "Dans les attentes", "flat") + col("en_dessous", "En dessous du prévu", "down") + "</div>" + iaWarn(c));
+    }).join("");
+  }
   function renderIA() {
     var body = $("iaBody"), meta = $("iaMeta"); if (!body) return;
     var D = IAD, h = [];
     if (!D) {
       var nf = /404|format/.test(IAERR);
-      body.innerHTML = '<div class="iast' + (nf ? "" : " bad") + '">' + (nf
+      body.innerHTML = '<div class="dbf"><div class="dbf-note' + (nf ? "" : " bad") + '">' + (nf
         ? "<b>Analyste IA pas encore activé.</b> Pour l'activer : sur GitHub, Settings → Secrets and variables → Actions → New repository secret, nom <b>GEMINI_API_KEY</b> (clé gratuite de Google AI Studio), puis onglet Actions → « Analyste IA » → Run workflow. Le reste du terminal fonctionne normalement."
-        : "Impossible de charger l'analyse pour le moment (" + esc(IAERR) + "). Le reste du terminal n'est pas touché : rouvrez cette branche pour réessayer.") + "</div>";
+        : "Impossible de charger l'analyse pour le moment (" + esc(IAERR) + "). Le reste du terminal n'est pas touché : rouvrez cette branche pour réessayer.") + "</div></div>";
       if (meta) meta.textContent = nf ? "non activé" : "indisponible";
       return;
     }
     var deb = D.debrief, gen = (deb && deb.gen) || D.generated, tg = gen ? Date.parse(String(gen).replace(/Z?$/, "Z")) : NaN, ageH = isNaN(tg) ? null : (Date.now() - tg) / 36e5;
-    if (D.status && D.status !== "ok") h.push('<div class="iast">' + ({ quota: "Quota de l'IA atteint pour le moment : la dernière analyse reste affichée, la suivante reprendra automatiquement.", plafond: "Plafond d'appels du jour atteint (économie de quota) : la dernière analyse reste affichée.", erreur: "L'IA est injoignable pour le moment : la dernière analyse reste affichée." }[D.status] || "L'IA est en pause : la dernière analyse reste affichée.") + "</div>");
-    if (IAERR) h.push('<div class="iast">Relecture impossible à l\'instant : l\'analyse déjà chargée reste affichée.</div>');
-    if (ageH !== null && ageH > 14) h.push('<div class="iast">Cette analyse date d\'environ ' + Math.round(ageH) + " h : elle peut ne plus refléter le marché.</div>");
-    if (deb) {
-      h.push('<div class="iatitre">' + esc(deb.titre) + "</div>");
-      h.push('<div class="iagen">Débriefing généré le ' + esc(iaWhen(deb.gen)) + " (heure de votre appareil) · modèle " + esc(deb.model || "?") + (deb.donnees_du ? " · données du robot du " + esc(iaWhen(deb.donnees_du)) : "") + "</div>");
-      h.push(iaWarn(deb));
-      h.push('<ol class="ialines">' + (deb.lignes || []).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ol>");
-      var an = deb.analyse;
-      if (an) {
-        h.push('<h3 class="iah">Analyse : ce qui se passe et pourquoi</h3><div class="iaan">' + (an.situation ? "<p>" + esc(an.situation) + "</p>" : "") +
-          ((an.chaine_causale || []).length ? '<div class="iachain"><small>Enchaînement des causes</small><ol>' + an.chaine_causale.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ol></div>" : "") + "</div>");
-        var scn = function (t, o, k) { return o ? '<div class="pcard"><h3>' + t + "</h3><p>" + esc(o.description) + "</p>" + (o.conditions ? '<p class="iamut"><b>Conditions :</b> ' + esc(o.conditions) + "</p>" : "") + (o.effet ? iaUl(["Or : " + (o.effet.or || "n.d."), "Dollar : " + (o.effet.dollar || "n.d."), "Euro : " + (o.effet.euro || "n.d.")]) : "") + "</div>" : ""; };
-        if (an.scenario_central || an.scenario_alternatif) h.push('<div class="pgrid">' + scn("Scénario central", an.scenario_central) + scn("Scénario alternatif", an.scenario_alternatif) + "</div>");
-        if ((an.ce_qui_changerait_la_vue || []).length) h.push('<div class="iaan"><div class="iachain"><small>Ce qui changerait cette lecture</small>' + iaUl(an.ce_qui_changerait_la_vue) + "</div></div>");
-        if (an.conclusion) h.push('<p class="iaconc">' + esc(an.conclusion) + "</p>");
-      }
-      if ((deb.sections || []).length) h.push('<h3 class="iah">Les sujets qui font bouger le marché</h3><div class="pgrid">' + deb.sections.map(function (s) { return '<div class="pcard"><h3>' + esc(s.titre) + "</h3><p>" + esc(s.resume) + "</p>" + iaUl(s.points) + "</div>"; }).join("") + "</div>");
-      if ((deb.catalyseurs || []).length) h.push('<h3 class="iah">Catalyseurs à venir (heure de votre appareil)</h3><div class="tbl"><table class="iat"><thead><tr><th>Quand</th><th>Événement</th><th>Pourquoi</th><th>Devise</th></tr></thead><tbody>' + deb.catalyseurs.map(function (c) { return '<tr><td class="iad">' + esc(iaWhen(c.quand)) + "</td><td>" + esc(c.evenement) + "</td><td>" + esc(c.pourquoi) + '</td><td class="iad">' + esc((c.devises || []).join(", ")) + "</td></tr>"; }).join("") + "</tbody></table></div>");
-      if ((deb.drivers || []).length) h.push('<h3 class="iah">Drivers : ce qui fait bouger le marché</h3><div class="tbl"><table class="iat"><thead><tr><th>Moteur</th><th>Or</th><th>Dollar</th><th>Euro</th><th>Pourquoi</th></tr></thead><tbody>' + deb.drivers.map(function (r) { return "<tr><td><b>" + esc(r.nom) + "</b></td><td>" + iaDir(r.or) + "</td><td>" + iaDir(r.dollar) + "</td><td>" + iaDir(r.euro) + "</td><td>" + esc(r.pourquoi) + "</td></tr>"; }).join("") + "</tbody></table></div>");
-      var A = deb.actifs || {};
-      if (A.or || A.dollar || A.euro) h.push('<h3 class="iah">Biais indicatif (jamais un ordre)</h3><div class="iatiles">' + [["or", "Or"], ["dollar", "Dollar"], ["euro", "Euro"]].filter(function (k) { return A[k[0]]; }).map(function (k) { return '<div class="tile"><small>' + k[1] + "</small><b>" + iaDir(A[k[0]].biais) + "</b><span>" + esc(A[k[0]].pourquoi) + "</span></div>"; }).join("") + "</div>");
-      if ((deb.a_surveiller || []).length) h.push('<h3 class="iah">À surveiller aujourd\'hui</h3><div style="padding:0 12px 8px">' + iaUl(deb.a_surveiller) + "</div>");
-      if (deb.limites) h.push('<p class="hint" style="padding:4px 12px 10px;max-width:none"><b>Limites :</b> ' + esc(deb.limites) + "</p>");
-    } else h.push('<p class="hint" style="padding:12px">Pas encore de débriefing : il est généré chaque matin à partir des données du robot.</p>');
-    var S = D.sessions || {}, so = ["asia", "europe", "us"].filter(function (k) { return S[k]; });
-    function iaSess(s) { /* récap complet d'une séance : marchés, géopolitique, macro, banques centrales, catalyseurs, suite */
-      var mv = s.mouvements || [], M = s.marches || {}, rows = [["or", "Or"], ["dollar", "Dollar"], ["devises", "Devises"], ["actions", "Actions"], ["taux", "Taux"], ["energie", "Énergie"]].filter(function (r) { return M[r[0]] && !/^pas de donn/i.test(M[r[0]]); });
-      function sec(t, a) { a = (a || []).filter(Boolean); return a.length ? '<h4 class="iah2">' + t + "</h4>" + iaUl(a) : ""; }
-      return '<div class="pcard"><h3>' + esc(s.label) + " · " + esc(s.jour) + (s.gen ? ' <span class="m">généré ' + esc(iaWhen(s.gen)) + "</span>" : "") + "</h3>" +
-        (mv.length ? '<div class="tbl"><table class="iat"><tbody>' + mv.map(function (m) { return "<tr><td>" + esc(m.actif) + '</td><td class="iad ' + cls(m.pct) + '">' + (m.pct >= 0 ? "+" : "−") + fmt(Math.abs(m.pct), 2) + " %</td></tr>"; }).join("") + '</tbody></table></div><div class="m" style="margin:4px 0 6px">Mouvements calculés par le terminal (bougies horaires du robot).</div>' : "") +
-        "<p>" + esc(s.resume) + "</p>" +
-        (rows.length ? '<h4 class="iah2">Marchés</h4><ul class="iap">' + rows.map(function (r) { return "<li><b>" + r[1] + " :</b> " + esc(M[r[0]]) + "</li>"; }).join("") + "</ul>" : "") +
-        sec("Géopolitique", s.geopolitique) + sec("Macro et publications", s.macro) + sec("Banques centrales", s.banques_centrales) + sec("Ce qui a déclenché les mouvements", s.catalyseurs) +
-        (s.points && !s.marches ? iaUl(s.points) : "") +
-        (s.lecture ? '<p class="iamut"><b>Pour la suite :</b> ' + esc(s.lecture) + "</p>" : "") + sec("À surveiller", s.a_surveiller) +
-        (s.limites ? '<p class="hint" style="max-width:none"><b>Limites :</b> ' + esc(s.limites) + "</p>" : "") + iaWarn(s) + "</div>";
-    }
-    if (so.length) h.push('<h3 class="iah">Récap par séance</h3><div class="iasess">' + so.map(function (k) { return iaSess(S[k]); }).join("") + "</div>");
+    var S = D.sessions || {}, so = ["asia", "europe", "us"].filter(function (k) { return S[k]; }), R = D.releases || [], C = D.scenarios || [];
     var HS = (D.sessions_hist || []).filter(function (x) { return x && !so.some(function (k) { return S[k] && S[k].gen === x.gen; }); });
-    if (HS.length) h.push('<details class="iahist"><summary>Récaps des séances précédentes (' + HS.length + ")</summary>" + HS.map(iaSess).join("") + "</details>");
-    var R = D.releases || [];
-    if (R.length) h.push('<h3 class="iah">Publications récentes : réel contre prévu</h3>' + R.map(function (r) {
-      var ec = r.ecart_calcule || r.ecart || "", im = r.impact || {};
-      return '<div class="iaev"><h4>' + esc(r.devise) + " · " + esc(r.titre) + ' <span class="badge">' + esc(ec) + '</span></h4><div class="iaen">' + esc(iaWhen(r.date)) + " · réel " + esc(r.reel || "n.d.") + " · prévu " + esc(r.prevu || "n.d.") + " · précédent " + esc(r.precedent || "n.d.") + "</div><p>" + esc(r.lecture) + "</p>" +
-        iaUl([im.dollar && "Dollar : " + im.dollar, im.euro && "Euro : " + im.euro, im.or && "Or : " + im.or]) + (r.reaction_marche ? '<p class="iamut">Réaction du marché : ' + esc(r.reaction_marche) + "</p>" : "") + iaWarn(r) + "</div>";
-    }).join(""));
-    var C = D.scenarios || [];
-    if (C.length) h.push('<h3 class="iah">Scénarios avant les grosses annonces</h3>' + C.map(function (c) {
-      var s = c.scenarios || {};
-      function col(k, t) { var x = s[k] || {}; return "<div><b>" + t + "</b>" + (x.condition ? '<span class="iamut">' + esc(x.condition) + "</span><br>" : "") + "Dollar : " + esc(x.dollar) + "<br>Euro : " + esc(x.euro) + "<br>Or : " + esc(x.or) + "</div>"; }
-      return '<div class="iaev"><h4>' + esc(c.devise) + " · " + esc(c.titre) + '</h4><div class="iaen">' + esc(iaWhen(c.date)) + " · prévu " + esc(c.prevu || "n.d.") + " · précédent " + esc(c.precedent || "n.d.") + "</div><p>" + esc(c.enjeu) + '</p><div class="iasc">' + col("au_dessus", "Au-dessus") + col("dans_les_attentes", "Dans les attentes") + col("en_dessous", "En dessous") + "</div>" + iaWarn(c) + "</div>";
-    }).join(""));
-    if (!deb && !so.length && !R.length && !C.length) h.push('<p class="hint" style="padding:12px">L\'analyste est activé mais n\'a encore rien produit : la première analyse arrive au prochain passage (toutes les 30 minutes environ).</p>');
-    if (typeof D.calls_today === "number") h.push('<div class="iagen" style="padding:8px 12px">Appels à l\'IA aujourd\'hui : ' + D.calls_today + " sur " + (D.cap || "?") + " (plafond réglable dans ai/config.json).</div>");
-    body.innerHTML = h.join("");
+    /* en-tête : titre du jour, fraîcheur, avertissements */
+    var fresh = ageH === null ? "" : ageH > 14 ? '<span class="dbf-tag old">ancien · ' + Math.round(ageH) + " h</span>" : '<span class="dbf-tag ok">à jour · il y a ' + (ageH < 1 ? Math.max(1, Math.round(ageH * 60)) + " min" : Math.round(ageH) + " h") + "</span>";
+    h.push('<div class="dbf-hero"><small>Débriefing du jour</small><h2>' + esc((deb && deb.titre) || "Analyse en attente") + '</h2><div class="dbf-meta">' + fresh +
+      (deb ? "<span>généré " + esc(iaWhen(deb.gen)) + "</span><span>modèle " + esc(deb.model || "?") + "</span>" + (deb.donnees_du ? "<span>données du robot du " + esc(iaWhen(deb.donnees_du)) + "</span>" : "") : "") + "</div>" + (deb ? iaWarn(deb) : "") + "</div>");
+    if (D.status && D.status !== "ok") h.push('<div class="dbf-note">' + ({ quota: "Quota de l'IA atteint pour le moment : la dernière analyse reste affichée, la suivante reprendra automatiquement.", plafond: "Plafond d'appels du jour atteint (économie de quota) : la dernière analyse reste affichée.", erreur: "L'IA est injoignable pour le moment : la dernière analyse reste affichée." }[D.status] || "L'IA est en pause : la dernière analyse reste affichée.") + "</div>");
+    if (IAERR) h.push('<div class="dbf-note">Relecture impossible à l\'instant : l\'analyse déjà chargée reste affichée.</div>');
+    if (ageH !== null && ageH > 14) h.push('<div class="dbf-note">Cette analyse date d\'environ ' + Math.round(ageH) + " h : elle peut ne plus refléter le marché.</div>");
+    var V = [["deb", "Débriefing", deb ? 1 : 0], ["sess", "Séances", so.length + HS.length], ["rel", "Publications", R.length], ["scn", "Scénarios", C.length]];
+    if (!V.some(function (v) { return v[0] === IAV; })) IAV = "deb";
+    h.push('<div class="dbf-tabs" role="tablist">' + V.map(function (v) { return '<button type="button" role="tab" data-iav="' + v[0] + '" aria-selected="' + (IAV === v[0]) + '">' + v[1] + (v[0] !== "deb" ? ' <em class="num">' + v[2] + "</em>" : "") + "</button>"; }).join("") + "</div>");
+    var view = "";
+    if (IAV === "deb") view = iaDebView(deb);
+    else if (IAV === "sess") view = (so.length ? '<div class="dbf-3">' + so.map(function (k) { return iaSessC(S[k]); }).join("") + "</div>" : '<div class="dbf-empty">Pas encore de récap de séance.</div>') +
+      (HS.length ? '<details class="dbf-hist"><summary>Récaps des séances précédentes (' + HS.length + ')</summary><div class="dbf-3">' + HS.map(iaSessC).join("") + "</div></details>" : "");
+    else if (IAV === "rel") view = iaRelView(R);
+    else view = iaScnView(C);
+    h.push('<div class="dbf-view">' + view + "</div>");
+    if (!deb && !so.length && !R.length && !C.length) h.push('<div class="dbf-empty">L\'analyste est activé mais n\'a encore rien produit : la première analyse arrive au prochain passage (toutes les 30 minutes environ).</div>');
+    if (typeof D.calls_today === "number") h.push('<p class="dbf-src">Appels à l\'IA aujourd\'hui : <span class="num">' + D.calls_today + " sur " + (D.cap || "?") + "</span> (plafond réglable dans ai/config.json).</p>");
+    body.innerHTML = '<div class="dbf">' + h.join("") + "</div>";
     if (meta) meta.textContent = "IA · " + (gen ? iaWhen(gen) : "en attente") + (ageH !== null && ageH > 14 ? " · ancien" : "");
   }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-iav]"); if (!t) return;
+    IAV = t.dataset.iav; try { localStorage.setItem("mf-iav", IAV); } catch (x) { /* stockage indisponible */ }
+    renderIA(); var b = $("iaBody"); if (b && b.getBoundingClientRect().top < 0) b.scrollIntoView();
+  });
   function aggr(evs, k, w) {
     var v = evs.map(function (e) { return e.r && e.r[k] ? e.r[k][w] : null; }).filter(function (x) { return x !== null && x !== undefined; });
     if (!v.length) return { n: 0, avg: null, abs: null, up: null };
@@ -12232,7 +12266,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-07T18:22:28"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-07T18:27:58"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

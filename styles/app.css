@@ -2156,3 +2156,80 @@ svg path.dr { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.3s cu
 .dk .sessbar .srow { grid-template-columns: 74px 1fr; padding: 2px 0; border: 0; min-height: 0; }
 .dk .sessbar .shead { margin-bottom: 4px; }
 .dk-fold { font-size: 13px; color: #ddd7c9; }
+
+/* ---------- Débriefing IA (refait le 7 déc. 2026, charte docs/DESIGN.md) ---------- */
+#ia .iaagent { border-radius: 20px; background: linear-gradient(180deg, #121110, #0b0a09); border: 1px solid #26231e; padding: 14px 18px; margin: 12px; }
+.dbf { display: grid; gap: 14px; padding: 4px 12px 12px; }
+.dbf-hero { border-radius: 20px; padding: 20px 22px; background: radial-gradient(120% 140% at 0% 0%, rgba(242,176,30,.10), transparent 55%), linear-gradient(180deg, #121110, #0b0a09); border: 1px solid #26231e; box-shadow: 0 10px 24px rgba(0,0,0,.3); }
+.dbf-hero small { font-size: 12px; color: #f2b01e; font-weight: 600; }
+.dbf-hero h2 { margin: 6px 0 10px; font: 600 22px/1.3 "IBM Plex Sans", sans-serif; color: #f6f1e6; text-transform: none; letter-spacing: -.01em; max-width: 60ch; }
+.dbf-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font: 11.5px "IBM Plex Mono", monospace; color: #8d877a; }
+.dbf-tag { border-radius: 999px; padding: 2px 9px; font-weight: 600; }
+.dbf-tag.ok { background: rgba(63,191,134,.14); color: #3fbf86; } .dbf-tag.old { background: rgba(229,88,108,.14); color: #e5586c; }
+.dbf-note { border-radius: 14px; padding: 10px 14px; font-size: 13px; color: #ddd7c9; background: rgba(242,176,30,.08); border: 1px solid rgba(242,176,30,.3); }
+.dbf-note.bad { background: rgba(229,88,108,.08); border-color: rgba(229,88,108,.35); }
+.dbf-tabs { display: inline-flex; flex-wrap: wrap; gap: 2px; justify-self: start; background: #161512; border: 1px solid #26231e; border-radius: 999px; padding: 3px; }
+.dbf-tabs button { border: 0; background: transparent; color: #8d877a; font: 600 13px "IBM Plex Sans", sans-serif; border-radius: 999px; padding: 7px 16px; cursor: pointer; }
+.dbf-tabs button:hover { color: #ddd7c9; }
+.dbf-tabs button[aria-selected="true"] { background: #f6f1e6; color: #111; }
+.dbf-tabs em { font-style: normal; font-size: 11px; opacity: .65; margin-left: 3px; }
+.dbf-view { display: grid; gap: 14px; animation: anareveal .35s ease both; }
+.dbf-c { border-radius: 20px; padding: 18px 20px; background: linear-gradient(180deg, #121110, #0b0a09); border: 1px solid #26231e; box-shadow: 0 10px 24px rgba(0,0,0,.3); min-width: 0; color: #ddd7c9; font-size: 13.5px; line-height: 1.55; }
+.dbf-c p { margin: 0 0 8px; }
+.dbf-ch { margin-bottom: 10px; }
+.dbf-ch h3 { margin: 0; font: 600 15px/1.35 "IBM Plex Sans", sans-serif; color: #f6f1e6; text-transform: none; letter-spacing: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dbf-ch p { margin: 2px 0 0; font-size: 12px; color: #8d877a; }
+.dbf-c h4 { margin: 12px 0 4px; font: 600 12.5px "IBM Plex Sans", sans-serif; color: #f6f1e6; }
+.dbf-c .iap { margin: 0; padding-left: 18px; } .dbf-c .iap li { margin: 3px 0; }
+.dbf-lead { color: #ddd7c9; }
+.dbf-src { margin: 0; font-size: 11.5px; color: #8d877a; }
+.dbf-empty { border-radius: 14px; padding: 16px; text-align: center; font-size: 13px; color: #8d877a; background: #0d0c0b; border: 1px dashed #26231e; }
+.dbf-bias { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.dbf-b { border-radius: 14px; padding: 14px 16px; background: #0d0c0b; border: 1px solid #1f1d19; border-top: 3px solid #5b564c; }
+.dbf-b.up { border-top-color: #3fbf86; } .dbf-b.down { border-top-color: #e5586c; }
+.dbf-b small { font-size: 12px; color: #8d877a; }
+.dbf-b b { display: block; margin: 2px 0 6px; font: 600 19px "IBM Plex Sans", sans-serif; text-transform: capitalize; color: #ddd7c9; }
+.dbf-b.up b { color: #3fbf86; } .dbf-b.down b { color: #e5586c; }
+.dbf-b p { margin: 0; font-size: 12.5px; color: #bdb6a6; line-height: 1.5; }
+.dbf-lines { margin: 0; padding: 0; list-style: none; counter-reset: dl; display: grid; gap: 8px; }
+.dbf-lines li { counter-increment: dl; display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: start; }
+.dbf-lines li::before { content: counter(dl); font: 600 12px/24px "IBM Plex Mono", monospace; text-align: center; width: 24px; height: 24px; border-radius: 50%; background: #161512; border: 1px solid #26231e; color: #f2b01e; }
+.dbf-chain { display: grid; gap: 0; margin: 6px 0 10px; }
+.dbf-chain > div { display: grid; grid-template-columns: 26px 1fr; gap: 10px; position: relative; padding-bottom: 10px; }
+.dbf-chain > div:not(:last-child)::after { content: ""; position: absolute; left: 12px; top: 24px; bottom: 0; width: 1px; background: #26231e; }
+.dbf-chain i { font: normal 600 11px/24px "IBM Plex Mono", monospace; text-align: center; width: 24px; height: 24px; border-radius: 50%; background: rgba(242,176,30,.12); color: #f2b01e; }
+.dbf-concl { margin: 4px 0 0 !important; padding: 10px 14px; border-radius: 12px; background: #0d0c0b; border-left: 3px solid #f2b01e; color: #f6f1e6; }
+.dbf-2 { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); }
+.dbf-3 { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.dbf-scn.main { border-color: rgba(242,176,30,.35); }
+.dbf-eff { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 6px; }
+.dbf-eff span { display: grid; gap: 2px; } .dbf-eff small { font-size: 11px; color: #8d877a; }
+.dbf-dir { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 9px; background: #161512; color: #bdb6a6; }
+.dbf-dir.up { background: rgba(63,191,134,.12); color: #3fbf86; } .dbf-dir.down { background: rgba(229,88,108,.12); color: #e5586c; }
+.dbf-drv { display: grid; gap: 0; }
+.dbf-dr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 18px; align-items: center; padding: 10px 0; border-top: 1px solid #1f1d19; }
+.dbf-dr:first-child { border-top: 0; padding-top: 0; }
+.dbf-dr b { color: #f6f1e6; } .dbf-dr p { margin: 2px 0 0; font-size: 12.5px; color: #8d877a; }
+.dbf-tl { display: grid; gap: 0; }
+.dbf-tl > div { display: grid; grid-template-columns: 130px 1fr; gap: 12px; padding: 9px 0; border-top: 1px solid #1f1d19; }
+.dbf-tl > div:first-child { border-top: 0; padding-top: 0; }
+.dbf-tl > div > span { font-size: 12px; color: #f2b01e; }
+.dbf-tl b { color: #f6f1e6; font-weight: 600; } .dbf-tl em { font-style: normal; font-size: 11px; color: #8d877a; margin-left: 4px; }
+.dbf-tl p { margin: 2px 0 0; font-size: 12.5px; color: #8d877a; }
+.dbf-watch { border-color: rgba(242,176,30,.3); }
+.dbf-mv { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.dbf-mv > span { display: grid; gap: 1px; padding: 7px 11px; border-radius: 12px; background: #0d0c0b; border: 1px solid #1f1d19; min-width: 74px; }
+.dbf-mv small { font-size: 11px; color: #8d877a; } .dbf-mv b { font-size: 14px; color: #f6f1e6; } .dbf-mv b.up { color: #3fbf86; } .dbf-mv b.down { color: #e5586c; }
+.dbf-next { padding: 8px 12px; border-radius: 12px; background: #0d0c0b; border-left: 3px solid #f2b01e; }
+.dbf-cur { font-size: 11px; padding: 2px 8px; border-radius: 6px; background: #161512; border: 1px solid #26231e; color: #f2b01e; }
+.dbf-sc { border-radius: 14px; padding: 12px 14px; background: #0d0c0b; border: 1px solid #1f1d19; border-top: 3px solid #5b564c; }
+.dbf-sc.up { border-top-color: #3fbf86; } .dbf-sc.down { border-top-color: #e5586c; }
+.dbf-sc b { color: #f6f1e6; font-size: 13px; } .dbf-sc p { font-size: 12.5px; color: #8d877a; margin: 4px 0; }
+.dbf-hist { border-radius: 14px; background: #0d0c0b; border: 1px solid #1f1d19; padding: 10px 14px; }
+.dbf-hist summary { cursor: pointer; font-weight: 600; color: #ddd7c9; font-size: 13px; }
+.dbf-hist[open] summary { margin-bottom: 12px; }
+.dbf .iawarn { margin-top: 10px; }
+@media (max-width: 640px) { .dbf-c, .dbf-hero, #ia .iaagent { border-radius: 16px; padding: 14px; } .dbf-hero h2 { font-size: 19px; } .dbf-dr { grid-template-columns: 1fr; } .dbf-tl > div { grid-template-columns: 1fr; gap: 2px; } }
+.dbf-dtx { display: block; font-size: 12.5px; line-height: 1.45; color: #ddd7c9; padding-left: 9px; border-left: 2px solid #5b564c; }
+.dbf-dtx.up { border-left-color: #3fbf86; } .dbf-dtx.down { border-left-color: #e5586c; }
+.dbf-sc .dbf-eff, .dbf-scn .dbf-eff { display: grid; gap: 8px; }
