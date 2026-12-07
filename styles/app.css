@@ -1932,41 +1932,90 @@ svg path.dr { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.3s cu
 .rdmv-c.down { color: #ff5c4f; background: rgba(255,92,79,.08); }
 .rdmv-c.na { opacity: .5; }
 
-/* Pricing des banques centrales, façon FedWatch */
-.pzbanks{flex-wrap:wrap;margin-bottom:10px}
-.pzbanks small{opacity:.7;margin-left:4px}
-.pzbar-h{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.pzsel select{background:var(--bg2,#14161a);color:inherit;border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:5px 8px;margin-left:6px;font-family:"IBM Plex Mono",monospace}
-.pzgrid{display:grid;grid-template-columns:1fr;gap:18px;margin-top:12px;align-items:start}
-@media (max-width:1000px){.pzgrid{grid-template-columns:1fr}}
-.pzchart{width:100%;height:auto;max-height:320px}
-.pzcmp i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
-.pzcmp[disabled]{opacity:.4;cursor:not-allowed}
-.pztbl tr[data-pzm2]{cursor:pointer}
-.pztbl tr.on td{outline:1px solid rgba(242,176,30,.5)}
-.pztbl td.pzc{border-radius:4px}
-/* graphique du pricing : animation, survol, niveau épinglé */
-.pzcw{position:relative}
-.pzchart:focus{outline:none}
-.pzchart:focus-visible{outline:1px solid rgba(242,176,30,.5);border-radius:8px}
-.pzbar{transform-box:fill-box;transform-origin:50% 100%;animation:pzgrow .6s cubic-bezier(.2,.8,.2,1) both}
-.pzval{animation:pzfade .5s ease both}
-@keyframes pzgrow{from{transform:scaleY(0)}}
-@keyframes pzfade{from{opacity:0}}
-@media (prefers-reduced-motion:reduce){.pzbar,.pzval{animation:none}}
-.pzg{cursor:pointer}
-.pzband{fill:transparent;transition:fill .15s}
-.pzg:hover .pzband{fill:rgba(255,255,255,.04)}
-.pzg.on .pzband{fill:rgba(242,176,30,.08);stroke:rgba(242,176,30,.35)}
-.pzg:hover .pzbar{filter:brightness(1.15)}
-.pztip{position:absolute;pointer-events:none;z-index:5;min-width:180px;background:#1b1d22;border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:8px 10px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
-.pztip h5{margin:0 0 6px;font-size:12px;font-family:"IBM Plex Mono",monospace}
-.pztip h5 small{opacity:.6;margin-left:6px}
-.pztip div{display:flex;align-items:center;gap:6px;line-height:1.7}
-.pztip div i{width:8px;height:8px;border-radius:2px;display:inline-block}
-.pztip div b{margin-left:auto;padding-left:12px}
-.pztip .pzdv{margin-top:4px;border-top:1px solid rgba(255,255,255,.08);padding-top:4px}
-.pzdet{min-height:1.6em;margin:6px 0 0}
-.pzdet .chip{margin-left:6px;padding:1px 8px;font-size:11px}
-.pzstep{background:transparent;border:1px solid rgba(255,255,255,.12);color:inherit;border-radius:8px;width:28px;height:28px;margin-left:6px;cursor:pointer}
-.pzstep[disabled]{opacity:.3;cursor:default}
+/* ===== Pricing des banques centrales, façon FedWatch (charte docs/DESIGN.md) ===== */
+.pz { display: grid; gap: 14px; }
+.pz h3 { margin: 0; font-size: 17px; }
+.pz h4 { margin: 0; font-size: 14px; color: #f6f1e6; }
+/* banques : piste segmentée avec point de couleur */
+.pzbanks { display: flex; flex-wrap: wrap; gap: 2px; background: #161512; border: 1px solid #26231e; border-radius: 999px; padding: 3px; width: fit-content; max-width: 100%; }
+.pzbanks button { display: inline-flex; align-items: center; gap: 6px; font: 600 12px var(--font-sans, "IBM Plex Sans", sans-serif); color: #8d877a; border-radius: 999px; padding: 6px 12px; }
+.pzbanks button i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; opacity: .8; }
+.pzbanks button small { font: 11px var(--font-mono); opacity: .75; }
+.pzbanks button:hover { color: #ddd7c9; }
+.pzbanks button[aria-pressed="true"] { background: #f6f1e6; color: #111; }
+.pzbanks button[aria-pressed="true"] small { opacity: .6; }
+/* en-tête : titre, état, navigation entre réunions */
+.pzhero { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.pzsub { margin: 4px 0 0; font: 11px var(--font-mono); color: #8d877a; }
+.pzmeet { display: inline-flex; align-items: center; gap: 4px; background: #161512; border: 1px solid #26231e; border-radius: 999px; padding: 3px; }
+.pzmeet select { background: transparent; color: #f6f1e6; border: 0; font: 600 13px var(--font-mono); padding: 4px 6px; cursor: pointer; }
+.pzmeet select option { background: #121110; }
+.pzstep { width: 28px; height: 28px; border-radius: 50%; border: 0; background: transparent; color: #f6f1e6; font-size: 17px; line-height: 1; cursor: pointer; }
+.pzstep:hover:not([disabled]) { background: #26231e; }
+.pzstep[disabled] { opacity: .25; cursor: default; }
+/* cartes */
+.pzcard { background: linear-gradient(180deg, #121110, #0b0a09); border: 1px solid #26231e; border-radius: 20px; padding: 18px 20px; box-shadow: 0 10px 24px rgba(0,0,0,.35); min-width: 0; }
+.pzcard-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.pzhow { margin: 3px 0 0; font-size: 12px; color: #8d877a; max-width: 62ch; }
+/* barre empilée des issues */
+.pzstack { display: flex; height: 44px; border-radius: 12px; overflow: hidden; gap: 2px; background: #0d0c0b; }
+.pzseg { display: flex; flex-direction: column; justify-content: center; padding: 0 10px; min-width: 0; color: #0b0a09; animation: pzslide .7s cubic-bezier(.2,.8,.2,1) both; transform-origin: left; }
+.pzseg b { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pzseg span { font-size: 14px; font-weight: 600; white-space: nowrap; }
+@keyframes pzslide { from { transform: scaleX(0); } }
+.pzleg { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: 12px; color: #ddd7c9; }
+.pzleg span { display: inline-flex; align-items: center; gap: 6px; }
+.pzleg span.off { opacity: .35; }
+.pzleg i { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
+.pzlead { margin: 12px 0 0; color: #ddd7c9; line-height: 1.55; }
+.pzk { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+/* comparaisons : pastilles */
+.pzcmps { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pzlab, .pzchip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; border-radius: 999px; padding: 5px 11px; border: 1px solid #26231e; color: #ddd7c9; background: #0d0c0b; }
+.pzlab i, .pzchip i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.pzchip { cursor: pointer; color: #8d877a; }
+.pzchip[aria-pressed="true"] { color: #f6f1e6; border-color: #4a443a; background: #1a1815; }
+.pzchip[aria-pressed="false"] i { opacity: .35; }
+.pzchip[disabled] { opacity: .35; cursor: not-allowed; }
+/* graphique en barres */
+.pzcw { position: relative; }
+.pzchart { display: block; width: 100%; height: auto; max-height: 340px; overflow: visible; }
+.pzchart:focus { outline: none; }
+.pzchart:focus-visible { outline: 1px solid rgba(242,176,30,.5); border-radius: 10px; }
+.pzgl { stroke: rgba(255,255,255,.06); }
+.pzax { font: 10px var(--font-mono); fill: #5b564c; }
+.pzx { font: 11px var(--font-mono); fill: #ddd7c9; }
+.pzx2 { font: 10px var(--font-mono); fill: #8d877a; }
+.pzg.cur .pzx, .pzg.cur .pzx2 { fill: #f2b01e; }
+.pzval { font: 600 11px var(--font-mono); fill: #f2b01e; animation: pzfade .5s ease both; }
+.pzbar { transform-box: fill-box; transform-origin: 50% 100%; animation: pzgrow .6s cubic-bezier(.2,.8,.2,1) both; transition: filter .15s; }
+@keyframes pzgrow { from { transform: scaleY(0); } }
+@keyframes pzfade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pzbar, .pzval, .pzseg { animation: none; } }
+.pzg { cursor: pointer; }
+.pzband { fill: transparent; transition: fill .15s; }
+.pzg:hover .pzband { fill: rgba(255,255,255,.035); }
+.pzg.on .pzband { fill: rgba(242,176,30,.07); stroke: rgba(242,176,30,.4); }
+.pzg:hover .pzbar { filter: brightness(1.15); }
+.pztip { position: absolute; pointer-events: none; z-index: 5; min-width: 190px; background: #0d0c0b; border: 1px solid #3a352d; border-radius: 12px; padding: 9px 11px; font-size: 12px; color: #ddd7c9; box-shadow: 0 12px 28px rgba(0,0,0,.55); }
+.pztip h5 { margin: 0 0 6px; font: 600 12px var(--font-mono); color: #f6f1e6; }
+.pztip h5 small { color: #8d877a; margin-left: 6px; font-weight: 400; }
+.pztip div { display: flex; align-items: center; gap: 7px; line-height: 1.75; }
+.pztip div i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.pztip div b { margin-left: auto; padding-left: 14px; color: #f6f1e6; }
+.pztip .pzdv { margin-top: 5px; padding-top: 5px; border-top: 1px solid #26231e; }
+.pztip .pzdv.up { color: #3fbf86; } .pztip .pzdv.down { color: #e5586c; }
+.pzdet { min-height: 1.6em; margin: 10px 0 0; padding: 9px 12px; background: #0d0c0b; border: 1px solid #1f1d19; border-radius: 12px; font-size: 13px; color: #ddd7c9; }
+.pzx0 { margin-left: 8px; width: 22px; height: 22px; border-radius: 50%; border: 1px solid #26231e; background: transparent; color: #8d877a; cursor: pointer; line-height: 1; }
+.pzx0:hover { color: #f6f1e6; border-color: #4a443a; }
+/* tableau : cases colorées selon la probabilité */
+.pztbl th { white-space: nowrap; font-weight: 500; color: #8d877a; }
+.pztbl tr[data-pzm2] { cursor: pointer; transition: background .15s; }
+.pztbl tr[data-pzm2]:hover { background: rgba(255,255,255,.025); }
+.pztbl tr.on { background: rgba(242,176,30,.06); }
+.pztbl tr.on td:first-child { box-shadow: inset 3px 0 0 #f2b01e; }
+.pzh { display: inline-block; min-width: 54px; text-align: right; padding: 3px 8px; border-radius: 6px; color: #f6f1e6;
+  background: color-mix(in srgb, var(--c) calc(var(--a) * 100%), transparent); }
+.pzempty { padding: 14px 16px; background: #0d0c0b; border: 1px solid #1f1d19; border-radius: 14px; color: #ddd7c9; }
+.pzmeth { margin: 0; }
+@media (max-width: 700px) { .pzcard { border-radius: 16px; padding: 14px; } .pzseg b { display: none; } }

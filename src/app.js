@@ -11014,28 +11014,39 @@
     if (t.dataset.fzcmp) { FZ.cmp = t.dataset.fzcmp; fzSave(); } if (t.dataset.fzsel) FZ.sel = t.dataset.fzsel; fzDraw();
   });
   document.addEventListener("visibilitychange", function () { if (fzOn()) fzPoll(); });
-  /* ---------- Pricing des 8 banques centrales, façon FedWatch ----------
-     Fed : contrats à terme fed funds (CBOT, en direct via le relais, méthode CME). Autres banques : Central Bank Watch (contrats
-     de taux courts), photographié chaque jour par le robot (cbprob.ph) pour les comparaisons. Probabilités par réunion : méthode CME
-     (la variation attendue se répartit entre les deux pas de 25 pb voisins), combinées d'une réunion à l'autre.
-     Organisation : pzModel (données) → pzView (calculs pour l'affichage) → pz* (morceaux de HTML) → pzHtml (assemblage). */
+  /* ---------- Pricing des 8 banques centrales, façon FedWatch (refait le 7 déc. 2026) ----------
+     Sources : Fed = contrats à terme fed funds (CBOT, en direct via le relais, méthode CME) ; autres banques = Central Bank Watch
+     (contrats de taux courts), photographié chaque jour par le robot (cbprob.ph : trajectoire complète, depuis le 7 déc. ;
+     cbprob.hist : prochaine réunion seulement, depuis le 29 nov.). Probabilités : méthode CME (la variation attendue se répartit
+     entre les deux pas de 25 pb voisins), combinées d'une réunion à l'autre.
+     Organisation : 1. données (pzModel) → 2. vue (pzView, calculée une fois par rendu) → 3. blocs HTML → 4. assemblage,
+     graphiques et interactions. */
+
+  /* ===== état et réglages ===== */
   var PZ = { c: "USD", m: 0, lv: null, chart: null, cmp: { d1: 1, w1: 1, m1: 1 } };
   try { var pzq = JSON.parse(localStorage.getItem("mf-pz") || "{}"); if (pzq.c) PZ.c = pzq.c; if (pzq.cmp) PZ.cmp = pzq.cmp; } catch (x) { /* facultatif */ }
   function pzSave() { try { localStorage.setItem("mf-pz", JSON.stringify({ c: PZ.c, cmp: PZ.cmp })); } catch (x) { /* facultatif */ } }
   var PZ_BANKS = ["USD", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD"];
   var PZ_NOW = "#f2b01e";
   /* périodes de comparaison : clé, libellé, couleur, recul en jours */
-  var PZ_AGO = [["d1", "il y a 1 j", "#f6c77a", 1], ["w1", "il y a 1 sem.", "#8d877a", 7], ["m1", "il y a 1 mois", "#4f4b42", 30]];
+  var PZ_AGO = [["d1", "hier", "#f6d48a", 1], ["w1", "il y a 1 sem.", "#a39a88", 7], ["m1", "il y a 1 mois", "#5b564c", 30]];
+  /* issues d'une réunion : clé, libellé, couleur, test sur le nombre de pas de 25 pb */
+  var PZ_OUT = [["c2", "−50 pb et plus", "#2a8a60", function (k) { return k <= -2; }], ["c1", "−25 pb", "#3fbf86", function (k) { return k === -1; }],
+    ["h", "statu quo", "#8d877a", function (k) { return k === 0; }], ["u1", "+25 pb", "#e5586c", function (k) { return k === 1; }], ["u2", "+50 pb et plus", "#a8394a", function (k) { return k >= 2; }]];
   var PZ_WHAT = { "no change": "statu quo", hike: "hausse", cut: "baisse" };
-  var PZ_CBW = '<a href="URL" target="_blank" rel="noopener">Central Bank Watch</a>';
+
+  /* ===== petits outils ===== */
   function pzName(c) { return BC_L[c] ? BC_L[c][0] : c; }
   function pzLong(c) { return BC_L[c] ? BC_L[c][1] : c; }
   function pzPct(v) { return fmt(v * 100, 1) + " %"; }
   function pzDays(d) { return Math.round((Date.parse(d) - Date.now()) / 864e5); }
-  function pzSum(o, f) { var s = 0; Object.keys(o).forEach(function (k) { if (f(+k)) s += o[k]; }); return s; }
   function pzIso(daysBack) { return new Date(Date.now() - daysBack * 864e5).toISOString().slice(0, 10); }
+  function pzSum(o, f) { var s = 0; Object.keys(o).forEach(function (k) { if (f(+k)) s += o[k]; }); return s; }
+  function pzCbw(url) { return '<a href="' + esc(url) + '" target="_blank" rel="noopener">Central Bank Watch</a>'; }
+  function pzTone(pb) { return pb > 1 ? "down" : pb < -1 ? "up" : ""; } /* rouge = plus ferme, vert = plus souple */
 
-  /* arbre de probabilités à partir des variations attendues (pb) réunion par réunion */
+  /* ===== 1. données ===== */
+  /* arbre de probabilités : variations attendues (pb) réunion par réunion → distribution simple et cumulée */
   function pzTree(steps) {
     var dist = { 0: 1 };
     return steps.map(function (st) {
@@ -11047,8 +11058,12 @@
       return { single: one, cumul: Object.assign({}, nd) };
     });
   }
-
-  /* modèle d'une banque, maintenant (back absent) ou il y a 1 j / 1 sem. / 1 mois : réunions, taux implicite, distributions */
+  function pzFromPath(path, up, src, asof) {
+    path = path.filter(function (x) { return x[0] && x[1] !== null && x[1] !== undefined; }).slice(0, 9);
+    if (!path.length) return null;
+    var T = pzTree(path.map(function (x) { return x[2]; })), cs = 0;
+    return { up: up, src: src, asof: asof, meets: path.map(function (x, i) { cs += x[2] || 0; return { d: x[0], rate: x[1], cum: cs, single: T[i].single, cumul: T[i].cumul }; }) };
+  }
   function pzModelFed(back) {
     var M = fzCalc(); if (!M) return null;
     var ref = null;
@@ -11060,19 +11075,19 @@
       return { d: r.d, rate: r.rate, cum: (r.rate - F.effr) * 100, single: toObj(r.single), cumul: toObj(r.cumul) }; }) };
   }
   function pzModelCbw(c, back) {
-    var CB = AUTO && AUTO.cbprob, B = CB && CB.b && CB.b[c], R = bcRate(c), path, tgt = null;
+    var CB = AUTO && AUTO.cbprob, B = CB && CB.b && CB.b[c], R = bcRate(c), src = "Central Bank Watch (contrats de taux courts)";
     if (!B || !R) return null;
-    if (!back) path = (B.path || []).map(function (x) { return [x.d, x.rate, x.step]; });
-    else {
-      tgt = pzIso(back === "d1" ? 1 : back === "w1" ? 7 : 30);
-      var e = ((CB.ph && CB.ph[c]) || []).filter(function (x) { return x.d <= tgt; }).pop(); if (!e) return null;
-      path = e.p;
-    }
-    path = path.filter(function (x) { return x[0] && x[1] !== null && x[1] !== undefined; }).slice(0, 9);
-    if (!path.length) return null;
-    var T = pzTree(path.map(function (x) { return x[2]; })), cs = 0;
-    return { up: R.v, src: "Central Bank Watch (contrats de taux courts)", asof: back ? tgt : B.asof, meets: path.map(function (x, i) {
-      cs += x[2] || 0; return { d: x[0], rate: x[1], cum: cs, single: T[i].single, cumul: T[i].cumul }; }) };
+    var now = (B.path || []).map(function (x) { return [x.d, x.rate, x.step]; });
+    if (!back) return pzFromPath(now, R.v, src, B.asof);
+    var tgt = pzIso(back === "d1" ? 1 : back === "w1" ? 7 : 30);
+    /* trajectoire complète photographiée ce jour-là */
+    var e = ((CB.ph && CB.ph[c]) || []).filter(function (x) { return x.d <= tgt; }).pop();
+    if (e) return pzFromPath(e.p, R.v, src, e.d);
+    /* sinon, prochaine réunion seule (historique quotidien) : même réunion, même taux de départ, donc
+       variation attendue d'alors = variation d'aujourd'hui + écart des taux implicites */
+    var h = ((CB.hist && CB.hist[c]) || []).filter(function (x) { return x.d <= tgt; }).pop();
+    if (!h || !now.length || h.meet !== now[0][0] || h.rate === null || h.rate === undefined || now[0][2] === null) return null;
+    return pzFromPath([[h.meet, h.rate, now[0][2] + (h.rate - now[0][1]) * 100]], R.v, src, h.d);
   }
   function pzModel(c, back) { return c === "USD" ? pzModelFed(back) : pzModelCbw(c, back); }
   /* même réunion dans un modèle plus ancien : date exacte, sinon même mois */
@@ -11081,37 +11096,52 @@
     return Mx.meets.filter(function (x) { return x.d === d; })[0] || Mx.meets.filter(function (x) { return x.d.slice(0, 7) === d.slice(0, 7); })[0] || null;
   }
 
-  /* tout ce que l'affichage utilise, calculé une seule fois par rendu */
+  /* ===== 2. vue : tout ce que l'affichage utilise, calculé une seule fois ===== */
+  function pzOutcomes(single) { var o = {}; PZ_OUT.forEach(function (k) { o[k[0]] = pzSum(single, k[3]); }); return o; }
   function pzView(c) {
     var M = pzModel(c); if (!M || !M.meets.length) return null;
     if (PZ.m >= M.meets.length) PZ.m = 0;
     var ago = {}; PZ_AGO.forEach(function (k) { ago[k[0]] = pzModel(c, k[0]); });
-    var mt = M.meets[PZ.m], sg = mt.single;
-    return { c: c, M: M, ago: ago, mt: mt, w: pzFind(ago.w1, mt.d), sq: sg[0] || 0,
-      hk: pzSum(sg, function (k) { return k > 0; }), ct: pzSum(sg, function (k) { return k < 0; }) };
+    var mt = M.meets[PZ.m], o = pzOutcomes(mt.single), best = PZ_OUT.reduce(function (b, k) { return o[k[0]] > o[b[0]] ? k : b; });
+    return { c: c, M: M, ago: ago, mt: mt, o: o, best: best, w: pzFind(ago.w1, mt.d),
+      sq: o.h, hk: o.u1 + o.u2, ct: o.c1 + o.c2, live: c === "USD" && !!(FZ.j && FZ.j.z) };
   }
 
-  /* --- morceaux de HTML --- */
+  /* ===== 3. blocs HTML ===== */
   function pzBanks(c) {
-    return '<div class="seg pzbanks">' + PZ_BANKS.map(function (k) { var r = bcRate(k);
-      return '<button type="button" data-pzc="' + k + '" aria-pressed="' + (k === c) + '">' + pzName(k) + (r ? ' <small class="num">' + fmt(r.v, 2) + "</small>" : "") + "</button>"; }).join("") + "</div>";
+    return '<div class="seg pzbanks" role="group" aria-label="Banque centrale">' + PZ_BANKS.map(function (k) { var r = bcRate(k);
+      return '<button type="button" data-pzc="' + k + '" aria-pressed="' + (k === c) + '"><i style="background:' + (ANA_COL[k] || "#888") + '"></i>' + pzName(k) +
+        (r ? ' <small class="num">' + fmt(r.v, 2) + "</small>" : "") + "</button>"; }).join("") + "</div>";
   }
   /* banque sans trajectoire : prochaine réunion seule si la source la donne, sinon message */
   function pzEmpty(c) {
-    var B = AUTO.cbprob && AUTO.cbprob.b && AUTO.cbprob.b[c], nm = esc(pzName(c)), cbw = B && B.url ? PZ_CBW.replace("URL", esc(B.url)) : "";
+    var B = AUTO.cbprob && AUTO.cbprob.b && AUTO.cbprob.b[c], nm = esc(pzName(c)), cbw = B && B.url ? pzCbw(B.url) : "";
+    var head = '<div class="pzhero"><div><h3>' + esc(pzLong(c)) + " : probabilités de taux</h3></div></div>";
     if (B && B.meet && B.p !== null && B.p !== undefined && B.what)
-      return "<h3>" + esc(pzLong(c)) + ' : probabilités de taux</h3><div class="ksts">' + kTile("Prochaine réunion", fzLab(B.meet), "dans " + pzDays(B.meet) + " j") +
+      return head + '<div class="ksts">' + kTile("Prochaine réunion", fzLab(B.meet), "dans " + pzDays(B.meet) + " j") +
         kTile("Issue la plus probable", (PZ_WHAT[B.what] || esc(B.what)) + " " + fmt(B.p, 0) + " %", "relevé du " + shortD(B.asof)) +
         '</div><p class="hint">La source (' + cbw + ") ne publie pas encore le détail réunion par réunion pour " + nm + " : seule la prochaine réunion est affichée.</p>";
-    return '<p class="hint">Pas encore de pricing disponible pour ' + nm + (cbw ? " (" + cbw + " ne publie pas de probabilités pour l'instant)" : "") + ".</p>";
+    return head + '<p class="pzempty">Pas encore de pricing disponible pour ' + nm + (cbw ? " : " + cbw + " ne publie pas de probabilités pour l'instant." : ".") + "</p>";
   }
   function pzStatus(V) {
-    if (V.c === "USD" && FZ.j && FZ.j.z) return '<span class="lv">●</span> en direct (contrats cotés, différé ~10 min)';
+    if (V.live) return '<span class="lv">●</span> en direct · contrats cotés, différé ~10 min';
     return "relevé du " + shortD(String(V.M.asof || "").slice(0, 10) || pzIso(0)) + " · " + V.M.src;
   }
-  function pzSelect(V) {
-    return '<label class="pzsel">Réunion <button type="button" class="pzstep" data-pzstep="-1" aria-label="réunion précédente"' + (PZ.m <= 0 ? " disabled" : "") + '>‹</button><select data-pzm="1">' + V.M.meets.map(function (x, i) {
-      return '<option value="' + i + '"' + (i === PZ.m ? " selected" : "") + ">" + fzLab(x.d) + "</option>"; }).join("") + '</select><button type="button" class="pzstep" data-pzstep="1" aria-label="réunion suivante"' + (PZ.m >= V.M.meets.length - 1 ? " disabled" : "") + ">›</button></label>";
+  function pzMeetNav(V) {
+    var n = V.M.meets.length;
+    return '<div class="pzmeet"><button type="button" class="pzstep" data-pzstep="-1" aria-label="Réunion précédente"' + (PZ.m <= 0 ? " disabled" : "") + ">‹</button>" +
+      '<select data-pzm="1" aria-label="Réunion">' + V.M.meets.map(function (x, i) { return '<option value="' + i + '"' + (i === PZ.m ? " selected" : "") + ">" + fzLab(x.d) + "</option>"; }).join("") + "</select>" +
+      '<button type="button" class="pzstep" data-pzstep="1" aria-label="Réunion suivante"' + (PZ.m >= n - 1 ? " disabled" : "") + ">›</button></div>";
+  }
+  function pzHero(V) {
+    return '<div class="pzhero"><div><h3>' + esc(pzLong(V.c)) + ' : probabilités de taux par réunion</h3><p class="pzsub">' + pzStatus(V) + "</p></div>" + pzMeetNav(V) + "</div>";
+  }
+  /* barre empilée : les cinq issues possibles de la réunion choisie, d'un coup d'œil */
+  function pzStack(V) {
+    var seg = PZ_OUT.filter(function (k) { return V.o[k[0]] >= 0.005; }).map(function (k) { var v = V.o[k[0]];
+      return '<div class="pzseg" style="flex:' + v.toFixed(4) + ";background:" + k[2] + '" title="' + k[1] + " : " + pzPct(v) + '">' + (v >= 0.09 ? "<b>" + k[1] + "</b><span class=\"num\">" + pzPct(v) + "</span>" : "") + "</div>"; }).join("");
+    var leg = PZ_OUT.map(function (k) { return '<span class="' + (V.o[k[0]] < 0.0005 ? "off" : "") + '"><i style="background:' + k[2] + '"></i>' + k[1] + ' <b class="num">' + pzPct(V.o[k[0]]) + "</b></span>"; }).join("");
+    return '<div class="pzstackw"><div class="pzstack">' + seg + '</div><div class="pzleg">' + leg + "</div></div>";
   }
   function pzLead(V) {
     var mt = V.mt, w = V.w, nm = esc(pzName(V.c)), dv = w ? mt.cum - w.cum : 0;
@@ -11121,52 +11151,45 @@
       (dv > 5 ? "le marché voit " + nm + ' <b class="down">plus ferme</b>.' : dv < -5 ? "le marché voit " + nm + ' <b class="up">plus souple</b>.' : "peu de changement.");
   }
   function pzKpis(V) {
-    var mt = V.mt, days = pzDays(mt.d);
-    return '<div class="ksts">' +
+    var mt = V.mt, days = pzDays(mt.d), chg = function (k) { var x = pzFind(V.ago[k], mt.d); return x ? mt.cum - x.cum : null; }, d1 = chg("d1"), w1 = chg("w1");
+    return '<div class="ksts pzk">' +
       kTile("Réunion", fzLab(mt.d), days >= 0 ? "dans " + days + " j" : "passée") +
-      kTile("Statu quo à cette réunion", pzPct(V.sq), "taux maintenu") +
-      kTile("Hausse", pzPct(V.hk), "au moins +25 pb", V.hk > 0.5 ? "down" : "") +
-      kTile("Baisse", pzPct(V.ct), "au moins −25 pb", V.ct > 0.5 ? "up" : "") +
-      kTile("Variation attendue", tcPb(mt.cum), V.w ? "il y a 1 sem. : " + tcPb(V.w.cum) : "depuis le taux actuel") +
-      kTile("Taux implicite après la réunion", fmt(mt.rate, 3) + " %", V.c === "USD" ? "taux effectif des fed funds" : "taux directeur attendu") + "</div>";
+      kTile("Issue la plus probable", V.best[1], pzPct(V.o[V.best[0]])) +
+      kTile("Variation attendue", tcPb(mt.cum), "depuis le taux actuel") +
+      kTile("Depuis hier", tcPb(d1), d1 === null ? "historique en cours" : d1 > 1 ? "plus ferme" : d1 < -1 ? "plus souple" : "stable", pzTone(d1)) +
+      kTile("Sur 1 semaine", tcPb(w1), w1 === null ? "historique en cours" : w1 > 1 ? "plus ferme" : w1 < -1 ? "plus souple" : "stable", pzTone(w1)) +
+      kTile("Taux implicite", fmt(mt.rate, 3) + " %", V.c === "USD" ? "taux effectif des fed funds" : "taux directeur attendu") + "</div>";
   }
   function pzCmpBtns(V) {
-    return PZ_AGO.map(function (k) { var ok = !!pzFind(V.ago[k[0]], V.mt.d);
-      return '<button type="button" class="chip pzcmp" data-pzcmp="' + k[0] + '" aria-pressed="' + (!!PZ.cmp[k[0]] && ok) + '"' + (ok ? "" : ' disabled title="historique pas encore disponible"') +
-        '><i style="background:' + k[2] + '"></i>' + k[1] + "</button>"; }).join("");
+    return '<div class="pzcmps"><span class="pzlab"><i style="background:' + PZ_NOW + '"></i>aujourd\'hui</span>' + PZ_AGO.map(function (k) { var x = pzFind(V.ago[k[0]], V.mt.d), on = !!PZ.cmp[k[0]] && !!x;
+      return '<button type="button" class="pzchip" data-pzcmp="' + k[0] + '" aria-pressed="' + on + '"' + (x ? ' title="relevé du ' + shortD(String(V.ago[k[0]].asof || "").slice(0, 10)) + '"' : ' disabled title="historique pas encore disponible"') +
+        '><i style="background:' + k[2] + '"></i>' + k[1] + "</button>"; }).join("") + "</div>";
   }
-  /* graphique en barres interactif : probabilité de chaque niveau de taux juste après la réunion choisie.
-     Les barres poussent à l'affichage ; survol = bulle de détail ; clic (ou flèches du clavier) = niveau épinglé, expliqué sous le graphique. */
+  /* graphique en barres : probabilité de chaque niveau de taux juste après la réunion choisie */
   function pzBars(V) {
-    var c = V.c, up = V.M.up;
-    var series = [{ m: V.mt, col: PZ_NOW, lab: "aujourd'hui" }];
+    var c = V.c, up = V.M.up, series = [{ m: V.mt, col: PZ_NOW, lab: "aujourd'hui" }];
     PZ_AGO.forEach(function (k) { var x = PZ.cmp[k[0]] && pzFind(V.ago[k[0]], V.mt.d); if (x) series.push({ m: x, col: k[2], lab: k[1] }); });
-    /* niveaux affichés : tous ceux qui ont une probabilité, au moins de −50 à +50 pb */
     var ks = [-2, 0, 2]; series.forEach(function (s) { Object.keys(s.m.cumul).forEach(function (k) { if (s.m.cumul[k] > 0.004) ks.push(+k); }); });
     var L = []; for (var q = Math.min.apply(null, ks); q <= Math.max.apply(null, ks); q++) L.push(q);
-    if (PZ.lv !== null && PZ.lv !== undefined && L.indexOf(PZ.lv) < 0) PZ.lv = null;
-    var W = 760, H = 250, pl = 40, pb = 46, pt = 16, gw = (W - pl - 10) / L.length, bw = Math.min(26, gw * 0.8 / series.length);
+    if (PZ.lv !== null && L.indexOf(PZ.lv) < 0) PZ.lv = null;
+    var W = 760, H = 260, pl = 42, pr = 8, pb = 44, pt = 20, gw = (W - pl - pr) / L.length, bw = Math.min(30, gw * 0.78 / series.length);
     var Y = function (v) { return pt + (1 - v) * (H - pt - pb); }, f1 = function (v) { return v.toFixed(1); }, g = "";
     var lvLab = function (s) { var l = up + s * 0.25; return c === "USD" ? fmt(l - 0.25, 2) + "–" + fmt(l, 2) : fmt(l, 2); };
     var mvLab = function (s) { return s === 0 ? "actuel" : (s > 0 ? "+" : "−") + Math.abs(s * 25) + " pb"; };
-    var gold = function (s) { return s === 0 ? ' fill="' + PZ_NOW + '"' : ""; };
-    /* gardé pour la bulle et le détail, sans redessiner */
-    PZ.chart = { c: c, d: V.mt.d, L: L, lv: lvLab, mv: mvLab, series: series.map(function (s) { return { col: s.col, lab: s.lab, cumul: s.m.cumul }; }) };
-    [0, 0.2, 0.4, 0.6, 0.8, 1].forEach(function (v) {
-      g += '<line x1="' + pl + '" x2="' + (W - 10) + '" y1="' + f1(Y(v)) + '" y2="' + f1(Y(v)) + '" stroke="rgba(255,255,255,.06)"/>' +
-        '<text x="' + (pl - 6) + '" y="' + f1(Y(v) + 3) + '" text-anchor="end" class="ksvt">' + v * 100 + " %</text>"; });
+    PZ.chart = { d: V.mt.d, L: L, lv: lvLab, mv: mvLab, series: series.map(function (s) { return { col: s.col, lab: s.lab, cumul: s.m.cumul }; }) };
+    [0, 0.25, 0.5, 0.75, 1].forEach(function (v) {
+      g += '<line class="pzgl" x1="' + pl + '" x2="' + (W - pr) + '" y1="' + f1(Y(v)) + '" y2="' + f1(Y(v)) + '"/><text class="pzax" x="' + (pl - 8) + '" y="' + f1(Y(v) + 3) + '" text-anchor="end">' + v * 100 + "</text>"; });
     L.forEach(function (s, i) {
-      var x0 = pl + i * gw + (gw - bw * series.length) / 2, xc = f1(pl + i * gw + gw / 2);
-      g += '<g class="pzg' + (s === PZ.lv ? " on" : "") + '" data-pzl="' + s + '"><rect class="pzband" x="' + f1(pl + i * gw + 2) + '" y="' + pt + '" width="' + f1(gw - 4) + '" height="' + (H - pt - 4) + '" rx="6"/>';
+      var gx = pl + i * gw, x0 = gx + (gw - bw * series.length) / 2, xc = f1(gx + gw / 2), cur = s === 0 ? " cur" : "";
+      g += '<g class="pzg' + (s === PZ.lv ? " on" : "") + cur + '" data-pzl="' + s + '"><rect class="pzband" x="' + f1(gx + 3) + '" y="' + (pt - 12) + '" width="' + f1(gw - 6) + '" height="' + (H - pt + 8) + '" rx="10"/>';
       series.forEach(function (se, j) {
         var v = se.m.cumul[s] || 0, x = x0 + j * bw, y = Y(v), dl = (i * 0.05 + j * 0.04).toFixed(2);
-        g += '<rect class="pzbar" style="animation-delay:' + dl + 's" x="' + f1(x) + '" y="' + f1(y) + '" width="' + f1(bw - 2) + '" height="' + f1(Math.max(0.5, Y(0) - y)) + '" rx="2" fill="' + se.col + '"/>';
-        if (j === 0 && v >= 0.01) g += '<text class="ksvt pzval" style="animation-delay:' + dl + 's" x="' + f1(x + bw / 2 - 1) + '" y="' + f1(y - 4) + '" text-anchor="middle" fill="' + PZ_NOW + '">' + fmt(v * 100, 1) + "</text>";
+        g += '<rect class="pzbar" style="animation-delay:' + dl + 's" x="' + f1(x + 1) + '" y="' + f1(y) + '" width="' + f1(bw - 3) + '" height="' + f1(Math.max(1, Y(0) - y)) + '" rx="3" fill="' + se.col + '"/>';
+        if (j === 0 && v >= 0.01) g += '<text class="pzval" style="animation-delay:' + dl + 's" x="' + f1(x + bw / 2 - 0.5) + '" y="' + f1(y - 6) + '" text-anchor="middle">' + fmt(v * 100, 1) + "</text>";
       });
-      g += '<text x="' + xc + '" y="' + (H - 26) + '" text-anchor="middle" class="ksvt"' + gold(s) + ">" + lvLab(s) + "</text>" +
-        '<text x="' + xc + '" y="' + (H - 12) + '" text-anchor="middle" class="ksvt"' + gold(s) + ">" + mvLab(s) + "</text></g>";
+      g += '<text class="pzx" x="' + xc + '" y="' + (H - 24) + '" text-anchor="middle">' + lvLab(s) + '</text><text class="pzx2" x="' + xc + '" y="' + (H - 9) + '" text-anchor="middle">' + mvLab(s) + "</text></g>";
     });
-    return '<div class="pzcw"><svg class="sdsvg pzchart" tabindex="0" aria-label="Probabilité de chaque niveau de taux ; flèches gauche et droite pour parcourir" viewBox="0 0 ' + W + " " + H + '">' + g +
+    return '<div class="pzcw"><svg class="pzchart" tabindex="0" role="img" aria-label="Probabilité de chaque niveau de taux. Flèches gauche et droite pour parcourir." viewBox="0 0 ' + W + " " + H + '">' + g +
       '</svg><div class="pztip" hidden></div></div><p class="pzdet" id="pzdet">' + pzDet() + "</p>";
   }
   /* bulle : toutes les séries pour un niveau, et l'écart avec la plus ancienne */
@@ -11174,80 +11197,89 @@
     var C = PZ.chart; if (!C) return "";
     var rows = C.series.map(function (se) { return '<div><i style="background:' + se.col + '"></i>' + se.lab + '<b class="num">' + fmt((se.cumul[s] || 0) * 100, 1) + " %</b></div>"; }).join("");
     var a = C.series[0].cumul[s] || 0, o = C.series.length > 1 ? C.series[C.series.length - 1] : null, dv = o ? (a - (o.cumul[s] || 0)) * 100 : null;
-    return "<h5>" + C.lv(s) + " % <small>" + C.mv(s) + "</small></h5>" + rows + (o && Math.abs(dv) >= 0.05 ? '<div class="pzdv ' + (dv > 0 ? "up" : "down") + '">' + (dv > 0 ? "+" : "−") + fmt(Math.abs(dv), 1) + " pts depuis " + o.lab.replace("il y a ", "") + "</div>" : "");
+    return "<h5>" + C.lv(s) + " % <small>" + C.mv(s) + "</small></h5>" + rows +
+      (o && Math.abs(dv) >= 0.05 ? '<div class="pzdv ' + (dv > 0 ? "up" : "down") + '">' + (dv > 0 ? "+" : "−") + fmt(Math.abs(dv), 1) + " pts depuis " + o.lab.replace("il y a ", "") + "</div>" : "");
   }
   /* texte sous le graphique : le niveau épinglé, expliqué */
   function pzDet() {
     var C = PZ.chart, s = PZ.lv; if (!C) return "";
-    if (s === null || s === undefined) return '<span class="muted">Cliquez sur une barre (ou utilisez les flèches ← →) pour épingler un niveau de taux et voir son détail.</span>';
+    if (s === null) return '<span class="muted">Cliquez sur un niveau (ou flèches ← →) pour l\'épingler et lire son détail.</span>';
     var cu = C.series[0].cumul, p = cu[s] || 0, above = pzSum(cu, function (k) { return k > s; }), below = pzSum(cu, function (k) { return k < s; });
-    var ago = C.series.slice(1).map(function (se) { return se.lab + " : " + fmt((se.cumul[s] || 0) * 100, 1) + " %"; }).join(" · ");
-    var what = s === 0 ? "aucun changement de taux" : (s > 0 ? "une hausse cumulée de " : "une baisse cumulée de ") + Math.abs(s * 25) + " pb";
+    var ago = C.series.slice(1).map(function (se) { return se.lab + " " + fmt((se.cumul[s] || 0) * 100, 1) + " %"; }).join(" · ");
+    var what = s === 0 ? "aucun changement" : (s > 0 ? "hausse cumulée de " : "baisse cumulée de ") + Math.abs(s * 25) + " pb";
     return "<b>" + C.lv(s) + " %</b> après la réunion du " + fzLab(C.d) + " (" + what + ") : <b>" + pzPct(p) + "</b> aujourd'hui" + (ago ? " (" + ago + ")" : "") +
-      ". Probabilité d'un taux plus haut : <b>" + pzPct(above) + "</b>, plus bas : <b>" + pzPct(below) + '</b>. <button type="button" class="chip" data-pzl0="1">retirer</button>';
-  }
-  function pzPin(s) {
-    PZ.lv = s;
-    var box = document.querySelector(".pzcw"); if (!box) return;
-    box.querySelectorAll(".pzg").forEach(function (g) { g.classList.toggle("on", +g.dataset.pzl === s && s !== null); });
-    var d = $("pzdet"); if (d) d.innerHTML = pzDet();
+      ". Taux plus haut : <b>" + pzPct(above) + "</b> · plus bas : <b>" + pzPct(below) + '</b> <button type="button" class="pzx0" data-pzl0="1" aria-label="Retirer">×</button>';
   }
   /* tableau : probabilité de chaque décision, réunion par réunion (non cumulée) */
   function pzTable(V) {
-    var cell = function (v) { return '<td class="r num pzc" style="background:rgba(242,176,30,' + (Math.min(1, v) * 0.55).toFixed(2) + ')">' + (v >= 0.0005 ? fmt(v * 100, 1) : "–") + "</td>"; };
-    var head = ["−50 pb et plus", "−25 pb", "Statu quo", "+25 pb", "+50 pb et plus", "Taux implicite", "vs 1 sem."].map(function (h) { return '<th class="r">' + h + "</th>"; }).join("");
+    var cell = function (v, col) { return '<td class="r"><span class="pzh num" style="--a:' + (Math.min(1, v) * 0.9 + (v >= 0.0005 ? 0.08 : 0)).toFixed(2) + ";--c:" + col + '">' + (v >= 0.0005 ? fmt(v * 100, 1) : "–") + "</span></td>"; };
+    var head = PZ_OUT.map(function (k) { return '<th class="r">' + k[1] + "</th>"; }).join("") + '<th class="r">Taux implicite</th><th class="r">Cumul</th><th class="r">vs 1 sem.</th>';
     var rows = V.M.meets.map(function (x, i) {
-      var sg = x.single, wk = pzFind(V.ago.w1, x.d), dv = wk ? (x.rate - wk.rate) * 100 : null, cls = dv === null ? "" : dv > 1 ? "down" : dv < -1 ? "up" : "";
+      var o = pzOutcomes(x.single), wk = pzFind(V.ago.w1, x.d), dv = wk ? (x.rate - wk.rate) * 100 : null;
       return '<tr data-pzm2="' + i + '"' + (i === PZ.m ? ' class="on"' : "") + "><td><b>" + fzLab(x.d) + "</b></td>" +
-        cell(pzSum(sg, function (k) { return k <= -2; })) + cell(sg[-1] || 0) + cell(sg[0] || 0) + cell(sg[1] || 0) + cell(pzSum(sg, function (k) { return k >= 2; })) +
-        '<td class="r num">' + fmt(x.rate, 3) + '</td><td class="r num ' + cls + '">' + (dv === null ? "–" : tcPb(dv)) + "</td></tr>"; }).join("");
+        PZ_OUT.map(function (k) { return cell(o[k[0]], k[2]); }).join("") +
+        '<td class="r num">' + fmt(x.rate, 3) + '</td><td class="r num">' + tcPb(x.cum) + '</td><td class="r num ' + (dv === null ? "" : pzTone(dv)) + '">' + (dv === null ? "–" : tcPb(dv)) + "</td></tr>"; }).join("");
     return '<div class="tbl"><table class="gxt pztbl"><thead><tr><th>Réunion</th>' + head + "</tr></thead><tbody>" + rows + "</tbody></table></div>";
   }
-  function pzFed() {
-    return fzHtml().replace('<section class="gxsec" id="fzsec">', '<section class="gxsec" id="fzsec"><p class="hint">Détail Fed : trajectoire comparée et évolution séance par séance.</p>');
+  function pzCard(title, how, body, extra) {
+    return '<div class="pzcard"><div class="pzcard-h"><div><h4>' + title + "</h4>" + (how ? '<p class="pzhow">' + how + "</p>" : "") + "</div>" + (extra || "") + "</div>" + body + "</div>";
   }
 
-  /* --- assemblage --- */
+  /* ===== 4. assemblage, graphiques, interactions ===== */
   function pzHtml() {
-    var c = PZ.c, V = pzView(c), open = '<section class="gxsec" id="pzsec">';
-    if (!V) return open + pzBanks(c) + pzEmpty(c) + "</section>";
-    return open + '<div class="pzhead">' + pzBanks(c) + "</div>" +
-      '<div class="pzbar-h"><h3>' + esc(pzLong(c)) + " : probabilités de taux par réunion</h3>" + pzSelect(V) + "</div>" +
-      '<p class="fzst">' + pzStatus(V) + "</p><p>" + pzLead(V) + "</p>" + pzKpis(V) +
-      '<div class="pzgrid"><div><div class="tchd"><span class="muted">Comparer avec</span>' + pzCmpBtns(V) + "</div>" + pzBars(V) +
-      '<p class="hint">Probabilité de chaque niveau de taux juste après la réunion choisie. Survolez une barre pour le détail.</p></div>' +
-      "<div><h4>Probabilité de chaque décision, réunion par réunion</h4>" + pzTable(V) +
-      '<p class="hint">Probabilités pour la réunion elle-même (pas cumulées). Cliquez une ligne pour l\'afficher dans le graphique. Méthode CME : la variation attendue se répartit entre les deux pas de 25 pb voisins.</p></div></div></section>' +
-      (c === "USD" ? pzFed() : "");
+    var c = PZ.c, V = pzView(c), open = '<section class="gxsec pz" id="pzsec">' + pzBanks(c);
+    if (!V) return open + pzEmpty(c) + "</section>";
+    return open + pzHero(V) +
+      '<div class="pzcard pztop">' + pzStack(V) + '<p class="pzlead">' + pzLead(V) + "</p></div>" + pzKpis(V) +
+      pzCard("Probabilité de chaque niveau de taux après la réunion", "Barres ambre = aujourd'hui ; plus claires ou grises = avant. Survolez pour le détail, cliquez pour épingler.", pzBars(V), pzCmpBtns(V)) +
+      pzCard("Probabilité de chaque décision, réunion par réunion", "Pour la réunion elle-même (pas cumulé). Cliquez une ligne pour l'afficher au-dessus. Cumul = variation attendue depuis le taux actuel.", pzTable(V)) +
+      (c === "USD" ? "" : pzCard("Trajectoire attendue du taux", "Taux implicite après chaque réunion. Si la courbe du jour passe au-dessus de l'ancienne, le marché attend une banque plus ferme.", '<div class="uchart" id="pzPath"></div>')) +
+      '<p class="hint pzmeth">Méthode CME : la variation attendue à chaque réunion se répartit entre les deux pas de 25 pb voisins, puis se combine d\'une réunion à l\'autre. Comparaisons : photos quotidiennes du robot (trajectoire complète depuis le 7 déc., prochaine réunion depuis le 29 nov. pour les banques hors Fed).</p></section>' +
+      (c === "USD" ? fzHtml().replace('<section class="gxsec" id="fzsec">', '<section class="gxsec" id="fzsec"><p class="hint">Détail Fed : trajectoire comparée et évolution séance par séance.</p>') : "");
+  }
+  /* trajectoire (hors Fed : la Fed a déjà la sienne, plus détaillée, juste en dessous) */
+  function pzCharts() {
+    if (PZ.c === "USD") { fzCharts(); return; }
+    var box = $("pzPath"), M = pzModel(PZ.c); if (!box || !M) return;
+    var ser = [{ main: true, label: "aujourd'hui", color: PZ_NOW, width: 2.4, pts: M.meets.map(function (x) { return [x.d, x.rate]; }) }];
+    PZ_AGO.forEach(function (k) { var A = PZ.cmp[k[0]] && pzModel(PZ.c, k[0]); if (!A) return;
+      var pts = M.meets.map(function (x) { var y = pzFind(A, x.d); return y ? [x.d, y.rate] : null; }).filter(Boolean);
+      if (pts.length >= 2) ser.push({ label: k[1], color: k[2], width: 1.4, pts: pts }); });
+    anaChart(box, ser, { h: 220, dec: 2, unit: " %", tags: true });
   }
   function pzDraw() {
     var s = $("pzsec"); if (!s) return;
     var y = window.scrollY, tmp = document.createElement("div"), f = $("fzsec");
     tmp.innerHTML = pzHtml(); if (f) f.remove();
     s.replaceWith.apply(s, [].slice.call(tmp.children));
-    if (PZ.c === "USD") fzCharts();
+    pzCharts();
     window.scrollTo(0, y);
+  }
+  function pzPin(s) {
+    PZ.lv = s;
+    var box = document.querySelector(".pzcw"); if (!box) return;
+    box.querySelectorAll(".pzg").forEach(function (g) { g.classList.toggle("on", s !== null && +g.dataset.pzl === s); });
+    var d = $("pzdet"); if (d) d.innerHTML = pzDet();
   }
   document.addEventListener("click", function (e) {
     var t = e.target.closest && e.target.closest("[data-pzc],[data-pzcmp],[data-pzm2],[data-pzstep],[data-pzl],[data-pzl0]"); if (!t) return; e.preventDefault();
     var d = t.dataset;
     if (d.pzl0) return pzPin(null);
     if (d.pzl !== undefined) { var lv = +d.pzl; return pzPin(PZ.lv === lv ? null : lv); }
-    if (d.pzstep) { PZ.m = Math.max(0, PZ.m + +d.pzstep); pzDraw(); return; }
-    if (d.pzc) { PZ.c = d.pzc; PZ.m = 0; }
+    if (d.pzstep) PZ.m = Math.max(0, PZ.m + +d.pzstep);
+    if (d.pzc) { PZ.c = d.pzc; PZ.m = 0; PZ.lv = null; }
     if (d.pzcmp) PZ.cmp[d.pzcmp] = PZ.cmp[d.pzcmp] ? 0 : 1;
     if (d.pzm2) PZ.m = +d.pzm2;
     pzSave(); pzDraw();
   });
   /* bulle qui suit la souris sur le graphique */
   document.addEventListener("mousemove", function (e) {
-    var box = e.target.closest && e.target.closest(".pzcw"), tip = document.querySelector(".pztip");
-    if (!tip) return;
-    var g = box && e.target.closest(".pzg");
+    var tip = document.querySelector(".pztip"); if (!tip) return;
+    var box = e.target.closest && e.target.closest(".pzcw"), g = box && e.target.closest(".pzg");
     if (!g) { tip.hidden = true; return; }
-    var r = box.getBoundingClientRect(), x = e.clientX - r.left + 14, y = e.clientY - r.top + 12;
+    var r = box.getBoundingClientRect(), x = e.clientX - r.left + 16, y = e.clientY - r.top + 14;
     tip.innerHTML = pzTip(+g.dataset.pzl); tip.hidden = false;
-    if (x + tip.offsetWidth > r.width) x = e.clientX - r.left - tip.offsetWidth - 14;
+    if (x + tip.offsetWidth > r.width) x = e.clientX - r.left - tip.offsetWidth - 16;
     tip.style.left = Math.max(0, x) + "px"; tip.style.top = Math.max(0, Math.min(y, r.height - tip.offsetHeight)) + "px";
   });
   document.addEventListener("keydown", function (e) {
@@ -11265,7 +11297,7 @@
       '<p class="cxclair"><b>En clair :</b> les taux d\'intérêt des obligations d\'État disent combien coûte l\'argent. Quand les taux américains montent, le dollar a tendance à monter et l\'or à baisser (l\'or ne rapporte pas d\'intérêts). Le taux à 2 ans suit surtout la Fed ; le taux à 10 ans, la croissance et l\'inflation attendues.</p>' +
       (T[TC.tab] || tcTabNow)() + '<p class="gxfoot">Sources : Trésor américain et FRED (taux US, taux réels, inflation attendue), BCE (courbe de la zone euro), cotations du moment (relais du terminal), Bundesbank et CNBC (taux européens). Ce n\'est pas un conseil d\'investissement.</p>';
     if (TC.tab === "now") setTimeout(tcChartsNow, 40);
-    if (TC.tab === "pricing") { if (PZ.c === "USD") setTimeout(fzCharts, 40); fzStart(); }
+    if (TC.tab === "pricing") { setTimeout(pzCharts, 40); fzStart(); }
     if (TC.tab === "courbes") setTimeout(tcChartsCurves, 40);
   }
   function tcTabNow() {
