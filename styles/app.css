@@ -2546,3 +2546,69 @@ header.top { padding: 4px 2px; }
 .gxsec, .kint { grid-template-columns: minmax(0, 1fr); }
 .p6crit { table-layout: fixed; }
 .p6crit td { white-space: normal; overflow-wrap: anywhere; }
+
+/* ---------- Étape 4 du plan (8 déc. 2026) : anciennes pages remises à la charte (docs/DESIGN.md) ----------
+   Mon biais, Confluences, Alertes : cartes, sélecteurs en piste, champs arrondis, badges en minuscules. */
+.branch .dblk.brblk { background: linear-gradient(180deg, #121110, #0b0a09); border: 1px solid #26231e; border-radius: 20px; padding: 18px 20px; box-shadow: 0 1px 0 rgba(255,255,255,.03) inset, 0 20px 40px -20px rgba(0,0,0,.8); }
+.branch .dblk.brblk:hover { border-color: #34312b; box-shadow: 0 1px 0 rgba(255,255,255,.03) inset, 0 20px 40px -20px rgba(0,0,0,.8); }
+.branch .dblk.brblk > h2 { font: 600 18px/1.3 var(--font-body); letter-spacing: -.01em; text-transform: none; color: #f6f1e6; margin: 0 0 12px; }
+.branch .dblk .hint { color: #8d877a; font-size: 12.5px; }
+@media (max-width: 600px) { .branch .dblk.brblk { border-radius: 16px; padding: 14px 14px; } }
+/* boutons ordinaires */
+.branch .dblk .btn { border-radius: 999px; border: 1px solid #2e2c27; background: #161512; color: #f6f1e6; font: 500 12.5px var(--font-body); padding: 7px 14px; }
+.branch .dblk .btn:hover { border-color: #57534a; }
+.alform .btn[type="submit"] { background: #f2b01e; border-color: #f2b01e; color: #14130f; font-weight: 600; }
+/* champs */
+.alform select, .alform input, .cfhead select { background: #161512; border: 1px solid #26231e; border-radius: 12px; padding: 8px 12px; color: #f6f1e6; font: 13px var(--font-body); }
+.alform input { font-family: var(--font-mono); }
+.alform select:focus, .alform input:focus, .cfhead select:focus { outline: none; border-color: #f2b01e; }
+.allist li { background: #161512; border: 1px solid #26231e; border-radius: 12px; padding: 10px 12px; font-size: 13px; }
+.allist li.hint { background: transparent; border-style: dashed; }
+.almail { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #1d1b17; }
+.almail .chk { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: #cfc8b9; }
+.almail .chk input { accent-color: #f2b01e; width: 16px; height: 16px; }
+/* Confluences */
+.cfhead { font: 500 13px var(--font-body); gap: 8px 10px; margin-bottom: 12px; }
+.cfhead > span { padding: 4px 11px; border-radius: 999px; background: #161512; border: 1px solid #26231e; color: #a8a191; }
+.cfhead > span.up { color: #3fbf86; border-color: rgba(63,191,134,.35); }
+.cfhead > span.down { color: #e5586c; border-color: rgba(229,88,108,.35); }
+ul.cfl li { border-top-color: #1d1b17; padding: 10px 0; font-size: 13px; }
+ul.cfl b { font: 600 11.5px var(--font-body); padding: 2px 9px; border-radius: 999px; background: #161512; color: #a8a191; white-space: nowrap; }
+ul.cfl b.up { color: #3fbf86; background: rgba(63,191,134,.1); }
+ul.cfl b.down { color: #e5586c; background: rgba(229,88,108,.1); }
+/* Mon biais : les 8 parties en sélecteur en piste */
+.gtabs { gap: 2px; padding: 3px; border: 1px solid #26231e; border-radius: 12px; background: #161512; scrollbar-width: none; max-width: 100%; }
+.gtabs::-webkit-scrollbar { display: none; }
+.gtabs button { border: 0; border-radius: 9px; background: transparent; color: #a8a191; padding: 6px 12px; font: 500 12.5px var(--font-body); white-space: nowrap; }
+.gtabs button:hover { color: #fff; }
+.gtabs button.on { background: #f6f1e6; color: #0b0a09; border: 0; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.4); }
+.gtools .chip { flex-direction: row; border-radius: 999px; border: 1px solid #2e2c27; background: #121110; color: #cfc8b9; font: 500 12.5px var(--font-body); padding: 5px 12px; min-width: 0; cursor: pointer; }
+.gtools .chip[aria-pressed="true"] { background: rgba(242,176,30,.14); border-color: #f2b01e; color: #f2d38a; }
+.gstep { border-radius: 14px; border-color: #26231e; background: #0f0e0c; padding: 14px 16px; }
+.gstep h3 { font: 600 15px var(--font-body); color: #f6f1e6; }
+.gstep h3 > span { font-family: var(--font-mono); }
+.gsig { font-family: var(--font-mono); border-radius: 999px; }
+.gsig.p { background: rgba(63,191,134,.14); color: #3fbf86; } .gsig.m { background: rgba(229,88,108,.14); color: #e5586c; }
+.gtbl input, .gtbl select { border-radius: 10px; border-color: #26231e; background: #161512; }
+/* Données macro : badges de nature en minuscules arrondis, petites étiquettes sans capitales */
+.nat { font: 500 10.5px var(--font-body); letter-spacing: 0; text-transform: lowercase; padding: 1px 8px; border-radius: 999px; }
+.nat::first-letter { text-transform: uppercase; }
+.note { border-top-color: #1d1b17; color: #8d877a; font-size: 12px; }
+#br-macro small, #br-macro .more { text-transform: none; letter-spacing: 0; }
+.cfhead select { width: auto; flex: 0 0 auto; max-width: 100%; }
+.cfhead { justify-content: flex-start; }
+/* Mon biais : les textes longs (variation, seuil) passaient sous la colonne voisine */
+.gtbl td:nth-child(3), .gtbl td:nth-child(4) { white-space: normal; overflow-wrap: anywhere; min-width: 150px; }
+.gtbl td:first-child { white-space: normal; overflow-wrap: anywhere; }
+/* en-tête des anciennes pages (fil d'Ariane + titre) */
+.bhead a { font: 500 12px var(--font-body); color: #cfc8b9; border: 1px solid #2e2c27; border-radius: 999px; background: #121110; padding: 5px 12px; }
+.bhead a:hover { border-color: #57534a; color: #fff; }
+.bhead h1 { font: 600 22px/1.25 var(--font-body); letter-spacing: -.015em; color: #f6f1e6; }
+.bhead p { color: #8d877a; font-size: 13px; }
+/* Sources et qualité : liste dépliable et bloc « Mes données » */
+details.srcs summary { font: 500 13px var(--font-body); color: #f2b01e; }
+.bk-box > b { font: 600 14px var(--font-body); letter-spacing: 0; text-transform: none; color: #f6f1e6; }
+.bk-box button, .bk-box .btn, .bk-box label { border-radius: 999px; border: 1px solid #2e2c27; background: #161512; color: #f6f1e6; font: 500 12.5px var(--font-body); padding: 6px 13px; }
+.bk-box button:hover, .bk-box label:hover { border-color: #57534a; }
+/* Drivers : encadré « idée » arrondi */
+.idea { border-radius: 14px; border-color: rgba(242,176,30,.28); padding: 10px 14px; font-size: 12.5px; }

@@ -107,10 +107,10 @@
     if (!panel || panel.querySelector(".bk-box")) return;
     var box = document.createElement("div");
     box.className = "bk-box pad";
-    box.style.cssText = "border-top:1px solid var(--line,#2a2a2a);display:flex;flex-wrap:wrap;gap:8px;align-items:center";
-    var btn = "font:11px var(--font-mono,monospace);padding:5px 12px;cursor:pointer;border:1px solid var(--line,#333);background:transparent;color:var(--text,#ddd);border-radius:4px";
+    box.style.cssText = "border-top:1px solid #1d1b17;display:flex;flex-wrap:wrap;gap:8px;align-items:center";
+    var btn = "cursor:pointer"; // style : styles/app.css (.bk-box, charte docs/DESIGN.md)
     box.innerHTML =
-      '<b style="font:600 11px var(--font-mono,monospace);letter-spacing:.06em;color:var(--amber,#f2b01e)">MES DONNÉES</b>' +
+      '<b>Mes données</b>' +
       '<button type="button" class="bk-exp" style="' + btn + '">Sauvegarder (fichier)</button>' +
       '<label style="' + btn + '">Restaurer…<input type="file" accept="application/json,.json" class="bk-imp" hidden></label>' +
       '<small class="bk-msg" style="flex-basis:100%;color:var(--muted)"></small>';
