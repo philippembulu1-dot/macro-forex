@@ -146,8 +146,12 @@ async function news(req) {
   await Promise.all(NEWS_FEEDS.map(async ([src, k, url]) => {
     try {
       const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; MacroForexTerminal/1.0)", "Accept": "application/rss+xml, application/xml, text/xml" }, cf: { cacheTtl: 45, cacheEverything: true } });
-      if (!r.ok) { ok[src] = "http " + r.status; return; }
-      const x = await r.text(), items = x.match(/<item[\s>][\s\S]*?<\/item>/g) || [];
+      /* 7 déc. 2026 : si un site refuse (FinancialJuice répond parfois 429), on ressert sa dernière version reçue (gardée 30 min) */
+      const ck = new Request("https://relais.cache/news/" + encodeURIComponent(src + "|" + k)), cache = caches.default;
+      let x = null;
+      if (r.ok) { x = await r.text(); if (/<item[\s>]/.test(x)) await cache.put(ck, new Response(x, { headers: { "Cache-Control": "max-age=1800" } })); }
+      else { const old = await cache.match(ck); if (old) { x = await old.text(); } else { ok[src] = "http " + r.status; return; } }
+      const items = x.match(/<item[\s>][\s\S]*?<\/item>/g) || [];
       let n = 0;
       items.slice(0, 40).forEach(it => {
         const g = tag => { const m = it.match(new RegExp("<" + tag + "[^>]*>([\\s\\S]*?)</" + tag + ">", "i")); return m ? m[1] : ""; };
