@@ -9926,27 +9926,52 @@
       (s.lecture ? '<p class="dbf-next"><b>Pour la suite :</b> ' + esc(s.lecture) + "</p>" : "") + sec("À surveiller", s.a_surveiller) +
       (s.limites ? '<p class="dbf-src"><b>Limites :</b> ' + esc(s.limites) + "</p>" : "") + iaWarn(s), "dbf-sess");
   }
+  /* heure du robot (sans fuseau = UTC) en millisecondes, ou NaN */
+  function iaTs(s) {
+    var m = /^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d)(?::\d\d)?(?:\.\d+)?(Z|[+-]\d\d:?\d\d)?$/.exec(String(s == null ? "" : s).trim()); if (!m) return NaN;
+    var z = m[3] || "Z"; if (z !== "Z" && z.indexOf(":") < 0) z = z.slice(0, 3) + ":" + z.slice(3);
+    return Date.parse(m[1] + "T" + m[2] + ":00" + z);
+  }
+  /* jauge en demi-cercle : aiguille à gauche = baissier, au centre = neutre, à droite = haussier */
+  function iaGauge(lab, b, why, i) {
+    var s = iaSign(b), ang = s > 0 ? 40 : s < 0 ? -40 : 0, c = s > 0 ? "#3fbf86" : s < 0 ? "#e5586c" : "#8d877a";
+    var arc = function (a0, a1, col) { var r = 44, p = function (a) { var t = (a - 90) * Math.PI / 180; return (60 + r * Math.cos(t)).toFixed(1) + "," + (56 + r * Math.sin(t)).toFixed(1); }; return '<path d="M' + p(a0) + " A" + r + "," + r + " 0 0 1 " + p(a1) + '" stroke="' + col + '" stroke-width="9" fill="none" stroke-linecap="round"/>'; };
+    return '<div class="dbf-g ' + (s > 0 ? "up" : s < 0 ? "down" : "flat") + '"><svg viewBox="0 0 120 66" aria-hidden="true">' + arc(-84, -32, "rgba(229,88,108,.55)") + arc(-24, 24, "rgba(141,135,122,.45)") + arc(32, 84, "rgba(63,191,134,.55)") +
+      '<g class="dbf-needle" style="--a:' + ang + "deg;animation-delay:" + (0.15 + i * 0.12).toFixed(2) + 's"><line x1="60" y1="56" x2="60" y2="18" stroke="' + c + '" stroke-width="3" stroke-linecap="round"/></g><circle cx="60" cy="56" r="5" fill="' + c + '"/></svg>' +
+      "<small>" + lab + "</small><b>" + esc(b || "–") + "</b>" + (why ? "<p>" + esc(why) + "</p>" : "") + "</div>";
+  }
   function iaDebView(deb) {
     if (!deb) return '<div class="dbf-empty">Pas encore de débriefing : il est généré chaque matin à partir des données du robot.</div>';
-    var h = [], A = deb.actifs || {}, an = deb.analyse;
-    var bias = [["or", "Or"], ["dollar", "Dollar"], ["euro", "Euro"]].filter(function (k) { return A[k[0]]; });
-    if (bias.length) h.push('<div class="dbf-bias">' + bias.map(function (k) { var s = iaSign(A[k[0]].biais); return '<div class="dbf-b ' + (s > 0 ? "up" : s < 0 ? "down" : "flat") + '"><small>' + k[1] + "</small><b>" + (s > 0 ? "▲ " : s < 0 ? "▼ " : "• ") + esc(A[k[0]].biais || "–") + "</b><p>" + esc(A[k[0]].pourquoi) + "</p></div>"; }).join("") + "</div>" + '<p class="dbf-src">Biais indicatif proposé par l\'IA, jamais un ordre.</p>');
-    if ((deb.lignes || []).length) h.push(iaCard("L'essentiel en " + deb.lignes.length + " points", "", '<ol class="dbf-lines">' + deb.lignes.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ol>"));
+    var h = [], an = deb.analyse, L = deb.lignes || [];
+    if (L.length) h.push('<div class="dbf-c dbf-key"><div class="dbf-ch"><h3>L\'essentiel en ' + L.length + " points</h3></div>" + '<p class="dbf-top">' + esc(L[0]) + "</p>" +
+      (L.length > 1 ? '<ol class="dbf-lines" start="2">' + L.slice(1).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ol>" : "") + "</div>");
+    var DR = deb.drivers || [];
+    if (DR.length) {
+      var tot = { or: [0, 0], dollar: [0, 0], euro: [0, 0] };
+      DR.forEach(function (r) { ["or", "dollar", "euro"].forEach(function (k) { var s = iaSign(r[k]); if (s > 0) tot[k][0]++; if (s < 0) tot[k][1]++; }); });
+      var cell = function (v) { var s = iaSign(v); return '<td class="dbf-m ' + (s > 0 ? "up" : s < 0 ? "down" : "flat") + '" title="' + esc(v || "") + '">' + (s > 0 ? "▲" : s < 0 ? "▼" : "•") + "</td>"; };
+      h.push(iaCard("Les moteurs du marché", "Chaque ligne : un moteur et son effet sur l'or, le dollar et l'euro (▲ hausse, ▼ baisse). Survolez une case pour le détail.",
+        '<div class="tbl"><table class="dbf-mx"><thead><tr><th>Moteur</th><th>Or</th><th>Dollar</th><th>Euro</th></tr></thead><tbody>' + DR.map(function (r) {
+          return "<tr><td><b>" + esc(r.nom) + "</b><p>" + esc(r.pourquoi) + "</p></td>" + cell(r.or) + cell(r.dollar) + cell(r.euro) + "</tr>";
+        }).join("") + '</tbody><tfoot><tr><td>Bilan des moteurs</td>' + ["or", "dollar", "euro"].map(function (k) { var t = tot[k]; return '<td class="num"><span class="up">' + t[0] + '▲</span> <span class="down">' + t[1] + "▼</span></td>"; }).join("") + "</tr></tfoot></table></div>"));
+    }
     if (an) {
       var ch = an.chaine_causale || [];
       h.push(iaCard("Ce qui se passe et pourquoi", "Lecture de l'IA à partir des données du terminal.", (an.situation ? '<p class="dbf-lead">' + esc(an.situation) + "</p>" : "") +
-        (ch.length ? '<div class="dbf-chain">' + ch.map(function (x, i) { return '<div><i class="num">' + (i + 1) + "</i><span>" + esc(x) + "</span></div>"; }).join("") + "</div>" : "") +
+        (ch.length ? '<div class="dbf-flow">' + ch.map(function (x, i) { return '<div style="animation-delay:' + (i * 0.08).toFixed(2) + 's"><i class="num">' + (i + 1) + "</i><span>" + esc(x) + "</span></div>"; }).join("") + "</div>" : "") +
         (an.conclusion ? '<p class="dbf-concl">' + esc(an.conclusion) + "</p>" : "")));
       var scn = function (t, o, cl) { return o ? '<div class="dbf-c dbf-scn ' + cl + '"><div class="dbf-ch"><h3>' + t + "</h3></div><p>" + esc(o.description) + "</p>" + (o.conditions ? '<p class="dbf-src"><b>Conditions :</b> ' + esc(o.conditions) + "</p>" : "") + (o.effet ? '<div class="dbf-eff">' + [["Or", o.effet.or], ["Dollar", o.effet.dollar], ["Euro", o.effet.euro]].map(function (e) { return "<span><small>" + e[0] + "</small>" + iaChip(e[1] || "n.d.") + "</span>"; }).join("") + "</div>" : "") + "</div>" : ""; };
       if (an.scenario_central || an.scenario_alternatif) h.push('<div class="dbf-2">' + scn("Scénario central", an.scenario_central, "main") + scn("Scénario alternatif", an.scenario_alternatif, "alt") + "</div>");
       if ((an.ce_qui_changerait_la_vue || []).length) h.push(iaCard("Ce qui changerait cette lecture", "", iaUl(an.ce_qui_changerait_la_vue)));
     }
-    if ((deb.drivers || []).length) h.push(iaCard("Drivers : ce qui fait bouger le marché", "Effet de chaque moteur sur l'or, le dollar et l'euro.", '<div class="dbf-drv">' + deb.drivers.map(function (r) {
-      return '<div class="dbf-dr"><div><b>' + esc(r.nom) + "</b><p>" + esc(r.pourquoi) + '</p></div><div class="dbf-eff">' + [["Or", r.or], ["Dollar", r.dollar], ["Euro", r.euro]].map(function (e) { return "<span><small>" + e[0] + "</small>" + iaChip(e[1]) + "</span>"; }).join("") + "</div></div>";
-    }).join("") + "</div>"));
-    if ((deb.catalyseurs || []).length) h.push(iaCard("Catalyseurs à venir", "Heure de votre appareil.", '<div class="dbf-tl">' + deb.catalyseurs.map(function (c) {
-      return '<div><span class="num">' + esc(iaWhen(c.quand)) + "</span><div><b>" + esc(c.evenement) + ((c.devises || []).length ? ' <em class="num">' + esc(c.devises.join(", ")) + "</em>" : "") + "</b><p>" + esc(c.pourquoi) + "</p></div></div>";
-    }).join("") + "</div>"));
+    var CA = deb.catalyseurs || [];
+    if (CA.length) {
+      var now = Date.now();
+      h.push(iaCard("Catalyseurs à venir", "Compte à rebours jusqu'à chaque événement ; heure de votre appareil.", '<div class="dbf-tl2">' + CA.map(function (c) {
+        var t = iaTs(c.quand), past = !isNaN(t) && t < now;
+        return '<div class="' + (past ? "past" : "") + '"><span class="dbf-dot"></span><div class="dbf-when"><b class="num"' + (!isNaN(t) && !past ? ' data-cd="' + t + '"' : "") + ">" + (isNaN(t) ? "–" : past ? "passé" : cd(t - now)) + '</b><small class="num">' + esc(iaWhen(c.quand)) + "</small></div><div><b>" + esc(c.evenement) + ((c.devises || []).length ? ' <em class="dbf-cur num">' + esc(c.devises.join(", ")) + "</em>" : "") + "</b><p>" + esc(c.pourquoi) + "</p></div></div>";
+      }).join("") + "</div>"));
+    }
     if ((deb.sections || []).length) h.push('<div class="dbf-2">' + deb.sections.map(function (s) { return iaCard(esc(s.titre), "", '<p class="dbf-lead">' + esc(s.resume) + "</p>" + iaUl(s.points)); }).join("") + "</div>");
     if ((deb.a_surveiller || []).length) h.push(iaCard("À surveiller aujourd'hui", "", iaUl(deb.a_surveiller), "dbf-watch"));
     if (deb.limites) h.push('<p class="dbf-src"><b>Limites :</b> ' + esc(deb.limites) + "</p>");
@@ -9987,8 +10012,11 @@
     var HS = (D.sessions_hist || []).filter(function (x) { return x && !so.some(function (k) { return S[k] && S[k].gen === x.gen; }); });
     /* en-tête : titre du jour, fraîcheur, avertissements */
     var fresh = ageH === null ? "" : ageH > 14 ? '<span class="dbf-tag old">ancien · ' + Math.round(ageH) + " h</span>" : '<span class="dbf-tag ok">à jour · il y a ' + (ageH < 1 ? Math.max(1, Math.round(ageH * 60)) + " min" : Math.round(ageH) + " h") + "</span>";
-    h.push('<div class="dbf-hero"><small>Débriefing du jour</small><h2>' + esc((deb && deb.titre) || "Analyse en attente") + '</h2><div class="dbf-meta">' + fresh +
-      (deb ? "<span>généré " + esc(iaWhen(deb.gen)) + "</span><span>modèle " + esc(deb.model || "?") + "</span>" + (deb.donnees_du ? "<span>données du robot du " + esc(iaWhen(deb.donnees_du)) + "</span>" : "") : "") + "</div>" + (deb ? iaWarn(deb) : "") + "</div>");
+    var AC = (deb && deb.actifs) || {}, GA = [["or", "Or"], ["dollar", "Dollar"], ["euro", "Euro"]].filter(function (k) { return AC[k[0]]; });
+    h.push('<div class="dbf-hero"><div class="dbf-hl"><small>Débriefing du jour</small><h2>' + esc((deb && deb.titre) || "Analyse en attente") + '</h2><div class="dbf-meta">' + fresh +
+      (deb ? "<span>généré " + esc(iaWhen(deb.gen)) + "</span><span>modèle " + esc(deb.model || "?") + "</span>" + (deb.donnees_du ? "<span>données du robot du " + esc(iaWhen(deb.donnees_du)) + "</span>" : "") : "") + "</div>" + (deb ? iaWarn(deb) : "") + "</div>" +
+      (GA.length ? '<div class="dbf-gs"><p class="dbf-gt">Biais proposé par l\'IA <span>indicatif, jamais un ordre</span></p><div>' + GA.map(function (k, i) { return iaGauge(k[1], AC[k[0]].biais, AC[k[0]].pourquoi, i); }).join("") + "</div></div>" : "") + "</div>");
+    if (typeof dkPulse === "function") h.push('<div class="dbf-mk"><p class="dbf-gt">Le marché en ce moment <span>chiffres du terminal, chacun daté</span></p><div class="dk-pulse">' + dkPulse() + "</div></div>");
     if (D.status && D.status !== "ok") h.push('<div class="dbf-note">' + ({ quota: "Quota de l'IA atteint pour le moment : la dernière analyse reste affichée, la suivante reprendra automatiquement.", plafond: "Plafond d'appels du jour atteint (économie de quota) : la dernière analyse reste affichée.", erreur: "L'IA est injoignable pour le moment : la dernière analyse reste affichée." }[D.status] || "L'IA est en pause : la dernière analyse reste affichée.") + "</div>");
     if (IAERR) h.push('<div class="dbf-note">Relecture impossible à l\'instant : l\'analyse déjà chargée reste affichée.</div>');
     if (ageH !== null && ageH > 14) h.push('<div class="dbf-note">Cette analyse date d\'environ ' + Math.round(ageH) + " h : elle peut ne plus refléter le marché.</div>");
@@ -12266,7 +12294,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-07T18:27:58"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-07T18:35:01"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
