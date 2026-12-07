@@ -47,6 +47,11 @@ jobs:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           AISSTREAM_API_KEY: ${{ secrets.AISSTREAM_API_KEY || secrets.AISSTREAM_KEY || secrets.AIS_API_KEY || secrets.AISSTREAM || secrets.AIS_KEY || secrets.API_KEY_AISSTREAM || vars.AISSTREAM_API_KEY || vars.AISSTREAM_KEY || vars.AIS_API_KEY }}
           ACCESS_CODE: ${{ secrets.ACCESS_CODE }}
+          # 7 déc. 2026 : connecteurs à clé (inactifs proprement tant que le secret n'existe pas)
+          ESTAT_APP_ID: ${{ secrets.ESTAT_APP_ID }}
+          ACLED_EMAIL: ${{ secrets.ACLED_EMAIL }}
+          ACLED_PASSWORD: ${{ secrets.ACLED_PASSWORD }}
+          WTO_API_KEY: ${{ secrets.WTO_API_KEY }}
           MF_FULL: ${{ github.event_name == 'push' && '1' || '0' }}
         run: python scripts/update_data.py
       - name: Publier sur la branche data
@@ -71,7 +76,8 @@ jobs:
           for i in 1 2 3; do
             git fetch -q origin main && git reset -q --hard origin/main
             cp /tmp/snap/*.json data/
-            git add data/*.json
+            # 7 déc. 2026 : « git add data/*.json » échouait sur les fichiers ignorés (data/sd-*.json) : on n'ajoute que ceux de l'instantané
+            for f in /tmp/snap/*.json; do git add -- "data/$(basename "$f")"; done
             if git diff --staged --quiet; then echo "Rien de nouveau"; exit 0; fi
             git commit -q -m "Instantané quotidien des données"
             if git push -q origin HEAD:main; then echo "Instantané publié sur main"; exit 0; fi

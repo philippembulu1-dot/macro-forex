@@ -4006,6 +4006,27 @@ def do_officials(data):
         except Exception as e:
             note("off." + fid, name + (" (via " + via + ")" if via else ""), "news", False, err=e, url=url)
             out += [x for x in old if x.get("fid") == fid]  # une source en panne garde ses derniers titres
+    # 7 déc. 2026 : les pages de l'OMC refusent le relais Cloudflare mais pas GitHub : le robot garde le texte des 8 derniers communiqués
+    oldfull = {x.get("l"): x.get("full") for x in old if x.get("full")}
+    for x in [x for x in out if x.get("fid") == "wto"][:8]:
+        if oldfull.get(x["l"]):
+            x["full"] = oldfull[x["l"]]
+            continue
+        try:
+            pg = http("wto_%s.html" % re.sub(r"\W", "", x["l"])[-40:], x["l"], tries=1, timeout=25)
+            i_ = pg.find('id="newsIntro"')
+            if i_ < 0:
+                i_ = pg.find('id="mainContent"')
+            body = pg[i_:] if i_ >= 0 else pg
+            j_ = body.find('class="rightCol"')
+            body = body[:j_] if j_ > 0 else body
+            body = re.sub(r"<script[^>]*>.*?</script>", " ", body, flags=re.S)
+            ps = [strip_html(m_) for m_ in re.findall(r"<p[^>]*>(.*?)</p>", body, re.S)]
+            ps = [q for q in ps if len(q) >= 60 and " | " not in q and "function" not in q][:25]
+            if len(ps) >= 2:
+                x["full"] = "".join("<p>" + _html.escape(q) + "</p>" for q in ps)[:9000]
+        except Exception as e:
+            DIAG["wto_page"] = fr_err(e)[:80]
     seen, uniq = set(), []
     for x in sorted(out, key=lambda x: x.get("ts") or x.get("d") or "", reverse=True):
         k = (x.get("l") or x["t"])[:200]
@@ -4187,6 +4208,285 @@ def do_gold_extra(data):
     except Exception as e:
         note("gold.bofa", "Or : enquête des gérants BofA", "monthly", False, err=e, url="https://news.google.com/")
     data["gold_extra"] = out
+
+
+# ================================================================ Phase 2 des sources (7 déc. 2026)
+# Chaque collecteur a été testé depuis GitHub par la sonde avant d'être ajouté. Un collecteur sans clé reste en attente
+# proprement (« state » = attente_cle) sans faire échouer les autres. Aucune clé n'est jamais écrite dans les données.
+def note_state(sid, label, kind, state, asof=None, err=None, url=None):
+    """État d'une intégration qui n'est pas un simple succès / échec : attente de clé, licence nécessaire, partiel."""
+    note(sid, label, kind, state in ("ok", "partiel"), asof, err=err, url=url)
+    with LOCK:
+        SOURCES[-1]["state"] = state
+
+
+def strip_html(h):
+    return re.sub(r"\s+", " ", _html.unescape(re.sub(r"<[^>]+>", " ", h or ""))).strip()
+
+
+# ---------- Banque du Canada : API Valet (gratuite, sans clé ni compte)
+BOC_SERIES = [("V39079", "rate", "Taux directeur (taux cible du financement à un jour)", " %"), ("FXUSDCAD", "usdcad", "USD/CAD (taux de change quotidien)", ""),
+              ("BD.CDN.2YR.DQ.YLD", "y2", "Rendement des obligations du Canada à 2 ans", " %"), ("BD.CDN.10YR.DQ.YLD", "y10", "Rendement des obligations du Canada à 10 ans", " %")]
+
+
+def do_boc_valet(data):
+    out = dict(PREVIOUS.get("boc") or {})
+    for sid, key, lab, unit in BOC_SERIES:
+        url = "https://www.bankofcanada.ca/valet/observations/%s/json?recent=%d" % (sid, 400 if key == "rate" else 60)
+        try:
+            j = json.loads(http("boc_%s.json" % key, url, tries=2, timeout=25))
+            obs = [(o["d"], num((o.get(sid) or {}).get("v"))) for o in j.get("observations", [])]
+            obs = sorted(x for x in obs if x[1] is not None)  # l'API ne renvoie pas toujours dans l'ordre chronologique
+            if not obs:
+                raise ValueError("aucune observation")
+            row = {"v": obs[-1][1], "asof": obs[-1][0], "label": lab, "unit": unit, "h": obs[-60:]}
+            if key == "rate":  # décisions : chaque changement du taux cible, avec sa date
+                dec = [[obs[i][0], obs[i][1], round(obs[i][1] - obs[i - 1][1], 2)] for i in range(1, len(obs)) if obs[i][1] != obs[i - 1][1]]
+                row["dec"] = dec[-12:]
+            out[key] = row
+            note("boc." + key, "Banque du Canada (API Valet) : " + lab, "daily", True, obs[-1][0], url="https://www.bankofcanada.ca/valet/docs")
+        except Exception as e:
+            note("boc." + key, "Banque du Canada (API Valet) : " + lab, "daily", False, err=e, url="https://www.bankofcanada.ca/valet/docs")
+    try:  # inflation : groupe officiel de la Banque du Canada
+        j = json.loads(http("boc_cpi_grp.json", "https://www.bankofcanada.ca/valet/observations/group/CPI_MONTHLY/json?recent=13", tries=2, timeout=25))
+        o = j.get("observations") or []
+        v = [(x["d"], num((x.get("STATIC_TOTALCPICHANGE") or {}).get("v")), num((x.get("CPI_TRIM") or {}).get("v")), num((x.get("CPI_MEDIAN") or {}).get("v"))) for x in o]
+        v = sorted(x for x in v if x[1] is not None)
+        if not v:
+            raise ValueError("aucune observation")
+        out["cpi"] = {"v": v[-1][1], "trim": v[-1][2], "median": v[-1][3], "asof": v[-1][0], "label": "Inflation (IPC sur 12 mois, mesures préférées de la Banque)", "h": v}
+        note("boc.cpi", "Banque du Canada (API Valet) : inflation et mesures préférées", "monthly", True, v[-1][0], url="https://www.bankofcanada.ca/valet/docs")
+    except Exception as e:
+        note("boc.cpi", "Banque du Canada (API Valet) : inflation et mesures préférées", "monthly", False, err=e, url="https://www.bankofcanada.ca/valet/docs")
+    if out:
+        out["src"] = "Banque du Canada, API Valet (officielle, gratuite)"
+        data["boc"] = out
+
+
+# ---------- Chine : communiqués officiels du Bureau national des statistiques (NBS), chiffres relevés dans le texte publié
+NBS_RX = [
+    ("cpi", r"Consumer Price Index", "Inflation (IPC)", r"CPI\)?\s+(increased|decreased|went up|went down|rose|fell|remained (?:flat|unchanged))\s*(?:by\s*)?([\d.]+)?\s*(?:%|percent)?\s*year on year"),
+    ("ppi", r"Producer Price", "Prix à la production (PPI)", r"producer price index for industrial products \(PPI\)\s+(increased|decreased|went up|went down|rose|fell)\s*(?:by\s*)?([\d.]+)\s*(?:%|percent)\s*year on year"),
+    ("pmi", r"Purchasing Managers", "PMI manufacturier officiel", r"(?:purchasing managers.? index \(PMI\) of China.s manufacturing industry|manufacturing PMI) was ([\d.]+)\s*(?:%|percent)"),
+    ("nmpmi", r"Purchasing Managers", "PMI non manufacturier officiel", r"non-manufacturing business activity index was ([\d.]+)\s*(?:%|percent)"),
+    ("ip", r"Industrial Production", "Production industrielle", r"value added of (?:the )?industr\w*[^.]{0,120}?(increased|decreased|grew|rose|fell)\s*(?:by\s*)?([\d.]+)\s*(?:%|percent)\s*year on year"),
+    ("retail", r"Retail Sales", "Ventes au détail (cumul depuis janvier)", r"retail sales of consumer goods reached[^;]{0,100}?(up|down|increased|decreased)\s*(?:by\s*)?([\d.]+)\s*(?:%|percent)\s*year on year"),
+    ("fai", r"Investment in Fixed Assets|Fixed Assets", "Investissement en capital fixe (cumul annuel)", r"investment in fixed assets[^.]{0,200}?(increased|decreased|grew|rose|fell|went down|went up)\s*(?:by\s*)?([\d.]+)\s*(?:%|percent)"),
+]
+
+
+def do_nbs(data):
+    out = dict(PREVIOUS.get("china") or {})
+    base = "https://www.stats.gov.cn/english/PressRelease/"
+    try:
+        idx = http("nbs_index.html", base, tries=2, timeout=40)
+        links = re.findall(r'href="\./(\d{6}/t\d{8}_\d+\.html)"[^>]*>\s*(?:\d+\.)?([^<]+)<', idx)
+        if not links:
+            raise ValueError("liste des communiqués illisible")
+        got = 0
+        for key, title_rx, lab, val_rx in NBS_RX:
+            hit = next(((u, t) for u, t in links if re.search(title_rx, t, re.I)), None)
+            if not hit:
+                continue
+            u, t = hit
+            url = base + u
+            try:
+                txt = strip_html(http("nbs_%s.html" % key, url, tries=1, timeout=40))
+            except Exception as e:
+                DIAG["nbs_" + key] = fr_err(e)[:80]
+                continue
+            m = re.search(val_rx, txt, re.I)
+            if not m:
+                DIAG["nbs_" + key] = "chiffre introuvable dans le communiqué"
+                continue
+            g = m.groups()
+            if len(g) == 1:
+                v = float(g[0])
+            else:
+                sign = -1 if re.match(r"decreas|fell|went down|down", g[0], re.I) else 1
+                v = 0.0 if re.match(r"remained", g[0], re.I) else sign * float(g[1])
+            pm = re.search(r"(January|February|March|April|May|June|July|August|September|October|November|December)(?: \d{4})?", t)
+            pm2 = re.search(r"(20\d\d-\d\d-\d\d) \d\d:\d\d", txt)  # date et heure de publication imprimées sur la page
+            pub = pm2.group(1) if pm2 else "%s-%s-%s" % (u[8:12], u[12:14], u[14:16])
+            per = re.search(r"\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{4})", t)
+            sent = txt[max(0, m.start() - 60): m.end() + 40]
+            out[key] = {"v": v, "label": lab, "period": (per.group(1) + " " + per.group(2)) if per else (pm.group(0) if pm else ""), "pub": pub, "l": url, "title": t.strip(), "phrase": sent.strip()[:260]}
+            got += 1
+        if not got and not out:
+            raise ValueError("aucun chiffre relevé")
+        out["src"] = "Bureau national des statistiques de Chine (communiqués officiels en anglais)"
+        data["china"] = out
+        last = max((v.get("pub") for k, v in out.items() if isinstance(v, dict) and v.get("pub")), default=None)
+        note_state("nbs.china", "Chine : statistiques officielles du NBS (%d indicateurs relevés à ce passage)" % got, "monthly", "ok" if got >= 4 else "partiel", last, url=base)
+    except Exception as e:
+        if out:
+            data["china"] = out
+        note("nbs.china", "Chine : statistiques officielles du NBS", "monthly", False, err=e, url=base)
+    # commerce extérieur : publié par les Douanes chinoises (GACC), pas par le NBS ; site non accessible depuis GitHub (non testé positivement)
+
+
+# ---------- World Gold Council : prime ou décote de l'or en Inde et en Chine (quotidien, mis à jour chaque semaine) et ETF or
+def do_wgc(data):
+    out = dict(PREVIOUS.get("wgc") or {})
+    try:
+        j = json.loads(http("wgc_prem.json", "https://fsapi.gold.org/api/v11/charts/local-gold-price-premiums?cache=false", tries=2, timeout=30))["chartData"]
+        f = lambda L: [[datetime.fromtimestamp(t / 1000, timezone.utc).strftime("%Y-%m-%d"), round(v, 2)] for t, v in L if v is not None]
+        ind, chn = f(j.get("india_premdisc") or []), f(j.get("china_premdisc") or [])
+        if not ind and not chn:
+            raise ValueError("séries vides")
+        out["prem"] = {"asof": j.get("asOfDate") or (ind or chn)[-1][0], "india": ind[-120:], "china": chn[-120:], "got": NOW.strftime("%Y-%m-%dT%H:%MZ"),
+                       "src": "World Gold Council, Goldhub (prime ou décote locale en USD par once)"}
+        note("wgc.premium", "Or : prime ou décote en Inde et en Chine (World Gold Council, quotidien, mis à jour chaque semaine)", "weekly", True, out["prem"]["asof"], url="https://www.gold.org/goldhub/data/gold-premium")
+    except Exception as e:
+        note("wgc.premium", "Or : prime ou décote en Inde et en Chine (World Gold Council)", "weekly", False, err=e, url="https://www.gold.org/goldhub/data/gold-premium")
+    try:
+        j = json.loads(http("wgc_etf_flows.json", "https://fsapi.gold.org/api/v11/charts/etfv2/revised/flows-chart2", tries=2, timeout=30))["chartData"]
+        res = {}
+        for fq in ("Weekly", "Monthly"):
+            ser = ((j.get("data") or {}).get(fq) or {}).get("series") or {}
+            reg = {}
+            for unit in ("tonnes", "usd"):
+                for x in ser.get(unit) or []:
+                    pts = [[datetime.fromtimestamp(t / 1000, timezone.utc).strftime("%Y-%m-%d"), v] for t, v in (x.get("data") or []) if v is not None]
+                    reg.setdefault(x.get("name"), {})[unit] = pts[-26:]
+            res[fq.lower()] = reg
+        if not res.get("weekly"):
+            raise ValueError("flux hebdomadaires absents")
+        out["etf"] = {"asof": j.get("asOfDate"), "flows": res, "got": NOW.strftime("%Y-%m-%dT%H:%MZ"), "src": "World Gold Council, Goldhub (ETF or physiques, flux hebdomadaires et mensuels par région)"}
+        note("wgc.etf", "Or : flux des ETF physiques par région (World Gold Council, hebdomadaire)", "weekly", True, j.get("asOfDate"), url="https://www.gold.org/goldhub/data/gold-etfs-holdings-and-flows")
+    except Exception as e:
+        note("wgc.etf", "Or : flux des ETF physiques par région (World Gold Council)", "weekly", False, err=e, url="https://www.gold.org/goldhub/data/gold-etfs-holdings-and-flows")
+    if out:
+        data["wgc"] = out
+
+
+# ---------- S&P Global : communiqués PMI publics (titre, date, chiffre principal cité dans le communiqué public)
+SPG_WANT = [("ez_man", r"Eurozone Manufacturing PMI$", "Zone euro : PMI manufacturier"), ("ez_ser", r"Eurozone Services PMI$", "Zone euro : PMI des services"),
+            ("ez_cmp", r"Eurozone Composite PMI$", "Zone euro : PMI composite"), ("uk_man", r"UK Manufacturing PMI$", "Royaume-Uni : PMI manufacturier"),
+            ("uk_ser", r"UK Services PMI$", "Royaume-Uni : PMI des services"), ("cn_man", r"China General Manufacturing PMI$", "Chine : PMI manufacturier (privé)"),
+            ("cn_ser", r"China General Services PMI$", "Chine : PMI des services (privé)")]
+
+
+def do_spg_pmi(data):
+    out = dict(PREVIOUS.get("spg_pmi") or {})
+    url = "https://www.pmi.spglobal.com/Public/Release/PressReleases"
+    try:
+        h = http("spg_list.html", url, tries=2, timeout=30)
+        items = re.findall(r'releaseDate">([^<]+)</span>\s*<span class="releaseTitle">([^<]+)</span>\s*<span[^>]*><a href="([^"]+)"', h)
+        if not items:
+            raise ValueError("liste des communiqués illisible")
+        got = 0
+        for key, rx, lab in SPG_WANT:
+            hit = next(((d_, t_, l_) for d_, t_, l_ in items if re.search(rx, _html.unescape(t_).strip(), re.I)), None)
+            if not hit:
+                continue
+            d_, t_, l_ = hit
+            dt = re.sub(r"\s+", " ", _html.unescape(d_)).strip()
+            row = {"label": lab, "title": _html.unescape(t_).strip(), "l": l_, "date": dt, "v": None}
+            if (out.get(key) or {}).get("l") == l_ and (out.get(key) or {}).get("v") is not None:
+                out[key] = out[key]
+                got += 1
+                continue
+            try:
+                txt = strip_html(http("spg_%s.html" % key, l_, tries=1, timeout=30))
+                m = re.search(r"(?:PMI|Index)[^.]{0,120}?\b(?:at|to|of|was)\s+(\d{2}\.\d)\b", txt)
+                if m:
+                    row["v"] = float(m.group(1))
+                    row["phrase"] = txt[max(0, m.start() - 40): m.end() + 60][:240]
+            except Exception as e:
+                DIAG["spg_" + key] = fr_err(e)[:80]
+            out[key] = row
+            got += 1
+        out["src"] = "S&P Global, communiqués PMI publics (les données détaillées sont sous licence)"
+        data["spg_pmi"] = out
+        nv = sum(1 for k, v in out.items() if isinstance(v, dict) and v.get("v") is not None)
+        note_state("spg.pmi", "PMI S&P Global : communiqués publics (%d chiffres principaux relevés)" % nv, "monthly", "ok" if nv >= 4 else "partiel", TODAY, url=url)
+    except Exception as e:
+        note("spg.pmi", "PMI S&P Global : communiqués publics", "monthly", False, err=e, url=url)
+
+
+# ---------- Sécurité maritime : avis officiels UKHO (NAVAREA I, côtes britanniques)
+def do_ukho(data):
+    url = "https://msi.admiralty.co.uk/RadioNavigationalWarnings"
+    try:
+        txt = strip_html(http("ukho_nav.html", url, tries=2, timeout=30))
+        rows = re.findall(r"(NAVAREA I \d+/\d+|WZ \d+/\d+)\s+(\d{6} UTC \w{3} \d{2})\s+(.{10,220}?)\s+Reference for", txt)
+        if not rows:
+            raise ValueError("tableau des avis illisible")
+        seen, out = set(), []
+        for ref, dtg, desc in rows:
+            if ref in seen:
+                continue
+            seen.add(ref)
+            out.append({"ref": ref, "dtg": dtg, "t": desc.strip(), "zone": "NAVAREA I (Atlantique Nord-Est)" if ref.startswith("NAVAREA") else "Côtes du Royaume-Uni",
+                        "cat": "exercice militaire ou tirs" if re.search(r"FIRING|EXERCISE|MILITARY|GUNNERY|MISSILE", desc, re.I) else "danger de navigation"})
+        data["ukho"] = {"asof": TODAY, "it": out[:60], "src": "UKHO (Royaume-Uni), avis radio de navigation en vigueur"}
+        note("ukho.nav", "Avis de navigation en vigueur (UKHO : NAVAREA I et côtes britanniques)", "daily", True, TODAY, url=url)
+    except Exception as e:
+        note("ukho.nav", "Avis de navigation en vigueur (UKHO)", "daily", False, err=e, url=url)
+
+
+# ---------- Connecteurs à clé : e-Stat (Japon), ACLED (conflits), OMC (API). Inactifs tant que la clé n'est pas dans les secrets GitHub.
+def do_keyed(data):
+    out = dict(PREVIOUS.get("keyed") or {})
+    # e-Stat : IPC du Japon (base 2020, mensuel, ensemble du pays). Codes à vérifier dès réception de la clé.
+    app = os.environ.get("ESTAT_APP_ID", "").strip()
+    if not app:
+        note_state("estat.cpi", "Japon : IPC officiel (e-Stat, Statistics Bureau) : en attente de la clé ESTAT_APP_ID", "monthly", "attente_cle", url="https://www.e-stat.go.jp/api/en")
+    else:
+        try:
+            u = "https://api.e-stat.go.jp/rest/3.0/app/json/getStatsData?appId=%s&statsDataId=0003427113&cdArea=00000&cdTab=3&cdCat01=0001&limit=24" % urllib.parse.quote(app)
+            j = json.loads(http("estat_cpi.json", u, tries=2, timeout=30))
+            st = j["GET_STATS_DATA"]["RESULT"]
+            if int(st.get("STATUS", 1)) not in (0, 1):
+                raise ValueError("e-Stat : " + str(st.get("ERROR_MSG"))[:80])
+            vals = j["GET_STATS_DATA"]["STATISTICAL_DATA"]["DATA_INF"]["VALUE"]
+            obs = sorted([(v["@time"], num(v["$"])) for v in vals if num(v.get("$")) is not None])
+            out["estat_cpi"] = {"h": obs[-24:], "asof": obs[-1][0] if obs else None, "src": "Statistics Bureau of Japan via e-Stat (série 0003427113, à confirmer)"}
+            note_state("estat.cpi", "Japon : IPC officiel (e-Stat, Statistics Bureau)", "monthly", "ok" if obs else "partiel", obs[-1][0] if obs else None, url="https://www.e-stat.go.jp/api/en")
+        except Exception as e:
+            note("estat.cpi", "Japon : IPC officiel (e-Stat)", "monthly", False, err=e, url="https://www.e-stat.go.jp/api/en")
+    # ACLED : uniquement des décomptes agrégés (pas de redistribution des événements bruts), sous réserve des conditions d'utilisation
+    em, pw = os.environ.get("ACLED_EMAIL", "").strip(), os.environ.get("ACLED_PASSWORD", "").strip()
+    if not (em and pw):
+        note_state("acled.events", "Conflits : événements ACLED : en attente des identifiants ACLED_EMAIL et ACLED_PASSWORD", "weekly", "attente_cle", url="https://acleddata.com/api-documentation/getting-started")
+    else:
+        try:
+            req = urllib.request.Request("https://acleddata.com/oauth/token", data=urllib.parse.urlencode({"username": em, "password": pw, "grant_type": "password", "client_id": "acled"}).encode(), headers={"Content-Type": "application/x-www-form-urlencoded"})
+            with urllib.request.urlopen(req, timeout=30) as r_:
+                tok = json.loads(r_.read().decode())["access_token"]
+            since = (NOW - timedelta(days=14)).strftime("%Y-%m-%d")
+            req = urllib.request.Request("https://acleddata.com/api/acled/read?_format=json&event_date=%s|%s&event_date_where=BETWEEN&limit=5000&fields=event_date|country|event_type" % (since, TODAY), headers={"Authorization": "Bearer " + tok})
+            with urllib.request.urlopen(req, timeout=60) as r_:
+                rows = json.loads(r_.read().decode()).get("data") or []
+            agg = {}
+            for x in rows:
+                k = (x.get("country"), x.get("event_type"))
+                agg[k] = agg.get(k, 0) + 1
+            out["acled"] = {"since": since, "asof": max((x.get("event_date") for x in rows), default=None), "n": len(rows),
+                            "top": sorted([[c, t, n] for (c, t), n in agg.items()], key=lambda z: -z[2])[:40], "src": "ACLED (décomptes agrégés ; données soumises aux conditions d'utilisation d'ACLED)"}
+            note_state("acled.events", "Conflits : événements ACLED (décomptes agrégés)", "weekly", "ok", out["acled"]["asof"], url="https://acleddata.com/")
+        except Exception as e:
+            note("acled.events", "Conflits : événements ACLED", "weekly", False, err=e, url="https://acleddata.com/")
+    # OMC : API officielle (statistiques de commerce, droits de douane)
+    wk = os.environ.get("WTO_API_KEY", "").strip()
+    if not wk:
+        note_state("wto.api", "Commerce mondial : API officielle de l'OMC : en attente de la clé WTO_API_KEY", "monthly", "attente_cle", url="https://apiportal.wto.org/")
+    else:
+        try:
+            req = urllib.request.Request("https://api.wto.org/timeseries/v1/data?i=ITS_MTV_AX&r=000&p=000&ps=2024,2025,2026&fmt=json&mode=full&lang=1&max=50", headers={"Ocp-Apim-Subscription-Key": wk, "User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=40) as r_:
+                ds = (json.loads(r_.read().decode()) or {}).get("Dataset") or []
+            out["wto"] = {"rows": [[x.get("Year"), x.get("PeriodCode"), x.get("Value"), x.get("IndicatorCode")] for x in ds][:50], "asof": TODAY, "src": "OMC, API officielle (exportations mondiales de marchandises)"}
+            note_state("wto.api", "Commerce mondial : API officielle de l'OMC", "monthly", "ok" if ds else "partiel", TODAY, url="https://apiportal.wto.org/")
+        except Exception as e:
+            note("wto.api", "Commerce mondial : API officielle de l'OMC", "monthly", False, err=e, url="https://apiportal.wto.org/")
+    # sources sous licence : signalées, non collectées
+    note_state("lbma.gold", "Prix de l'or LBMA (référence de Londres) : licence nécessaire, lien vers la publication officielle seulement", "daily", "licence", url="https://www.lbma.org.uk/prices-and-data/lbma-gold-price")
+    note_state("iea.omr", "AIE : rapport mensuel sur le pétrole (chiffres) : site protégé contre les robots et données détaillées sous licence ; titres seulement", "monthly", "licence", url="https://www.iea.org/data-and-statistics/")
+    note_state("opec.momr", "OPEP : rapport mensuel (chiffres) : site protégé contre les robots ; titres seulement", "monthly", "indisponible", url="https://www.opec.org/")
+    if out:
+        data["keyed"] = out
 
 # ---------------------------------------------------------------- Alertes sur téléphone (ntfy.sh, gratuit, sans compte) — 30 nov. 2026
 # Le robot envoie une notification quand : une source officielle publie un fait majeur, un gazoduc tombe à zéro, un navire sous sanctions
@@ -7426,7 +7726,7 @@ def do_move(data):
 
 # Fréquence de chaque bloc (8 nov. 2026) : l'utile au jour le jour à chaque passage, le lent moins souvent.
 # Minutes minimales entre deux mises à jour d'un bloc (0 = à chaque passage). Le week-end, tout ce qui n'est pas 0 est espacé ×3.
-PERIOD = {"calendar": 0, "flash": 0, "markets": 0, "econoday": 0, "ais": 0, "navwarn": 55, "maroff": 55, "tradereg": 115, "officials": 25, "goldx": 175, "eiawpsr": 55, "ustfiscal": 55, "entsog": 175, "comtrade": 115, "sdnv": 1435, "usni": 355, "riskthermo": 55, "fng": 25, "rss": 25, "retail": 0, "intraday": 25, "geo": 25,
+PERIOD = {"calendar": 0, "flash": 0, "markets": 0, "econoday": 0, "ais": 0, "navwarn": 55, "maroff": 55, "tradereg": 115, "officials": 25, "goldx": 175, "boc": 115, "nbs": 175, "wgc": 355, "spgpmi": 355, "ukho": 115, "keyed": 355, "eiawpsr": 55, "ustfiscal": 55, "entsog": 175, "comtrade": 115, "sdnv": 1435, "usni": 355, "riskthermo": 55, "fng": 25, "rss": 25, "retail": 0, "intraday": 25, "geo": 25,
           "crosses": 55, "daily": 55, "zq": 55, "curves": 55, "fred": 55, "move": 55, "euro": 55, "analyses": 55, "cbnews": 55,
           "videos": 115, "national": 175, "cot": 175, "cot2": 175, "fredapi": 175, "fredx": 175, "consensus": 175, "cbgold": 1435, "cbwatch": 175, "fedspeak": 115, "cbtools": 355, "hicpez": 355,
           "policy": 355, "shipping": 355, "goldetf": 355, "ism": 355, "euguide": 355, "ofr": 355,
@@ -7512,7 +7812,7 @@ def due(name):
     return age >= per
 
 
-RETIRED = {"nga.asam", "nga.warn"}  # sources retirées (site mort) : leur ancien état n'est plus recopié (3 déc. 2026)
+RETIRED = set()  # 7 déc. 2026 : NGA répond de nouveau (maintenance) : remis en essai  # sources retirées (site mort) : leur ancien état n'est plus recopié (3 déc. 2026)
 
 
 def merge_previous(data):
@@ -7906,7 +8206,7 @@ def main():
         DIAG["acces"] = fr_err(e)[:120]
     data = {"fred": {}, "derived": {}, "oecd": {}, "national": {}, "cot": {}, "news": []}
     steps = [("fred", do_fred), ("oecd", do_oecd), ("national", do_national), ("cot", do_cot), ("fng", do_fng),
-             ("rss", do_rss), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("ais", do_ais), ("tradereg", do_trade_reg), ("officials", do_officials), ("goldx", do_gold_extra), ("eiawpsr", do_eia_wpsr), ("ustfiscal", do_treasury_fiscal), ("entsog", do_entsog), ("comtrade", do_comtrade), ("sdnv", do_sdn_vessels), ("usni", do_usni), ("riskthermo", do_riskthermo), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
+             ("rss", do_rss), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("ais", do_ais), ("tradereg", do_trade_reg), ("officials", do_officials), ("goldx", do_gold_extra), ("boc", do_boc_valet), ("nbs", do_nbs), ("wgc", do_wgc), ("spgpmi", do_spg_pmi), ("ukho", do_ukho), ("keyed", do_keyed), ("navwarn", do_navwarn), ("eiawpsr", do_eia_wpsr), ("ustfiscal", do_treasury_fiscal), ("entsog", do_entsog), ("comtrade", do_comtrade), ("sdnv", do_sdn_vessels), ("usni", do_usni), ("riskthermo", do_riskthermo), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
              ("wgcproj", lambda d: (do_wgc(d), do_wgc_figures(d))), ("ecbproj", lambda d: (do_projections(d), do_ecb_proj_table(d))), ("geo", do_geo), ("euro", do_euro), ("deficits", do_deficits), ("move", do_move), ("ism", do_ism), ("blsinfl", do_bls_infl), ("bankcot", do_bank_cot), ("euguide", do_euro_guide), ("guideauto", do_guide_auto)]
     # Widget Dukascopy : testé le 30 oct. 2026, le site refuse les serveurs de GitHub (403) ; non affiché faute de vérification.
     def run(step):
