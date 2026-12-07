@@ -2313,6 +2313,26 @@ def do_core(data):
         note("bis.cpi.jp", "Inflation du Japon (BRI)", "monthly", True, res["asof"], url="https://data.bis.org/topics/CPI")
     except Exception as e:
         note("bis.cpi.jp", "Inflation du Japon (BRI)", "monthly", False, err=e, url="https://data.bis.org/topics/CPI")
+    # Japon : IPC officiel (Statistics Bureau), fichier CSV public d'e-Stat, sans clé (8 déc. 2026). Indice 2020=100, ensemble du pays ;
+    # le glissement sur un an est calculé ici (indice du mois / indice du même mois un an plus tôt). La source la plus récente l'emporte.
+    try:
+        raw = http_raw("estat_cpi_jp.csv", "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000032103842&fileKind=1").decode("cp932", "replace")
+        idx = {}
+        for ln in raw.splitlines():
+            p = ln.split(",")
+            if len(p) > 2 and re.match(r"^\d{6}$", p[0].strip()) and num(p[1]) is not None:
+                idx[p[0][:4] + "-" + p[0][4:6] + "-01"] = num(p[1])
+        obs = sorted((d, round((v / idx[str(int(d[:4]) - 1) + d[4:]] - 1) * 100, 1)) for d, v in idx.items() if idx.get(str(int(d[:4]) - 1) + d[4:]))
+        if not obs:
+            raise ValueError("aucune valeur lue")
+        res = last2(obs)
+        res["via"], res["src"] = "Statistics Bureau of Japan (e-Stat), glissement calculé sur l'indice arrondi (écart possible de 0,1 point)", "https://www.e-stat.go.jp/en/statistics/00200573"
+        old = data["national"].get("cpi_JP")
+        if not old or old.get("asof", "") <= res["asof"]:
+            data["national"]["cpi_JP"] = res
+        note("estat.csv.jp", "Inflation du Japon : IPC officiel (Statistics Bureau, fichier e-Stat)", "monthly", True, res["asof"], url="https://www.e-stat.go.jp/en/statistics/00200573")
+    except Exception as e:
+        note("estat.csv.jp", "Inflation du Japon : IPC officiel (Statistics Bureau, fichier e-Stat)", "monthly", False, err=e, url="https://www.e-stat.go.jp/en/statistics/00200573")
 
 
 def do_fomc_dates(data):
