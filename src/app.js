@@ -9887,7 +9887,7 @@
       var target = parseFloat(raw.replace(/[\s  ]/g, "").replace(",", ".")); if (!isFinite(target) || target === 0) return;
       var pre = txt.slice(0, m.index), post = txt.slice(m.index + raw.length), t0 = null, dur = 750, mine = null;
       var f = function (v) { var p_ = Math.abs(v).toFixed(dec).split("."), ip = p_[0]; if (sep) ip = ip.replace(/\B(?=(\d{3})+(?!\d))/g, " "); return (v < 0 ? "-" : "") + ip + (dec ? "," + p_[1] : ""); };
-      el.__cu = 1;
+      el.__cu = 1; el.__cuT = txt;
       var step = function (ts) {
         if (mine !== null && el.textContent !== mine) { el.__cu = 0; return; } /* contenu remplacé entre-temps : on s'arrête */
         if (t0 === null) t0 = ts; var k = Math.min(1, (ts - t0) / dur), e = 1 - Math.pow(1 - k, 3);
@@ -12581,10 +12581,105 @@
   initCmd(); initCal(); initCalViews(); initEz(); initMap(); initGeo(); initPop(); initConv(); initSearch(); initTaylor(); loadSurp(); loadReact();
   /* 7 déc. 2026 : barre TradingView (fond blanc) retirée à la demande de l'utilisateur, doublon de la bande des cours */ refreshGold(); renderAuto(); loadCalF(); loadAuto(); loadSeas(); loadMap(); setInterval(function () { if (!document.hidden) loadAuto(); }, 5 * 60 * 1000); pollLive(); setInterval(function () { if (!document.hidden) pollLive(); }, 60000); setTimeout(pollNews, 3000); setInterval(function () { if (!document.hidden) pollNews(); }, 60000); setInterval(function () { if (!document.hidden) renderTicker(); }, 60000); setInterval(function () { if (!document.hidden) renderBrStatus(); }, 15000);
   setInterval(function () { if (!document.hidden) refreshGold(); }, 30000);
+  /* ---------- Aspect du terminal, version 3 (7 déc. 2026) ----------
+     Barre latérale refaite (logo, icônes, section active), bloc « état du terminal » (heure de Kinshasa, places ouvertes,
+     âge des données, compte à rebours de la prochaine relecture automatique), barre de progression et effets d'entrée
+     à chaque changement de page, éclair vert / rouge sur les cours qui changent. Rien n'est retiré : seul l'aspect change. */
+  var MFR = { t: Date.now(), ok: 0 };
+  var MF_IC = {
+    tableau: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    macro: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    bc: '<path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18"/>',
+    marches: '<path d="M7 3v4M7 17v4M17 6v3M17 15v4"/><rect x="5" y="7" width="4" height="10" rx="1"/><rect x="15" y="9" width="4" height="6" rx="1"/>',
+    geo: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 3.9 5.7 3.9 9s-1.3 6.3-3.9 9c-2.6-2.7-3.9-5.7-3.9-9S9.4 5.7 12 3z"/>',
+    news: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7 14h4M7 17h7"/>',
+    analyses: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/>',
+    sources: '<path d="M12 3l8 3v6c0 4.5-3.3 8.3-8 9-4.7-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>'
+  };
+  function mfIcon(id) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (MF_IC[id] || MF_IC.tableau) + "</svg>"; }
+  /* places ouvertes : heures usuelles en UTC (Sydney 21-6, Tokyo 0-9, Londres 7-16, New York 12-21), forex fermé du vendredi 21 h au dimanche 21 h UTC */
+  function mfSessions() {
+    var d = new Date(), h = d.getUTCHours() + d.getUTCMinutes() / 60, w = d.getUTCDay();
+    if (w === 6 || (w === 5 && h >= 21) || (w === 0 && h < 21)) return null;
+    var S = [["Sydney", 21, 6], ["Tokyo", 0, 9], ["Londres", 7, 16], ["New York", 12, 21]];
+    return S.filter(function (s) { return s[1] < s[2] ? h >= s[1] && h < s[2] : h >= s[1] || h < s[2]; }).map(function (s) { return s[0]; });
+  }
+  function mfAgo(ms) { if (!(ms >= 0)) return "–"; var m = Math.round(ms / 60000); return m < 1 ? "à l'instant" : m < 60 ? "il y a " + m + " min" : "il y a " + Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0"); }
+  function mfState() {
+    var now = Date.now(), gen = AUTO && AUTO.generated ? Date.parse(AUTO.generated) : NaN, age = now - gen, next = Math.max(0, MFR.t + 300000 - now);
+    var s = mfSessions(), lv = typeof LIVE !== "undefined" && LIVE.at ? now - LIVE.at : NaN;
+    var st = isNaN(age) ? "wait" : age < 45 * 60e3 ? "ok" : age < 3 * 3600e3 ? "old" : "ko";
+    return { st: st, age: age, next: next, s: s, lv: lv };
+  }
+  function mfFoot() {
+    var x = mfState(), el = $("mfFoot"), ch = $("mfChip"), mm = Math.floor(x.next / 60000) + ":" + String(Math.floor(x.next / 1000) % 60).padStart(2, "0");
+    var lab = { ok: "Données à jour", old: "Données en retard", ko: "Données anciennes", wait: "Chargement des données" }[x.st];
+    if (el) el.innerHTML = '<div class="mff-clk"><b class="num">' + new Date().toLocaleTimeString("fr-FR", { timeZone: KIN, hour: "2-digit", minute: "2-digit", second: "2-digit" }) + "</b><small>Kinshasa · " + new Date().toLocaleDateString("fr-FR", { timeZone: KIN, weekday: "short", day: "numeric", month: "short" }) + "</small></div>" +
+      '<div class="mff-row"><i class="mfd ' + (x.s && x.s.length ? "ok" : "off") + '"></i><span>' + (x.s === null ? "Forex fermé (week-end)" : x.s.length ? "Ouvert : " + x.s.join(", ") : "Entre deux séances") + "</span></div>" +
+      '<div class="mff-row"><i class="mfd ' + x.st + '"></i><span>' + lab + " · robot " + mfAgo(x.age) + "</span></div>" +
+      '<div class="mff-row"><i class="mfd ' + (x.lv < 180e3 ? "ok" : "off") + '"></i><span>Cours relus ' + (isNaN(x.lv) ? "–" : mfAgo(x.lv).replace("à l'instant", "à l'instant")) + "</span></div>" +
+      '<div class="mff-next"><span>Relecture automatique dans <b class="num">' + mm + '</b></span><button type="button" data-mfnow="1" title="Relire toutes les données maintenant">↻</button></div><div class="mff-bar"><i style="width:' + (100 - x.next / 3000).toFixed(1) + '%"></i></div>';
+    if (ch) { ch.className = "mfchip " + x.st; ch.innerHTML = '<i class="mfd ' + x.st + '"></i><span>' + lab + '</span><b class="num">' + mm + "</b>"; ch.title = lab + " (robot " + mfAgo(x.age) + "). Relecture automatique dans " + mm + " ; toucher pour relire maintenant."; }
+  }
+  function mfRefreshNow() {
+    MFR.t = Date.now(); var f = $("mfFoot"); if (f) { f.classList.remove("mf-pulse"); void f.offsetWidth; f.classList.add("mf-pulse"); }
+    try { loadAuto(); } catch (e) { /* relecture impossible */ } try { loadCalF(); } catch (e) { /* idem */ } try { pollLive(); } catch (e) { /* idem */ } try { refreshGold(); } catch (e) { /* idem */ }
+    mfFoot();
+  }
+  function mfShell() {
+    var side = document.querySelector(".side-in");
+    if (side) {
+      side.innerHTML = '<a class="mfbrand" href="#/" aria-label="Macro Forex, tableau de bord"><span class="mflogo" aria-hidden="true"><svg viewBox="0 0 32 32"><rect x="5" y="14" width="5" height="11" rx="1.5"/><rect x="13.5" y="7" width="5" height="18" rx="1.5"/><rect x="22" y="11" width="5" height="10" rx="1.5"/><path d="M7.5 9v5M16 3v4M24.5 6v5M7.5 25v3M16 25v3M24.5 21v4"/></svg></span><span><b>Macro Forex</b><small>Terminal or et devises</small></span></a>' +
+        '<div class="mfgrp">Navigation</div>' +
+        SECT.map(function (s) { return '<a href="#/' + s.p[0] + '" data-sec="' + s.id + '" class="mfnav"><span class="mfic">' + mfIcon(s.id) + "</span><span class=\"mft\">" + s.t + '</span><small class="secn">' + s.p.length + "</small></a>"; }).join("") +
+        '<div class="mffoot" id="mfFoot" aria-live="off"></div>';
+    }
+    var top = document.querySelector("header.top");
+    var tb = top && top.querySelector(".brand"); if (tb) tb.innerHTML = '<span class="mflogo" aria-hidden="true"><svg viewBox="0 0 32 32"><rect x="5" y="14" width="5" height="11" rx="1.5"/><rect x="13.5" y="7" width="5" height="18" rx="1.5"/><rect x="22" y="11" width="5" height="10" rx="1.5"/><path d="M7.5 9v5M16 3v4M24.5 6v5M7.5 25v3M16 25v3M24.5 21v4"/></svg></span>Macro Forex';
+    if (top && !$("mfChip")) { var c = document.createElement("button"); c.type = "button"; c.id = "mfChip"; c.className = "mfchip"; c.setAttribute("data-mfnow", "1"); top.insertBefore(c, $("status")); }
+    if (!$("mfProg")) { var p = document.createElement("div"); p.id = "mfProg"; p.setAttribute("aria-hidden", "true"); document.body.appendChild(p); }
+    var tn = document.querySelector(".tapenote"); if (tn) { tn.title = "Toucher pour lire l'explication en entier"; tn.addEventListener("click", function () { tn.classList.toggle("open"); }); }
+    try { var cur = (/^#\/([\w-]*)/.exec(location.hash || "") || [])[1] || ""; renderSecNav(cur); } catch (e) { /* navigation pas encore prête */ }
+    mfFoot(); setInterval(function () { if (!document.hidden) mfFoot(); }, 1000);
+  }
+  document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-mfnow]"); if (b) mfRefreshNow(); });
+  /* chaque relecture automatique des données repart le compte à rebours */
+  var mfLoadAuto0 = loadAuto;
+  loadAuto = function () { MFR.t = Date.now(); var f = $("mfFoot"); if (f) { f.classList.remove("mf-pulse"); void f.offsetWidth; f.classList.add("mf-pulse"); } return mfLoadAuto0.apply(this, arguments); };
+  /* entrée dans une page : barre de progression en haut, titre qui se dévoile, trait doré, blocs qui montent (déjà en place) */
+  window.addEventListener("hashchange", function () {
+    var p = $("mfProg"); if (p) { p.classList.remove("go"); void p.offsetWidth; p.classList.add("go"); }
+    if (CALM) return;
+    var want = ((/^#\/([\w-]*)/.exec(location.hash || "") || [])[1] || ""), tries = 0;
+    var go = function () {
+      var en = want ? $("br-" + want) : $("hub");
+      if (!en || (want ? !en.classList.contains("on") : en.style.display === "none")) { if (tries++ < 40) setTimeout(go, 25); return; } /* la page est affichée après la transition */
+      en.classList.remove("mf-enter"); void en.offsetWidth; en.classList.add("mf-enter");
+      clearTimeout(en.__mfT); en.__mfT = setTimeout(function () { en.classList.remove("mf-enter"); }, 1400);
+    };
+    setTimeout(go, 20);
+  });
+  /* éclair sur un cours qui change (bande des cours, direct, chiffres clés du tableau de bord, tuiles de cours) */
+  var TKV = {}, TK_SEL = "#tape .t, #liveBar .li, .dk-p, .qt", tkRaf = 0;
+  function tkNum(s) { var t = String(s || "").replace(/−/g, "-").replace(/[\s\u202f\u00a0]/g, ""), m = /-?\d[\d.,]*/.exec(t); if (!m) return null; var x = m[0]; x = x.indexOf(",") >= 0 ? x.replace(/\./g, "").replace(",", ".") : x; var v = parseFloat(x); return isNaN(v) ? null : v; }
+  function tkScan() {
+    tkRaf = 0;
+    Array.prototype.forEach.call(document.querySelectorAll(TK_SEL), function (el) {
+      var lab = el.querySelector("b, small"), val = el.matches("#tape .t, #liveBar .li") ? el.querySelector("span") : el.querySelector("b.num, b");
+      if (!lab || !val || lab === val) return;
+      var key = (el.closest("[id]") || {}).id + "|" + lab.textContent.trim(), v = (val.__cu ? val.__cuT : val.textContent).trim(), old = TKV[key]; TKV[key] = v;
+      if (old === undefined || old === v || CALM) return;
+      var a = tkNum(old), b = tkNum(v); if (a === null || b === null || a === b) return;
+      val.classList.remove("tk-up", "tk-dn"); void val.offsetWidth; val.classList.add(b > a ? "tk-up" : "tk-dn");
+    });
+  }
+  if ("MutationObserver" in window) new MutationObserver(function () { if (!tkRaf) tkRaf = requestAnimationFrame(tkScan); }).observe(document.body, { childList: true, subtree: true });
+  mfShell();
+
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-07T22:25:02"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-07T22:33:22"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
