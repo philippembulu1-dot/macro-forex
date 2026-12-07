@@ -1863,3 +1863,21 @@ svg path.dr { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.3s cu
 .p6crit td.c { width: 50px; text-align: center; }
 .p6re { font-size: 12.5px; color: var(--muted, #a9a291); }
 @media (max-width: 640px) { .p6crit th { width: 120px; } }
+
+/* Actualités : nouveau découpage (7 déc. 2026) */
+.gxsec { align-content: start; }
+.nwcols { align-items: start; }
+.nwsec-h { display: grid; gap: 2px; }
+.nwsec-h .hint { margin: 0; }
+.nwgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; align-items: start; }
+.nwc { background: var(--panel2, #151310); border: 1px solid var(--line2, #26231a); border-radius: 14px; padding: 12px 14px; display: grid; gap: 6px; min-width: 0; transition: border-color .15s; }
+.nwc:hover { border-color: rgba(242,176,30,.45); }
+.nwc.urg { border-left: 3px solid #ff5c4f; }
+.nwc-top { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--muted, #8d877a); }
+.nwc-src { font-weight: 600; color: #cfc8b8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nwc-t { white-space: nowrap; }
+.nwc-h { color: var(--text, #ece8dc); font-weight: 600; line-height: 1.35; text-decoration: none; }
+.nwc-h:hover { color: #f2b01e; }
+.nwc.rd .nwc-h { color: var(--muted, #8d877a); font-weight: 500; }
+.nwc-x { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted, #a9a291); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.nwc-b { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }

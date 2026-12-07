@@ -5015,7 +5015,7 @@
     if (!out.length && LN.items.length) return;
     out.sort(function (a, b) { return Date.parse(b.ts) - Date.parse(a.ts); });
     LN.items = out.slice(0, 200); LN.at = Date.now();
-    if (curBr === "actus" && NW.tab === "fil") { var nwy = window.scrollY; nwRender(); window.scrollTo(0, nwy); }
+    nwAuto();
     renderTicker(); renderDashBlock("flash"); renderDashBlock("recap"); renderDashBlock("wlive"); renderDashBlock("essentiel"); renderDashBlock("articles"); renderDashBlock("fj"); renderDashBlock("jour");
   }
   /* 3 déc. 2026 : le fil en direct passe par le relais du terminal (9 flux lus côté serveur, une fois par minute pour tous).
@@ -11268,7 +11268,7 @@
   }
   function nwRender() {
     var box = $("nwx"); if (!box) return;
-    var tabs = [["ess", "1. L'essentiel"], ["fil", "2. Le fil en direct"], ["officiel", "3. Sources officielles"], ["banques", "4. Banques et analyses"], ["lire", "5. À lire"], ["videos", "Vidéos"], ["sources", "D'où viennent les articles"]];
+    var tabs = [["ess", "1. L'essentiel"], ["fil", "2. Le fil en direct"], ["officiel", "3. Sources officielles"], ["banques", "4. Banques et analyses"], ["lire", "5. À lire (non lus)"], ["videos", "Vidéos"], ["sources", "D'où viennent les articles"]];
     var T = { fil: nwTabFeed, officiel: nwTabOff, banques: nwTabBanks, lire: nwTabRead, videos: nwTabVid, sources: nwTabSrc };
     box.innerHTML = '<div class="gxhead"><div class="seg gxtabs" role="group">' + tabs.map(function (t) { return '<button type="button" data-nwtab="' + t[0] + '" aria-pressed="' + (NW.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div></div>" +
       '<p class="cxclair"><b>En clair :</b> toutes les nouvelles qui peuvent faire bouger l\'or, le dollar et les devises, rassemblées en un seul endroit. Touchez un titre : l\'article s\'ouvre dans le terminal, traduit en français, et passe en « lu ». Ce sont des informations, pas des conseils.</p>' +
@@ -11286,8 +11286,8 @@
       (TG.length ? '<h4>De quoi parle-t-on ? (nombre de titres par marché, 24 h)</h4><div class="nwbars">' + TG.map(function (a) { return '<button type="button" class="nwbar" data-nwgo="' + esc(a) + '"><span>' + esc(nwAn(a)) + '</span><i style="width:' + Math.round(tag[a] / mx * 100) + '%"></i><b class="num">' + tag[a] + "</b></button>"; }).join("") + '</div><p class="hint">Touchez un marché pour voir ses nouvelles dans le fil.</p>' : "") + "</section>" +
       (function () { var E = evBuild().list.filter(function (e) { return e.n >= 2 && e.t1 >= Date.now() - 24 * 36e5; }).sort(function (a, b) { return (b.ind + (b.off ? 2 : 0)) - (a.ind + (a.off ? 2 : 0)) || b.n - a.n || b.t1 - a.t1; }).slice(0, 8);
         return E.length ? '<section class="gxsec"><h3>Les événements du jour, regroupés</h3><p class="hint">Chaque carte = un même fait raconté par plusieurs titres. Seules les origines <b>indépendantes</b> comptent comme confirmations (plusieurs reprises d\'une même dépêche = une seule origine).</p><div class="evlist">' + E.map(evCard).join("") + "</div></section>" : ""; })() +
-      (U.length ? '<section class="gxsec"><h3>Les urgences</h3><ul class="nwlist">' + U.slice(0, 6).map(function (x) { return nwItem(x, true); }).join("") + "</ul></section>" : "") +
-      '<div class="nwcols">' + groups.map(function (g) { return '<section class="gxsec"><h3>' + g[0] + ' <small class="muted">' + g[1].length + "</small></h3>" + (g[1].length ? '<ul class="nwlist">' + g[1].map(function (x) { return nwItem(x, true); }).join("") + "</ul>" : '<p class="hint">Rien de majeur.</p>') + "</section>"; }).join("") + "</div>" +
+      (U.length ? nwSec("Les urgences", U.length, "Titres marqués urgents ces dernières 24 heures.", nwGrid(U.slice(0, 6))) : "") +
+      groups.map(function (g) { return nwSec(g[0], g[1].length, "", nwGrid(g[1], null, "Rien de majeur.")); }).join("") +
       '<p class="hint">Sélection automatique : les urgences, les notes de banques et les articles avec résumé passent en premier.</p>';
   }
   /* 2. Le fil complet, avec filtres */
@@ -11300,15 +11300,6 @@
       '<div class="tchd"><span class="muted">Type</span>' + tcSeg("data-nwk", NW.k, [["all", "Tout"], ["marchés", "Marchés"], ["trader", "Traders"], ["monde", "Monde"]]) + '<button type="button" class="chip" data-nwurg="1" aria-pressed="' + NW.urg + '">Urgentes seulement</button></div>' +
       '<div class="tchd"><span class="muted">Marché</span>' + tcSeg("data-nwa", NW.a, [["all", "Tous"]].concat(Object.keys(tags).sort(function (a, b) { return tags[b] - tags[a]; }).slice(0, 12).map(function (a) { return [a, nwAn(a) + " (" + tags[a] + ")"]; }))) + "</div>" +
       (F.length ? Object.keys(hours).map(function (d) { return '<h4 class="artday">' + d.replace(/^./, function (c) { return c.toUpperCase(); }) + ' <small class="muted">' + hours[d].length + '</small></h4><ul class="nwlist">' + hours[d].map(function (x) { return nwItem(x, false); }).join("") + "</ul>"; }).join("") : '<p class="hint">Aucune nouvelle pour ce filtre.</p>') + "</section>";
-  }
-  /* 3. Ce que publient les banques et les banques centrales */
-  function nwTabBanks() {
-    var A = artList(), lim = Date.now() - 96 * 36e5, an = ((AUTO && AUTO.analyses) || []).slice().sort(function (a, b) { return (b.ts || b.d || "") < (a.ts || a.d || "") ? -1 : 1; });
-    var res = an.filter(function (x) { return !/^ING|investingLive|BRI/i.test(x.src || ""); }).slice(0, 10), bri = an.filter(function (x) { return /BRI/.test(x.src || ""); }).slice(0, 8), cb = ((AUTO && AUTO.news) || []).slice().sort(function (a, b) { return (b.ts || "") < (a.ts || "") ? -1 : 1; }).slice(0, 12);
-    var map = function (x) { return { t: x.t, l: x.l, x: x.x || "", src: x.src || x.bank || "", ts: x.ts || (x.d ? x.d + "T12:00Z" : null) }; };
-    var sec = function (t, hint, L) { return '<section class="gxsec"><h3>' + t + ' <small class="muted">' + L.length + "</small></h3>" + (hint ? '<p class="hint">' + hint + "</p>" : "") + (L.length ? '<ul class="nwlist">' + L.map(function (x) { return nwItem(map(x), true); }).join("") + "</ul>" : '<p class="hint">Rien de récent.</p>') + "</section>"; };
-    return '<section class="gxsec"><h3>Rapport du jour et projections des banques</h3>' + jourHtml() + "</section>" +
-      '<div class="nwcols">' + sec("Recherche des banques", "Notes publiques de grandes banques (UBS, Saxo, Rabobank, Goldman, JPMorgan…), trouvées par le robot.", res) + sec("Communiqués des banques centrales", "Publications officielles des 8 banques centrales (Fed, BCE, BoE, BoJ, BNS, RBA, BoC, RBNZ).", cb) + sec("Discours des banquiers centraux", "Recueil de la BRI (Banque des règlements internationaux).", bri) + "</div>";
   }
   /* Sources officielles (3 déc. 2026) : stocks pétroliers EIA, adjudications et dette du Trésor, publications des institutions (niveau 1) */
   function nwTabOff() {
@@ -11333,13 +11324,50 @@
         '<h4>Bons du Trésor (moins d\'un an)</h4><div class="tbl"><table class="gxt"><thead><tr><th>Date</th><th>Titre</th><th class="r">Rendement</th><th class="r">Demande / offre</th><th class="r">Indirects</th><th class="r">Montant</th></tr></thead><tbody>' + bl.map(row).join("") + '</tbody></table></div><p class="hint">Sources : TreasuryDirect (résultats officiels des adjudications, le jour même), Fiscal Data (dette). Pour les bons : taux équivalent obligataire.</p></section>';
     }
     var CAT = [["énergie", "Énergie"], ["géopolitique", "Géopolitique et crises"], ["commerce", "Commerce mondial"]], wk = Date.now() - 7 * 864e5;
-    h += '<div class="nwcols">' + CAT.map(function (c) { var L = O.filter(function (x) { return x.cat === c[0]; }).slice(0, 10);
-      return '<section class="gxsec"><h3>' + c[1] + ' <small class="muted">' + O.filter(function (x) { return x.cat === c[0] && Date.parse(x.ts || x.d) >= wk; }).length + " en 7 jours</small></h3>" + (L.length ? '<ul class="nwlist">' + L.map(function (x) { return nwItem({ t: x.t, l: x.l, x: x.x, src: x.src + (x.via ? " (via " + x.via + ")" : ""), ts: x.ts || (x.d ? x.d + "T12:00Z" : null) }, true); }).join("") + "</ul>" : '<p class="hint">Rien de récent.</p>') + "</section>"; }).join("") + "</div>";
+    h += CAT.map(function (c) { var L = O.filter(function (x) { return x.cat === c[0]; }).slice(0, 9);
+      return nwSec("Publications officielles : " + c[1].toLowerCase(), O.filter(function (x) { return x.cat === c[0] && Date.parse(x.ts || x.d) >= wk; }).length + " en 7 jours", "", nwGrid(L.map(function (x) { return { t: x.t, l: x.l, x: x.x, src: x.src + (x.via ? " (via " + x.via + ")" : ""), ts: x.ts || (x.d ? x.d + "T12:00Z" : null), lvl: 1 }; }))); }).join("");
     return (h || '<section class="gxsec"><p class="hint">Sources officielles en attente du prochain passage du robot.</p></section>') +
       '<p class="hint">Niveau 1 = publication de l\'organisme lui-même (EIA, Trésor, AIE, OPEP, AIEA, OCHA, OMC, CNUCED). Quand un site refuse les robots, ses titres sont trouvés via Google Actualités, avec le lien réel vers l\'organisme.</p>';
   }
-  /* 4. Les articles à lire plus tard, lus et non lus (mémorisé sur cet appareil) */
-  function nwTabRead() { return '<section class="gxsec"><h3>À lire et déjà lus</h3>' + artsHtml() + "</section>"; }
+  /* ---------- Actualités, nouveau découpage (7 déc. 2026) : cartes en grille, sections pleine largeur, tout se met à jour seul ---------- */
+  function nwAuto() { var rdr = $("reader"); if (curBr !== "actus" || document.hidden || (rdr && !rdr.hidden) || (NW.tab === "videos" && NW.vid)) return; var y = window.scrollY; nwRender(); window.scrollTo(0, y); }
+  function nwCard(x, opt) {
+    opt = opt || {}; var t = flashTime(x), rd = ART.read[x.l], e = evBuild().byL[x.l], tm = isNaN(t) ? "" : new Date(t).toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    var ex = x.x ? String(x.x).replace(/\s+/g, " ").trim() : "";
+    return '<article class="nwc' + (x.u ? " urg" : "") + (rd ? " rd" : "") + '"><div class="nwc-top"><span class="nwc-src">' + esc(x.src || "") + '</span><span class="num nwc-t">' + tm + "</span></div>" +
+      '<a class="nwc-h" href="' + esc(x.l) + '" data-nwl="' + esc(x.l) + '">' + esc(String(x.t).replace(/^FinancialJuice:\s*/i, "")) + "</a>" + (ex && !opt.short ? '<p class="nwc-x">' + esc(ex.length > 260 ? ex.slice(0, 257).replace(/\s+\S*$/, "") + "…" : ex) + "</p>" : "") +
+      '<div class="nwc-b">' + relBadge(x) + (e && e.n > 1 ? '<span class="evn">' + e.n + " titres · " + e.ind + " origine" + (e.ind > 1 ? "s" : "") + "</span>" : "") + (x.u ? '<b class="nwu">urgent</b>' : "") + (x.a && x.a.length ? x.a.map(function (a) { return '<span class="nwa">' + esc(nwAn(a)) + "</span>"; }).join("") : "") + (rd ? "" : '<span class="nwnew">non lu</span>') + "</div></article>";
+  }
+  function nwGrid(L, opt, empty) { return L.length ? '<div class="nwgrid">' + L.map(function (x) { return nwCard(x, opt); }).join("") + "</div>" : '<p class="hint">' + (empty || "Rien de récent.") + "</p>"; }
+  function nwSec(title, n, hint, body) { return '<section class="gxsec nwsec"><div class="nwsec-h"><h3>' + title + (n !== null && n !== undefined ? ' <small class="muted">' + n + "</small>" : "") + "</h3>" + (hint ? '<p class="hint">' + hint + "</p>" : "") + "</div>" + body + "</section>"; }
+  /* 4. Banques et analyses, tout en sections pleine largeur */
+  function nwTabBanks() {
+    var A = artList(), lim2 = Date.now() - 96 * 36e5, map = function (x) { return { t: x.t, l: x.l, x: x.x || "", src: x.src || x.bank || "", ts: x.ts || (x.d ? x.d + "T12:00Z" : null), kind: "bank" }; };
+    var ing = A.filter(function (x) { return /^ING\b/.test(x.src) && Date.parse(x.ts) >= lim2; }).sort(function (a, b) { var d = function (x) { return /FX Daily|Rates Spark|Commodities Feed|Asia Morning Bites|Key Events/i.test(x.t) ? 1 : 0; }; return d(b) - d(a) || Date.parse(b.ts) - Date.parse(a.ts); }).slice(0, 6);
+    var il = A.filter(function (x) { return /investingLive/i.test(x.src) && Date.parse(x.ts) >= Date.now() - 48 * 36e5 && /analys|forecast|outlook|technical|levels?|preview|review|wrap|recap|what to watch|chart|support|resistance|trade idea/i.test(x.t); }).slice(0, 6);
+    var an = ((AUTO && AUTO.analyses) || []).slice().sort(function (a, b) { return (b.ts || b.d || "") < (a.ts || a.d || "") ? -1 : 1; });
+    var res = an.filter(function (x) { return !/^ING|investingLive|BRI/i.test(x.src || ""); }).slice(0, 9).map(map), bri = an.filter(function (x) { return /BRI/.test(x.src || ""); }).slice(0, 6).map(map);
+    var cb = ((AUTO && AUTO.news) || []).slice().sort(function (a, b) { return (b.ts || "") < (a.ts || "") ? -1 : 1; }).slice(0, 9).map(function (x) { return Object.assign(map(x), { kind: "", lvl: 1 }); });
+    var C = (AUTO && AUTO.consensus_auto) || [], last = {}; C.filter(function (c) { return typeof c.v === "number" && ageDays(c.d) <= 60; }).forEach(function (c) { var k = c.bank + "|" + c.asset; if (!last[k] || last[k].d < c.d) last[k] = c; });
+    var P = Object.keys(last).map(function (k) { return last[k]; }).sort(function (a, b) { return a.d < b.d ? 1 : -1; }).slice(0, 14), AS = { gold: "Or", eurusd: "EUR/USD", dxy: "Dollar (DXY)", ecb: "Taux BCE", fed: "Taux Fed", brii: "Or (BRI)", usdjpy: "USD/JPY", gbpusd: "GBP/USD" };
+    var proj = P.length ? '<div class="tbl"><table class="gxt"><thead><tr><th>Banque</th><th>Marché</th><th class="r">Prévision</th><th>Sens</th><th>Date</th><th>Article source</th></tr></thead><tbody>' + P.map(function (c) { var dec = c.asset === "gold" ? 0 : 2;
+        return "<tr><td><b>" + esc(c.bank) + "</b></td><td>" + esc(AS[c.asset] || c.asset) + '</td><td class="r num"><b>' + fmtN(c.v, dec) + (c.asset === "ecb" || c.asset === "fed" ? " %" : "") + "</b></td><td>" + (c.rev ? '<small class="' + (/hausse|relev/i.test(c.rev) ? "up" : /baisse|abaiss/i.test(c.rev) ? "down" : "") + '">' + esc(c.rev) + "</small>" : "–") + "</td><td>" + shortD(c.d) + "</td><td>" + (c.l ? '<a href="' + esc(c.l) + '" data-nwl="' + esc(c.l) + '">' + esc(String(c.t || "lire").slice(0, 90)) + "</a>" : "–") + "</td></tr>"; }).join("") + "</tbody></table></div>" : '<p class="hint">Aucune prévision de banque relevée ces 60 derniers jours.</p>';
+    return nwSec("Projections des banques", P.length, "Dernière prévision de chaque grande banque pour l'or, le dollar et les taux, relevée automatiquement dans la presse (niveau 3 : une opinion, pas un fait).", proj) +
+      nwSec("Rapport du jour ING", ing.length, "FX Daily, Rates Spark, Commodities Feed… publiés chaque matin par ING THINK.", nwGrid(ing, null, "Pas de note ING ces 4 derniers jours.")) +
+      nwSec("Analyses de marché investingLive", il.length, "Analyses, niveaux techniques et récapitulatifs des 48 dernières heures.", nwGrid(il, null, "Pas d'analyse investingLive ces 48 dernières heures.")) +
+      nwSec("Recherche des banques", res.length, "Notes publiques de grandes banques (UBS, Saxo, Rabobank, Goldman, JPMorgan…), trouvées automatiquement.", nwGrid(res)) +
+      nwSec("Communiqués des banques centrales", cb.length, "Publications officielles des 8 banques centrales (Fed, BCE, BoE, BoJ, BNS, RBA, BoC, RBNZ) : niveau 1.", nwGrid(cb)) +
+      nwSec("Discours des banquiers centraux", bri.length, "Recueil de la BRI (Banque des règlements internationaux).", nwGrid(bri));
+  }
+  /* 5. Non lus importants : choisis automatiquement (fiabilité, urgence, résumé, confirmations), lus dès qu'on les ouvre */
+  function nwTabRead() {
+    var L = artList(), U = L.filter(function (x) { return !ART.read[x.l] && Date.parse(x.ts) >= Date.now() - 72 * 36e5; });
+    var sc = function (x) { var r = relInfo(x), e = evBuild().byL[x.l]; return (5 - r.lvl) * 2 + artScore(x) + (e ? Math.min(e.ind, 4) : 0) - (Date.now() - Date.parse(x.ts)) / 36e5 / 24; };
+    var top = U.slice().sort(function (a, b) { return sc(b) - sc(a); }).slice(0, 24), days = {}, lu = L.filter(function (x) { return ART.read[x.l]; }).length;
+    top.forEach(function (x) { var d = new Date(Date.parse(x.ts)).toLocaleDateString("fr-FR", { timeZone: KIN, weekday: "long", day: "numeric", month: "long" }); (days[d] = days[d] || []).push(x); });
+    return '<section class="gxsec"><h3>À lire : les plus importants que vous n\'avez pas encore ouverts</h3><p class="hint">Choisis automatiquement parmi ' + U.length + " articles non lus des 3 derniers jours : sources officielles et agences d'abord, urgences, articles avec résumé et faits confirmés par plusieurs sources. Un article ouvert passe en « lu » tout seul. Déjà lus : " + lu + ".</p></section>" +
+      (top.length ? Object.keys(days).map(function (d) { return nwSec(d.replace(/^./, function (c) { return c.toUpperCase(); }), days[d].length, "", nwGrid(days[d])); }).join("") : '<section class="gxsec"><p class="hint">Vous avez tout lu.</p></section>');
+  }
   /* 5. Vidéos des chaînes financières */
   function nwTabVid() {
     var V = ((AUTO && AUTO.videos) || []).filter(function (x) { return /^[\w-]{11}$/.test(x.id || ""); }), ch = {}; V.forEach(function (x) { ch[x.ch] = 1; });
@@ -11567,7 +11595,7 @@
     function () { if (curBr === "direct") { lvRender(); lvPollI(false); } },
     function () { if (curBr === "or") ogRender(); },
     function () { if (curBr === "banques") bcRender(); },
-    function () { if (curBr === "actus") nwRender(); },
+    function () { if (curBr === "actus") nwAuto(); },
     function () { if (curBr === "drivers" || curBr === "matin" || curBr === "geo") p6Render(curBr); },
     function () { if (curBr === "taux") tcRender(); },
     function () { if (WMAP && ["geo", "gpr", "adv"].indexOf(MAPIND[+$("mapInd").value][0]) >= 0) drawMap(); },
@@ -11652,7 +11680,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-07T09:49:43"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-07T09:58:52"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

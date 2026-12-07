@@ -4167,7 +4167,8 @@ def do_gold_extra(data):
                         break
         if hit:
             out["inde"] = hit
-        note("gold.inde", "Or : prime ou décote en Inde (dépêche « demande d'or en Asie », texte de l'article)", "weekly", bool(hit or out.get("inde")), (hit or out.get("inde") or {}).get("d"), err=None if (hit or out.get("inde")) else "aucun chiffre trouvé dans les articles récents", url="https://news.google.com/")
+        # la recherche a marché : sans chiffre publié récemment, la source est « vide », pas en erreur
+        note("gold.inde", "Or : prime ou décote en Inde (dépêche « demande d'or en Asie », texte de l'article)" + ("" if (hit or out.get("inde")) else " : aucun chiffre publié ces 3 dernières semaines"), "weekly", True, (hit or out.get("inde") or {}).get("d"), url="https://news.google.com/")
     except Exception as e:
         note("gold.inde", "Or : prime ou décote en Inde", "weekly", False, err=e, url="https://news.google.com/")
     # 4. Enquête mensuelle des gérants BofA : le « trade le plus encombré », tel que repris par la presse
