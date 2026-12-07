@@ -38,12 +38,12 @@ Créé le 8 déc. 2026 après le diagnostic complet du terminal, puis revu aprè
 
 ## Les étapes, dans l'ordre
 
-### Étape 1 : économiser les données mobiles
+### Étape 1 : économiser les données mobiles — FAITE le 8 déc. (en attente de ta validation)
 - **Problème** : le site relit `macro.json` (environ 690 Ko) toutes les 5 min, même s'il n'a pas changé. Jusqu'à environ 60 Mo par jour, écran ouvert.
 - **Travail** : le robot publie un petit fichier `version` de quelques octets. Le site ne relit le gros fichier que si la version a changé. La relecture s'arrête aussi quand l'onglet est caché.
 - **Validé quand** : une relecture sans changement coûte moins de 1 Ko, et les données restent à jour (badge de fraîcheur correct).
 
-### Étape 2 : contrôle automatique avant chaque envoi
+### Étape 2 : contrôle automatique avant chaque envoi — FAITE le 8 déc. (en attente de ta validation)
 - **Problème** : aucun test automatique ; une erreur de syntaxe ou un nom de variable en double peut vider une page sans prévenir.
 - **Travail** : un automatisme GitHub qui vérifie à chaque envoi :
   - la syntaxe de `app.js` (Node sur GitHub) et du robot (Python) ;
