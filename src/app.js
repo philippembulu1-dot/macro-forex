@@ -3391,6 +3391,8 @@
     var imp = $("calImp").value, ty = CAL_TYPES[+$("calType").value][0], rx = ty ? new RegExp(ty, "i") : null, q = $("calQ").value.trim().toLowerCase(), now = Date.now();
     var d0 = new Date(); d0.setHours(0, 0, 0, 0); d0.setDate(d0.getDate() - ((d0.getDay() + 6) % 7) + 7 * CAL_WK); var wStart = d0.getTime(), wEnd = wStart + 7 * 864e5;
     c.events.forEach(function (e) { if (!e.a) { var o = officialActual(e); if (o) { e.a = o; e.ao = true; } } });
+    /* chiffre publié lu sur Econoday (relevé du robot ou lecture en direct juste après l'annonce) quand Forex Factory ne l'a pas encore */
+    c.events.forEach(function (e) { if (e.a || Date.parse(e.d) > now + 30e3) return; var m = ecoFor(e); if (m && m.row && m.row.a) { e.a = m.row.a; e.ae = m.ev.live ? "direct" : "robot"; } });
     /* précédent révisé : chiffre réel de la publication précédente du même indicateur, différent du « précédent » annoncé */
     var byK = {};
     c.events.slice().sort(function (x, y) { return Date.parse(x.d) - Date.parse(y.d); }).forEach(function (e) { var k = e.c + "|" + e.t; if (byK[k] && byK[k].a) e._prevA = byK[k].a; byK[k] = e; });
@@ -3431,7 +3433,7 @@
           '<td class="calcur">' + calFlag(e.c) + "<b>" + esc(e.c) + "</b></td>" +
           '<td class="c"><span class="calimp ' + esc(ie) + '" title="' + il + '" aria-label="' + il + '"></span></td>' +
           '<td class="calev" title="' + esc(e.t) + '">' + esc(frEvent(e.t).t) + (kxFor(e) ? ' <span class="pill kxpill" title="Attentes du marché disponibles (Kalshi) : ouvrez la fiche">marché</span>' : "") + '<span class="calmob">' + (e.a ? 'Publié <b class="' + (g > 0 ? "up" : g < 0 ? "down" : "") + '">' + dec(e.a) + "</b> · " : "") + (e.f ? "Prévu " + dec(e.f) + " · " : "") + (function () { var m = ecoFor(e), r = m && m.row; return r && r.lo ? "Bande " + dec(r.lo) + " à " + dec(r.hi) + " · " : ""; })() + (e.p ? "Préc. " + dec(e.p) + rev : "") + "</span></td>" +
-          '<td class="r num calA c-a ' + (g > 0 ? "up" : g < 0 ? "down" : "") + '">' + (e.a ? dec(e.a) + (e.ao ? ' <small title="Chiffre officiel relevé par le robot">off.</small>' : "") : "") + "</td>" +
+          '<td class="r num calA c-a ' + (g > 0 ? "up" : g < 0 ? "down" : "") + '">' + (e.a ? dec(e.a) + (e.ao ? ' <small title="Chiffre officiel relevé par le robot">off.</small>' : e.ae === "direct" ? ' <small class="caldir" title="Lu en direct sur Econoday quelques secondes après l\'annonce">● direct</small>' : "") : "") + "</td>" +
           '<td class="r num c-f">' + dec(e.f) + "</td>" +
           '<td class="r num c-p">' + dec(e.p) + rev + "</td>" + band(e) +
           '</tr>';
@@ -9422,6 +9424,26 @@
     if (document.hidden) return; var c = CAL(); if (!c || !c.events) return; var now = Date.now();
     if (c.events.some(function (e) { var t = Date.parse(e.d); return !e.a && (e.i === "High" || e.i === "Medium") && t < now - 45e3 && t > now - 25 * 60e3; })) loadCalF();
   }, 60000);
+  /* Résultats en direct (7 déc. 2026) : de l'annonce à +30 min, la fiche Econoday de chaque publication sans chiffre est relue
+     par le relais toutes les 10 s pendant 5 min, puis toutes les 40 s ; le chiffre s'affiche dès qu'Econoday le publie. */
+  var ECOL = { last: {}, busy: {} };
+  function ecoLivePoll() {
+    var c = CAL(); if (!c || !c.events || document.hidden) return; var now = Date.now(), E = ECO(), todo = [];
+    c.events.forEach(function (e) {
+      var t = Date.parse(e.d); if (e.a || !(e.i === "High" || e.i === "Medium") || t > now - 2e3 || t < now - 30 * 60e3) return;
+      var m = ecoFor(e); if (!m || !m.ev || !m.ev.fid) return; var f = m.ev.fid;
+      if (ECOL.busy[f] || now - (ECOL.last[f] || 0) < (now - t < 5 * 60e3 ? 9e3 : 39e3) || todo.indexOf(f) >= 0) return; todo.push(f);
+    });
+    todo.slice(0, 6).forEach(function (f) {
+      ECOL.busy[f] = 1; ECOL.last[f] = Date.now();
+      fetch("https://macro-agent.philippembulu1.workers.dev/eco?fid=" + f, { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
+        if (!j || !j.rows || !j.rows.length || !E[f]) return; var had = (E[f].rows || []).some(function (r) { return r.a; });
+        E[f].rows = j.rows; E[f].live = j.at;
+        if (!had && j.rows.some(function (r) { return r.a; })) { try { renderCal(); } catch (x) { /* calendrier pas construit */ } try { renderDashBlock("next"); renderDashBlock("rel"); } catch (x) { /* tableau de bord */ } }
+      }).catch(function () { /* relais injoignable : le robot prendra le relais */ }).then(function () { delete ECOL.busy[f]; });
+    });
+  }
+  setInterval(ecoLivePoll, 5000);
   function KX() { var m = (AUTO && AUTO.markets) || {}; return { open: (CALF && CALF.kx) || m.eco || [], last: (CALF && CALF.kx_last) || m.eco_last || {} }; }
   var KX_MAP = [["KXCPI", /^CPI m\/m$|^Inflation Rate MoM$/i, "%"], ["KXCPICORE", /^Core CPI m\/m$|^Core Inflation Rate MoM$/i, "%"], ["KXCPIYOY", /^CPI y\/y$|^Inflation Rate YoY$/i, "%"], ["KXPAYROLLS", /Non[- ]?Farm (Employment Change|Payrolls)$/i, "K"],
     ["KXU3", /^Unemployment Rate$/i, "%"], ["KXGDP", /^(Advance |Prelim |Final )?GDP q\/q$|^GDP Growth Rate QoQ( Adv| 2nd Est| 3rd Est)?$/i, "%"], ["KXJOBLESSCLAIMS", /^Unemployment Claims$|^Initial Jobless Claims$/i, "K"],
@@ -12562,7 +12584,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-07T22:18:12"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-07T22:21:26"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

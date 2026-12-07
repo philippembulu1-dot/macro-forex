@@ -398,8 +398,28 @@ async function mail(req, env) {
   catch (e) { mailSeen.delete(k); return reply({ error: "Envoi impossible : " + String(e && e.message || e).slice(0, 200) }, 502); }
 }
 
+// ---------- Résultat d'une publication en direct (7 déc. 2026) : fiche Econoday lue à la demande, cache 8 s ----------
+function ecoTxt(x) { return String(x || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#36;/g, "$").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim(); }
+async function ecoLive(req) {
+  const h = { "Access-Control-Allow-Origin": ORIGIN, "Vary": "Origin", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "max-age=8" };
+  const fid = new URL(req.url).searchParams.get("fid") || "";
+  if (!/^\d{3,9}$/.test(fid)) return new Response(JSON.stringify({ error: "fid invalide" }), { status: 400, headers: h });
+  try {
+    const r = await fetch("https://global.econoday.com/byevent?fid=" + fid + "&year=" + new Date().getUTCFullYear() + "&lid=0", { headers: { "User-Agent": "Mozilla/5.0 (macro-forex relais)", "Accept": "text/html" }, cf: { cacheTtl: 8, cacheEverything: true } });
+    if (!r.ok) throw new Error("Econoday " + r.status);
+    const t = await r.text(), tb = /class="actual_consensus_box event_values">([\s\S]*?)<\/table>/.exec(t), rows = [];
+    if (tb) {
+      const trs = tb[1].match(/<tr[^>]*>[\s\S]*?<\/tr>/g) || [], cells = x => (x.match(/<td[^>]*>[\s\S]*?<\/td>/g) || []).map(ecoTxt);
+      const head = trs.length ? cells(trs[0]).map(x => x.toLowerCase()) : [], K = { prior: "pr", previous: "pr", consensus: "cs", "consensus range": "rg", actual: "a", revised: "rv", "prior final": "rv" };
+      trs.slice(1).forEach(tr => { const c = cells(tr); if (!c[0]) return; const o = { n: c[0].slice(0, 80) }; head.forEach((hd, i) => { const k = K[hd], v = c[i]; if (!i || !k || !v) return; if (k === "rg") { const m = /(.+?)\s+to\s+(.+)/.exec(v); if (m) { o.lo = m[1].trim(); o.hi = m[2].trim(); } } else o[k] = v; }); rows.push(o); });
+    }
+    return new Response(JSON.stringify({ fid, rows, at: new Date().toISOString() }), { headers: h });
+  } catch (e) { return new Response(JSON.stringify({ error: String(e && e.message || e).slice(0, 120) }), { status: 502, headers: h }); }
+}
+
 export default {
   async fetch(req, env, ctx) {
+    if (req.method === "GET" && new URL(req.url).pathname === "/eco") return ecoLive(req);
     if (req.method === "GET" && new URL(req.url).pathname === "/r") return retail(req, env, ctx);
     if (req.method === "GET" && new URL(req.url).pathname === "/q") return quotes(req);
     if (req.method === "GET" && new URL(req.url).pathname === "/h") return history(req);
