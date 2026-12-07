@@ -7395,6 +7395,8 @@
     [/\bAI\b|Nvidia|tech|chip|semiconductor|\bIA\b|Nasdaq/i, "Actions technologiques", "Les grandes valeurs technologiques pèsent lourd dans le Nasdaq. Une forte baisse peut faire fuir vers les refuges (yen, franc suisse, obligations) et peser sur les devises liées au risque (AUD, NZD)."]
   ];
   var RD_MK = { USD: ["dxy", "Dollar (DXY)", ".DXY", 1], EUR: ["EURUSD", "EUR/USD", "EUR=", 1], GBP: ["GBPUSD", "GBP/USD", "GBP=", 1], JPY: ["USDJPY", "USD/JPY", "JPY=", 1], CHF: ["USDCHF", "USD/CHF", "CHF=", 1], AUD: ["AUDUSD", "AUD/USD", "AUD=", 1], CAD: ["USDCAD", "USD/CAD", "CAD=", 1], NZD: ["NZDUSD", "NZD/USD", "NZD=", 1], XAU: ["gold", "Or", "@GC.1", 1], NAS: ["nq", "Nasdaq 100", "@ND.1", 1], OIL: ["oil", "Pétrole WTI", "@CL.1", 1], US10: ["us10", "Taux US 10 ans", "US10Y", 0] };
+  /* Réaction des marchés depuis la publication (dessin refait le 7 déc. 2026) : 6 h avant en gris, ligne « publication »,
+     niveau de départ en pointillé, zone colorée de l'écart, prix avant et maintenant, variations à +1 h, +4 h, +24 h. */
   function rdMoves(it) {
     var t0 = it.ts ? Date.parse(it.ts) : it.d ? Date.parse(it.d + "T12:00:00Z") : null; if (!t0 || isNaN(t0)) return "";
     var keys = (it.a || []).slice(), txt = it.t + " " + (it.x || "");
@@ -7403,20 +7405,36 @@
     if (/yield|Treasur|rendement|taux/i.test(txt)) keys.push("US10");
     ["XAU", "USD"].forEach(function (k) { if (keys.indexOf(k) < 0) keys.push(k); });
     keys = keys.filter(function (k, i) { return RD_MK[k] && keys.indexOf(k) === i; }).slice(0, 6);
+    var tEnd = Math.min(Date.now(), t0 + 48 * 36e5), W = 300, H = 110, L = 6, R = 6, T = 14, B = 18;
     var cells = keys.map(function (k) {
       var m = RD_MK[k], s = AUTO && AUTO.intraday && AUTO.intraday[m[0]] && AUTO.intraday[m[0]].c; if (!s) return "";
-      var v0 = null, pts = [];
-      s.forEach(function (r) { var te = Date.parse(r[0]) + 36e5; if (te <= t0) v0 = r[1]; else pts.push(r[1]); });
-      if (v0 === null) return "";
-      var q = LIVE.q[m[2]], v1 = q && liveFresh(q) ? q.v : (pts.length ? pts[pts.length - 1] : null); if (v1 === null) return "";
-      pts.unshift(v0); pts.push(v1);
-      var ch = m[3] ? (v1 / v0 - 1) * 100 : (v1 - v0) * 100, mn = Math.min.apply(null, pts), mx = Math.max.apply(null, pts), n = pts.length;
-      var sp = '<svg viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="' + (ch >= 0 ? "#3ddc97" : "#ff5c4f") + '" stroke-width="1.6" vector-effect="non-scaling-stroke" points="' + pts.map(function (y, i) { return (i / (n - 1) * 100).toFixed(1) + "," + (2 + (mx - y) / ((mx - mn) || 1) * 24).toFixed(1); }).join(" ") + '"/></svg>';
-      return '<div class="rdmv"><small>' + m[1] + '</small><b class="num ' + cls(ch) + '">' + (m[3] ? pct(ch) : (ch >= 0 ? "+" : "−") + fmt(Math.abs(ch), 1) + " pb") + "</b>" + sp + "</div>";
+      var P = s.map(function (r) { return [Date.parse(r[0]) + 36e5, r[1]]; }).filter(function (p) { return p[0] >= t0 - 6 * 36e5 && p[0] <= tEnd; });
+      var before = s.map(function (r) { return [Date.parse(r[0]) + 36e5, r[1]]; }).filter(function (p) { return p[0] <= t0; }).pop(); if (!before) return "";
+      var v0 = before[1], q = LIVE.q[m[2]], live = q && liveFresh(q) && Date.now() - t0 < 48 * 36e5;
+      if (live) P.push([Date.now(), q.v]);
+      var post = P.filter(function (p) { return p[0] > t0; }); if (!post.length) return "";
+      var v1 = post[post.length - 1][1], chg = function (v) { return m[3] ? (v / v0 - 1) * 100 : (v - v0) * 100; }, ch = chg(v1);
+      var at = function (h) { var p = post.filter(function (x) { return x[0] >= t0 + h * 36e5; })[0]; return p ? chg(p[1]) : null; };
+      var fm = function (v) { return v === null ? "–" : m[3] ? (v >= 0 ? "+" : "−") + fmt(Math.abs(v), 2) + " %" : (v >= 0 ? "+" : "−") + fmt(Math.abs(v), 1) + " pb"; };
+      var ys = P.map(function (p) { return p[1]; }).concat([v0]), lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys), sp = (hi - lo) || Math.abs(v0) * 0.001 || 1; lo -= sp * 0.12; hi += sp * 0.12;
+      var ta = Math.min(P[0][0], t0), tb = Math.max(P[P.length - 1][0], t0 + 3 * 36e5), X = function (t) { return L + (t - ta) / (tb - ta) * (W - L - R); }, Y = function (v) { return T + (hi - v) / (hi - lo) * (H - T - B); };
+      var col = ch >= 0 ? "#3ddc97" : "#ff5c4f", xs = X(t0), y0 = Y(v0), pre = P.filter(function (p) { return p[0] <= t0; }).concat([[t0, v0]]), pst = [[t0, v0]].concat(post);
+      var path = function (A) { return A.map(function (p, i) { return (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1); }).join(""); };
+      var area = path(pst) + "L" + X(pst[pst.length - 1][0]).toFixed(1) + " " + y0.toFixed(1) + "L" + xs.toFixed(1) + " " + y0.toFixed(1) + "Z", gid = "rdg" + k + String(t0).slice(-5), ex = X(pst[pst.length - 1][0]), ey = Y(v1);
+      var dp = m[3] ? (Math.abs(v0) >= 1000 ? 0 : Math.abs(v0) >= 50 ? 2 : 4) : 3;
+      var svg = '<svg class="rdmv-g" viewBox="0 0 ' + W + " " + H + '" aria-hidden="true"><defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + col + '" stop-opacity="' + (ch >= 0 ? .35 : .05) + '"/><stop offset="1" stop-color="' + col + '" stop-opacity="' + (ch >= 0 ? .05 : .35) + '"/></linearGradient></defs>' +
+        '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y0.toFixed(1) + '" y2="' + y0.toFixed(1) + '" stroke="#8d877a" stroke-dasharray="3 4" stroke-width="1"/>' +
+        '<path d="' + area + '" fill="url(#' + gid + ')"/>' + (pre.length > 1 ? '<path d="' + path(pre) + '" fill="none" stroke="#6b665a" stroke-width="1.6" stroke-linejoin="round"/>' : "") +
+        '<path d="' + path(pst) + '" fill="none" stroke="' + col + '" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>' +
+        '<line x1="' + xs.toFixed(1) + '" x2="' + xs.toFixed(1) + '" y1="' + (T - 6) + '" y2="' + (H - B + 4) + '" stroke="#f2b01e" stroke-width="1.2"/><text x="' + (xs > W * 0.62 ? xs - 3 : xs + 3).toFixed(1) + '" y="' + (T - 4) + '" class="rdmv-l" fill="#f2b01e"' + (xs > W * 0.62 ? ' text-anchor="end"' : "") + '>publication</text>' +
+        '<circle cx="' + xs.toFixed(1) + '" cy="' + y0.toFixed(1) + '" r="3" fill="#12110e" stroke="#f2b01e" stroke-width="1.5"/><circle cx="' + ex.toFixed(1) + '" cy="' + ey.toFixed(1) + '" r="3.6" fill="' + col + '" stroke="#12110e" stroke-width="1.5"/>' +
+        '<text x="' + L + '" y="' + (H - 4) + '" class="rdmv-l">avant ' + fmt(v0, dp) + '</text><text x="' + (W - R) + '" y="' + (H - 4) + '" class="rdmv-l" text-anchor="end" fill="' + col + '">' + (live ? "maintenant " : Date.now() - t0 > 48 * 36e5 ? "48 h après " : "dernier cours ") + fmt(v1, dp) + "</text></svg>";
+      var chip = function (lab, v) { return '<span class="rdmv-c' + (v === null ? " na" : v >= 0 ? " up" : " down") + '"><small>' + lab + "</small>" + fm(v) + "</span>"; };
+      return '<div class="rdmv2"><div class="rdmv-h"><span>' + m[1] + '</span><b class="num ' + (ch >= 0 ? "up" : "down") + '">' + fm(ch) + "</b></div>" + svg + '<div class="rdmv-cs">' + chip("+1 h", at(1)) + chip("+4 h", at(4)) + chip("+24 h", at(24)) + "</div></div>";
     }).filter(Boolean);
     if (!cells.length) return "";
     var age = (Date.now() - t0) / 36e5;
-    return '<div class="rdsec"><h4>Réaction des marchés depuis la publication</h4><div class="rdmvs">' + cells.join("") + '</div><p class="hint">Variation entre la dernière cotation horaire avant la publication et ' + (age < 72 ? "maintenant" : "la dernière cotation") + " (" + (age < 48 ? Math.round(age) + " h plus tard" : Math.round(age / 24) + " jours plus tard") + "). D'autres nouvelles ont pu jouer entre-temps.</p></div>";
+    return '<div class="rdsec"><h4>Réaction des marchés depuis la publication</h4><div class="rdmvs2">' + cells.join("") + '</div><p class="hint">Gris : les 6 heures avant la publication. Couleur : le mouvement depuis (vert = hausse, rouge = baisse), mesuré à partir du dernier cours horaire avant la publication' + (age > 48 ? ", sur les 48 heures qui ont suivi" : "") + ". D'autres nouvelles ont pu jouer entre-temps : c'est une observation, pas une preuve de cause.</p></div>";
   }
   function rdFigures(it) { /* chiffres « publié contre attendu » repérés dans le titre et le résumé */
     var txt = it.t + " " + (it.x || ""), out = [], rx = /([+−-]?\d[\d.,]*\s*(?:K|M|B|%|bps?|pb)?)\s*(?:vs\.?|versus|contre)\s*([+−-]?\d[\d.,]*\s*(?:K|M|B|%|bps?|pb)?)\s*(?:expected|attendus?|prévus?|estimate[sd]?|consensus|est\.?)/gi, m;
@@ -11699,7 +11717,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-07T10:10:07"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-07T10:15:06"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

@@ -1915,3 +1915,19 @@ svg path.dr { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.3s cu
 .rdside .relsheet table { table-layout: fixed; width: 100%; }
 .rdside .relsheet td { white-space: normal; }
 .rdside .relsheet .nwlvl { white-space: normal; display: inline-block; }
+
+/* Réaction des marchés : nouveau dessin (7 déc. 2026) */
+.rdmvs2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 10px; }
+.rdside .rdmvs2 { grid-template-columns: 1fr; }
+.rdmv2 { background: #12110e; border: 1px solid #2a261d; border-radius: 12px; padding: 10px 12px 8px; display: grid; gap: 4px; }
+.rdmv-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.rdmv-h span { color: #cfc8b8; font-weight: 600; font-size: 13px; }
+.rdmv-h b { font-size: 1.15rem; font-family: var(--font-mono, monospace); }
+.rdmv-g { width: 100%; height: auto; display: block; }
+.rdmv-l { font: 10px var(--font-mono, monospace); fill: #8d877a; }
+.rdmv-cs { display: flex; gap: 6px; flex-wrap: wrap; }
+.rdmv-c { flex: 1; min-width: 60px; text-align: center; border-radius: 8px; padding: 3px 4px; font: 600 12px var(--font-mono, monospace); background: rgba(255,255,255,.04); color: #cfc8b8; }
+.rdmv-c small { display: block; font: 500 10px var(--font-body, sans-serif); color: #8d877a; }
+.rdmv-c.up { color: #3ddc97; background: rgba(61,220,151,.08); }
+.rdmv-c.down { color: #ff5c4f; background: rgba(255,92,79,.08); }
+.rdmv-c.na { opacity: .5; }
