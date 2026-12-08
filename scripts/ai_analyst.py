@@ -1244,6 +1244,8 @@ def veille_due(d, nar, state):
         return "hebdo"
     if "veille" in FORCE:
         return "hebdo"
+    if "lite" in str(heb.get("model") or "") and NOW.weekday() != 5:   # rapport écrit par un modèle léger (avant le 8 déc. 2026) : réécrit par un modèle fort
+        return "hebdo"
     last = parse_ts((nar.get("courant") or {}).get("gen"))
     if not last or NOW - last < timedelta(hours=3) or state.get("majs_today", 0) >= 4:
         return "maj" if "veille_maj" in FORCE else None
