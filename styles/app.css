@@ -2648,3 +2648,12 @@ details.srcs summary { font: 500 13px var(--font-body); color: #f2b01e; }
 .vl-hist { border-left: 2px solid #f2b01e; padding: 4px 0 6px 12px; margin: 10px 0; }
 .vl-scn h4 { margin-top: 0; text-transform: none; }
 @media (max-width: 640px) { .vl { border-radius: 16px; padding: 16px; } .vl-kv { grid-template-columns: 1fr; gap: 2px; } }
+
+/* Briefing du matin réorganisé en 4 blocs (8 déc. 2026) */
+#mtGeo[hidden] { display: none !important; }
+.bs-l { padding: 6px 0 8px; border-top: 1px solid #1c1a16; }
+.bs-l:first-child { border-top: 0; }
+.bs-l small { display: block; color: #8d877a; font-size: 12px; margin-bottom: 3px; }
+.bs-l p { margin: 0; color: #f6f1e6; font-size: 14.5px; line-height: 1.5; }
+.bs-l ul { margin: 2px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.55; color: #ddd7c9; }
+#bsumIA .vl-hint, #bsumIA .vl-nd { font-size: 12px; }

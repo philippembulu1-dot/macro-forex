@@ -4279,15 +4279,15 @@
      ===================================================================== */
   var BR = [
     { id: "guide", grp: "MON BIAIS", t: "Mon biais XAUUSD", ic: "◎", d: "Le guide en 8 parties : macro, Fed, marchés, positionnement, géopolitique, annonces et sentiment, États-Unis contre Europe, conclusion avec score S", blocks: ["guide"], p: [] },
-    { id: "matin", grp: "MARCHÉ", t: "Briefing du matin", ic: "☀", d: "Débriefing IA (géopolitique, budgets, macro, catalyseurs, drivers), résumé de la veille, alertes, publications du jour à l'heure de Kinshasa, biais, scénarios et régime macro", blocks: ["recap"], p: ["p6mat", "ia", "matin", "scenarios", "regime"], g: { ia: "Débriefing IA", matin: "Résumé du jour", scenarios: "Lecture du marché" } },
+    { id: "matin", grp: "MARCHÉ", t: "Briefing du matin", ic: "☀", d: "1. Résumé du jour et publications à l'heure de Kinshasa ; 2. veille fondamentale de l'IA (narratif, rapport de la semaine, fiches instruments) ; 3. ce qui s'est passé (faits vérifiés, séances, publications sorties) ; 4. biais du terminal comparé au biais de l'IA", p: ["bsum", "veille", "p6mat", "ia", "matin", "bcmp"], g: { bsum: "1. Résumé du jour", veille: "2. Analyse de fond", p6mat: "3. Ce qui s'est passé", bcmp: "4. Biais" } },
     { id: "direct", grp: "MARCHÉ", t: "En direct", ic: "◉", d: "Tous les marchés en direct, par catégorie : variation, graphique du jour, plage du jour, mouvement inhabituel, fiche détaillée ; Bloomberg TV, peur et avidité, multi-actifs, sessions", blocks: ["tv"], p: ["lvx", "marches", "multi", "sessions"], g: { marches: "Humeur des marchés", multi: "Multi-actifs et sessions" } },
-    { id: "or", grp: "MARCHÉ", t: "Or", ic: "◆", d: "L'or maintenant : variations, graphique de 1 jour à tout l'historique, niveaux clés ; ce qui le fait bouger (6 piliers), flux (ETF, banques centrales, fonds), volatilité", p: ["ogx", "scorecard", "flux", "orvol"], g: { scorecard: "Ce qui fait bouger l'or", orvol: "Volatilité" } },
+    { id: "or", grp: "MARCHÉ", t: "Or", ic: "◆", d: "L'or maintenant : variations, graphique de 1 jour à tout l'historique, niveaux clés ; ce qui le fait bouger (6 piliers), flux (ETF, banques centrales, fonds), volatilité", p: ["ogx", "scorecard", "scenarios", "flux", "orvol"], g: { scorecard: "Ce qui fait bouger l'or", orvol: "Volatilité" } },
     { id: "drivers", grp: "MARCHÉ", t: "Drivers et devises", ic: "⇄", d: "Ce qui fait bouger le marché maintenant, régime de risque, drivers avec historique et composantes, force des devises, catalyseurs à venir", blocks: [], p: ["p6drv", "mkx", "moteurs", "fstr", "force", "heat", "paires", "selPanel", "~duo"], g: {} },
     { id: "analyse", grp: "MARCHÉ", t: "Analyse technique", ic: "∿", d: "Graphique TradingView de chaque paire, de l'or et des indices : indicateurs, outils de dessin, toutes les unités de temps", blocks: ["ta"], p: [] },
     { id: "calendrier", grp: "MARCHÉ", t: "Calendrier économique", ic: "▦", d: "Prochaines annonces avec compte à rebours, chiffres réels contre prévus, semaine passée, surprises et réactions du marché", blocks: ["next", "rel"], p: ["calendrier", "semaine", "surprises", "reactions"], g: { calendrier: "Calendrier complet", surprises: "Surprises et réactions" } },
     { id: "actus", grp: "MARCHÉ", t: "Actualités et analyses", ic: "✎", d: "L'essentiel du jour, le fil en direct, les notes des banques, les articles à lire, les vidéos et d'où viennent les articles", p: ["nwx"] },
     { id: "geo", grp: "MARCHÉ", t: "Géopolitique", ic: "⚑", d: "Veille mondiale : dossiers d'événements, confirmation des faits, flux physiques, mesures et sanctions", blocks: [], p: ["geox", "p6geo", "geopol", "maritime"], g: { geopol: "Détails techniques (pour aller plus loin)" } },
-    { id: "macro", grp: "MACRO", t: "Données macro", ic: "▤", d: "Indicateurs des 8 économies, cycle américain, déficits et dettes, projections Fed et BCE, indicateurs des desks, guide de lecture", p: ["indicateurs", "desk", "bce34", "cycle", "deficits", "lecture"], g: { indicateurs: "Indicateurs", bce34: "Zone euro (étape 3.4)", cycle: "Cycle et finances publiques", lecture: "Guide" } },
+    { id: "macro", grp: "MACRO", t: "Données macro", ic: "▤", d: "Indicateurs des 8 économies, cycle américain, déficits et dettes, projections Fed et BCE, indicateurs des desks, guide de lecture", p: ["indicateurs", "desk", "bce34", "cycle", "regime", "deficits", "lecture"], g: { indicateurs: "Indicateurs", bce34: "Zone euro (étape 3.4)", cycle: "Cycle et finances publiques", lecture: "Guide" } },
     { id: "banques", grp: "MACRO", t: "Banques centrales", ic: "⌂", d: "Les 8 banques centrales en clair : taux, prochaine réunion, ce que le marché attend, effet sur la devise ; fiche par banque, membres de la Fed, prévisions, taux neutre, liquidité, votes, zone euro, Japon", blocks: [], p: ["bcx"] },
     { id: "taux", grp: "MACRO", t: "Taux et courbes", ic: "%", d: "Les taux maintenant, courbes US et zone euro, règle de Taylor, écarts de la zone euro et avec le dollar", p: ["tcx"] },
     { id: "courbes", grp: "MACRO", t: "Courbes", ic: "∿", d: "Toutes les courbes : or, dollar, taux, volatilité, inflation, emploi, devises, positionnement COT (3 mois à maximum)", p: ["courbes"] },
@@ -4327,7 +4327,7 @@
   };
 
   /* Panneaux ouverts d'office dans chaque branche (les autres sont repliés) */
-  var ESS = { matin: ["ia", "matin", "scenarios"], direct: ["marches"], or: ["or", "scorecard"], drivers: ["moteurs", "fstr"], analyse: [], guide: [], calendrier: ["calendrier"], actus: ["analyses"], geo: [], macro: ["indicateurs", "bce34"], carte: ["monde"], banques: ["bcx"], taux: ["pricing", "courbe"], saison: ["saison"], courbes: ["courbes"], cot: ["cqx"], dmx: ["pqx"], correl: ["correl"], conf: [], alertes: [], outils: ["notes"], donnees: ["robot"] };
+  var ESS = { matin: ["bsum", "veille", "p6mat", "ia", "matin", "bcmp"], direct: ["marches"], or: ["or", "scorecard"], drivers: ["moteurs", "fstr"], analyse: [], guide: [], calendrier: ["calendrier"], actus: ["analyses"], geo: [], macro: ["indicateurs", "bce34"], carte: ["monde"], banques: ["bcx"], taux: ["pricing", "courbe"], saison: ["saison"], courbes: ["courbes"], cot: ["cqx"], dmx: ["pqx"], correl: ["correl"], conf: [], alertes: [], outils: ["notes"], donnees: ["robot"] };
   function setFold(el, folded) {
     el.classList.toggle("fold", folded);
     var b = el.querySelector(":scope > .ph > .foldbtn"); if (b) { b.textContent = folded ? "Afficher ▾" : "Replier ▴"; b.setAttribute("aria-expanded", folded ? "false" : "true"); }
@@ -4338,7 +4338,7 @@
     var b = e.target.closest && e.target.closest(".foldbtn"); if (b) { var el = b.closest(".panel"); setFold(el, !el.classList.contains("fold")); return; }
     var h = e.target.closest && e.target.closest(".panel.fold > .ph"); if (h && !e.target.closest("a,button,select,input")) setFold(h.parentNode, false);
   });
-  var WIDE = { ia: 1, bce: 1, e19: 1, consensus: 1, ezone: 1, deficits: 1, scenarios: 1, fstr: 1, flux: 1, multi: 1, regime: 1, moteurs: 1, matin: 1, reactions: 1, dotplot: 1, bceproj: 1, cycle: 1, orvol: 1, reserves: 1, force: 1, courbes: 1, indicateurs: 1, calendrier: 1, monde: 1, geopol: 1, maritime: 1, marches: 1, pricing: 1, analyses: 1, videos: 1, robot: 1, saison: 1, heat: 1, or: 1, banques: 1 };
+  var WIDE = { bsum: 1, veille: 1, bcmp: 1, ia: 1, bce: 1, e19: 1, consensus: 1, ezone: 1, deficits: 1, scenarios: 1, fstr: 1, flux: 1, multi: 1, regime: 1, moteurs: 1, matin: 1, reactions: 1, dotplot: 1, bceproj: 1, cycle: 1, orvol: 1, reserves: 1, force: 1, courbes: 1, indicateurs: 1, calendrier: 1, monde: 1, geopol: 1, maritime: 1, marches: 1, pricing: 1, analyses: 1, videos: 1, robot: 1, saison: 1, heat: 1, or: 1, banques: 1 };
   var PANEL_BR = {}, curBr = "", rateMinisDone = false;
   /* Nature des données de chaque panneau (demandée par l'audit) : EN DIRECT, DIFFÉRÉ, QUOTIDIEN, HEBDO, MENSUEL, ANNUEL, MANUEL, CALCUL */
   var NATURE = {
@@ -10062,6 +10062,7 @@
     var strong = B.filter(function (b) { return Math.abs(b.tot) >= 2; });
     if (strong.length) pts.push("Biais les plus nets : " + strong.map(function (b) { return "<b>" + b.n + " " + b.verd.toLowerCase() + "</b>"; }).join(", ") + ".");
     $("mtTop").innerHTML = '<ul class="advice" style="padding:10px 12px 4px 30px;margin:0">' + pts.map(function (p) { return "<li>" + p + "</li>"; }).join("") + "</ul>";
+    vlSide();
   }
 
   /* ---------- Mémoire des réactions ---------- */
@@ -10322,23 +10323,19 @@
     var HS = (D.sessions_hist || []).filter(function (x) { return x && !so.some(function (k) { return S[k] && S[k].gen === x.gen; }); });
     /* en-tête : titre du jour, fraîcheur, avertissements */
     var fresh = ageH === null ? "" : ageH > 14 ? '<span class="dbf-tag old">ancien · ' + Math.round(ageH) + " h</span>" : '<span class="dbf-tag ok">à jour · il y a ' + (ageH < 1 ? Math.max(1, Math.round(ageH * 60)) + " min" : Math.round(ageH) + " h") + "</span>";
-    var AC = (deb && deb.actifs) || {}, GA = [["or", "Or"], ["dollar", "Dollar"], ["euro", "Euro"]].filter(function (k) { return AC[k[0]]; });
-    h.push('<div class="dbf-hero"><div class="dbf-hl"><small>Débriefing du jour</small><h2>' + esc((deb && deb.titre) || "Analyse en attente") + '</h2><div class="dbf-meta">' + fresh +
-      (deb ? "<span>généré " + esc(iaWhen(deb.gen)) + "</span><span>modèle " + esc(deb.model || "?") + "</span>" + (deb.donnees_du ? "<span>données du robot du " + esc(iaWhen(deb.donnees_du)) + "</span>" : "") : "") + "</div>" + (deb ? iaWarn(deb) : "") + "</div>" +
-      (GA.length ? '<div class="dbf-gs"><p class="dbf-gt">Biais proposé par l\'IA <span>indicatif, jamais un ordre</span></p><div>' + GA.map(function (k, i) { return iaGauge(k[1], AC[k[0]].biais, AC[k[0]].pourquoi, i); }).join("") + "</div></div>" : "") + "</div>");
-    if (typeof dkPulse === "function") h.push('<div class="dbf-mk"><p class="dbf-gt">Le marché en ce moment <span>chiffres du terminal, chacun daté</span></p><div class="dk-pulse">' + dkPulse() + "</div></div>");
+    /* 8 déc. 2026, réorganisation du Briefing du matin : plus de jauges de biais ni de « marché en ce moment » ici (le biais est dans la veille
+       et dans le bloc « Biais : terminal contre IA »), plus d'onglets Débriefing et Scénarios (remplacés par la veille fondamentale). */
+    h.push('<div class="dbf-meta" style="margin:0 0 10px">' + fresh + (D.generated ? "<span>dernier passage " + esc(iaWhen(D.generated)) + "</span>" : "") + "</div>");
     if (D.status && D.status !== "ok") h.push('<div class="dbf-note">' + ({ quota: "Quota de l'IA atteint pour le moment : la dernière analyse reste affichée, la suivante reprendra automatiquement.", plafond: "Plafond d'appels du jour atteint (économie de quota) : la dernière analyse reste affichée.", erreur: "L'IA est injoignable pour le moment : la dernière analyse reste affichée." }[D.status] || "L'IA est en pause : la dernière analyse reste affichée.") + "</div>");
     if (IAERR) h.push('<div class="dbf-note">Relecture impossible à l\'instant : l\'analyse déjà chargée reste affichée.</div>');
     if (ageH !== null && ageH > 14) h.push('<div class="dbf-note">Cette analyse date d\'environ ' + Math.round(ageH) + " h : elle peut ne plus refléter le marché.</div>");
-    var V = [["deb", "Débriefing", deb ? 1 : 0], ["sess", "Séances", so.length + HS.length], ["rel", "Publications", R.length], ["scn", "Scénarios", C.length]];
-    if (!V.some(function (v) { return v[0] === IAV; })) IAV = "deb";
-    h.push('<div class="dbf-tabs" role="tablist">' + V.map(function (v) { return '<button type="button" role="tab" data-iav="' + v[0] + '" aria-selected="' + (IAV === v[0]) + '">' + v[1] + (v[0] !== "deb" ? ' <em class="num">' + v[2] + "</em>" : "") + "</button>"; }).join("") + "</div>");
+    var V = [["sess", "Séances", so.length + HS.length], ["rel", "Publications sorties", R.length]];
+    if (!V.some(function (v) { return v[0] === IAV; })) IAV = "sess";
+    h.push('<div class="dbf-tabs" role="tablist">' + V.map(function (v) { return '<button type="button" role="tab" data-iav="' + v[0] + '" aria-selected="' + (IAV === v[0]) + '">' + v[1] + '<em class="num">' + v[2] + "</em>" + "</button>"; }).join("") + "</div>");
     var view = "";
-    if (IAV === "deb") view = iaDebView(deb);
-    else if (IAV === "sess") view = (so.length ? '<div class="dbf-3">' + so.map(function (k) { return iaSessC(S[k]); }).join("") + "</div>" : '<div class="dbf-empty">Pas encore de récap de séance.</div>') +
+    if (IAV === "sess") view = (so.length ? '<div class="dbf-3">' + so.map(function (k) { return iaSessC(S[k]); }).join("") + "</div>" : '<div class="dbf-empty">Pas encore de récap de séance.</div>') +
       (HS.length ? '<details class="dbf-hist"><summary>Récaps des séances précédentes (' + HS.length + ')</summary><div class="dbf-3">' + HS.map(iaSessC).join("") + "</div></details>" : "");
-    else if (IAV === "rel") view = iaRelView(R);
-    else view = iaScnView(C);
+    else view = iaRelView(R);
     h.push('<div class="dbf-view">' + view + "</div>");
     if (!deb && !so.length && !R.length && !C.length) h.push('<div class="dbf-empty">L\'analyste est activé mais n\'a encore rien produit : la première analyse arrive au prochain passage (toutes les 30 minutes environ).</div>');
     if (typeof D.calls_today === "number") h.push('<p class="dbf-src">Appels à l\'IA aujourd\'hui : <span class="num">' + D.calls_today + " sur " + (D.cap || "?") + "</span> (plafond réglable dans ai/config.json).</p>");
@@ -10429,17 +10426,41 @@
     }).join("");
   }
   function renderVL() {
+    vlSide();
     var el = $("vlBody"); if (!el) return;
     var D = VLD;
-    if (!D) { el.innerHTML = '<div class="vl"><h3>Veille fondamentale</h3><p class="vl-nd">' + (/404|format/.test(VLERR) ? "Pas encore publiée : le premier rapport sera écrit au prochain passage de l'analyste IA." : "Impossible de la charger pour le moment (" + esc(VLERR) + ").") + "</p></div>"; return; }
+    if (!D) { el.innerHTML = '<div class="vl"><p class="vl-nd">' + (/404|format/.test(VLERR) ? "Pas encore publiée : le premier rapport sera écrit au prochain passage de l'analyste IA." : "Impossible de la charger pour le moment (" + esc(VLERR) + ").") + "</p></div>"; return; }
     var C = D.courant || {}, H = D.hebdo, TABS = [["narr", "narratif"], ["hebdo", "rapport de la semaine"], ["fiches", "fiches instruments"], ["majs", "mises à jour"], ["hist", "historique"]];
     if (!TABS.some(function (t) { return t[0] === VLTAB; })) VLTAB = "narr";
     var body = VLTAB === "hebdo" ? vlWeekly(H) : VLTAB === "fiches" ? vlSheets(H, C) : VLTAB === "majs" ? vlUpdates(D.majs) : VLTAB === "hist" ? vlHist(D.historique) :
       '<div class="vl-meta"><span>mis à jour ' + esc(iaWhen(C.gen)) + "</span><span>" + esc(C.source || "") + "</span></div>" + vlNarr(C.narratif);
-    el.innerHTML = '<div class="vl"><div class="vl-head"><div><h3>Veille fondamentale</h3><p class="vl-hint">Lecture de desk macro par l\'IA : narratif, banques centrales, pricing, or, devises, géopolitique. Biais fondamental indicatif, jamais un signal d\'achat ou de vente.</p></div>' +
+    el.innerHTML = '<div class="vl"><div class="vl-head"><div><p class="vl-hint">Lecture de desk macro par l\'IA : narratif, banques centrales, pricing, or, devises, géopolitique. Biais fondamental indicatif, jamais un signal d\'achat ou de vente.</p></div>' +
       '<div class="vl-meta">' + (H ? "<span>semaine " + esc(H.semaine || "?") + "</span><span>rapport " + esc(iaWhen(H.gen)) + "</span>" + (H.donnees_du ? "<span>données du " + esc(iaWhen(H.donnees_du)) + "</span>" : "") : "") + "</div></div>" +
       (H ? iaWarn(H) : "") + '<div class="gtabs" role="tablist">' + TABS.map(function (t) { return '<button type="button" role="tab" data-vltab="' + t[0] + '" aria-selected="' + (t[0] === VLTAB) + '" class="' + (t[0] === VLTAB ? "on" : "") + '">' + t[1] + "</button>"; }).join("") + "</div>" +
       '<div class="vl-body">' + body + '</div><p class="vl-hint">' + esc(D.disclaimer || "Analyse indicative générée par IA, pas un conseil financier.") + "</p></div>";
+  }
+  /* Bloc 1 (résumé du jour) et bloc 4 (biais : terminal contre IA), alimentés par la veille ; 8 déc. 2026 */
+  var VL_MAP = { gold: "XAUUSD", eur: "EURUSD", gbp: "GBPUSD", jpy: "USDJPY", nq: "Indices actions US" };
+  function vlSide() {
+    var D = VLD, C = (D && D.courant) || {}, N = C.narratif || {}, Bc = C.biais || {}, H = (D && D.hebdo) || {}, e1 = $("bsumIA"), e4 = $("bcmpBody");
+    if (e1) {
+      if (!D) e1.innerHTML = '<p class="vl-nd">Veille de l’IA ' + (VLERR ? "indisponible pour le moment." : "en chargement…") + "</p>";
+      else {
+        var now = Date.now(), cal = (H.calendrier || []).filter(function (c) { var t = Date.parse(String(c.quand || "").replace(" ", "T") + (/Z$/.test(c.quand || "") ? "" : "Z")); return !isNaN(t) && t > now - 36e5; }).slice(0, 4);
+        e1.innerHTML = '<div class="bs-l"><small>narratif du moment</small><p>' + vlTxt(N.dominant) + "</p></div>" +
+          '<div class="bs-l"><small>biais fondamental de l’IA</small><p>' + [["XAUUSD", "Or"], ["DXY", "Dollar"], ["EURUSD", "EUR/USD"]].map(function (k) { var b = Bc[k[0]]; return '<span class="vl-chip">' + k[1] + " " + vlBias(b ? b.biais : "") + "</span>"; }).join(" ") + "</p></div>" +
+          (cal.length ? '<div class="bs-l"><small>enjeux à venir selon la veille (heure UTC)</small><ul>' + cal.map(function (c) { return '<li><span class="num">' + esc(c.quand) + "</span> " + esc(c.devise || "") + " · <b>" + esc(c.evenement) + "</b> : " + esc(c.enjeu || "") + (c.deja_integre ? ' <span class="vl-hint">(déjà intégré : ' + esc(c.deja_integre) + ")</span>" : "") + "</li>"; }).join("") + "</ul></div>" : "") +
+          '<p class="vl-hint">Veille mise à jour ' + esc(iaWhen(C.gen)) + ". Détail dans le bloc 2.</p>";
+      }
+    }
+    if (e4) {
+      var B = typeof biasFor === "function" ? biasFor() : [];
+      e4.innerHTML = '<div class="tbl"><table class="vl-t"><tr><th>actif</th><th>terminal (calcul maison)</th><th>IA (veille)</th><th>lecture</th></tr>' + B.map(function (b) {
+        var ia = VL_MAP[b.id] && Bc[VL_MAP[b.id]], t = b.tot > 0 ? 1 : b.tot < 0 ? -1 : 0, a = ia ? (/hauss/i.test(ia.biais) ? 1 : /baiss/i.test(ia.biais) ? -1 : 0) : null;
+        var rd = a === null ? '<span class="vl-nd">Donnée non disponible</span>' : b.sig.length < 2 ? "terminal : données insuffisantes" : t === a ? (t ? "<b>d'accord</b> : signal plus solide" : "les deux neutres") : t && a && t !== a ? "<b>en désaccord</b> : prudence" : "un seul des deux a un avis";
+        return "<tr><td><b>" + esc(b.n) + "</b></td><td>" + esc(b.verd.toLowerCase()) + "</td><td>" + (ia ? vlBias(ia.biais) + vlStat(ia.statut) : "–") + "</td><td>" + rd + "</td></tr>";
+      }).join("") + "</table></div>";
+    }
   }
   document.addEventListener("click", function (e) {
     var t = e.target.closest && e.target.closest("[data-vltab]"); if (!t) return;
@@ -12823,7 +12844,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-08T09:54:28"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-08T10:13:54"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

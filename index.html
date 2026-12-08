@@ -624,7 +624,7 @@
     </section>
 
     <section class="panel" id="ia">
-      <div class="ph"><h2>Débriefing IA et agent</h2><span class="meta" id="iaMeta">chargé à l'ouverture</span></div>
+      <div class="ph"><h2>Séances et publications lues par l'IA, agent</h2><span class="meta" id="iaMeta">chargé à l'ouverture</span></div>
       <div class="iaagent" id="iaAgent">
         <div class="iaag-h"><span>Agent IA</span><span class="badge" id="iaagBadge">bientôt</span></div>
         <div class="iaag-log" id="iaagLog" aria-live="polite"></div>
@@ -635,7 +635,6 @@
         <p class="hint" id="iaagHint" style="margin-top:6px">L'agent répond à partir des données du terminal, sans inventer de chiffre. Il demande un petit relais sécurisé pour garder la clé secrète.</p>
       </div>
       <div id="iaBody"><p class="hint" style="padding:12px">Chargement de l'analyse…</p></div>
-      <div id="vlBody"></div>
       <p class="note" id="iaNote">Analyse indicative générée par IA, pas un conseil financier. L'IA ne lit que les données du robot de ce terminal (aucune source nouvelle) et peut se tromper : vérifiez les chiffres avant toute décision. Les mouvements de séance sont calculés par le terminal, pas par l'IA.</p>
     </section>
 
@@ -670,17 +669,31 @@
       <p class="note">Méthode transparente : croissance = créations d'emplois (moyenne 3 mois contre 12 mois) et tendance du chômage ; inflation = inflation sous-jacente actuelle contre il y a 6 mois. Règle de Sahm : signal de récession quand le chômage moyen sur 3 mois dépasse de 0,5 point son plus bas des 12 mois précédents. Inspiré de « l'horloge d'investissement » utilisée par les gérants. Repère éducatif, pas une prévision.</p>
     </section>
 
+    <section class="panel" id="bsum">
+      <div class="ph"><h2>Résumé du jour</h2><span class="meta">terminal + veille IA</span></div>
+      <div class="pcard"><div id="bsumIA"></div></div>
+      <div id="mtTop" class="mtop"></div>
+      <div class="pcard"><h3>Aujourd'hui (heure de Kinshasa)</h3><div class="m" id="mtTmeta"></div><div class="tbl"><table id="mtToday"></table></div></div>
+    </section>
+
+    <section class="panel" id="veille">
+      <div class="ph"><h2>Veille fondamentale</h2><span class="meta">analyste IA</span></div>
+      <div id="vlBody"></div>
+    </section>
+
     <section class="panel" id="matin">
       <div class="ph"><h2><span id="mtTitle">Ce matin</span></h2><span class="meta" id="mtMeta">robot</span></div>
-      <div id="mtTop" class="mtop"></div>
-      <div class="pcard" id="mtGeo"></div>
+      <div class="pcard" id="mtGeo" hidden></div>
       <div class="pcard" id="mtEz"></div>
-      <div class="pgrid">
-        <div class="pcard"><h3>Dernière séance : ce qui a bougé</h3><div class="m" id="mtYmeta"></div><div class="tbl"><table id="mtYday"></table></div></div>
-        <div class="pcard"><h3>Aujourd'hui (heure de Kinshasa)</h3><div class="m" id="mtTmeta"></div><div class="tbl"><table id="mtToday"></table></div></div>
-      </div>
-      <div class="pcard"><h3>Biais par actif</h3><div class="m">calcul maison, chaque élément est expliqué · cliquez sur un actif pour le détail · <span class="pill warn" title="Aucun test historique (backtest) : à lire comme un résumé des signaux, pas comme une probabilité">non validé statistiquement</span></div><div id="mtBias" class="bias"></div></div>
+      <div class="pcard"><h3>Dernière séance : ce qui a bougé</h3><div class="m" id="mtYmeta"></div><div class="tbl"><table id="mtYday"></table></div></div>
       <p class="note">« Hier » = dernière séance terminée ; « nuit » = de cette clôture jusqu'au dernier passage du robot (toutes les 30 min). Clôtures : Yahoo Finance (gratuit, non officiel) ; contrats à terme pour l'or et le Nasdaq. Le biais additionne des signaux simples (+1 / 0 / −1) tirés des données du site : une lecture d'ensemble, pas un signal d'achat ou de vente.</p>
+    </section>
+
+    <section class="panel" id="bcmp">
+      <div class="ph"><h2>Biais : terminal contre IA</h2><span class="meta">calcul maison + veille IA</span></div>
+      <p class="hint" style="max-width:none;padding:8px 12px 0">Quand le calcul du terminal et la veille de l'IA vont dans le même sens, le signal est plus solide ; en désaccord, prudence. Jamais un ordre d'achat ou de vente.</p>
+      <div class="pcard"><div id="bcmpBody"></div></div>
+      <div class="pcard"><h3>Biais par actif</h3><div class="m">calcul maison, chaque élément est expliqué · cliquez sur un actif pour le détail · <span class="pill warn" title="Aucun test historique (backtest) : à lire comme un résumé des signaux, pas comme une probabilité">non validé statistiquement</span></div><div id="mtBias" class="bias"></div></div>
     </section>
 
     <section class="panel" id="reactions">
