@@ -122,7 +122,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-08T00:18:29"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-08T09:25:12"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
@@ -181,4 +181,14 @@
   route();
   refresh();
   setInterval(function () { if (state.live) refresh(); }, 15 * 60 * 1000);
+  /* 8 déc. 2026 (étape 5) : anciennes courbes SVG à axe de dates redessinées avec uPlot (anaChart, charte docs/DESIGN.md).
+     Le SVG d'origine reste dans la page, caché (le programme le retrouve par son id à chaque mise à jour) ; la courbe uPlot est posée juste après. */
+  function svgUp(svg, series, opt) {
+    if (!svg || !svg.parentNode || typeof anaChart !== "function") return false;
+    var d = svg.nextElementSibling; if (!d || !d.classList.contains("svgup")) { d = document.createElement("div"); d.className = "svgup"; svg.parentNode.insertBefore(d, svg.nextSibling); }
+    svg.style.display = "none";
+    var fixD = function (x) { x = String(x); return /^\d{4}-\d{2}$/.test(x) ? x + "-15" : x; };
+    anaChart(d, series.map(function (z) { var o = {}; for (var k in z) o[k] = z[k]; o.pts = z.pts.filter(function (p) { return p[1] !== null && p[1] !== undefined && !isNaN(p[1]); }).map(function (p) { return [fixD(p[0]), p[1]]; }); return o; }), opt || {});
+    return true;
+  }
 })();

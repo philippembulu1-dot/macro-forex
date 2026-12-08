@@ -1371,8 +1371,11 @@
     var now = Date.now(), changed = false;
     ALERTS.forEach(function (a) {
       if (a.k === "px") {
-        var q = LIVE.q[a.s]; if (!q || !liveFresh(q) || a.done) return;
-        if ((a.dir === "up" && q.v >= a.v) || (a.dir === "down" && q.v <= a.v)) { a.done = now; changed = true; alertFire("Alerte prix", alertDesc(a) + " (" + fmtN(q.v, liveDef(a.s)[2]) + ")"); }
+        var q = LIVE.q[a.s], via = "";
+        /* 8 déc. 2026 : or sans cours direct → repli sur le jeton PAXG (Binance), s'il a moins de 5 min */
+        if ((!q || !liveFresh(q)) && a.s === "XAU=" && state.goldLive && state.gold && state.gold.length && now - (state.goldTs || 0) < 3e5) { q = { v: state.gold[state.gold.length - 1].c }; via = ", via PAXG"; }
+        if (!q || (!via && !liveFresh(q)) || a.done) return;
+        if ((a.dir === "up" && q.v >= a.v) || (a.dir === "down" && q.v <= a.v)) { a.done = now; changed = true; alertFire("Alerte prix", alertDesc(a) + " (" + fmtN(q.v, (liveDef(a.s) || [0, 0, 2])[2]) + via + ")"); }
       } else if (a.k === "cal") {
         nextEvents(10).filter(function (e) { return e.i === "High"; }).forEach(function (e) {
           var x = Date.parse(e.d), key = e.c + e.t + e.d; a.seen = a.seen || [];

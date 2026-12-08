@@ -59,13 +59,13 @@ Créé le 8 déc. 2026 après le diagnostic complet du terminal, puis revu aprè
 - **Fait** : 11 modules dans `src/parts/` (de 185 à 1 754 lignes), assemblés en `src/app.js` par `python scripts/build_app.py`. Le programme reçu par le navigateur est identique (vérifié octet pour octet), donc aucun risque de casser les liens entre les parties. Le contrôle automatique refuse un `src/app.js` modifié directement. Le rangement fin par thème se fera page par page à l'étape 4.
 - **Validé quand** : les 22 pages s'ouvrent comme avant, le contrôle de l'étape 2 passe et le site charge au moins aussi vite.
 
-### Étape 4 : refaire les pages restées à l'ancienne — FAITE le 8 déc. (en attente de ta validation)
+### Étape 4 : refaire les pages restées à l'ancienne — FAITE et validée le 8 déc.
 Dans cet ordre, une page à la fois, selon la charte : Données macro, Mon biais, Confluences, Alertes, Sources et qualité.
 Puis les restes de l'ancien aspect encore présents dans Or, En direct, Drivers et le détail Géopolitique, et les anciens panneaux cachés dans `index.html`, remplacés par des éléments invisibles.
 - **Fait** : Mon biais, Confluences, Alertes en cartes de la charte (sélecteur en piste pour les 8 parties, champs et boutons arrondis, avis haussier/baissier en pastilles colorées) ; Données macro et Sources et qualité : badges sans capitales, bloc « Mes données » refait ; en-têtes des anciennes pages et encadré « idée » de Drivers arrondis. Tableau de Mon biais qui chevauchait la colonne voisine corrigé. Or, En direct, Géopolitique : aucun reste trouvé. Les anciens panneaux cachés de `index.html` restent cachés (les retirer ferait planter un ancien `app.js` encore en mémoire).
 - **Validé quand** : chaque page a le même aspect que le reste du terminal et toutes ses données sont datées.
 
-### Étape 5 : défauts connus
+### Étape 5 : défauts connus — FAITE le 8 déc. (en attente de ta validation)
 - Les alertes de prix sur l'or utilisent aussi le cours PAXG quand le cours direct manque.
 - La recherche trouve les sigles (NFCI, CPI, PCE, ISM…).
 - Les noms des sources restent dans leur langue d'origine (pas de traduction automatique).
@@ -73,6 +73,8 @@ Puis les restes de l'ancien aspect encore présents dans Or, En direct, Drivers 
 - Géopolitique, onglet Pays : les petits territoires (ex. « Ahvenanmaa », îles Åland) sont regroupés avec leur pays, et les noms sont en français.
 - Actualités, « D'où viennent les articles » : quand le relais ne répond pas, CNBC est marqué « relais injoignable » au lieu d'« erreur ».
 - **Validé quand** : chaque point est testé sur le site.
+
+- **Fait** : alertes de prix sur l'or avec repli PAXG (cours de moins de 5 min) ; la recherche trouve les sigles et codes (NFCI, CPI, PCE, T10Y2Y…) et ouvre la fiche ou la ligne de Mon biais ; noms de sources (The Guardian, Reuters, BBC…) plus traduits ; onglet Pays : 51 territoires rangés dans leur pays (une recherche « Åland » trouve la Finlande), noms français corrigés ; CNBC marqué « relais injoignable » quand c'est le relais qui ne répond pas ; anciennes courbes à axe de dates (écarts zone euro, écarts États-Unis − zone euro, signaux, volatilité de l'or) redessinées avec uPlot. Restent en ancien dessin : courbe des taux et chemins de taux (axe d'échéances ou de réunions, pas de dates).
 
 ### Étape 6 : robot plus régulier
 - **Problème** : GitHub saute des passages programmés (exemple : un trou de 1 h 40 le 7 déc.).

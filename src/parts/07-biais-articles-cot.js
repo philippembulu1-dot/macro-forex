@@ -716,8 +716,11 @@
   var TR_EN = /\b(the|and|of|to|in|for|on|with|is|are|at|by|from|after|over|as|its|says|said|sees|amid|vs|expected|ahead|than|will|could|may|rise[sd]?|fall[s]?|fell|hits?|cuts?|hikes?|week|year|month|rates?|prices?|growth|sales|jobs|stocks?|market[s]?|bank|new|first|up|down|high|low|record|data|report|speech|statement|meeting|minutes|change|index|balance|confidence|sentiment|production|orders|spending|inflation|unemployment|earnings|retail|housing|trade|employment|manufacturing|services|consumer|business|claims|governor|chair|president)\b/i;
   var TR_FR = /\b(le|la|les|des|du|de|une|est|sur|pour|avec|dans|aux|et|ou|en|un|au|ce|qui|que|par|pas|plus|ven|jeu|mer|mar|lun|sam|dim)\b/i;
   var TR_FN = /\b(the|and|of|to|in|for|on|with|is|are|at|by|from|after|over|as|its|says|said|vs|will|than|amid|ahead|could|may|into|about|this|that|has|have|was|were|be)\b/i;
+  /* 8 déc. 2026 : les noms de sources gardent leur langue d'origine (« The Guardian World » ne devient plus « Le Monde Gardien ») */
+  var TR_SRCNAME = /^(The |)(Guardian|BBC|Reuters|Bloomberg|BNN Bloomberg|AP|AP News|Associated Press|AFP|Al Jazeera|CNBC|NPR|DW|France 24|MarketWatch|Financial Times|Wall Street Journal|Investing\.com|investingLive|ForexLive|FXStreet|Kitco|Nikkei|ING|Federal Reserve|White House|State Department|US Treasury|Bank of [A-Z][a-z]+|European [A-Z][a-z]+|Council of the EU|Economist|Fed|ECB|BoE|BoJ|SNB|RBA|BoC|RBNZ|IMF|OECD|BIS|World Bank|EIA|USNI|Splash247|gCaptain|Lloyd's List|TradingView|Myfxbook|CFTC|CME|Polymarket|Kalshi|GDELT|ACLED|UN News|NATO|Yahoo Finance|Google News|Seeking Alpha|Zero Hedge|Business Insider|Axios|Politico|CNN|Fox Business|Barron's|Morningstar|S&P Global|Moody's|Fitch)\b/;
   function trWanted(s) {
-    var t = s.trim(); if (t.length < 10 || !/[a-z]{3}/i.test(t) || TR_FR.test(t) || /[éèàùçêâîôû]/i.test(t) || /\s[:;!?»]/.test(t) || /\d\s%/.test(t) || /^https?:/i.test(t) || TRX.out[t]) return false;
+    var t = s.trim(); if (TR_SRCNAME.test(t) && t.split(/\s+/).length <= 6 && !/[.!?]$/.test(t)) return false;
+    if (t.length < 10 || !/[a-z]{3}/i.test(t) || TR_FR.test(t) || /[éèàùçêâîôû]/i.test(t) || /\s[:;!?»]/.test(t) || /\d\s%/.test(t) || /^https?:/i.test(t) || TRX.out[t]) return false;
     if (TR_FN.test(t)) return true;
     var m = t.match(new RegExp(TR_EN.source, "gi")); if (m && m.length >= 2) return true;
     var w = t.split(/\s+/); return w.length >= 5 && w.filter(function (x) { return /^[a-z]{3,}$/.test(x); }).length >= 2 && /^[\x20-\x7e‘’“”]+$/.test(t); /* phrase anglaise sans mot outil reconnu */

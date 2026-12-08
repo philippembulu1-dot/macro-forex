@@ -765,6 +765,7 @@
     var n = h.length, span = (Date.parse(h[n - 1][0]) - Date.parse(h[0][0])) / 864e5;
     var xl = h.map(function (p, i) { return i === 0 || i === n - 1 || i === Math.round(n / 2) ? (span < 800 ? parseD(p[0]).toLocaleDateString("fr-FR", { month: "short", year: "2-digit" }) : p[0].slice(0, 4)) : ""; });
     lineChart(svg, 420, 130, [{ pts: h.map(function (p, i) { return [i, p[1]]; }), c: "#f2b01e", w: 1.4 }], { n: n, xl: xl, lab: h.map(function (p) { return longD(p[0]); }), zero: true, ref: ref });
+    svgUp(svg, [{ main: true, label: id, color: "#f2b01e", width: 2, fill: "rgba(242,176,30,.08)", pts: h }], { h: 160, dec: dec, tags: true });
     return h[0][0];
   }
   function renderSignaux() {

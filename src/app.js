@@ -2405,6 +2405,7 @@
     var n = h.length, span = (Date.parse(h[n - 1][0]) - Date.parse(h[0][0])) / 864e5;
     var xl = h.map(function (p, i) { return i === 0 || i === n - 1 || i === Math.round(n / 2) ? (span < 800 ? parseD(p[0]).toLocaleDateString("fr-FR", { month: "short", year: "2-digit" }) : p[0].slice(0, 4)) : ""; });
     lineChart(svg, 420, 130, [{ pts: h.map(function (p, i) { return [i, p[1]]; }), c: "#f2b01e", w: 1.4 }], { n: n, xl: xl, lab: h.map(function (p) { return longD(p[0]); }), zero: true, ref: ref });
+    svgUp(svg, [{ main: true, label: id, color: "#f2b01e", width: 2, fill: "rgba(242,176,30,.08)", pts: h }], { h: 160, dec: dec, tags: true });
     return h[0][0];
   }
   function renderSignaux() {
@@ -4655,8 +4656,11 @@
     var now = Date.now(), changed = false;
     ALERTS.forEach(function (a) {
       if (a.k === "px") {
-        var q = LIVE.q[a.s]; if (!q || !liveFresh(q) || a.done) return;
-        if ((a.dir === "up" && q.v >= a.v) || (a.dir === "down" && q.v <= a.v)) { a.done = now; changed = true; alertFire("Alerte prix", alertDesc(a) + " (" + fmtN(q.v, liveDef(a.s)[2]) + ")"); }
+        var q = LIVE.q[a.s], via = "";
+        /* 8 déc. 2026 : or sans cours direct → repli sur le jeton PAXG (Binance), s'il a moins de 5 min */
+        if ((!q || !liveFresh(q)) && a.s === "XAU=" && state.goldLive && state.gold && state.gold.length && now - (state.goldTs || 0) < 3e5) { q = { v: state.gold[state.gold.length - 1].c }; via = ", via PAXG"; }
+        if (!q || (!via && !liveFresh(q)) || a.done) return;
+        if ((a.dir === "up" && q.v >= a.v) || (a.dir === "down" && q.v <= a.v)) { a.done = now; changed = true; alertFire("Alerte prix", alertDesc(a) + " (" + fmtN(q.v, (liveDef(a.s) || [0, 0, 2])[2]) + via + ")"); }
       } else if (a.k === "cal") {
         nextEvents(10).filter(function (e) { return e.i === "High"; }).forEach(function (e) {
           var x = Date.parse(e.d), key = e.c + e.t + e.d; a.seen = a.seen || [];
@@ -6016,7 +6020,7 @@
   function gxTabPays() {
     if (!REF.c) return '<p class="hint">Chargement de la liste des pays…</p>';
     var S = gxCtyStats(), q = (GXF.q || "").toLowerCase(), TR = (AUTO && AUTO.trade_reg) || {};
-    var L = Object.keys(REF.c.c).filter(function (a) { var c = REF.c.c[a]; return c.num && gxCtyPass(a) && (!q || (c.n + " " + c.en + " " + c.cap).toLowerCase().indexOf(q) >= 0); })
+    var L = Object.keys(REF.c.c).filter(function (a) { var c = REF.c.c[a]; return c.num && !c.ter && gxCtyPass(a) && (!q || (c.n + " " + c.en + " " + c.cap + " " + gxTerTxt(a)).toLowerCase().indexOf(q) >= 0); })
       .sort(function (a, b) { return ((S[b] || {}).sc || 0) - ((S[a] || {}).sc || 0) || gxC(a).n.localeCompare(gxC(b).n); });
     return gxCtyFiltersHtml().replace(/<p class="gxcl">[\s\S]*<\/p>$/, "") + '<div class="gxfil"><label class="gxq">Recherche <input type="search" data-gxcq="1" value="' + esc(GXF.q || "") + '" placeholder="nom du pays ou de la capitale"></label></div>' +
       '<div class="tbl"><table class="gxt"><thead><tr><th>Pays</th><th>Région</th><th>Activité</th><th class="r">Titres 72 h</th><th>Dossiers</th><th class="r">Régimes UE</th><th class="r">Infra.</th><th>Détroits</th></tr></thead><tbody>' +
@@ -6447,10 +6451,15 @@
   function gxRef() {
     if (REF.p) return REF.p;
     REF.p = Promise.all([fetch("ref/countries.json").then(function (r) { return r.json(); }), fetch("ref/infra.json").then(function (r) { return r.json(); })])
-      .then(function (a) { REF.c = a[0]; REF.inf = a[1]; REF.byNum = {}; Object.keys(REF.c.c).forEach(function (k) { var x = REF.c.c[k]; x.a3 = k; if (x.num) REF.byNum[String(+x.num)] = k; }); })
+      .then(function (a) { REF.c = a[0]; REF.inf = a[1]; REF.byNum = {}; Object.keys(REF.c.c).forEach(function (k) { var x = REF.c.c[k]; x.a3 = k; if (x.num) REF.byNum[String(+x.num)] = k; if (GX_NOMS[k]) x.n = GX_NOMS[k]; if (GX_TER[k]) x.ter = GX_TER[k]; }); })
       .catch(function (e) { REF.p = null; throw e; });
     return REF.p;
   }
+  /* 8 déc. 2026 (étape 5) : les territoires (Åland, Groenland, Guadeloupe…) sont rangés dans leur pays et ne forment plus de ligne à part ;
+     une recherche sur leur nom trouve le pays. Noms français corrigés là où la liste d'origine donnait le nom local. */
+  var GX_NOMS = { ALA: "Åland (Finlande)", SWZ: "Eswatini", CPV: "Cap-Vert", CIV: "Côte d'Ivoire", PLW: "Palaos", MUS: "Maurice", ESH: "Sahara occidental", SAU: "Arabie saoudite", SUR: "Suriname", TLS: "Timor-Leste" };
+  var GX_TER = { ABW: "NLD", AIA: "GBR", ALA: "FIN", ASM: "USA", ATF: "FRA", BLM: "FRA", SHN: "GBR", BES: "NLD", BMU: "GBR", BVT: "NOR", CCK: "AUS", COK: "NZL", CUW: "NLD", CXR: "AUS", CYM: "GBR", FLK: "GBR", FRO: "DNK", GGY: "GBR", GIB: "GBR", GLP: "FRA", GRL: "DNK", GUF: "FRA", GUM: "USA", HMD: "AUS", IMN: "GBR", IOT: "GBR", JEY: "GBR", MAC: "CHN", MAF: "FRA", MNP: "USA", MSR: "GBR", MTQ: "FRA", MYT: "FRA", NCL: "FRA", NFK: "AUS", NIU: "NZL", PCN: "GBR", PRI: "USA", PYF: "FRA", REU: "FRA", SGS: "GBR", SJM: "NOR", SPM: "FRA", SXM: "NLD", TCA: "GBR", TKL: "NZL", UMI: "USA", VGB: "GBR", VIR: "USA", WLF: "FRA", ATA: "-" };
+  function gxTerTxt(a3) { return Object.keys(GX_TER).filter(function (t) { return GX_TER[t] === a3; }).map(function (t) { var c = REF.c.c[t]; return c ? c.n + " " + c.en : ""; }).join(" "); }
   function gxC(a3) { return REF.c && REF.c.c[a3] || null; }
   /* Passages maritimes rattachés aux pays riverains */
   var GX_STC = { "Strait of Hormuz": ["IRN", "OMN", "ARE"], "Bab el-Mandeb Strait": ["YEM", "DJI", "ERI"], "Suez Canal": ["EGY"], "Malacca Strait": ["MYS", "IDN", "SGP"], "Taiwan Strait": ["TWN", "CHN"],
@@ -6481,7 +6490,7 @@
   /* Filtres des pays */
   var GXF = { reg: "", lv: "", cat: "", imp: "" };
   function gxCtyPass(a3) {
-    var c = gxC(a3), s = gxCtyStats()[a3]; if (!c) return false;
+    var c = gxC(a3), s = gxCtyStats()[a3]; if (!c || c.ter) return false;
     if (GXF.reg && c.r !== GXF.reg) return false;
     if (GXF.lv && (s ? s.lv : "calme") !== GXF.lv) return false;
     if (GXF.cat && !(s && s.dos.some(function (d) { return d.cat === GXF.cat; }))) return false;
@@ -8091,8 +8100,11 @@
   var TR_EN = /\b(the|and|of|to|in|for|on|with|is|are|at|by|from|after|over|as|its|says|said|sees|amid|vs|expected|ahead|than|will|could|may|rise[sd]?|fall[s]?|fell|hits?|cuts?|hikes?|week|year|month|rates?|prices?|growth|sales|jobs|stocks?|market[s]?|bank|new|first|up|down|high|low|record|data|report|speech|statement|meeting|minutes|change|index|balance|confidence|sentiment|production|orders|spending|inflation|unemployment|earnings|retail|housing|trade|employment|manufacturing|services|consumer|business|claims|governor|chair|president)\b/i;
   var TR_FR = /\b(le|la|les|des|du|de|une|est|sur|pour|avec|dans|aux|et|ou|en|un|au|ce|qui|que|par|pas|plus|ven|jeu|mer|mar|lun|sam|dim)\b/i;
   var TR_FN = /\b(the|and|of|to|in|for|on|with|is|are|at|by|from|after|over|as|its|says|said|vs|will|than|amid|ahead|could|may|into|about|this|that|has|have|was|were|be)\b/i;
+  /* 8 déc. 2026 : les noms de sources gardent leur langue d'origine (« The Guardian World » ne devient plus « Le Monde Gardien ») */
+  var TR_SRCNAME = /^(The |)(Guardian|BBC|Reuters|Bloomberg|BNN Bloomberg|AP|AP News|Associated Press|AFP|Al Jazeera|CNBC|NPR|DW|France 24|MarketWatch|Financial Times|Wall Street Journal|Investing\.com|investingLive|ForexLive|FXStreet|Kitco|Nikkei|ING|Federal Reserve|White House|State Department|US Treasury|Bank of [A-Z][a-z]+|European [A-Z][a-z]+|Council of the EU|Economist|Fed|ECB|BoE|BoJ|SNB|RBA|BoC|RBNZ|IMF|OECD|BIS|World Bank|EIA|USNI|Splash247|gCaptain|Lloyd's List|TradingView|Myfxbook|CFTC|CME|Polymarket|Kalshi|GDELT|ACLED|UN News|NATO|Yahoo Finance|Google News|Seeking Alpha|Zero Hedge|Business Insider|Axios|Politico|CNN|Fox Business|Barron's|Morningstar|S&P Global|Moody's|Fitch)\b/;
   function trWanted(s) {
-    var t = s.trim(); if (t.length < 10 || !/[a-z]{3}/i.test(t) || TR_FR.test(t) || /[éèàùçêâîôû]/i.test(t) || /\s[:;!?»]/.test(t) || /\d\s%/.test(t) || /^https?:/i.test(t) || TRX.out[t]) return false;
+    var t = s.trim(); if (TR_SRCNAME.test(t) && t.split(/\s+/).length <= 6 && !/[.!?]$/.test(t)) return false;
+    if (t.length < 10 || !/[a-z]{3}/i.test(t) || TR_FR.test(t) || /[éèàùçêâîôû]/i.test(t) || /\s[:;!?»]/.test(t) || /\d\s%/.test(t) || /^https?:/i.test(t) || TRX.out[t]) return false;
     if (TR_FN.test(t)) return true;
     var m = t.match(new RegExp(TR_EN.source, "gi")); if (m && m.length >= 2) return true;
     var w = t.split(/\s+/); return w.length >= 5 && w.filter(function (x) { return /^[a-z]{3,}$/.test(x); }).length >= 2 && /^[\x20-\x7e‘’“”]+$/.test(t); /* phrase anglaise sans mot outil reconnu */
@@ -8647,6 +8659,7 @@
       var pts = a.filter(function (p) { return mb[p[0]] !== undefined; }).map(function (p) { return [p[0], Math.round((p[1] - mb[p[0]]) * 100) / 100]; });
       if (pts.length < 3) { $(q[1] + "Txt").textContent = "Pas assez de dates communes."; return; }
       lineChart($(q[1] + "Svg"), 400, 170, [{ pts: pts.map(function (p, i) { return [i, p[1]]; }), c: "#c77dff" }], { n: pts.length, zero: 1, xl: pts.map(function (p, i) { return i === 0 || i === pts.length - 1 || i === Math.floor(pts.length / 2) ? shortD(p[0]) : ""; }) });
+      svgUp($(q[1] + "Svg"), [{ main: true, label: "Écart", color: "#c77dff", width: 2, pts: pts }], { h: 190, dec: 2, unit: " pt", tags: true });
       var last = pts[pts.length - 1], m1 = pts[Math.max(0, pts.length - 22)], d = last[1] - m1[1];
       $(q[1] + "Meta").innerHTML = "au " + shortD(last[0]) + " : <b>" + fmt(last[1], 2) + " pt</b> " + badge(fresh(last[0], "daily"));
       $(q[1] + "Txt").innerHTML = "Sur un mois, l'écart a " + (Math.abs(d) < 0.05 ? "peu bougé" : d > 0 ? "<b>augmenté</b> de " + fmt(d, 2) + " pt : plutôt favorable au <b>dollar</b> face à l'euro" : "<b>baissé</b> de " + fmt(-d, 2) + " pt : plutôt favorable à l'<b>euro</b> face au dollar") + ". Une piste de lecture, pas un signal.";
@@ -8703,6 +8716,9 @@
     PAIRS.forEach(function (p) { if (hit(p.n) || hit(p.id)) out.push({ k: "Paire", t: p.n, e: "Graphique, force, volatilité", a: function () { state.sel = p.id; renderPairs(); drawPair(); openPanel("selPanel"); } }); });
     SHIPFR.forEach(function (s) { if (hit(s[1]) || hit(s[0])) { var full = WMAP && WMAP.pts ? Object.keys(WMAP.pts).filter(function (k) { return k.indexOf(s[0]) >= 0; })[0] : null; if (full) out.push({ k: "Détroit", t: s[1], e: "Sur le globe de Géopolitique", a: function () { GX.tab = "carte"; goBranch("geo"); setTimeout(function () { gxGo(full); }, 1500); } }); } });
     Object.keys(KW).forEach(function (id) { var el = $(id), h2 = el && el.querySelector("h2"); if (h2 && hit(h2.textContent + " " + KW[id])) out.push({ k: "Outil", t: h2.textContent, e: "Branche " + (BR.filter(function (b) { return b.id === PANEL_BR[id]; })[0] || {}).t, a: function () { openPanel(id); } }); });
+    /* 8 déc. 2026 : sigles et codes des indicateurs (NFCI, CPI, PCE, ISM, T10Y2Y…) → fiche détaillée et lignes de Mon biais */
+    Object.keys(DET).forEach(function (id) { if (hit(id + " " + DET[id][0])) out.push({ k: "Indicateur", t: DET[id][0] + " (" + id + ")", e: "Fiche détaillée : valeur, historique, lecture", a: function () { detFor("fred:" + id); } }); });
+    GUIDE.forEach(function (p) { p.steps.forEach(function (st) { (st.rows || []).forEach(function (r) { if (r.l && hit(r.l)) out.push({ k: "Mon biais", t: r.l, e: "Guide, partie " + p.t + " · " + st.id + " " + st.t, a: function () { GD.tab = p.id; gdSave(); goBranch("guide"); } }); }); }); });
     if (WMAP) WMAP.c.forEach(function (c) { if (c[0] && hit(c[1])) out.push({ k: "Pays", t: c[1], e: "Fiche pays dans Géopolitique : tension, avis officiels, commerce", a: function () { GX.tab = "pays"; GXF.q = c[1]; goBranch("geo"); } }); });
     ((AUTO && AUTO.analyses) || []).forEach(function (x) { if (out.length < 40 && hit(x.t + " " + (x.bank || ""))) out.push({ k: "Analyse", t: x.t, e: x.src + (x.d ? " · " + shortD(x.d) : ""), a: function () { if (/^https?:/.test(x.l)) window.open(x.l, "_blank", "noopener"); } }); });
     var seen = {}; return out.filter(function (r) { var k = r.k + r.t; if (seen[k]) return false; seen[k] = 1; return true; }).slice(0, 14);
@@ -8984,6 +9000,7 @@
       var dts = rv.map(function (p) { return p[0]; });
       var lastG = null, ser1 = dts.map(function (d, i) { if (gmap[d] !== undefined) lastG = gmap[d]; return [i, gmap[d] !== undefined ? gmap[d] : null]; });
       lineChart($("vvSvg"), 400, 190, [{ pts: ser1, c: "#f2b01e" }, { pts: rv.map(function (p, i) { return [i, p[1]]; }), c: "#4da3ff" }], { n: dts.length, xl: dts.map(function (d, i) { return i === 0 || i === dts.length - 1 || i === Math.floor(dts.length / 2) ? shortD(d) : ""; }) });
+      svgUp($("vvSvg"), [{ main: true, label: "GVZ", color: "#f2b01e", width: 2, pts: dts.map(function (d) { return [d, gmap[d] !== undefined ? gmap[d] : null]; }) }, { label: "Réalisée 20 j", color: "#4da3ff", width: 1.5, pts: rv }], { h: 210, dec: 1, tags: true });
       var rNow = rv[rv.length - 1][1];
       $("vvMeta").innerHTML = "réelle 20 j : <b>" + fmt(rNow, 1) + " %</b>" + (gv ? " · attendue : <b>" + fmt(gv.v, 1) + " %</b>" : "");
       if (gv) { var ratio = gv.v / rNow; $("vvTxt").innerHTML = ratio > 1.15 ? "Le marché attend <b>plus</b> de mouvement que ce que l'or fait réellement (×" + fmt(ratio, 2) + ") : nervosité, souvent avant un événement (Fed, inflation, géopolitique)." : ratio < 0.85 ? "L'or bouge <b>plus</b> que ce que le marché attendait (×" + fmt(ratio, 2) + ") : la volatilité attendue risque de remonter." : "Attentes et réalité sont proches (×" + fmt(ratio, 2) + ")."; }
@@ -10984,6 +11001,8 @@
     var ser = rows.filter(function (r) { return !ezHide[r.cc]; }).map(function (r) { var m = {}; (ezView === "1y" ? r.hist : r.long).forEach(function (p) { m[p[0]] = p[1]; }); return { pts: ax.map(function (d, i) { return [i, m[d] === undefined ? null : m[d]]; }), c: EZC[r.cc], w: 1.6 }; });
     var n = ax.length, xl = ax.map(function (d, i) { return i === 0 || i === n - 1 || i === Math.floor(n / 2) ? (ezView === "1y" ? shortD(d) : d.slice(0, 4)) : ""; });
     lineChart($("ezChart"), 640, 220, ser, { n: n, xl: xl, lab: ax.map(function (d) { return ezView === "1y" ? longD(d) : mLab(d); }), zero: true });
+    var EZCOL = ["#f2b01e", "#4da3ff", "#3fbf86", "#e5586c", "#c77dff", "#ff8a5c", "#9aa4b2", "#f6f1e6"];
+    svgUp($("ezChart"), rows.filter(function (r) { return !ezHide[r.cc]; }).map(function (r, k) { return { main: k === 0, label: EZFR[r.cc] || r.cc, color: EZC[r.cc] || EZCOL[k % EZCOL.length], width: 1.8, pts: (ezView === "1y" ? r.hist : r.long) }; }), { h: 260, dec: 2, unit: " pt", tags: true });
     $("ezLeg").innerHTML = rows.map(function (r) { return '<button type="button" class="' + (ezHide[r.cc] ? "off" : "") + '" data-c="' + r.cc + '"><i style="background:' + EZC[r.cc] + '"></i>' + esc(r.name) + " − Allemagne</button>"; }).join("") + '<span class="hint">en points de base ; touchez un pays pour le masquer</span>';
   }
   function initEz() {
@@ -12294,7 +12313,7 @@
     });
     Object.keys(LN.ok || {}).forEach(function (k) { rows.push({ name: k, f: "Actualités", live: true, ok: LN.ok[k], st: stat(function (x) { return x.live && x.src === k; }), path: LN.via === "relais" ? "relais, chaque minute" : "navigateur, chaque minute" }); });
     var f = function (t) { return t ? new Date(t).toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "–"; };
-    var state = function (r) { var s = r.s; if (r.live) return r.ok ? null : ["erreur", "#ff5c4f", "le relais n'a pas pu lire ce flux à la dernière minute"];
+    var state = function (r) { var s = r.s; if (r.live) return r.ok ? null : LN.relayOff && Date.now() < LN.relayOff ? ["relais injoignable", "#8d877a", "le relais du terminal ne répond pas : nouvel essai dans 3 minutes (ce n'est pas une panne de la source)"] : ["erreur", "#ff5c4f", "le relais n'a pas pu lire ce flux à la dernière minute"];
       if (s && !s.ok) return (s.fails || 1) >= 6 ? ["indisponible", "#ff5c4f", "en échec depuis " + s.fails + " contrôles : " + (s.err || "")] : ["erreur", "#ff8a5c", (s.err || "échec") + " (dernière collecte réussie : " + f(Date.parse(s.okat || "")) + ")"]; return null; };
     var age = function (r) { var e = state(r); if (e) return e; var h = (Date.now() - r.st.last) / 36e5; return !r.st.last ? ["vide", "#8d877a", "aucun titre gardé pour l'instant"] : h < 6 ? ["actif", "#3ddc97", "dernier titre il y a moins de 6 h"] : h < 48 ? ["calme", "#f2b01e", "rien depuis plus de 6 h : normal pour une source qui publie peu"] : ["ancien", "#8d877a", "dernier titre il y a plus de 2 jours"]; };
     rows.forEach(function (r) { r.a = age(r); r.rel = r.st.ex ? relInfo(r.st.ex) : null; });
@@ -12707,7 +12726,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-08T00:18:29"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-08T09:25:12"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
@@ -12766,4 +12785,14 @@
   route();
   refresh();
   setInterval(function () { if (state.live) refresh(); }, 15 * 60 * 1000);
+  /* 8 déc. 2026 (étape 5) : anciennes courbes SVG à axe de dates redessinées avec uPlot (anaChart, charte docs/DESIGN.md).
+     Le SVG d'origine reste dans la page, caché (le programme le retrouve par son id à chaque mise à jour) ; la courbe uPlot est posée juste après. */
+  function svgUp(svg, series, opt) {
+    if (!svg || !svg.parentNode || typeof anaChart !== "function") return false;
+    var d = svg.nextElementSibling; if (!d || !d.classList.contains("svgup")) { d = document.createElement("div"); d.className = "svgup"; svg.parentNode.insertBefore(d, svg.nextSibling); }
+    svg.style.display = "none";
+    var fixD = function (x) { x = String(x); return /^\d{4}-\d{2}$/.test(x) ? x + "-15" : x; };
+    anaChart(d, series.map(function (z) { var o = {}; for (var k in z) o[k] = z[k]; o.pts = z.pts.filter(function (p) { return p[1] !== null && p[1] !== undefined && !isNaN(p[1]); }).map(function (p) { return [fixD(p[0]), p[1]]; }); return o; }), opt || {});
+    return true;
+  }
 })();

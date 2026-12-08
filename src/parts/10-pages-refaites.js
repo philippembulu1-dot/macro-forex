@@ -1134,7 +1134,7 @@
     });
     Object.keys(LN.ok || {}).forEach(function (k) { rows.push({ name: k, f: "Actualités", live: true, ok: LN.ok[k], st: stat(function (x) { return x.live && x.src === k; }), path: LN.via === "relais" ? "relais, chaque minute" : "navigateur, chaque minute" }); });
     var f = function (t) { return t ? new Date(t).toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "–"; };
-    var state = function (r) { var s = r.s; if (r.live) return r.ok ? null : ["erreur", "#ff5c4f", "le relais n'a pas pu lire ce flux à la dernière minute"];
+    var state = function (r) { var s = r.s; if (r.live) return r.ok ? null : LN.relayOff && Date.now() < LN.relayOff ? ["relais injoignable", "#8d877a", "le relais du terminal ne répond pas : nouvel essai dans 3 minutes (ce n'est pas une panne de la source)"] : ["erreur", "#ff5c4f", "le relais n'a pas pu lire ce flux à la dernière minute"];
       if (s && !s.ok) return (s.fails || 1) >= 6 ? ["indisponible", "#ff5c4f", "en échec depuis " + s.fails + " contrôles : " + (s.err || "")] : ["erreur", "#ff8a5c", (s.err || "échec") + " (dernière collecte réussie : " + f(Date.parse(s.okat || "")) + ")"]; return null; };
     var age = function (r) { var e = state(r); if (e) return e; var h = (Date.now() - r.st.last) / 36e5; return !r.st.last ? ["vide", "#8d877a", "aucun titre gardé pour l'instant"] : h < 6 ? ["actif", "#3ddc97", "dernier titre il y a moins de 6 h"] : h < 48 ? ["calme", "#f2b01e", "rien depuis plus de 6 h : normal pour une source qui publie peu"] : ["ancien", "#8d877a", "dernier titre il y a plus de 2 jours"]; };
     rows.forEach(function (r) { r.a = age(r); r.rel = r.st.ex ? relInfo(r.st.ex) : null; });

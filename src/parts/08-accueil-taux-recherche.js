@@ -280,6 +280,7 @@
       var pts = a.filter(function (p) { return mb[p[0]] !== undefined; }).map(function (p) { return [p[0], Math.round((p[1] - mb[p[0]]) * 100) / 100]; });
       if (pts.length < 3) { $(q[1] + "Txt").textContent = "Pas assez de dates communes."; return; }
       lineChart($(q[1] + "Svg"), 400, 170, [{ pts: pts.map(function (p, i) { return [i, p[1]]; }), c: "#c77dff" }], { n: pts.length, zero: 1, xl: pts.map(function (p, i) { return i === 0 || i === pts.length - 1 || i === Math.floor(pts.length / 2) ? shortD(p[0]) : ""; }) });
+      svgUp($(q[1] + "Svg"), [{ main: true, label: "Écart", color: "#c77dff", width: 2, pts: pts }], { h: 190, dec: 2, unit: " pt", tags: true });
       var last = pts[pts.length - 1], m1 = pts[Math.max(0, pts.length - 22)], d = last[1] - m1[1];
       $(q[1] + "Meta").innerHTML = "au " + shortD(last[0]) + " : <b>" + fmt(last[1], 2) + " pt</b> " + badge(fresh(last[0], "daily"));
       $(q[1] + "Txt").innerHTML = "Sur un mois, l'écart a " + (Math.abs(d) < 0.05 ? "peu bougé" : d > 0 ? "<b>augmenté</b> de " + fmt(d, 2) + " pt : plutôt favorable au <b>dollar</b> face à l'euro" : "<b>baissé</b> de " + fmt(-d, 2) + " pt : plutôt favorable à l'<b>euro</b> face au dollar") + ". Une piste de lecture, pas un signal.";
@@ -336,6 +337,9 @@
     PAIRS.forEach(function (p) { if (hit(p.n) || hit(p.id)) out.push({ k: "Paire", t: p.n, e: "Graphique, force, volatilité", a: function () { state.sel = p.id; renderPairs(); drawPair(); openPanel("selPanel"); } }); });
     SHIPFR.forEach(function (s) { if (hit(s[1]) || hit(s[0])) { var full = WMAP && WMAP.pts ? Object.keys(WMAP.pts).filter(function (k) { return k.indexOf(s[0]) >= 0; })[0] : null; if (full) out.push({ k: "Détroit", t: s[1], e: "Sur le globe de Géopolitique", a: function () { GX.tab = "carte"; goBranch("geo"); setTimeout(function () { gxGo(full); }, 1500); } }); } });
     Object.keys(KW).forEach(function (id) { var el = $(id), h2 = el && el.querySelector("h2"); if (h2 && hit(h2.textContent + " " + KW[id])) out.push({ k: "Outil", t: h2.textContent, e: "Branche " + (BR.filter(function (b) { return b.id === PANEL_BR[id]; })[0] || {}).t, a: function () { openPanel(id); } }); });
+    /* 8 déc. 2026 : sigles et codes des indicateurs (NFCI, CPI, PCE, ISM, T10Y2Y…) → fiche détaillée et lignes de Mon biais */
+    Object.keys(DET).forEach(function (id) { if (hit(id + " " + DET[id][0])) out.push({ k: "Indicateur", t: DET[id][0] + " (" + id + ")", e: "Fiche détaillée : valeur, historique, lecture", a: function () { detFor("fred:" + id); } }); });
+    GUIDE.forEach(function (p) { p.steps.forEach(function (st) { (st.rows || []).forEach(function (r) { if (r.l && hit(r.l)) out.push({ k: "Mon biais", t: r.l, e: "Guide, partie " + p.t + " · " + st.id + " " + st.t, a: function () { GD.tab = p.id; gdSave(); goBranch("guide"); } }); }); }); });
     if (WMAP) WMAP.c.forEach(function (c) { if (c[0] && hit(c[1])) out.push({ k: "Pays", t: c[1], e: "Fiche pays dans Géopolitique : tension, avis officiels, commerce", a: function () { GX.tab = "pays"; GXF.q = c[1]; goBranch("geo"); } }); });
     ((AUTO && AUTO.analyses) || []).forEach(function (x) { if (out.length < 40 && hit(x.t + " " + (x.bank || ""))) out.push({ k: "Analyse", t: x.t, e: x.src + (x.d ? " · " + shortD(x.d) : ""), a: function () { if (/^https?:/.test(x.l)) window.open(x.l, "_blank", "noopener"); } }); });
     var seen = {}; return out.filter(function (r) { var k = r.k + r.t; if (seen[k]) return false; seen[k] = 1; return true; }).slice(0, 14);
@@ -617,6 +621,7 @@
       var dts = rv.map(function (p) { return p[0]; });
       var lastG = null, ser1 = dts.map(function (d, i) { if (gmap[d] !== undefined) lastG = gmap[d]; return [i, gmap[d] !== undefined ? gmap[d] : null]; });
       lineChart($("vvSvg"), 400, 190, [{ pts: ser1, c: "#f2b01e" }, { pts: rv.map(function (p, i) { return [i, p[1]]; }), c: "#4da3ff" }], { n: dts.length, xl: dts.map(function (d, i) { return i === 0 || i === dts.length - 1 || i === Math.floor(dts.length / 2) ? shortD(d) : ""; }) });
+      svgUp($("vvSvg"), [{ main: true, label: "GVZ", color: "#f2b01e", width: 2, pts: dts.map(function (d) { return [d, gmap[d] !== undefined ? gmap[d] : null]; }) }, { label: "Réalisée 20 j", color: "#4da3ff", width: 1.5, pts: rv }], { h: 210, dec: 1, tags: true });
       var rNow = rv[rv.length - 1][1];
       $("vvMeta").innerHTML = "réelle 20 j : <b>" + fmt(rNow, 1) + " %</b>" + (gv ? " · attendue : <b>" + fmt(gv.v, 1) + " %</b>" : "");
       if (gv) { var ratio = gv.v / rNow; $("vvTxt").innerHTML = ratio > 1.15 ? "Le marché attend <b>plus</b> de mouvement que ce que l'or fait réellement (×" + fmt(ratio, 2) + ") : nervosité, souvent avant un événement (Fed, inflation, géopolitique)." : ratio < 0.85 ? "L'or bouge <b>plus</b> que ce que le marché attendait (×" + fmt(ratio, 2) + ") : la volatilité attendue risque de remonter." : "Attentes et réalité sont proches (×" + fmt(ratio, 2) + ")."; }

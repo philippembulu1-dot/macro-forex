@@ -1578,6 +1578,8 @@
     var ser = rows.filter(function (r) { return !ezHide[r.cc]; }).map(function (r) { var m = {}; (ezView === "1y" ? r.hist : r.long).forEach(function (p) { m[p[0]] = p[1]; }); return { pts: ax.map(function (d, i) { return [i, m[d] === undefined ? null : m[d]]; }), c: EZC[r.cc], w: 1.6 }; });
     var n = ax.length, xl = ax.map(function (d, i) { return i === 0 || i === n - 1 || i === Math.floor(n / 2) ? (ezView === "1y" ? shortD(d) : d.slice(0, 4)) : ""; });
     lineChart($("ezChart"), 640, 220, ser, { n: n, xl: xl, lab: ax.map(function (d) { return ezView === "1y" ? longD(d) : mLab(d); }), zero: true });
+    var EZCOL = ["#f2b01e", "#4da3ff", "#3fbf86", "#e5586c", "#c77dff", "#ff8a5c", "#9aa4b2", "#f6f1e6"];
+    svgUp($("ezChart"), rows.filter(function (r) { return !ezHide[r.cc]; }).map(function (r, k) { return { main: k === 0, label: EZFR[r.cc] || r.cc, color: EZC[r.cc] || EZCOL[k % EZCOL.length], width: 1.8, pts: (ezView === "1y" ? r.hist : r.long) }; }), { h: 260, dec: 2, unit: " pt", tags: true });
     $("ezLeg").innerHTML = rows.map(function (r) { return '<button type="button" class="' + (ezHide[r.cc] ? "off" : "") + '" data-c="' + r.cc + '"><i style="background:' + EZC[r.cc] + '"></i>' + esc(r.name) + " − Allemagne</button>"; }).join("") + '<span class="hint">en points de base ; touchez un pays pour le masquer</span>';
   }
   function initEz() {

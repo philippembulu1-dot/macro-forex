@@ -138,7 +138,7 @@
   function gxTabPays() {
     if (!REF.c) return '<p class="hint">Chargement de la liste des pays…</p>';
     var S = gxCtyStats(), q = (GXF.q || "").toLowerCase(), TR = (AUTO && AUTO.trade_reg) || {};
-    var L = Object.keys(REF.c.c).filter(function (a) { var c = REF.c.c[a]; return c.num && gxCtyPass(a) && (!q || (c.n + " " + c.en + " " + c.cap).toLowerCase().indexOf(q) >= 0); })
+    var L = Object.keys(REF.c.c).filter(function (a) { var c = REF.c.c[a]; return c.num && !c.ter && gxCtyPass(a) && (!q || (c.n + " " + c.en + " " + c.cap + " " + gxTerTxt(a)).toLowerCase().indexOf(q) >= 0); })
       .sort(function (a, b) { return ((S[b] || {}).sc || 0) - ((S[a] || {}).sc || 0) || gxC(a).n.localeCompare(gxC(b).n); });
     return gxCtyFiltersHtml().replace(/<p class="gxcl">[\s\S]*<\/p>$/, "") + '<div class="gxfil"><label class="gxq">Recherche <input type="search" data-gxcq="1" value="' + esc(GXF.q || "") + '" placeholder="nom du pays ou de la capitale"></label></div>' +
       '<div class="tbl"><table class="gxt"><thead><tr><th>Pays</th><th>Région</th><th>Activité</th><th class="r">Titres 72 h</th><th>Dossiers</th><th class="r">Régimes UE</th><th class="r">Infra.</th><th>Détroits</th></tr></thead><tbody>' +
@@ -569,10 +569,15 @@
   function gxRef() {
     if (REF.p) return REF.p;
     REF.p = Promise.all([fetch("ref/countries.json").then(function (r) { return r.json(); }), fetch("ref/infra.json").then(function (r) { return r.json(); })])
-      .then(function (a) { REF.c = a[0]; REF.inf = a[1]; REF.byNum = {}; Object.keys(REF.c.c).forEach(function (k) { var x = REF.c.c[k]; x.a3 = k; if (x.num) REF.byNum[String(+x.num)] = k; }); })
+      .then(function (a) { REF.c = a[0]; REF.inf = a[1]; REF.byNum = {}; Object.keys(REF.c.c).forEach(function (k) { var x = REF.c.c[k]; x.a3 = k; if (x.num) REF.byNum[String(+x.num)] = k; if (GX_NOMS[k]) x.n = GX_NOMS[k]; if (GX_TER[k]) x.ter = GX_TER[k]; }); })
       .catch(function (e) { REF.p = null; throw e; });
     return REF.p;
   }
+  /* 8 déc. 2026 (étape 5) : les territoires (Åland, Groenland, Guadeloupe…) sont rangés dans leur pays et ne forment plus de ligne à part ;
+     une recherche sur leur nom trouve le pays. Noms français corrigés là où la liste d'origine donnait le nom local. */
+  var GX_NOMS = { ALA: "Åland (Finlande)", SWZ: "Eswatini", CPV: "Cap-Vert", CIV: "Côte d'Ivoire", PLW: "Palaos", MUS: "Maurice", ESH: "Sahara occidental", SAU: "Arabie saoudite", SUR: "Suriname", TLS: "Timor-Leste" };
+  var GX_TER = { ABW: "NLD", AIA: "GBR", ALA: "FIN", ASM: "USA", ATF: "FRA", BLM: "FRA", SHN: "GBR", BES: "NLD", BMU: "GBR", BVT: "NOR", CCK: "AUS", COK: "NZL", CUW: "NLD", CXR: "AUS", CYM: "GBR", FLK: "GBR", FRO: "DNK", GGY: "GBR", GIB: "GBR", GLP: "FRA", GRL: "DNK", GUF: "FRA", GUM: "USA", HMD: "AUS", IMN: "GBR", IOT: "GBR", JEY: "GBR", MAC: "CHN", MAF: "FRA", MNP: "USA", MSR: "GBR", MTQ: "FRA", MYT: "FRA", NCL: "FRA", NFK: "AUS", NIU: "NZL", PCN: "GBR", PRI: "USA", PYF: "FRA", REU: "FRA", SGS: "GBR", SJM: "NOR", SPM: "FRA", SXM: "NLD", TCA: "GBR", TKL: "NZL", UMI: "USA", VGB: "GBR", VIR: "USA", WLF: "FRA", ATA: "-" };
+  function gxTerTxt(a3) { return Object.keys(GX_TER).filter(function (t) { return GX_TER[t] === a3; }).map(function (t) { var c = REF.c.c[t]; return c ? c.n + " " + c.en : ""; }).join(" "); }
   function gxC(a3) { return REF.c && REF.c.c[a3] || null; }
   /* Passages maritimes rattachés aux pays riverains */
   var GX_STC = { "Strait of Hormuz": ["IRN", "OMN", "ARE"], "Bab el-Mandeb Strait": ["YEM", "DJI", "ERI"], "Suez Canal": ["EGY"], "Malacca Strait": ["MYS", "IDN", "SGP"], "Taiwan Strait": ["TWN", "CHN"],
@@ -603,7 +608,7 @@
   /* Filtres des pays */
   var GXF = { reg: "", lv: "", cat: "", imp: "" };
   function gxCtyPass(a3) {
-    var c = gxC(a3), s = gxCtyStats()[a3]; if (!c) return false;
+    var c = gxC(a3), s = gxCtyStats()[a3]; if (!c || c.ter) return false;
     if (GXF.reg && c.r !== GXF.reg) return false;
     if (GXF.lv && (s ? s.lv : "calme") !== GXF.lv) return false;
     if (GXF.cat && !(s && s.dos.some(function (d) { return d.cat === GXF.cat; }))) return false;
