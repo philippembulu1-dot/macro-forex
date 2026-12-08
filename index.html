@@ -20,37 +20,10 @@
   </form>
 </div>
 <script>
-/* Code d'accès (8 nov. 2026) : empreinte PBKDF2 publiée par le robot dans data/acces.json (secret GitHub ACCESS_CODE).
-   Serrure légère contre les visiteurs de passage : le contenu reste masqué tant que le code n'est pas validé. */
-(function () {
-  var D = document.documentElement, KEY = "mf-acces", ON = "mf-lockon";
-  var get = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, put = function (k, v) { try { localStorage.setItem(k, v); } catch (e) { } };
-  D.classList.add("lkwait");
-  var base = (function () { var m = /^([a-z0-9-]+)\.github\.io$/i.exec(location.hostname), r = location.pathname.split("/")[1]; return m && r ? "https://raw.githubusercontent.com/" + m[1] + "/" + r + "/data/data/" : "data/"; })(); /* code d'accès : branche data (étape 3b), secours data/ */
-  var hex = function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); };
-  var unhex = function (h) { var a = new Uint8Array(h.length / 2); for (var i = 0; i < a.length; i++) a[i] = parseInt(h.substr(i * 2, 2), 16); return a; };
-  var derive = function (code, A) { return crypto.subtle.importKey("raw", new TextEncoder().encode(code), "PBKDF2", false, ["deriveBits"]).then(function (k) { return crypto.subtle.deriveBits({ name: "PBKDF2", salt: unhex(A.s), iterations: A.it || 200000, hash: "SHA-256" }, k, 256); }).then(hex); };
-  var open = function () { D.classList.remove("lkwait", "lkon"); var l = document.getElementById("lock"); if (l) l.hidden = true; };
-  var lock = function (A) {
-    D.classList.remove("lkwait"); D.classList.add("lkon"); var l = document.getElementById("lock"); l.hidden = false;
-    var inp = document.getElementById("lockIn"), err = document.getElementById("lockE"), btn = document.getElementById("lockB"), fails = 0;
-    setTimeout(function () { inp.focus(); }, 50);
-    document.getElementById("lockF").onsubmit = function (e) {
-      e.preventDefault(); if (btn.disabled) return; btn.disabled = true; btn.textContent = "Vérification…"; err.textContent = "";
-      derive(inp.value, A).then(function (h) {
-        if (h === A.h) { put(KEY, A.h); put(ON, "1"); l.classList.add("lkok"); setTimeout(open, 350); }
-        else { fails++; inp.value = ""; err.textContent = "Code incorrect." + (fails >= 5 ? " Patientez 30 secondes." : ""); l.querySelector(".lockbox").classList.remove("shake"); void l.offsetWidth; l.querySelector(".lockbox").classList.add("shake"); if (fails >= 5) { setTimeout(function () { btn.disabled = false; btn.textContent = "Entrer"; fails = 0; }, 30000); return; } }
-        btn.disabled = false; btn.textContent = "Entrer";
-      }).catch(function () { btn.disabled = false; btn.textContent = "Entrer"; err.textContent = "Votre navigateur ne peut pas vérifier le code (ouvrez le site en https)."; });
-    };
-  };
-  var decide = function (A) { if (!A || !A.on) { put(ON, "0"); return open(); } put(ON, "1"); if (get(KEY) === A.h) return open(); lock(A); };
-  var timer = setTimeout(function () { if (get(ON) === "1") { if (!get(KEY)) lock(JSON.parse(get("mf-acces-a") || "null") || { on: true, s: "00", h: "x" }); else open(); } else open(); }, 6000);
-  fetch(base + "acces.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .catch(function () { return fetch("data/acces.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); })
-    .then(function (A) { clearTimeout(timer); put("mf-acces-a", JSON.stringify(A)); decide(A); })
-    .catch(function () { clearTimeout(timer); var A = null; try { A = JSON.parse(get("mf-acces-a") || "null"); } catch (e) { } if (A && A.on) decide(A); else open(); });
-})();
+/* Code d'accès retiré le 8 déc. 2026 à la demande de l'utilisateur : le terminal s'ouvre directement.
+   L'élément #lock reste dans la page (caché) pour ne pas casser une ancienne version en mémoire. */
+(function () { try { ["mf-acces", "mf-acces-a", "mf-lockon"].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) { }
+  document.documentElement.classList.remove("lkwait", "lkon"); var l = document.getElementById("lock"); if (l) l.hidden = true; })();
 </script>
 <div class="shell">
   <nav class="side" aria-label="Sections"><div class="side-in">
