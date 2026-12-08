@@ -100,6 +100,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
+      - uses: actions/checkout@v5   # 8 déc. 2026 : seulement le surveillant des passages
+        with:
+          sparse-checkout: scripts/watchdog.sh
+          sparse-checkout-cone-mode: false
       - name: Demander le passage suivant
         env:
           GH_TOKEN: ${{ github.token }}
@@ -126,6 +130,7 @@ jobs:
           print(int(max(60, w)))
           PY
           w=$(cat /tmp/wait); echo "Attente : $w s"; sleep "$w"
+          bash scripts/watchdog.sh || true   # passages bloqués annulés, analyste IA relancé s'il est arrêté depuis 3 h
           n=0
           for st in queued pending waiting requested; do
             k=$(gh run list -R "$GITHUB_REPOSITORY" -w update-data.yml -s $st --json databaseId --jq length 2>/dev/null || echo 0)

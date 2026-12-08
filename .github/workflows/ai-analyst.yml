@@ -71,11 +71,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - uses: actions/checkout@v5   # 8 déc. 2026 : seulement le surveillant des passages
+        with:
+          sparse-checkout: scripts/watchdog.sh
+          sparse-checkout-cone-mode: false
       - name: Demander le passage suivant
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           sleep 1200
+          bash scripts/watchdog.sh || true   # passages bloqués annulés (un passage coincé arrêtait toute la chaîne)
           n=0
           for st in queued pending waiting requested in_progress; do
             k=$(gh run list -R "$GITHUB_REPOSITORY" -w ai-analyst.yml -s $st --json databaseId --jq length 2>/dev/null || echo 0)
