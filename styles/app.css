@@ -2612,3 +2612,39 @@ details.srcs summary { font: 500 13px var(--font-body); color: #f2b01e; }
 .bk-box button:hover, .bk-box label:hover { border-color: #57534a; }
 /* Drivers : encadré « idée » arrondi */
 .idea { border-radius: 14px; border-color: rgba(242,176,30,.28); padding: 10px 14px; font-size: 12.5px; }
+
+/* ---------- Veille fondamentale de l'analyste IA (8 déc. 2026, charte docs/DESIGN.md) ---------- */
+#vlBody { margin-top: 16px; }
+.vl { background: linear-gradient(180deg, #121110, #0b0a09); border: 1px solid #26231e; border-radius: 20px; padding: 20px 22px; box-shadow: 0 8px 24px rgba(0,0,0,.35); color: #ddd7c9; }
+.vl h3 { margin: 0 0 4px; font: 600 17px "IBM Plex Sans", sans-serif; color: #f6f1e6; }
+.vl h4 { margin: 12px 0 4px; font: 600 12.5px "IBM Plex Sans", sans-serif; color: #f6f1e6; }
+.vl-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 20px; margin-bottom: 12px; }
+.vl-hint { color: #8d877a; font-size: 12.5px; margin: 6px 0; }
+.vl-nd { color: #8d877a; font-style: italic; }
+.vl-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font: 500 11.5px "IBM Plex Mono", monospace; color: #8d877a; margin: 4px 0 8px; }
+.vl-body { margin-top: 10px; }
+.vl-dom { font-size: 15px; color: #f6f1e6; line-height: 1.5; margin: 4px 0 10px; }
+.vl-kv { display: grid; grid-template-columns: 190px 1fr; gap: 10px; padding: 6px 0; border-top: 1px solid #1c1a16; font-size: 13px; line-height: 1.5; }
+.vl-kv small { color: #8d877a; font-size: 12px; }
+.vl-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 4px 18px; }
+.vl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; align-items: start; }
+.vl-card { background: #0d0c0b; border: 1px solid #26231e; border-radius: 14px; padding: 14px 16px; margin: 8px 0; }
+.vl-grid > .vl-card { margin: 0; }
+.vl ul { margin: 2px 0 6px; padding-left: 18px; font-size: 13px; line-height: 1.5; }
+.vl-sec { border-top: 1px solid #26231e; padding: 4px 0; }
+.vl-sec > summary { cursor: pointer; padding: 9px 0; font: 600 14px "IBM Plex Sans", sans-serif; color: #f6f1e6; list-style: none; }
+.vl-sec > summary .num { display: inline-block; min-width: 24px; color: #f2b01e; font-family: "IBM Plex Mono", monospace; }
+.vl-sec[open] > summary { color: #f2b01e; }
+.vl-b { display: inline-block; border-radius: 999px; padding: 1px 9px; font: 600 11px "IBM Plex Mono", monospace; margin: 0 4px; }
+.vl-up { background: rgba(63,191,134,.14); color: #3fbf86; } .vl-dn { background: rgba(229,88,108,.14); color: #e5586c; } .vl-nt { background: #161512; color: #8d877a; }
+.vl-st { display: inline-block; border: 1px solid #26231e; border-radius: 999px; padding: 0 8px; font-size: 11px; color: #ddd7c9; }
+.vl-sheet > summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.vl-sheet > summary b { color: #f6f1e6; font-family: "IBM Plex Mono", monospace; }
+.vl-why { flex-basis: 100%; color: #8d877a; font-size: 12px; margin-top: 4px; }
+.vl-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.vl-chip { background: #0d0c0b; border: 1px solid #26231e; border-radius: 999px; padding: 4px 6px 4px 12px; font: 500 12px "IBM Plex Mono", monospace; }
+.vl-t { width: 100%; font-size: 12.5px; } .vl-t td, .vl-t th { white-space: normal; vertical-align: top; }
+.vl-t tr.vl-sub td { color: #8d877a; font-size: 12px; border-top: 0; }
+.vl-hist { border-left: 2px solid #f2b01e; padding: 4px 0 6px 12px; margin: 10px 0; }
+.vl-scn h4 { margin-top: 0; text-transform: none; }
+@media (max-width: 640px) { .vl { border-radius: 16px; padding: 16px; } .vl-kv { grid-template-columns: 1fr; gap: 2px; } }

@@ -661,6 +661,7 @@
   var IAD = null, IAT = 0, IAERR = "";
   function loadIA(quiet) {
     iaagLoadCfg();
+    loadVL();
     if (IAT && Date.now() - IAT < 240000 && (IAD || IAERR)) { if (!quiet) renderIA(); return; } /* pas plus d'une relecture toutes les 4 minutes */
     IAT = Date.now();
     var urls = AUTO_URLS.map(function (u) { return u.replace("macro.json", "ai-analyst.json"); }), p = Promise.reject(new Error("start"));
@@ -925,6 +926,102 @@
     var t = e.target.closest && e.target.closest("[data-iav]"); if (!t) return;
     IAV = t.dataset.iav; try { localStorage.setItem("mf-iav", IAV); } catch (x) { /* stockage indisponible */ }
     renderIA(); var b = $("iaBody"); if (b && b.getBoundingClientRect().top < 0) b.scrollIntoView();
+  });
+  /* ---------- Veille fondamentale de l'analyste IA (8 déc. 2026) ----------
+     Données : data/ai-narrative.json (branche data), écrit par scripts/ai_analyst.py : rapport hebdomadaire en 15 parties,
+     mises à jour après chaque publication majeure, narratif courant et historique en ajout seulement (jamais réécrit par l'IA).
+     Chargé avec le débriefing (branche « Briefing du matin ») ; sans fichier : message clair, rien d'autre n'est touché. */
+  var VLD = null, VLT = 0, VLERR = "", VLTAB = "narr";
+  try { VLTAB = localStorage.getItem("mf-vltab") || "narr"; } catch (e) { /* stockage indisponible */ }
+  function loadVL() {
+    if (VLT && Date.now() - VLT < 240000 && (VLD || VLERR)) { renderVL(); return; }
+    VLT = Date.now();
+    var urls = AUTO_URLS.map(function (u) { return u.replace("macro.json", "ai-narrative.json"); }), p = Promise.reject(new Error("start"));
+    urls.forEach(function (u) { p = p.catch(function () { return getJson(u).then(function (j) { if (!j || typeof j !== "object" || !(j.courant || j.hebdo || j.historique)) throw new Error("format"); return j; }); }); });
+    p.then(function (j) { VLD = j; VLERR = ""; }).catch(function (e) { VLERR = String((e && e.message) || e); }).then(renderVL);
+  }
+  function vlTxt(s) { s = s == null ? "" : String(s).trim(); return s ? esc(s) : '<span class="vl-nd">Donnée non disponible</span>'; }
+  function vlList(a) { a = (a || []).filter(function (x) { return x && String(x).trim(); }); return a.length ? "<ul>" + a.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : '<p class="vl-nd">Donnée non disponible</p>'; }
+  function vlBias(b) { var k = /hauss/i.test(b || "") ? "up" : /baiss/i.test(b || "") ? "dn" : "nt"; return '<span class="vl-b vl-' + k + '">' + esc(b || "?") + "</span>"; }
+  function vlStat(s) { return s ? '<span class="vl-st">' + esc(s) + "</span>" : ""; }
+  function vlRow(lab, v) { return '<div class="vl-kv"><small>' + lab + "</small><div>" + v + "</div></div>"; }
+  function vlNarr(n) {
+    if (!n) return '<p class="vl-nd">Donnée non disponible</p>';
+    return '<div class="vl-narr"><p class="vl-dom">' + vlTxt(n.dominant) + "</p>" +
+      '<div class="vl-meta"><span>type de changement : <b>' + esc(n.type_changement || "?") + "</b></span>" + (n.regime ? "<span>régime : " + esc(n.regime) + "</span>" : "") + "</div>" +
+      vlRow("narratif précédent", vlTxt(n.precedent)) + vlRow("ce qui l'a fait changer", vlTxt(n.declencheur)) + vlRow("pourquoi ce type de changement", vlTxt(n.justification_type)) +
+      '<div class="vl-cols"><div><h4>le renforce</h4>' + vlList(n.renforce) + "</div><div><h4>le fragilise</h4>" + vlList(n.fragilise) + "</div><div><h4>le marché surveille</h4>" + vlList(n.surveille) + "</div><div><h4>pourrait le faire changer</h4>" + vlList(n.pourrait_changer) + "</div></div></div>";
+  }
+  function vlScn(k, s) { s = s || {}; return '<div class="vl-scn"><h4>' + k + "</h4>" + vlRow("conditions", vlTxt(s.conditions)) + vlRow("actifs touchés", vlTxt(s.actifs)) + vlRow("mécanisme", vlTxt(s.mecanisme)) + vlRow("confirmations", vlTxt(s.confirmations)) + vlRow("invalidation", vlTxt(s.invalidation)) + "</div>"; }
+  function vlWeekly(H) {
+    if (!H) return '<p class="vl-nd">Rapport de la semaine pas encore écrit : il est produit le dimanche soir (ou au premier passage de la semaine).</p>';
+    var h = [], S = H.synthese || {}, sec = function (n, t, c) { h.push('<details class="vl-sec"' + (n === 1 ? " open" : "") + "><summary><span class=\"num\">" + n + "</span> " + t + "</summary>" + c + "</details>"); };
+    sec(1, "synthèse", vlRow("situation mondiale", vlTxt(S.situation_mondiale)) + vlRow("narratif", vlTxt(S.narratif)) + vlRow("régime", vlTxt(S.regime)) + '<div class="vl-cols"><div><h4>risques</h4>' + vlList(S.risques) + "</div><div><h4>catalyseurs</h4>" + vlList(S.catalyseurs) + "</div><div><h4>divergences</h4>" + vlList(S.divergences) + "</div></div>");
+    sec(2, "narratif dominant", vlNarr(H.narratif));
+    var R = H.regime || {}; sec(3, "régime de marché", vlRow("actuel", vlTxt(R.actuel)) + vlRow("évolution", vlTxt(R.evolution)) + "<h4>preuves</h4>" + vlList(R.preuves));
+    var M = H.marches || {}; sec(4, "marchés de la semaine", vlRow("résumé", vlTxt(M.resume)) + vlList(M.points));
+    sec(5, "banques centrales", '<div class="vl-grid">' + (H.banques_centrales || []).map(function (b) { return '<div class="vl-card"><h4>' + esc(b.banque) + '</h4>' + vlRow("taux", '<span class="num">' + vlTxt(b.taux) + "</span>") + vlRow("dernière décision", vlTxt(b.derniere_decision)) + vlRow("orientation", vlTxt(b.orientation)) + vlRow("déclarations", vlTxt(b.declarations)) + vlRow("pricing", vlTxt(b.pricing)) + vlRow("évolution du pricing", vlTxt(b.evolution_pricing)) + vlRow("écart discours / marché", vlTxt(b.ecart_discours_marche)) + "</div>"; }).join("") + "</div>" + (H.divergences_monetaires ? vlRow("divergences monétaires", vlTxt(H.divergences_monetaires)) : ""));
+    sec(6, "données économiques", (H.donnees || []).length ? '<div class="tbl"><table class="vl-t"><tr><th>publication</th><th>réel</th><th>prévu</th><th>précédent</th><th>révision</th><th>surprise</th></tr>' + H.donnees.map(function (x) { return "<tr><td>" + esc(x.publication) + '</td><td class="num">' + vlTxt(x.reel) + '</td><td class="num">' + vlTxt(x.prevu) + '</td><td class="num">' + vlTxt(x.precedent) + "</td><td>" + vlTxt(x.revision) + "</td><td>" + esc(x.surprise || "") + "</td></tr>" + '<tr class="vl-sub"><td colspan="6">' + vlTxt(x.interpretation) + " · <b>politique monétaire :</b> " + vlTxt(x.consequence_monetaire) + " · <b>transmission :</b> " + vlTxt(x.transmission) + "</td></tr>"; }).join("") + "</table></div>" : '<p class="vl-nd">Donnée non disponible</p>');
+    var Y = H.rendements_dollar || {}; sec(7, "rendements, dollar et pricing", vlRow("lecture", vlTxt(Y.lecture)) + '<div class="vl-cols"><div><h4>déjà intégré</h4>' + vlList(Y.integre) + "</div><div><h4>serait une surprise</h4>" + vlList(Y.surprises_potentielles) + "</div><div><h4>repricing possible</h4>" + vlList(Y.repricing) + "</div></div>");
+    var O = H.or || {}; sec(8, "or", vlRow("synthèse", vlTxt(O.synthese)) + vlRow("mécanisme dominant", "<b>" + vlTxt(O.mecanisme_dominant) + "</b>") +
+      ((O.mecanismes || []).length ? '<div class="tbl"><table class="vl-t"><tr><th>facteur</th><th>état</th><th>effet</th><th>poids</th></tr>' + O.mecanismes.map(function (m) { return "<tr><td>" + esc(m.facteur) + "</td><td>" + vlTxt(m.etat) + "</td><td>" + esc(m.effet || "") + "</td><td>" + esc(m.poids || "") + "</td></tr>"; }).join("") + "</table></div>" : "") +
+      "<h4>chaînes de transmission</h4>" + vlList(O.transmissions) + vlRow("biais fondamental", vlBias(O.biais)) + vlRow("direction du prix", vlTxt(O.direction_prix)) + vlRow("invalidation", vlTxt(O.invalidation)));
+    sec(9, "devises", '<div class="vl-grid">' + (H.devises || []).map(function (d) { return '<div class="vl-card"><h4>' + esc(d.devise) + "</h4><p>" + vlTxt(d.lecture) + "</p>" + vlRow("facteur clé", vlTxt(d.facteur_cle)) + "</div>"; }).join("") + "</div>");
+    sec(10, "géopolitique", (H.geopolitique || []).map(function (g) { var C = g.consequences || {}; return '<div class="vl-card"><h4>' + esc(g.sujet) + '</h4><div class="vl-cols"><div><h4>faits confirmés</h4>' + vlList(g.faits_confirmes) + "</div><div><h4>déclarations, hypothèses, rumeurs</h4>" + vlList(g.declarations_ou_rumeurs) + "</div></div>" + vlRow("acteurs", vlTxt(g.acteurs)) + vlRow("évolution", vlTxt(g.evolution)) + vlRow("économie", vlTxt(C.economie)) + vlRow("matières premières", vlTxt(C.matieres_premieres)) + vlRow("inflation", vlTxt(C.inflation)) + vlRow("banques centrales", vlTxt(C.banques_centrales)) + vlRow("devises, or, obligations", vlTxt(C.devises_or_obligations)) + "</div>"; }).join("") || '<p class="vl-nd">Donnée non disponible</p>');
+    sec(11, "calendrier de la semaine", (H.calendrier || []).length ? '<div class="tbl"><table class="vl-t"><tr><th>quand (UTC)</th><th>événement</th><th>devise</th><th>enjeu</th><th>déjà intégré</th></tr>' + H.calendrier.map(function (c) { return '<tr><td class="num">' + esc(c.quand) + "</td><td>" + esc(c.evenement) + "</td><td>" + esc(c.devise) + "</td><td>" + vlTxt(c.enjeu) + "</td><td>" + vlTxt(c.deja_integre) + "</td></tr>"; }).join("") + "</table></div>" : '<p class="vl-nd">Donnée non disponible</p>');
+    sec(12, "scénarios des événements majeurs", (H.scenarios || []).map(function (s) { return '<div class="vl-card"><h4>' + esc(s.evenement) + '</h4><div class="vl-grid">' + vlScn("haussier", s.haussier) + vlScn("neutre", s.neutre) + vlScn("baissier", s.baissier) + "</div></div>"; }).join("") || '<p class="vl-nd">Donnée non disponible</p>');
+    sec(13, "biais par instrument", '<p class="vl-hint">Détail complet dans l\'onglet « fiches instruments ».</p><div class="vl-chips">' + (H.biais || []).map(function (b) { return '<span class="vl-chip">' + esc(b.instrument) + " " + vlBias(b.biais) + "</span>"; }).join("") + "</div>");
+    sec(14, "ce qui invaliderait l'analyse", vlList(H.invalidation_generale));
+    var K = H.conclusion || {}; sec(15, "conclusion", vlRow("lecture", vlTxt(K.lecture)) + "<h4>points de surveillance</h4>" + vlList(K.points_de_surveillance) + vlRow("prudence", vlTxt(K.prudence)));
+    return h.join("");
+  }
+  function vlSheets(H, C) {
+    var L = (H && H.biais) || [], cur = (C && C.biais) || {};
+    if (!L.length) return '<p class="vl-nd">Fiches pas encore écrites : elles arrivent avec le premier rapport de la semaine.</p>';
+    return '<div class="vl-grid">' + L.map(function (b) {
+      var c = cur[b.instrument] || {}, Sn = b.sensibilites || {}, Hz = b.horizon || {};
+      return '<details class="vl-card vl-sheet"><summary><b>' + esc(b.instrument) + "</b> " + vlBias(c.biais || b.biais) + vlStat(c.statut || b.statut) + '<span class="vl-why">' + esc(c.pourquoi || b.pourquoi_statut || "") + "</span></summary>" +
+        vlRow("contexte", vlTxt(b.contexte)) + '<div class="vl-cols"><div><h4>facteurs haussiers</h4>' + vlList(b.haussiers) + "</div><div><h4>facteurs baissiers</h4>" + vlList(b.baissiers) + "</div></div>" +
+        "<h4>catalyseurs</h4>" + vlList(b.catalyseurs) + vlRow("banques centrales", vlTxt(Sn.banques_centrales)) + vlRow("rendements", vlTxt(Sn.rendements)) + vlRow("dollar", vlTxt(Sn.dollar)) + vlRow("narratif", vlTxt(b.narratif)) +
+        vlRow("biais fondamental", vlBias(b.biais)) + vlRow("direction du prix (distincte du biais)", vlTxt(b.direction_prix)) + vlRow("invalidation", vlTxt(b.invalidation)) +
+        '<div class="vl-cols"><div><h4>contexte de la semaine</h4><p>' + vlTxt(Hz.semaine) + "</p></div><div><h4>biais du jour</h4><p>" + vlTxt(Hz.jour) + "</p></div><div><h4>intraday (M15 à H4)</h4><p>" + vlTxt(Hz.intraday) + "</p></div></div></details>";
+    }).join("") + "</div>";
+  }
+  function vlUpdates(U) {
+    if (!(U || []).length) return '<p class="vl-nd">Aucune mise à jour depuis le rapport de la semaine. Une mise à jour est écrite après chaque publication majeure (inflation, emploi, banque centrale…).</p>';
+    return U.slice().reverse().map(function (m) {
+      var K = m.conclusion;
+      return '<div class="vl-card"><div class="vl-meta"><span class="num">' + esc(iaWhen(m.gen)) + "</span><span>modèle " + esc(m.model || "?") + "</span></div>" + iaWarn(m) +
+        "<h4>nouvelles informations</h4>" + vlList(m.nouvelles_infos) + vlRow("par rapport au rapport", vlTxt(m.comparaison)) +
+        ((m.changements || []).length ? "<h4>biais modifiés</h4>" + vlList(m.changements.map(function (c) { return c.instrument + " : " + (c.avant || "?") + " → " + (c.apres || "?") + " (" + (c.statut || "") + ") " + (c.pourquoi || ""); })) : vlRow("biais", "aucun biais modifié")) +
+        vlRow("conclusion", vlTxt(typeof K === "string" ? K : K && K.lecture)) + "<h4>à surveiller</h4>" + vlList(m.a_surveiller) + "</div>";
+    }).join("");
+  }
+  function vlHist(L) {
+    if (!(L || []).length) return '<p class="vl-nd">Historique vide.</p>';
+    return '<p class="vl-hint">Chaque entrée est datée et ajoutée par le programme : le passé n\'est jamais réécrit.</p>' + L.slice().reverse().map(function (x) {
+      return '<div class="vl-hist"><div class="vl-meta"><span class="num">' + esc(iaWhen(x.t)) + "</span><span>" + esc(x.source || "") + "</span><span>type : <b>" + esc(x.type || "?") + "</b></span></div>" +
+        (x.avant !== x.apres ? vlRow("avant", vlTxt(x.avant)) : "") + vlRow(x.avant !== x.apres ? "après" : "narratif", vlTxt(x.apres)) + vlRow("déclencheur", vlTxt(x.declencheur)) +
+        ((x.biais || []).length ? vlRow("biais modifiés", esc(x.biais.map(function (c) { return c.instrument + " " + (c.avant || "?") + " → " + (c.apres || "?"); }).join(" · "))) : "") + "</div>";
+    }).join("");
+  }
+  function renderVL() {
+    var el = $("vlBody"); if (!el) return;
+    var D = VLD;
+    if (!D) { el.innerHTML = '<div class="vl"><h3>Veille fondamentale</h3><p class="vl-nd">' + (/404|format/.test(VLERR) ? "Pas encore publiée : le premier rapport sera écrit au prochain passage de l'analyste IA." : "Impossible de la charger pour le moment (" + esc(VLERR) + ").") + "</p></div>"; return; }
+    var C = D.courant || {}, H = D.hebdo, TABS = [["narr", "narratif"], ["hebdo", "rapport de la semaine"], ["fiches", "fiches instruments"], ["majs", "mises à jour"], ["hist", "historique"]];
+    if (!TABS.some(function (t) { return t[0] === VLTAB; })) VLTAB = "narr";
+    var body = VLTAB === "hebdo" ? vlWeekly(H) : VLTAB === "fiches" ? vlSheets(H, C) : VLTAB === "majs" ? vlUpdates(D.majs) : VLTAB === "hist" ? vlHist(D.historique) :
+      '<div class="vl-meta"><span>mis à jour ' + esc(iaWhen(C.gen)) + "</span><span>" + esc(C.source || "") + "</span></div>" + vlNarr(C.narratif);
+    el.innerHTML = '<div class="vl"><div class="vl-head"><div><h3>Veille fondamentale</h3><p class="vl-hint">Lecture de desk macro par l\'IA : narratif, banques centrales, pricing, or, devises, géopolitique. Biais fondamental indicatif, jamais un signal d\'achat ou de vente.</p></div>' +
+      '<div class="vl-meta">' + (H ? "<span>semaine " + esc(H.semaine || "?") + "</span><span>rapport " + esc(iaWhen(H.gen)) + "</span>" + (H.donnees_du ? "<span>données du " + esc(iaWhen(H.donnees_du)) + "</span>" : "") : "") + "</div></div>" +
+      (H ? iaWarn(H) : "") + '<div class="gtabs" role="tablist">' + TABS.map(function (t) { return '<button type="button" role="tab" data-vltab="' + t[0] + '" aria-selected="' + (t[0] === VLTAB) + '" class="' + (t[0] === VLTAB ? "on" : "") + '">' + t[1] + "</button>"; }).join("") + "</div>" +
+      '<div class="vl-body">' + body + '</div><p class="vl-hint">' + esc(D.disclaimer || "Analyse indicative générée par IA, pas un conseil financier.") + "</p></div>";
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-vltab]"); if (!t) return;
+    VLTAB = t.dataset.vltab; try { localStorage.setItem("mf-vltab", VLTAB); } catch (x) { /* stockage indisponible */ }
+    renderVL();
   });
   function aggr(evs, k, w) {
     var v = evs.map(function (e) { return e.r && e.r[k] ? e.r[k][w] : null; }).filter(function (x) { return x !== null && x !== undefined; });
