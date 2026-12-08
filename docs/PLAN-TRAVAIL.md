@@ -65,7 +65,7 @@ Puis les restes de l'ancien aspect encore présents dans Or, En direct, Drivers 
 - **Fait** : Mon biais, Confluences, Alertes en cartes de la charte (sélecteur en piste pour les 8 parties, champs et boutons arrondis, avis haussier/baissier en pastilles colorées) ; Données macro et Sources et qualité : badges sans capitales, bloc « Mes données » refait ; en-têtes des anciennes pages et encadré « idée » de Drivers arrondis. Tableau de Mon biais qui chevauchait la colonne voisine corrigé. Or, En direct, Géopolitique : aucun reste trouvé. Les anciens panneaux cachés de `index.html` restent cachés (les retirer ferait planter un ancien `app.js` encore en mémoire).
 - **Validé quand** : chaque page a le même aspect que le reste du terminal et toutes ses données sont datées.
 
-### Étape 5 : défauts connus — FAITE le 8 déc. (en attente de ta validation)
+### Étape 5 : défauts connus — FAITE et validée le 8 déc.
 - Les alertes de prix sur l'or utilisent aussi le cours PAXG quand le cours direct manque.
 - La recherche trouve les sigles (NFCI, CPI, PCE, ISM…).
 - Les noms des sources restent dans leur langue d'origine (pas de traduction automatique).
@@ -76,7 +76,7 @@ Puis les restes de l'ancien aspect encore présents dans Or, En direct, Drivers 
 
 - **Fait** : alertes de prix sur l'or avec repli PAXG (cours de moins de 5 min) ; la recherche trouve les sigles et codes (NFCI, CPI, PCE, T10Y2Y…) et ouvre la fiche ou la ligne de Mon biais ; noms de sources (The Guardian, Reuters, BBC…) plus traduits ; onglet Pays : 51 territoires rangés dans leur pays (une recherche « Åland » trouve la Finlande), noms français corrigés ; CNBC marqué « relais injoignable » quand c'est le relais qui ne répond pas ; anciennes courbes à axe de dates (écarts zone euro, écarts États-Unis − zone euro, signaux, volatilité de l'or) redessinées avec uPlot. Restent en ancien dessin : courbe des taux et chemins de taux (axe d'échéances ou de réunions, pas de dates).
 
-### Étape 6 : robot plus régulier
+### Étape 6 : robot plus régulier — FAITE le 8 déc. (surveillant `scripts/watchdog.sh` dans les relais ; validation après 24 h d'observation)
 - **Problème** : GitHub saute des passages programmés (exemple : un trou de 1 h 40 le 7 déc.).
 - **Travail** : renforcer le relais de relance (robot et analyste IA). Si un passage reste bloqué en file d'attente, une alerte part sur ton téléphone.
 - Le passage de l'analyste IA du 7 déc. à 19 h 17, bloqué en file d'attente, est à annuler par toi dans l'onglet Actions de GitHub. Claude n'a pas le droit de le faire.
@@ -87,6 +87,10 @@ Puis les restes de l'ancien aspect encore présents dans Or, En direct, Drivers 
 - **Alertes Gmail** : un e-mail de test doit arriver.
 - **Récapitulatif IA de la séance américaine** : il doit être publié après la clôture.
 - **Validé quand** : les trois sont constatés.
+
+### Mission « analyste IA institutionnel » — FAITE le 8 déc. (en attente de ta validation)
+- Audit : `docs/AUDIT-ANALYSTE-IA.md`. Réalisé en entier (P1 à P8) : contexte enrichi daté (pricing des 8 banques centrales, contrats ZQ, taux réels, inflation anticipée, NFCI, module or, géopolitique avec statut), mémoire du narratif en ajout seulement (`data/ai-narrative.json`), rapport hebdomadaire en 15 parties (3 appels du modèle fort), mises à jour après chaque publication majeure (au plus 4 par jour), 14 fiches instruments à trois horizons, page « Veille fondamentale » dans le Briefing du matin.
+- **Validé quand** : le premier vrai rapport est lu et jugé utile.
 
 ## Ce que toi seul peux faire (à tout moment)
 
