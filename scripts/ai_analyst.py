@@ -14,7 +14,8 @@ Variables d'environnement :
   AI_MOCK=1      réponses factices (test sans réseau ni clé)
   AI_DRY=1       affiche la taille du contexte et les tâches prévues, sans appeler l'IA
   AI_NOW=...     date UTC forcée (AAAA-MM-JJTHH:MM) pour les tests
-  AI_FORCE=...   tâches forcées : debrief,asia,europe,us,releases,scenarios (ignore l'état « déjà fait »)
+  AI_FORCE=...   tâches forcées : debrief,asia,europe,us,releases,scenarios,veille,veille_maj (ignore l'état « déjà fait »)
+  AI_NARR=...    chemin de la mémoire du narratif et de la veille (défaut data/ai-narrative.json)
   AI_CONFIG, AI_MACRO, AI_REACT, AI_OUT, AI_STATE   chemins alternatifs (tests)"""
 import hashlib, json, os, re, sys, time, urllib.error, urllib.request
 from datetime import datetime, timedelta, timezone
@@ -786,6 +787,472 @@ class Runner:
         return None
 
 
+# ================================================================================================================
+#  VEILLE FONDAMENTALE (8 déc. 2026) : analyste macro « institutionnel »
+#  - contexte enrichi : pricing des 8 banques centrales, taux réels, or, activité, moteur de drivers du terminal ;
+#    chaque ligne porte sa source, sa date et son état (temps réel / différé / dernière observation) ;
+#  - mémoire du narratif (data/ai-narrative.json) : narratif et biais précédents donnés à l'IA, historique des
+#    changements tenu par le script (ajout seulement : l'IA ne peut pas réécrire le passé) ;
+#  - veille hebdomadaire en 15 parties (3 appels), puis une mise à jour datée après chaque publication majeure.
+# ================================================================================================================
+NARR_PATH = os.environ.get("AI_NARR", os.path.join(ROOT, "data", "ai-narrative.json"))
+ND = "Donnée non disponible"
+INSTRUMENTS = ["XAUUSD", "DXY", "EURUSD", "GBPUSD", "USDJPY", "USDCAD", "AUDUSD", "NZDUSD", "USDCHF", "US10Y", "US02Y", "BTCUSD", "Pétrole", "Indices actions US"]
+CB_NAMES = {"USD": "Fed", "EUR": "BCE", "GBP": "BoE", "JPY": "BoJ", "CAD": "BoC", "CHF": "BNS", "AUD": "RBA", "NZD": "RBNZ"}
+MAJOR_RX = re.compile(r"\b(CPI|HICP|PCE|Non-?Farm|NFP|Unemployment Rate|Employment Change|GDP|Interest Rate|Rate Decision|Cash Rate|Policy Rate|Bank Rate|Refinancing|Deposit Facility|Federal Funds|ISM|Average Hourly|Wage|Claimant|Retail Sales)\b", re.I)
+
+
+def tagl(src, date, etat):
+    return " [source : %s ; date : %s ; état : %s]" % (src or "?", date or "?", etat)
+
+
+def age_days(date):
+    t = parse_ts(str(date)[:10] + "T00:00:00Z") if date else None
+    return None if not t else (NOW - t).total_seconds() / 86400
+
+
+def etat_of(date, live_days=1.5):
+    a = age_days(date)
+    return "date inconnue" if a is None else "dernière observation récente" if a <= live_days else "dernière observation, %d jours" % round(a)
+
+
+def markets_lines(d):
+    names = [("gold", "Or (contrat à terme COMEX)", 1), ("dxy", "Indice dollar DXY", 2), ("eur", "EUR/USD", 4), ("gbp", "GBP/USD", 4), ("jpy", "USD/JPY", 2),
+             ("cad", "USD/CAD", 4), ("aud", "AUD/USD", 4), ("nzd", "NZD/USD", 4), ("chf", "USD/CHF", 4), ("us10", "Taux US 10 ans (%)", 3), ("btc", "Bitcoin", 0),
+             ("oil", "Pétrole WTI", 2), ("brent", "Pétrole Brent", 2), ("es", "S&P 500 (contrat à terme)", 0), ("nq", "Nasdaq 100 (contrat à terme)", 0),
+             ("dow", "Dow Jones", 0), ("dax", "DAX", 0), ("nikkei", "Nikkei", 0), ("vix", "VIX", 2), ("silver", "Argent", 2), ("copper", "Cuivre", 3)]
+    out = []
+    for k, lab, dec in names:
+        c = closes(d, k)
+        if not c:
+            out.append("- %s : %s" % (lab, ND))
+            continue
+        out.append("- %s : %s ; 1 séance %s %% ; 5 séances %s %% ; 20 séances %s %%%s" % (lab, fnum(c[-1][1], dec), fnum(move(c, 1), 2), fnum(move(c, 5), 2), fnum(move(c, 20), 2),
+                   tagl("Yahoo Finance (clôtures)", c[-1][0], "clôture différée")))
+    return out
+
+
+def fred_line(d, sid, lab, unit=" %", dec=2):
+    f = (d.get("fred") or {}).get(sid)
+    if not isinstance(f, dict) or not isinstance(f.get("v"), (int, float)):
+        return "- %s : %s" % (lab, ND)
+    h = [x for x in (f.get("hist") or []) if isinstance(x, list) and len(x) > 1 and isinstance(x[1], (int, float))]
+    w1 = None
+    if h:
+        lim = (parse_ts((f.get("asof") or "") + "T00:00:00Z") or NOW) - timedelta(days=7)
+        old = [x for x in h if (parse_ts(x[0] + "T00:00:00Z") or NOW) <= lim]
+        w1 = old[-1][1] if old else None
+    return "- %s : %s%s (précédent %s%s)%s" % (lab, fnum(f["v"], dec), unit, fnum(f.get("prev"), dec),
+                                                ", il y a 1 semaine %s%s" % (fnum(w1, dec), unit) if w1 is not None else "",
+                                                tagl(f.get("via") or "FRED", f.get("asof"), etat_of(f.get("asof"), 4)))
+
+
+def yields_lines(d):
+    out = [fred_line(d, "DGS2", "Taux US 2 ans"), fred_line(d, "DGS10", "Taux US 10 ans"), fred_line(d, "DFII10", "Taux réel US 10 ans (TIPS)"),
+           fred_line(d, "T10YIE", "Inflation anticipée 10 ans (point mort)"), fred_line(d, "T5YIFR", "Inflation anticipée 5 ans dans 5 ans"),
+           fred_line(d, "T10Y2Y", "Pente 10 ans − 2 ans", " pt"), fred_line(d, "NFCI", "Conditions financières (NFCI, Fed de Chicago ; sous 0 = souples)", "", 3),
+           fred_line(d, "BAMLH0A0HYM2", "Écart de crédit high yield US"), fred_line(d, "SOFR", "SOFR"), fred_line(d, "GVZCLS", "Volatilité de l'or (GVZ)", "", 1)]
+    for cc, lab in (("us", "États-Unis"), ("eu", "Zone euro")):
+        cv = (d.get("curves") or {}).get(cc) or {}
+        try:
+            t = cv["tenors"]
+            parts = []
+            for tl in ("2A", "10A"):
+                i = t.index(tl)
+                parts.append("%s %s %% (1 sem. %s, 1 mois %s)" % (tl, fnum(cv["now"]["v"][i], 2), fnum(cv["w1"]["v"][i], 2), fnum(cv["m1"]["v"][i], 2)))
+            out.append("- Courbe %s : %s%s" % (lab, " ; ".join(parts), tagl(cv.get("src") or "Trésor US / BCE", (cv.get("now") or {}).get("d"), "dernière observation")))
+        except Exception:
+            out.append("- Courbe %s : %s" % (lab, ND))
+    return out
+
+
+def pricing_lines(d):
+    """Anticipations de taux des 8 banques centrales (Central Bank Watch, calcul à partir des contrats à terme de taux courts),
+    comparées à la semaine précédente (historique du robot). Rien n'est estimé par l'IA."""
+    cp = d.get("cbprob") or {}
+    b, hist = cp.get("b") or {}, cp.get("hist") or {}
+    out = []
+    pol = d.get("policy") or {}
+    for cur in ("USD", "EUR", "GBP", "JPY", "CAD", "CHF", "AUD", "NZD"):
+        nm = CB_NAMES[cur]
+        p = pol.get(cur) or {}
+        rate = "taux directeur %s %% (précédent %s %%, dernier changement le %s)" % (fnum(p.get("v"), 3), fnum(p.get("prev"), 3), p.get("since") or "?") if isinstance(p.get("v"), (int, float)) else "taux directeur : " + ND
+        x = b.get(cur)
+        if not x or not x.get("what") or not isinstance(x.get("p"), (int, float)):
+            out.append("- %s : %s ; anticipations de marché : %s" % (nm, rate, ND))
+            continue
+        path = x.get("path") or []
+        steps = " ; ".join("%s : taux attendu %s %% (hausse %s %%, maintien %s %%, baisse %s %%)" % (s.get("d"), fnum(s.get("rate"), 2), fnum(s.get("up"), 1), fnum(s.get("same"), 1), fnum(s.get("down"), 1)) for s in path[:4])
+        h = [y for y in (hist.get(cur) or []) if y.get("meet") == x.get("meet")]
+        wk = None
+        if h:
+            lim = (NOW - timedelta(days=7)).strftime("%Y-%m-%d")
+            old = [y for y in h if y.get("d", "") <= lim] or h[:1]
+            wk = old[-1]
+        chg = ""
+        if wk:
+            chg = " ; il y a une semaine (%s) : %s à %s %%, taux attendu dans 6 mois %s %% contre %s %% aujourd'hui" % (
+                wk.get("d"), wk.get("what"), fnum(wk.get("p"), 1), fnum(wk.get("r6"), 2), fnum((h[-1] if h else {}).get("r6"), 2))
+        out.append("- %s : %s ; prochaine réunion %s : scénario le plus probable « %s » à %s %%%s ; chemin : %s%s" % (
+            nm, rate, x.get("meet"), x.get("what"), fnum(x.get("p"), 1), chg, steps or ND, tagl("Central Bank Watch (contrats à terme de taux courts)", x.get("asof"), etat_of(x.get("asof"), 2))))
+    zq = d.get("zq") or {}
+    if zq:
+        parts = []
+        for k in [m for m in sorted(zq) if m >= NOW.strftime("%Y-%m")][:4]:
+            v = zq[k]
+            if isinstance(v.get("p"), (int, float)):
+                parts.append("%s : %s (taux implicite %s %%)" % (k, fnum(v["p"], 3), fnum(100 - v["p"], 3)))
+        out.append("- Contrats à terme fed funds (CBOT) : %s%s" % (" ; ".join(parts), tagl("CME/CBOT via Yahoo", (zq[sorted(zq)[0]].get("t") or "")[:10], "différé")))
+    else:
+        out.append("- Contrats à terme fed funds : " + ND)
+    fed = (d.get("drv_engine") or {}).get("fed") or {}
+    if fed.get("now") is not None:
+        out.append("- Taux moyen attendu sur les 3 prochains mois (fed funds) : %s %% ; variation 1 séance %s pb, 5 séances %s pb%s" % (fnum(fed["now"], 3), fnum(fed.get("ch1"), 1), fnum(fed.get("ch5"), 1), tagl("calcul du terminal (contrats ZQ)", (fed.get("asof") or "")[:10], "différé")))
+    ks = (d.get("markets") or {}).get("kalshi") or []
+    nxt = sorted([x for x in ks if x.get("s") == "KXFEDDECISION" and x.get("close")], key=lambda x: x["close"])
+    if nxt:
+        first = nxt[0]["close"]
+        out.append("- Marché de prédiction Kalshi, décision Fed du %s : %s%s" % (first, " ; ".join("%s %s %%" % (x.get("o"), fnum(x["p"] * 100, 1)) for x in nxt if x["close"] == first and isinstance(x.get("p"), (int, float))),
+                                                                              tagl("Kalshi", str(first)[:10], "temps réel au passage du robot")))
+    pj = (d.get("projections") or {}).get("fed") or {}
+    try:
+        rows = pj["median"]["rows"]
+        yrs = pj["median"]["years"]
+        out.append("- Projections médianes de la Fed (%s) : %s" % (pj.get("date"), " ; ".join("%s %s" % (k, ", ".join("%s=%s" % (y, fnum(v, 2)) for y, v in zip(yrs, rows[k]["v"]))) for k in rows)))
+    except Exception:
+        out.append("- Projections de la Fed : " + ND)
+    return out
+
+
+def macro_data_lines(d, react=None):
+    """Publications des 10 derniers jours (8 devises, importance forte) : réel, prévu, précédent, écart calculé."""
+    out, lim = [], NOW - timedelta(days=10)
+    for e in (d.get("calendar") or {}).get("events") or []:
+        t = parse_ts(e.get("d"))
+        if t and lim <= t <= NOW and e.get("i") == "High" and e.get("a") not in (None, ""):
+            out.append("- %s | %s | %s | réel %s | prévu %s | précédent %s | écart : %s | révision : %s%s" % (
+                utc_min(e.get("d")).replace("T", " "), e.get("c"), e.get("t"), e.get("a"), e.get("f") or ND, e.get("p") or ND, surprise(e),
+                e.get("r") or "non publiée par la source", tagl("calendrier économique (Forex Factory / TradingView)", utc_min(e.get("d"))[:10], "publié")))
+    for k, lab in (("us_cpi", "Inflation US a/a"), ("us_core", "Inflation sous-jacente US a/a"), ("us_pce", "PCE US a/a"), ("us_pce_core", "PCE sous-jacent US a/a"), ("us_unemp", "Chômage US"), ("us_nfp", "Créations d'emplois US (k)")):
+        v = (d.get("derived") or {}).get(k)
+        out.append("- %s : %s" % (lab, "%s (précédent %s)%s" % (fnum(v["v"], 2), fnum(v.get("prev"), 2), tagl("BLS / BEA", v.get("asof"), etat_of(v.get("asof"), 40))) if isinstance(v, dict) and isinstance(v.get("v"), (int, float)) else ND))
+    for k, v in (d.get("core") or {}).items():
+        if isinstance(v, dict) and isinstance(v.get("v"), (int, float)):
+            out.append("- Inflation sous-jacente %s : %s %%%s" % (k, fnum(v["v"], 2), tagl(v.get("src") or "OCDE / instituts nationaux", v.get("asof"), etat_of(v.get("asof"), 45))))
+    for k, v in (d.get("oecd") or {}).items():
+        if isinstance(v, dict) and isinstance(v.get("v"), (int, float)):
+            out.append("- Inflation %s : %s %%%s" % (k.replace("cpi_", ""), fnum(v["v"], 2), tagl("OCDE", v.get("asof"), etat_of(v.get("asof"), 45))))
+    ism = ((d.get("ism") or {}).get("series") or {})
+    for sk, lab in (("manuf.pmi", "ISM manufacturier"), ("serv.pmi", "ISM services")):
+        L = [x for x in ism.get(sk) or [] if x.get("a") is not None]
+        if L:
+            x = L[-1]
+            out.append("- %s : %s (prévu %s, précédent %s)%s" % (lab, x.get("a"), x.get("f"), x.get("p"), tagl("ISM", (x.get("d") or "")[:10], "publié")))
+    for k, v in (d.get("spg_pmi") or {}).items():
+        if isinstance(v, dict) and v.get("label"):
+            out.append("- %s : %s%s" % (v["label"], v["v"] if v.get("v") is not None else ND, tagl("S&P Global", v.get("date"), "publié")))
+    sp = (react or {}).get("_surprises")
+    if sp:
+        out.extend(sp)
+    return out
+
+
+def gold_lines(d):
+    out = []
+    c = (d.get("cot2") or {}).get("XAU") or {}
+    g = (c.get("g") or {})
+    for k, lab in (("mm", "gestionnaires de fonds (spéculatifs)"), ("swap", "banques (swap dealers)"), ("prod", "producteurs")):
+        x = g.get(k)
+        if isinstance(x, dict):
+            out.append("- COT or, %s : net %s contrats (semaine précédente %s, moyenne 4 semaines %s), rang sur 3 ans %s/100%s" % (lab, x.get("net"), x.get("prev"), x.get("net4", "n.d."), x.get("pct3y", "n.d."), tagl("CFTC", c.get("date"), "hebdomadaire, positions du mardi")))
+    if not g:
+        out.append("- COT or détaillé : " + ND)
+    snap = (d.get("goldetf") or {}).get("snap") or {}
+    for k, lab in (("GLD_nq", "GLD"), ("IAU_nq", "IAU")):
+        L = [x for x in snap.get(k) or [] if isinstance(x.get("aum"), (int, float))]
+        if len(L) >= 2:
+            a = L[-1]["aum"]
+            w = L[-6]["aum"] if len(L) >= 6 else L[0]["aum"]
+            m = L[-21]["aum"] if len(L) >= 21 else L[0]["aum"]
+            out.append("- Encours du fonds or %s (chiffre publié par l'émetteur) : variation sur 5 jours %s %%, sur 20 jours %s %%%s" % (lab, fnum((a / w - 1) * 100 if w else None, 2), fnum((a / m - 1) * 100 if m else None, 2), tagl("émetteur du fonds", L[-1].get("d"), etat_of(L[-1].get("d"), 4))))
+        else:
+            out.append("- Flux du fonds or %s : %s" % (lab, ND))
+    cb = (d.get("cbgold") or {}).get("c") or {}
+    moves = []
+    for a3, v in cb.items():
+        h = [x for x in v.get("h") or [] if isinstance(x[1], (int, float))]
+        if len(h) >= 4:
+            moves.append((h[-1][1] - h[-4][1], v.get("n", a3), h[-1][0]))
+    moves.sort(reverse=True)
+    if moves:
+        out.append("- Réserves d'or des banques centrales, variation sur 3 mois (tonnes) : plus gros achats %s ; plus grosses ventes %s%s" % (
+            ", ".join("%s %+.1f t" % (n, x) for x, n, _ in moves[:4] if x > 0) or "aucun", ", ".join("%s %+.1f t" % (n, x) for x, n, _ in moves[-3:] if x < 0) or "aucune",
+            tagl((d.get("cbgold") or {}).get("src", "FMI")[:40], (d.get("cbgold") or {}).get("asof"), "mensuel, publié avec retard")))
+    else:
+        out.append("- Achats d'or des banques centrales : " + ND)
+    ge = (d.get("gold_extra") or {})
+    if (ge.get("sge") or {}).get("prem") is not None:
+        out.append("- Prime de l'or à Shanghai (SGE) : %s%s" % (ge["sge"].get("prem"), tagl("SGE", ge["sge"].get("d"), "dernière observation")))
+    return out
+
+
+def drivers_engine_lines(d):
+    de = d.get("drv_engine") or {}
+    if not de:
+        return ["- Moteur de drivers du terminal : " + ND]
+    dn = next((t.get("n") for t in de.get("themes") or [] if t.get("id") == de.get("dominant")), de.get("dominant"))
+    out = ["- Thème dominant mesuré par le terminal : %s%s" % (dn, tagl("moteur de drivers du terminal", (de.get("asof") or "")[:16], "calcul du robot"))]
+    for t in (de.get("themes") or [])[:6]:
+        out.append("- Thème « %s » : statut %s, score %s, confiance %s %%, sens : %s. Mécanisme : %s Invalidation : %s" % (t.get("n"), t.get("status"), t.get("score"), t.get("conf"), t.get("dirt"), t.get("mech", ""), t.get("inval", "")))
+    for a, v in (de.get("assets") or {}).items():
+        tops = v.get("top") or []
+        if tops:
+            out.append("- Moteurs mesurés pour %s : %s" % (a, " ; ".join("%s (poids %s, %s, %s)" % (x.get("n"), x.get("w"), x.get("status"), x.get("dirt")) for x in tops[:4])))
+    for c in (de.get("changes") or [])[:8]:
+        out.append("- Changement détecté le %s : %s" % ((c.get("t") or "")[:16], c.get("x")))
+    return out
+
+
+def geo_struct_lines(d):
+    """Géopolitique avec le statut de la source : confirmé (source officielle ou agence), déclaration, presse générale."""
+    out = geo_lines(d)
+    g = d.get("geo") or {}
+    for x in (g.get("news") or [])[:12]:
+        src = x.get("src") or ""
+        st = "confirmé (agence ou source officielle)" if re.match(r"(Reuters|AP|AFP|Bloomberg|Associated Press|White House|State Department|UN |Treasury|Council of the EU|European Commission|FCDO)", src) else "à confirmer (presse)"
+        out.append("- Titre géopolitique (%s, %s) — statut : %s : %s" % (src or "source ?", (x.get("d") or x.get("ts") or "")[:16], st, x.get("t")))
+    sh = d.get("shipping") or {}
+    if sh.get("c"):
+        try:
+            out.append("- Trafic des détroits (PortWatch, FMI) : %s%s" % (" ; ".join("%s %s navires/jour" % (k, (v.get("n") if isinstance(v, dict) else v)) for k, v in list(sh["c"].items())[:6]), tagl("IMF PortWatch", sh.get("asof"), "différé de quelques jours")))
+        except Exception:
+            pass
+    return out
+
+
+def build_veille_context(d, cfg, react=None):
+    loc = NOW + timedelta(hours=1)
+    blocks = [
+        ("DATE ET RÈGLES DE LECTURE", ["Maintenant : %s UTC (%s à Kinshasa). Données du robot générées le %s." % (iso(NOW), loc.strftime("%Y-%m-%d %H:%M"), d.get("generated")),
+                                       "Chaque ligne indique sa source, sa date et son état. « %s » = la donnée manque : ne jamais la remplacer par une estimation." % ND]),
+        ("MARCHÉS (clôtures et variations)", markets_lines(d)),
+        ("RENDEMENTS, TAUX RÉELS, INFLATION ANTICIPÉE, CONDITIONS FINANCIÈRES", yields_lines(d)),
+        ("BANQUES CENTRALES : TAUX ET ANTICIPATIONS DU MARCHÉ (PRICING)", pricing_lines(d)),
+        ("DONNÉES ÉCONOMIQUES (10 derniers jours et dernières valeurs)", macro_data_lines(d, react)),
+        ("OR : POSITIONNEMENT, FONDS, BANQUES CENTRALES", gold_lines(d)),
+        ("POSITIONNEMENT ET SENTIMENT (toutes devises)", positioning_lines(d) + ["- COT %s (fonds à levier, %s) : net %s (semaine précédente %s), rang sur 3 ans %s/100" % (k, v.get("date"), v.get("net"), v.get("prev_net"), v.get("pctl")) for k, v in (d.get("cot") or {}).items() if isinstance(v, dict) and k in ("CAD", "AUD", "NZD", "CHF", "US10", "WTI", "BTC", "SPX")]),
+        ("MOTEUR DE DRIVERS DU TERMINAL (mesures, pas des opinions)", drivers_engine_lines(d)),
+        ("GÉOPOLITIQUE ET ÉNERGIE", geo_struct_lines(d)),
+        ("BANQUES CENTRALES : COMMUNIQUÉS ET DISCOURS", cb_lines(d)),
+        ("BUDGETS, DETTE, ZONE EURO", budget_lines(d)),
+        ("NOTES DE BANQUES (presse)", bank_view_lines(d)),
+        ("TITRES RÉCENTS", headline_lines(d, hours=72, n_urgent=25, n_other=15)),
+        ("CALENDRIER DES 7 PROCHAINS JOURS (heure UTC)", ["- " + ev_line(e) for t, e in upcoming_events(d, cfg, 24 * 7)][:60]),
+    ]
+    return "\n\n".join("## %s\n%s" % (t, "\n".join(l) if l else "(%s)" % ND) for t, l in blocks)
+
+
+def surprise_lines():
+    """Indice de surprise du terminal (data/surprises.json) s'il existe."""
+    sp = load_json(os.path.join(ROOT, "data", "surprises.json"), {})
+    out = []
+    for k, v in (sp.get("idx") or sp.get("index") or {}).items():
+        if isinstance(v, dict) and isinstance(v.get("v"), (int, float)):
+            out.append("- Indice de surprise économique %s : %s%s" % (k, fnum(v["v"], 2), tagl("calcul du terminal (réel contre prévu)", v.get("d") or v.get("asof"), "calcul")))
+    return out
+
+
+SYSTEM_VEILLE = SYSTEM + """
+MÉTHODE D'ANALYSTE MACRO (desk institutionnel) :
+8. Le marché réagit à l'écart entre attentes et réalité, aux changements d'anticipations de politique monétaire, au narratif dominant, aux différentiels de taux et au repositionnement. Ta question centrale : qu'est-ce qui change réellement dans la perception du marché, et avec quelles conséquences sur les actifs ?
+9. Avant de juger un événement, regarde le PRICING fourni (probabilités, chemin de taux, comparaison avec la semaine précédente) : une décision conforme à ce qui est intégré n'est pas un catalyseur directionnel. Distingue ce qui est intégré, ce qui serait une surprise, ce qui provoquerait un repricing, ce qui invaliderait le narratif. Pas de pricing dans le contexte = écris « Donnée non disponible », n'invente jamais de probabilité.
+10. Ne lis jamais un indicateur isolément : relie inflation, emploi, croissance, taux réels, dollar et pricing.
+11. Classe tout changement de narratif : « sentiment » (passager), « correction_technique », « anticipations_monetaires », « changement_de_regime ». Le changement de régime exige plusieurs preuves concordantes et durables ; sinon tu ne le déclares pas.
+12. MÉMOIRE : le narratif et les biais précédents te sont donnés. Tu dis explicitement si chaque biais est conservé, renforcé, réduit ou invalidé, et pourquoi, avec des faits du contexte. Tu ne présentes jamais le nouveau narratif comme s'il avait toujours existé.
+13. Or : identifie le mécanisme qui DOMINE (taux réels, dollar, Fed, inflation, pétrole, géopolitique, banques centrales, flux des fonds, positionnement). Ne conclus jamais « tensions géopolitiques donc l'or monte » : un soutien refuge peut être dominé par une pression monétaire.
+14. Géopolitique : distingue fait confirmé, déclaration, hypothèse et rumeur (le statut de chaque titre t'est donné) ; décris la transmission (énergie → inflation → banques centrales → devises, or, obligations).
+15. Scénarios : conditions, actifs, mécanisme, confirmations, invalidation. Aucune probabilité sauf celles du contexte (pricing, Kalshi, Polymarket), en citant la source.
+16. Biais fondamental ≠ direction immédiate du prix : un actif peut être haussier sur le fond et baissier à court terme ; dis-le.
+17. Le lecteur exécute en M15 à H4 : sépare contexte de la semaine, biais du jour, catalyseurs intraday, confirmations, invalidation. Jamais de signal d'achat ou de vente.
+18. Qualité avant quantité : pas de répétition, pas d'énumération sans interprétation. Chaque donnée citée reprend sa date si elle n'est pas du jour."""
+
+NARR_SCHEMA = """"narratif": {"dominant": "le narratif dominant actuel, 2 à 3 phrases", "precedent": "le narratif précédent (reprends celui de la MÉMOIRE s'il existe, sinon décris celui des semaines passées d'après le contexte)", "declencheur": "ce qui a provoqué l'évolution (ou « pas d'évolution »)", "type_changement": "aucun|sentiment|correction_technique|anticipations_monetaires|changement_de_regime", "justification_type": "pourquoi ce classement, avec des faits", "renforce": ["2 à 4 facteurs qui renforcent le narratif"], "fragilise": ["2 à 4 facteurs qui le fragilisent"], "surveille": ["ce que le marché surveille"], "pourrait_changer": ["événements susceptibles de changer le narratif"], "regime": "régime macro actuel (croissance, inflation, politique monétaire) en 1 à 2 phrases"}"""
+
+BIAS_ITEM = """{"instrument": "nom exact de la liste", "biais": "haussier|baissier|neutre", "statut": "nouveau|conservé|renforcé|réduit|invalidé", "pourquoi_statut": "1 phrase : pourquoi ce statut par rapport au biais précédent", "contexte": "2 phrases : contexte fondamental", "haussiers": ["1 à 3 facteurs"], "baissiers": ["1 à 3 facteurs"], "catalyseurs": ["1 à 3 événements du calendrier"], "sensibilites": {"banques_centrales": "1 phrase", "rendements": "1 phrase", "dollar": "1 phrase"}, "narratif": "1 phrase", "invalidation": "ce qui invaliderait ce biais", "direction_prix": "1 phrase : la direction récente du prix, distincte du biais fondamental", "horizon": {"semaine": "1 phrase", "jour": "1 phrase", "intraday": "catalyseurs et confirmations utiles en M15-H4, 1 phrase"}}"""
+
+WEEKLY_A = """Rédige la PREMIÈRE PARTIE de la VEILLE FONDAMENTALE HEBDOMADAIRE (parties 1 à 7). Schéma JSON exact :
+{"synthese": {"situation_mondiale": "3 à 4 phrases", "narratif": "1 à 2 phrases", "regime": "1 phrase", "risques": ["2 à 4 facteurs de risque"], "catalyseurs": ["3 à 5 catalyseurs majeurs de la semaine, pris dans le calendrier, avec date et heure UTC"], "divergences": ["2 à 3 divergences entre anticipations du marché et fondamentaux"]},
+ %s,
+ "regime": {"actuel": "2 phrases", "evolution": "ce qui évolue et à quelle vitesse", "preuves": ["faits qui appuient ce diagnostic"]},
+ "marches": {"resume": "2 à 3 phrases sur la semaine écoulée", "points": ["3 à 6 mouvements importants avec leur cause probable"]},
+ "banques_centrales": [{"banque": "Fed|BCE|BoE|BoJ|BoC|BNS|RBA|RBNZ", "taux": "taux directeur du contexte", "derniere_decision": "décision et date", "orientation": "restrictive|neutre|accommodante et pourquoi", "declarations": "dernières déclarations du contexte ou « Donnée non disponible »", "pricing": "probabilités de la prochaine réunion (contexte) ou « Donnée non disponible »", "evolution_pricing": "par rapport à la semaine précédente", "ecart_discours_marche": "1 phrase"}],
+ "divergences_monetaires": "2 à 3 phrases sur les divergences entre banques centrales et leur effet sur les devises",
+ "donnees": [{"publication": "nom, pays, date", "reel": "...", "prevu": "...", "precedent": "...", "revision": "... ou non publiée", "surprise": "au-dessus|conforme|en dessous", "interpretation": "1 à 2 phrases", "consequence_monetaire": "1 phrase", "transmission": "actifs touchés et sens"}],
+ "rendements_dollar": {"lecture": "3 à 4 phrases : 2 ans, 10 ans, taux réels, inflation anticipée, DXY, différentiels", "integre": ["ce qui est déjà intégré dans les prix"], "surprises_potentielles": ["ce qui serait une surprise"], "repricing": ["ce qui provoquerait un repricing"]}}
+Contraintes : les 8 banques centrales, dans cet ordre ; 5 à 10 publications parmi les plus importantes des 10 derniers jours.""" % NARR_SCHEMA
+
+WEEKLY_B = """Rédige la DEUXIÈME PARTIE de la VEILLE (parties 8 à 12). La première partie (ci-dessous) fixe le narratif : reste cohérent avec elle. Schéma JSON exact :
+{"or": {"synthese": "3 à 4 phrases", "mecanismes": [{"facteur": "dollar|taux réels|rendements 2 et 10 ans|Fed|inflation|banques centrales|fonds ETF|positionnement CFTC|géopolitique|valeur refuge|pétrole|conditions financières", "etat": "ce que dit le contexte (chiffre et date)", "effet": "soutien|pression|neutre", "poids": "fort|moyen|faible"}], "mecanisme_dominant": "lequel domine et pourquoi (2 phrases)", "transmissions": ["2 à 3 chaînes « cause → effet » (ex. pétrole → inflation anticipée → taux réels → or)"], "biais": "haussier|baissier|neutre", "direction_prix": "1 phrase", "invalidation": "1 à 2 phrases"},
+ "devises": [{"devise": "EUR|GBP|JPY|CAD|AUD|NZD|CHF", "lecture": "2 à 3 phrases : banque centrale, données, différentiel de taux avec les États-Unis", "facteur_cle": "1 phrase"}],
+ "geopolitique": [{"sujet": "...", "faits_confirmes": ["..."], "declarations_ou_rumeurs": ["... avec leur statut"], "acteurs": "...", "evolution": "1 phrase", "consequences": {"economie": "...", "matieres_premieres": "...", "inflation": "...", "banques_centrales": "...", "devises_or_obligations": "..."}}],
+ "calendrier": [{"quand": "date et heure UTC du calendrier", "evenement": "...", "devise": "...", "enjeu": "1 phrase : pourquoi il compte vu le pricing", "deja_integre": "ce que le marché attend déjà"}],
+ "scenarios": [{"evenement": "événement majeur de la semaine", "haussier": {"conditions": "...", "actifs": "...", "mecanisme": "...", "confirmations": "...", "invalidation": "..."}, "baissier": {"conditions": "...", "actifs": "...", "mecanisme": "...", "confirmations": "...", "invalidation": "..."}, "neutre": {"conditions": "...", "actifs": "...", "mecanisme": "...", "confirmations": "...", "invalidation": "..."}}]}
+Contraintes : 1 à 4 sujets géopolitiques, ceux qui touchent vraiment les marchés ; 5 à 10 événements du calendrier ; 2 à 4 scénarios d'événements majeurs ; « haussier » et « baissier » s'entendent pour le dollar, sauf mention contraire dans « actifs »."""
+
+WEEKLY_C = """Rédige la TROISIÈME PARTIE de la VEILLE (parties 13 à 15). Les deux premières parties (ci-dessous) fixent le narratif et l'analyse : reste cohérent. Schéma JSON exact :
+{"biais": [%s],
+ "invalidation_generale": ["3 à 5 conditions qui invalideraient le narratif dominant"],
+ "conclusion": {"lecture": "3 à 4 phrases", "points_de_surveillance": ["4 à 6 points précis, datés quand c'est un événement"], "prudence": "1 phrase"}}
+Contraintes : un élément de « biais » pour CHACUN de ces 14 instruments, dans cet ordre : %s.""" % (BIAS_ITEM, ", ".join(INSTRUMENTS))
+
+UPDATE_SCHEMA = """Rédige une MISE À JOUR de la veille : de nouvelles informations sont arrivées depuis la dernière analyse. Schéma JSON exact :
+{"nouvelles_infos": ["2 à 6 informations nouvelles depuis la dernière mise à jour (listées dans « DEPUIS LA DERNIÈRE ANALYSE »), avec date et heure"],
+ "comparaison": "3 à 4 phrases : ces informations confirment-elles ou contredisent-elles le narratif précédent ? qu'est-ce qui change dans le pricing ?",
+ %s,
+ "biais": [{"instrument": "nom exact", "biais": "haussier|baissier|neutre", "statut": "conservé|renforcé|réduit|invalidé", "pourquoi_statut": "1 phrase appuyée sur un fait nouveau ou sur l'absence de fait nouveau"}],
+ "conclusion": "2 phrases : ce qu'il faut retenir, sans considérer un retournement comme confirmé s'il ne l'est pas",
+ "a_surveiller": ["2 à 4 points précis"]}
+Contraintes : un élément de « biais » pour chacun de ces instruments : %s.""" % (NARR_SCHEMA, ", ".join(INSTRUMENTS))
+
+
+def narr_memory_text(nar):
+    cur = (nar or {}).get("courant") or {}
+    if not cur:
+        return "## MÉMOIRE DU NARRATIF\n(aucune : c'est la première analyse ; le champ « statut » vaut « nouveau » pour chaque biais)"
+    n = cur.get("narratif") or {}
+    lines = ["## MÉMOIRE DU NARRATIF (dernière analyse : %s, %s)" % (cur.get("gen"), cur.get("source")),
+             "- Narratif dominant : %s" % n.get("dominant"), "- Régime : %s" % n.get("regime"), "- Type du dernier changement : %s" % n.get("type_changement"),
+             "- Ce que le marché surveillait : %s" % " | ".join(n.get("surveille") or [])]
+    for k, v in (cur.get("biais") or {}).items():
+        lines.append("- Biais précédent %s : %s (%s)" % (k, v.get("biais"), v.get("pourquoi") or ""))
+    for h in ((nar or {}).get("historique") or [])[-5:]:
+        lines.append("- Historique %s (%s) : %s → %s" % (h.get("t"), h.get("type"), (h.get("avant") or "")[:140], (h.get("apres") or "")[:140]))
+    return "\n".join(lines)
+
+
+def since_text(d, since):
+    """Ce qui est nouveau depuis la dernière analyse : publications sorties, titres urgents, pricing."""
+    t0 = parse_ts(since) or (NOW - timedelta(hours=24))
+    ev = ["- " + ev_line(e) + " | écart : " + surprise(e) for e in (d.get("calendar") or {}).get("events") or []
+          if (parse_ts(e.get("d")) or t0) > t0 and parse_ts(e.get("d")) <= NOW and e.get("i") == "High" and e.get("a") not in (None, "")]
+    hl = ["- [%s %s] %s" % ((x.get("ts") or "")[5:16].replace("T", " "), x.get("src", ""), x.get("t")) for x in (d.get("flash") or []) if x.get("u") and (parse_ts(x.get("ts")) or t0) > t0][:15]
+    ch = ["- %s : %s" % ((c.get("t") or "")[:16], c.get("x")) for c in ((d.get("drv_engine") or {}).get("changes") or []) if (parse_ts(c.get("t")) or t0) > t0][:8]
+    return "## DEPUIS LA DERNIÈRE ANALYSE (%s)\nPublications :\n%s\nTitres urgents :\n%s\nChangements mesurés par le moteur de drivers :\n%s" % (
+        iso(t0), "\n".join(ev) or "(aucune)", "\n".join(hl) or "(aucun)", "\n".join(ch) or "(aucun)")
+
+
+def bias_map(lst):
+    out = {}
+    for b in lst or []:
+        k = str(b.get("instrument") or "").strip()
+        if k:
+            out[k] = {"biais": b.get("biais"), "statut": b.get("statut"), "pourquoi": b.get("pourquoi_statut") or b.get("contexte") or ""}
+    return out
+
+
+def narr_record(nar, source, narratif, biais, stamp):
+    """Mémoire : le script compare avec l'état précédent et AJOUTE une entrée datée (le passé n'est jamais réécrit)."""
+    prev = (nar.get("courant") or {})
+    pn = (prev.get("narratif") or {}).get("dominant")
+    pb = prev.get("biais") or {}
+    changes = []
+    for k, v in biais.items():
+        a = (pb.get(k) or {}).get("biais")
+        if a != v.get("biais") or v.get("statut") in ("renforcé", "réduit", "invalidé"):
+            changes.append({"instrument": k, "avant": a, "apres": v.get("biais"), "statut": v.get("statut"), "pourquoi": v.get("pourquoi")})
+    entry = {"t": stamp, "source": source, "type": (narratif or {}).get("type_changement"), "declencheur": (narratif or {}).get("declencheur"),
+             "avant": pn, "apres": (narratif or {}).get("dominant"), "biais": changes}
+    nar.setdefault("historique", []).append(entry)
+    nar["historique"] = nar["historique"][-80:]
+    nar["courant"] = {"gen": stamp, "source": source, "narratif": narratif, "biais": biais}
+    return entry
+
+
+def veille_mock(kind):
+    t = "[TEST] "
+    nar = {"dominant": t + "Narratif", "precedent": t + "Précédent", "declencheur": t + "Déclencheur", "type_changement": "aucun", "justification_type": t, "renforce": [t], "fragilise": [t], "surveille": [t], "pourrait_changer": [t], "regime": t + "Régime"}
+    if kind == "veille_a":
+        return {"synthese": {"situation_mondiale": t, "narratif": t, "regime": t, "risques": [t], "catalyseurs": [t], "divergences": [t]}, "narratif": nar, "regime": {"actuel": t, "evolution": t, "preuves": [t]},
+                "marches": {"resume": t, "points": [t]}, "banques_centrales": [{"banque": b, "taux": t, "derniere_decision": t, "orientation": t, "declarations": t, "pricing": t, "evolution_pricing": t, "ecart_discours_marche": t} for b in CB_NAMES.values()],
+                "divergences_monetaires": t, "donnees": [{"publication": t, "reel": t, "prevu": t, "precedent": t, "revision": t, "surprise": "conforme", "interpretation": t, "consequence_monetaire": t, "transmission": t}],
+                "rendements_dollar": {"lecture": t, "integre": [t], "surprises_potentielles": [t], "repricing": [t]}}
+    if kind == "veille_b":
+        sc = {"conditions": t, "actifs": t, "mecanisme": t, "confirmations": t, "invalidation": t}
+        return {"or": {"synthese": t, "mecanismes": [{"facteur": "dollar", "etat": t, "effet": "pression", "poids": "fort"}], "mecanisme_dominant": t, "transmissions": [t], "biais": "neutre", "direction_prix": t, "invalidation": t},
+                "devises": [{"devise": c, "lecture": t, "facteur_cle": t} for c in ("EUR", "GBP", "JPY", "CAD", "AUD", "NZD", "CHF")], "geopolitique": [{"sujet": t, "faits_confirmes": [t], "declarations_ou_rumeurs": [t], "acteurs": t, "evolution": t, "consequences": {"economie": t, "matieres_premieres": t, "inflation": t, "banques_centrales": t, "devises_or_obligations": t}}],
+                "calendrier": [{"quand": "2026-12-09 19:00", "evenement": t, "devise": "USD", "enjeu": t, "deja_integre": t}], "scenarios": [{"evenement": t, "haussier": sc, "baissier": sc, "neutre": sc}]}
+    if kind == "veille_c":
+        return {"biais": [{"instrument": i, "biais": "neutre", "statut": "nouveau", "pourquoi_statut": t, "contexte": t, "haussiers": [t], "baissiers": [t], "catalyseurs": [t], "sensibilites": {"banques_centrales": t, "rendements": t, "dollar": t}, "narratif": t, "invalidation": t, "direction_prix": t, "horizon": {"semaine": t, "jour": t, "intraday": t}} for i in INSTRUMENTS],
+                "invalidation_generale": [t], "conclusion": {"lecture": t, "points_de_surveillance": [t], "prudence": t}}
+    return {"nouvelles_infos": [t], "comparaison": t, "narratif": nar, "biais": [{"instrument": i, "biais": "neutre", "statut": "conservé", "pourquoi_statut": t} for i in INSTRUMENTS], "conclusion": t, "a_surveiller": [t]}
+
+
+def run_veille(run, d, cfg, react, kind, nar, stamp):
+    """kind = « hebdo » (3 appels) ou « maj » (1 appel). Retourne True si la mémoire a changé."""
+    react = dict(react or {})
+    react["_surprises"] = surprise_lines()
+    ctx = build_veille_context(d, cfg, react)
+    mem = narr_memory_text(nar)
+    if kind == "hebdo":
+        parts, bad_all = {}, []
+        for k, schema, extra in (("veille_a", WEEKLY_A, ""), ("veille_b", WEEKLY_B, "a"), ("veille_c", WEEKLY_C, "ab")):
+            prev = "\n\n# PARTIES DÉJÀ RÉDIGÉES\n" + json.dumps({x: parts[x] for x in parts}, ensure_ascii=False) if extra else ""
+            prompt = "%s\n\n%s%s\n\n# CONTEXTE\n%s" % (schema, mem, prev, ctx)
+            if MOCK:
+                run.state["calls"] += 1
+                r = (veille_mock(k), "mock", [])
+            else:
+                r = run.generate(k, "strong", SYSTEM_VEILLE, prompt, ctx + "\n" + mem)
+            if not r:
+                print("Veille hebdomadaire interrompue à la partie %s (%s)" % (k, run.stop or "réponse invalide"))
+                return False
+            obj, model, bad = r
+            parts[k] = obj
+            bad_all += [b for b in bad if b not in bad_all]
+        rep = {"gen": stamp, "semaine": "%d-S%02d" % (NOW + timedelta(hours=4)).isocalendar()[:2], "model": model, "a_verifier": bad_all[:12], "donnees_du": d.get("generated")}
+        for p in parts.values():
+            rep.update(p)
+        biais = bias_map(rep.get("biais"))
+        entry = narr_record(nar, "veille hebdomadaire", rep.get("narratif"), biais, stamp)
+        rep["changements"] = entry["biais"]
+        nar["hebdo"] = rep
+        nar["majs"] = []
+        return True
+    prompt = "%s\n\n%s\n\n%s\n\n# CONTEXTE\n%s" % (UPDATE_SCHEMA, mem, since_text(d, (nar.get("courant") or {}).get("gen")), ctx)
+    r = (veille_mock("maj"), "mock", []) if MOCK else run.generate("veille_maj", "strong", SYSTEM_VEILLE, prompt, ctx + "\n" + mem)
+    if MOCK:
+        run.state["calls"] += 1
+    if not r:
+        return False
+    obj, model, bad = r
+    obj.update({"gen": stamp, "model": model, "a_verifier": bad})
+    biais = bias_map(obj.get("biais"))
+    entry = narr_record(nar, "mise à jour", obj.get("narratif"), biais, stamp)
+    obj["changements"] = entry["biais"]
+    nar["majs"] = ([obj] + (nar.get("majs") or []))[:10]
+    return True
+
+
+def veille_due(d, nar, state):
+    """Hebdo : une par semaine, écrite à partir du dimanche 20 h UTC (pour la semaine qui vient) ; manquante = rattrapée.
+    Mise à jour : après une publication majeure sortie depuis la dernière analyse, au plus toutes les 3 h et 4 fois par jour."""
+    wk = "%d-S%02d" % (NOW + timedelta(hours=4)).isocalendar()[:2]
+    heb = (nar.get("hebdo") or {})
+    if heb.get("semaine") != wk and NOW.weekday() != 5 and not (NOW.weekday() == 6 and NOW.hour < 20):
+        return "hebdo"
+    if "veille" in FORCE:
+        return "hebdo"
+    last = parse_ts((nar.get("courant") or {}).get("gen"))
+    if not last or NOW - last < timedelta(hours=3) or state.get("majs_today", 0) >= 4:
+        return "maj" if "veille_maj" in FORCE else None
+    for e in (d.get("calendar") or {}).get("events") or []:
+        t = parse_ts(e.get("d"))
+        if t and last < t <= NOW - timedelta(minutes=5) and e.get("i") == "High" and e.get("a") not in (None, "") and MAJOR_RX.search(e.get("t") or ""):
+            return "maj"
+    return "maj" if "veille_maj" in FORCE else None
+
+
+
 def main():
     cfg = load_json(CFG_PATH, None)
     if not cfg:
@@ -804,7 +1271,7 @@ def main():
             print("Contexte de l'agent non mis à jour : %s" % e)
     state = load_json(STATE_PATH, {})
     if state.get("day") != TODAY:
-        state.update({"day": TODAY, "calls": 0, "debriefs_today": 0})
+        state.update({"day": TODAY, "calls": 0, "debriefs_today": 0, "majs_today": 0})
     state.setdefault("done", {})
     state["done"] = {k: v for k, v in state["done"].items() if (parse_ts(v) or NOW) > NOW - timedelta(days=10)}
     out = load_json(OUT_PATH, {})
@@ -866,8 +1333,14 @@ def main():
     if sc:
         tasks.append(("scenarios", "scenarios", sc[:lim["max_events_per_call"]], None))
 
-    print("Tâches prévues : %s ; appels du jour : %d/%d" % (", ".join(t[0] for t in tasks) or "aucune", state["calls"], lim["max_calls_per_day"]))
+    nar = load_json(NARR_PATH, {})
+    vdue = veille_due(d, nar, state)
+    print("Tâches prévues : %s%s ; appels du jour : %d/%d" % (", ".join(t[0] for t in tasks) or "aucune", " + veille (%s)" % vdue if vdue else "", state["calls"], lim["max_calls_per_day"]))
     if DRY:
+        vc = build_veille_context(d, cfg, dict(react, _surprises=surprise_lines()))
+        print("Taille du contexte de la veille : %d caractères (≈ %d mots)" % (len(vc), len(vc.split())))
+        if os.environ.get("AI_SHOW_VEILLE"):
+            print(vc)
         print("Taille du contexte du débriefing : %d caractères (≈ %d mots)" % (len(ctx_deb), len(ctx_deb.split())))
         print(ctx_deb[:3000])
         return 0
@@ -957,6 +1430,18 @@ def main():
                     cut = (NOW - timedelta(hours=12)).strftime("%Y-%m-%dT%H:%M")
                     out["scenarios"] = sorted([x for x in keep.values() if x.get("date", "") >= cut], key=lambda x: x.get("date", ""))[:lim["keep_scenarios"]]
                     changed = True
+
+    # --- 5. Veille fondamentale (hebdomadaire, puis mises à jour) : mémoire du narratif ---------------------------------
+    if vdue and not run.stop:
+        try:
+            if run_veille(run, d, cfg, react, vdue, nar, stamp):
+                nar.update({"v": 1, "generated": stamp, "disclaimer": DISCLAIMER})
+                save_json(NARR_PATH, nar)
+                if vdue == "maj":
+                    state["majs_today"] = state.get("majs_today", 0) + 1
+                print("Veille écrite (%s) : %s" % (vdue, os.path.relpath(NARR_PATH, ROOT)))
+        except Exception as e:   # la veille ne doit jamais empêcher l'écriture du reste
+            print("Veille non écrite : %s" % e)
 
     # --- Écriture -------------------------------------------------------------------------------------------------------
     status = "quota" if run.stop and "quota" in (state.get("last_error") or "") else "plafond" if run.stop and "plafond" in run.stop else "erreur" if run.stop else "ok"

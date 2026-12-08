@@ -58,7 +58,7 @@ jobs:
           git config user.name "macro-forex-robot"
           git config user.email "actions@users.noreply.github.com"
           # Un échec de publication ne doit jamais faire échouer le site : on le signale sans bloquer
-          bash scripts/publish_data.sh "Analyste IA : mise à jour" ai-analyst.json ai-state.json ai-context.json tr.json || echo "Publication impossible ce passage-ci"
+          bash scripts/publish_data.sh "Analyste IA : mise à jour" ai-analyst.json ai-state.json ai-context.json tr.json ai-narrative.json || echo "Publication impossible ce passage-ci"
   relais:
     # 7 déc. 2026 : le cron horaire ne tournait que 2 à 3 fois par jour, d'où des récaps de séance en retard.
     # Ce relais demande le passage suivant 20 min après la fin de celui-ci. Un passage sans tâche due ne fait aucun appel à l'IA
