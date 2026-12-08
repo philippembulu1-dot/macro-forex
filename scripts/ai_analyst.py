@@ -739,8 +739,10 @@ class Runner:
             self.made += 1
             return mock_reply(kind, prompt), "mock", []
         pc = self.cfg["providers"][self.prov]
-        other = "fast" if tier == "strong" else "strong"
-        models = list(pc[tier]) + [m for m in pc[other] if m not in pc[tier]]
+        # 8 déc. 2026, demande de l'utilisateur : les analyses n'utilisent plus jamais les modèles légers (« flash-lite »),
+        # seulement la liste « strong » de ai/config.json. Si tous sont indisponibles, l'analyse attend le passage suivant.
+        # (La liste « fast » ne sert plus qu'à la traduction des titres, scripts/translate_titles.py.)
+        models = [m for m in pc["strong"] if "lite" not in m]
         cap = self.cfg["limits"]["max_calls_per_day"]
         last, transients = None, 0
         for m in models:
@@ -1391,7 +1393,7 @@ def main():
                 lines.append("ID: %s\n  %s\n  écart calculé : %s\n  %s" % (ev_id(e), ev_line(e), surprise(e), reaction_text(e, react)))
             ctx = build_context(d, cfg, ["prix", "fed", "taux", "positionnement", "titres"]) + "\n\n## PUBLICATIONS À ANALYSER\n" + "\n".join(lines)
             prompt = "Analyse ces publications importantes déjà sorties.\n\n%s\n\n# CONTEXTE\n%s" % (RELEASE_SCHEMA, ctx)
-            r = run.generate("releases", "fast", SYSTEM, prompt, ctx)
+            r = run.generate("releases", "strong", SYSTEM, prompt, ctx)
             if r:
                 obj, model, bad = r
                 byid = {ev_id(e): e for e in payload}
