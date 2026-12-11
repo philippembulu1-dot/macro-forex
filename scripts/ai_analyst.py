@@ -547,6 +547,20 @@ SESSION_SCHEMA = """Schéma JSON exact à produire (récap COMPLET de la séance
 Règles : n'écris la date de la séance que sous la forme exacte donnée dans la consigne ; une rubrique sans donnée = une liste vide ou « pas de donnée sur cette séance » (jamais d'invention).
 Les mouvements chiffrés de la séance te sont donnés : tu les commentes, tu ne les recalcules pas."""
 
+JOURNEE_SCHEMA = """Schéma JSON exact à produire (RÉCAP GLOBAL DE LA JOURNÉE, les trois séances ensemble) :
+{"titre": "une phrase : ce qui a dominé la journée",
+ "resume": "4 à 5 phrases : l'histoire de la journée, causes et effets",
+ "drivers": ["2 à 3 drivers qui ont mené la journée, chacun avec son effet"],
+ "macro": ["0 à 5 publications : réel contre prévu quand ils sont donnés, et l'effet"],
+ "banques_centrales": ["0 à 4 faits : décisions, discours, anticipations de taux"],
+ "geopolitique": ["0 à 4 faits géopolitiques qui ont touché les marchés"],
+ "sentiment": "1 à 2 phrases : appétit ou peur du risque",
+ "devises": [{"devise": "USD|EUR|GBP|JPY|CHF|CAD|AUD|NZD|Or", "mouvement": "reprend le chiffre fourni, sinon « non mesuré »", "pourquoi": "1 phrase"}],
+ "a_retenir": ["3 points à retenir de la journée"],
+ "demain": ["2 à 4 événements du lendemain à surveiller (heure UTC), pris dans le calendrier fourni"],
+ "limites": "1 phrase sur ce qui manque"}
+Règles : une rubrique sans donnée = liste vide ou « pas de donnée » ; les mouvements chiffrés te sont donnés, tu les commentes sans les recalculer ; aucune consigne d'achat ou de vente."""
+
 RELEASE_SCHEMA = """Pour CHAQUE publication listée, produis un élément. Schéma JSON exact :
 {"publications": [{"id": "l'identifiant donné", "lecture": "1 à 2 phrases : réel contre prévu et contre précédent", "ecart": "au-dessus|conforme|en dessous|indisponible", "impact": {"dollar": "1 phrase", "euro": "1 phrase", "or": "1 phrase"}, "reaction_marche": "1 phrase qui reprend les mouvements mesurés par le robot s'ils sont fournis, sinon « non mesurée »", "confiance": "faible|moyenne|élevée"}]}
 Pour « ecart », utilise l'écart calculé fourni. Pour l'impact, appuie-toi sur le contexte (anticipations de la Fed, inflation, positionnement)."""
@@ -701,6 +715,8 @@ def mock_reply(kind, prompt):
                 "actifs": {k: {"biais": "incertain", "pourquoi": "[TEST]"} for k in ("or", "dollar", "euro")}, "a_surveiller": ["[TEST] Point"], "limites": "[TEST] Réponse factice."}
     if kind == "session":
         return {"resume": "[TEST] Résumé de séance.", "marches": {k: "[TEST] " + k for k in ("or", "dollar", "devises", "actions", "taux", "energie")}, "geopolitique": ["[TEST] Fait"], "macro": ["[TEST] Publication"], "banques_centrales": [], "catalyseurs": ["[TEST] 14:00 UTC Événement"], "lecture": "[TEST] Lecture.", "a_surveiller": ["[TEST] Point"], "limites": "[TEST]"}
+    if kind == "journee":
+        return {"titre": "[TEST] Journée", "resume": "[TEST] Résumé.", "drivers": ["[TEST] Driver"], "macro": [], "banques_centrales": [], "geopolitique": [], "sentiment": "[TEST]", "devises": [{"devise": "USD", "mouvement": "non mesuré", "pourquoi": "[TEST]"}], "a_retenir": ["[TEST] Point"], "demain": ["[TEST] Événement"], "limites": "[TEST]"}
     if kind == "releases":
         return {"publications": [{"id": i, "lecture": "[TEST] Lecture", "ecart": "conforme", "impact": {"dollar": "[TEST]", "euro": "[TEST]", "or": "[TEST]"}, "reaction_marche": "non mesurée", "confiance": "faible"} for i in ids]}
     sc = {"condition": "[TEST]", "dollar": "[TEST]", "euro": "[TEST]", "or": "[TEST]"}
@@ -1316,6 +1332,17 @@ def main():
         if NOW - s_end <= timedelta(hours=20) and (key not in done or sid in FORCE):
             tasks.append(("session", key, (sid, day), None))
 
+    # --- 2 bis. Récap global de la journée (11 déc. 2026) : une fois par jour de semaine, après la fin de la séance américaine ---
+    for back in (0, 1):
+        jday = (NOW - timedelta(days=back)).strftime("%Y-%m-%d")
+        if datetime.strptime(jday, "%Y-%m-%d").weekday() >= 5:
+            continue
+        j_end = session_window("us", cfg, jday)[1]
+        jkey = "journee:%s" % jday
+        if j_end + timedelta(minutes=30) <= NOW <= j_end + timedelta(hours=30) and (jkey not in done or "journee" in FORCE):
+            tasks.append(("journee", jkey, jday, None))
+            break
+
     # --- 3. Publications importantes déjà sorties -------------------------------------------------------------------
     rel = []
     for e in (d.get("calendar") or {}).get("events") or []:
@@ -1367,6 +1394,7 @@ def main():
                 obj.update({"gen": stamp, "model": model, "a_verifier": bad, "donnees_du": d.get("generated")})
                 fix_catalysts(obj, d)
                 out["debrief"] = obj
+                out.setdefault("jours", {}).setdefault(TODAY, {})["debrief"] = obj
                 state["debrief_fp"] = extra
                 state["debriefs_today"] = state.get("debriefs_today", 0) + 1
                 changed = True
@@ -1391,6 +1419,37 @@ def main():
                 out.setdefault("sessions", {})[sid] = obj
                 hist = [x for x in (out.get("sessions_hist") or []) if not (x.get("sid") == sid and x.get("jour") == day)]
                 out["sessions_hist"] = ([obj] + hist)[:12]
+                out.setdefault("jours", {}).setdefault(day, {}).setdefault("sessions", {})[sid] = obj
+                done[key] = stamp
+                changed = True
+        elif kind == "journee":
+            day = payload
+            t0, t1 = session_window("asia", cfg, day)[0], session_window("us", cfg, day)[1]
+            mv = session_moves(d, t0, t1)
+            hl = session_headlines(d, t0, t1, 30)
+            got, nxt = session_calendar(d, cfg, t0, t1)
+            ses = [x for x in (out.get("sessions_hist") or []) if x.get("jour") == day]
+            NL = "\n"
+            sx = NL.join("- %s : %s %s" % (x.get("label", x.get("sid")), x.get("resume", ""), x.get("lecture", "")) for x in ses) or "(aucun récap de séance pour ce jour)"
+            parts_ctx = [
+                build_context(d, cfg, ["prix", "taux", "fed", "geo", "banques_centrales", "titres"]),
+                "## DRIVERS (moteur du robot)" + NL + (NL.join(drivers_engine_lines(d)) or "(aucun)"),
+                "## RÉCAPS DES SÉANCES DE CE JOUR" + NL + sx,
+                "## MOUVEMENTS DE LA JOURNÉE (%s à %s UTC), CALCULÉS PAR LE SCRIPT" % (t0.strftime("%H:%M"), t1.strftime("%H:%M")) + NL + (NL.join("- %s : %s → %s (%+.2f %%)" % (m["actif"], m["debut"], m["fin"], m["pct"]) for m in mv) or "(aucun mouvement mesurable)"),
+                "## TITRES DE LA JOURNÉE" + NL + (NL.join(hl) or "(aucun)"),
+                "## PUBLICATIONS SORTIES" + NL + (NL.join(got) or "(aucune)"),
+                "## CALENDRIER : 24 HEURES SUIVANTES" + NL + (NL.join(nxt) or "(aucun)"),
+            ]
+            ctx = (NL + NL).join(parts_ctx)
+            when = datetime.strptime(day, "%Y-%m-%d")
+            mois = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"][when.month - 1]
+            prompt = ("Rédige le RÉCAP GLOBAL DE LA JOURNÉE du %d %s %d (séances Asie, Europe et États-Unis). La date exacte est « %d %s %d » : ne l'écris jamais autrement." % (when.day, mois, when.year, when.day, mois, when.year)
+                      + NL + NL + JOURNEE_SCHEMA + NL + NL + "# CONTEXTE" + NL + ctx)
+            r = run.generate("journee", "strong", SYSTEM, prompt, ctx)
+            if r:
+                obj, model, bad = r
+                obj.update({"gen": stamp, "model": model, "a_verifier": bad, "jour": day, "mouvements": mv})
+                out.setdefault("jours", {}).setdefault(day, {})["recap"] = obj
                 done[key] = stamp
                 changed = True
         elif kind == "releases":
@@ -1455,6 +1514,11 @@ def main():
     status = "quota" if run.stop and "quota" in (state.get("last_error") or "") else "plafond" if run.stop and "plafond" in run.stop else "erreur" if run.stop else "ok"
     meta = {"provider": run.prov, "status": status, "status_msg": run.stop or "", "calls_today": state["calls"], "cap": lim["max_calls_per_day"], "disclaimer": DISCLAIMER}
     if changed:
+        J = out.get("jours") or {}
+        for x in out.get("sessions_hist") or []:   # les récaps de séance déjà écrits remplissent aussi l'archive
+            if x.get("jour") and x.get("sid"):
+                J.setdefault(x["jour"], {}).setdefault("sessions", {}).setdefault(x["sid"], x)
+        out["jours"] = {k: J[k] for k in sorted(J)[-8:]}   # archive jour par jour : 8 derniers jours
         out.update({"v": 1, "generated": stamp})
         out.update(meta)
         save_json(OUT_PATH, out)

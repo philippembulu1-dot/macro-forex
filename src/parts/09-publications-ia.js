@@ -873,6 +873,45 @@
     if (deb.limites) h.push('<p class="dbf-src"><b>Limites :</b> ' + esc(deb.limites) + "</p>");
     return h.join("");
   }
+  /* ---------- Jour par jour (11 déc. 2026) : archive des 8 derniers jours écrite par scripts/ai_analyst.py (out.jours) ----------
+     Pour chaque jour : récap global de la journée (drivers, macro, banques centrales, géopolitique, sentiment, devises), récaps des
+     trois séances et débriefing du matin. On choisit le jour (ex. lundi) dans une piste ; bouton pour imprimer ou enregistrer en PDF. */
+  var IAJ = "";
+  function iaList(a) { a = (a || []).filter(function (x) { return x && String(x).trim(); }); return a.length ? "<ul>" + a.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : '<p class="vl-nd">Donnée non disponible</p>'; }
+  function iaJourView(D) {
+    var J = D.jours || {}, days = Object.keys(J).sort().reverse().slice(0, 8);
+    if (!days.length) return '<div class="dbf-empty">L’archive jour par jour commence au prochain passage de l’analyste : chaque jour de semaine, un récap global est écrit après la clôture de New York.</div>';
+    if (days.indexOf(IAJ) < 0) IAJ = days[0];
+    var jd = function (k) { return parseD(k).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }); };
+    var X = J[IAJ] || {}, R = X.recap, S = X.sessions || {}, Db = X.debrief, h = [];
+    var wk = days.slice().reverse().filter(function (k) { return J[k] && J[k].recap && J[k].recap.titre; });
+    h.push('<div class="vl-card"><h4>La semaine en bref</h4>' + (wk.length ? "<ul>" + wk.map(function (k) { return '<li><span class="num">' + esc(jd(k)) + "</span> · " + esc(J[k].recap.titre) + "</li>"; }).join("") + "</ul>" : '<p class="vl-nd">Donnée non disponible (aucun récap global encore écrit)</p>') +
+      '<p class="vl-hint">Pour la semaine qui vient : onglet « rapport de la semaine » de la veille fondamentale (calendrier, enjeux, scénarios).</p></div>');
+    h.push('<div class="gtabs" role="tablist">' + days.map(function (k) { return '<button type="button" role="tab" data-iaj="' + k + '" aria-selected="' + (k === IAJ) + '" class="' + (k === IAJ ? "on" : "") + '">' + jd(k) + "</button>"; }).join("") + "</div>");
+    h.push('<div class="ij" id="iaJourBox"><h3 class="bs-h">' + esc(longD(IAJ)) + ' <span class="og og-ia">IA</span></h3>');
+    if (R) {
+      h.push(iaWarn(R) + '<div class="vl-card"><h4>' + esc(R.titre || "Récap global de la journée") + "</h4><p>" + esc(R.resume || "") + "</p>" +
+        '<div class="vl-cols"><div><h4>drivers</h4>' + iaList(R.drivers) + "</div><div><h4>macro</h4>" + iaList(R.macro) + "</div><div><h4>banques centrales</h4>" + iaList(R.banques_centrales) + "</div><div><h4>géopolitique</h4>" + iaList(R.geopolitique) + "</div></div>" +
+        vlRow("sentiment", vlTxt(R.sentiment)) +
+        ((R.devises || []).length ? '<div class="tbl"><table class="vl-t"><tr><th>devise</th><th>mouvement</th><th>pourquoi</th></tr>' + R.devises.map(function (x) { return "<tr><td><b>" + esc(x.devise) + '</b></td><td class="num">' + esc(x.mouvement || "") + "</td><td>" + esc(x.pourquoi || "") + "</td></tr>"; }).join("") + "</table></div>" : "") +
+        '<div class="vl-cols"><div><h4>à retenir</h4>' + iaList(R.a_retenir) + "</div><div><h4>le lendemain</h4>" + iaList(R.demain) + "</div></div>" +
+        '<p class="vl-hint">Écrit ' + esc(iaWhen(R.gen)) + " · modèle " + esc(R.model || "?") + "</p></div>");
+    } else h.push('<div class="vl-card"><h4>Récap global de la journée</h4><p class="vl-nd">Donnée non disponible' + (IAJ === days[0] ? " (il est écrit après la clôture de New York)" : "") + "</p></div>");
+    var so = ["asia", "europe", "us"].filter(function (k) { return S[k]; });
+    h.push(so.length ? '<h4 class="bs-h" style="margin-top:14px">Les séances</h4><div class="dbf-3">' + so.map(function (k) { return iaSessC(S[k]); }).join("") + "</div>" : '<p class="vl-nd">Récaps des séances : Donnée non disponible</p>');
+    if (Db) h.push('<details class="vl-sec"><summary>Débriefing du matin de ce jour</summary><h4>' + esc(Db.titre || "") + "</h4>" + iaList(Db.lignes) + "</details>");
+    h.push('</div><p><button type="button" class="seg" data-iajprint="1">Imprimer ou enregistrer ce jour en PDF</button></p>');
+    return h.join("");
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-iaj]");
+    if (t) { IAJ = t.dataset.iaj; renderIA(); return; }
+    var pr = e.target.closest && e.target.closest("[data-iajprint]"); if (!pr) return;
+    var box = document.getElementById("iaJourBox"); if (!box) return;
+    var w = window.open("", "_blank"); if (!w) return;
+    w.document.write('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Récap ' + esc(IAJ) + '</title><style>body{font:14px/1.5 Arial,sans-serif;color:#111;margin:24px}h3,h4{margin:14px 0 4px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:4px;text-align:left}.og{font-size:11px;color:#666}</style></head><body>' + box.innerHTML + '<p style="color:#666;font-size:12px">Analyse indicative générée par IA, pas un conseil financier.</p></body></html>');
+    w.document.close(); w.focus(); setTimeout(function () { w.print(); }, 300);
+  });
   function iaRelView(R) {
     if (!R.length) return '<div class="dbf-empty">Pas encore de publication commentée.</div>';
     return '<div class="dbf-2">' + R.map(function (r) {
@@ -914,12 +953,13 @@
     if (D.status && D.status !== "ok") h.push('<div class="dbf-note">' + ({ quota: "Quota de l'IA atteint pour le moment : la dernière analyse reste affichée, la suivante reprendra automatiquement.", plafond: "Plafond d'appels du jour atteint (économie de quota) : la dernière analyse reste affichée.", erreur: "L'IA est injoignable pour le moment : la dernière analyse reste affichée." }[D.status] || "L'IA est en pause : la dernière analyse reste affichée.") + "</div>");
     if (IAERR) h.push('<div class="dbf-note">Relecture impossible à l\'instant : l\'analyse déjà chargée reste affichée.</div>');
     if (ageH !== null && ageH > 14) h.push('<div class="dbf-note">Cette analyse date d\'environ ' + Math.round(ageH) + " h : elle peut ne plus refléter le marché.</div>");
-    var V = [["sess", "Séances", so.length + HS.length], ["rel", "Publications sorties", R.length]];
+    var V = [["sess", "Séances", so.length + HS.length], ["jour", "Jour par jour", Object.keys(D.jours || {}).length], ["rel", "Publications sorties", R.length]];
     if (!V.some(function (v) { return v[0] === IAV; })) IAV = "sess";
     h.push('<div class="dbf-tabs" role="tablist">' + V.map(function (v) { return '<button type="button" role="tab" data-iav="' + v[0] + '" aria-selected="' + (IAV === v[0]) + '">' + v[1] + '<em class="num">' + v[2] + "</em>" + "</button>"; }).join("") + "</div>");
     var view = "";
     if (IAV === "sess") view = (so.length ? '<div class="dbf-3">' + so.map(function (k) { return iaSessC(S[k]); }).join("") + "</div>" : '<div class="dbf-empty">Pas encore de récap de séance.</div>') +
       (HS.length ? '<details class="dbf-hist"><summary>Récaps des séances précédentes (' + HS.length + ')</summary><div class="dbf-3">' + HS.map(iaSessC).join("") + "</div></details>" : "");
+    else if (IAV === "jour") view = iaJourView(D);
     else view = iaRelView(R);
     h.push('<div class="dbf-view">' + view + "</div>");
     if (!deb && !so.length && !R.length && !C.length) h.push('<div class="dbf-empty">L\'analyste est activé mais n\'a encore rien produit : la première analyse arrive au prochain passage (toutes les 30 minutes environ).</div>');
