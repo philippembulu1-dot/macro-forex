@@ -2664,3 +2664,12 @@ details.srcs summary { font: 500 13px var(--font-body); color: #f2b01e; }
 #mtTop .bs-h { padding: 10px 12px 0; }
 .bs-d { color: #8d877a; font: 500 11px "IBM Plex Mono", monospace; }
 #cSizeW[hidden] { display: none !important; }
+/* Les 3 drivers du moment (11 déc. 2026) */
+.t3 { display: grid; gap: 12px; }
+.t3r { background: #0d0c0b; border: 1px solid #26231e; border-radius: 14px; padding: 12px 14px; }
+.t3h { display: flex; align-items: center; gap: 10px; }
+.t3h b { flex: 1; color: #f6f1e6; font: 600 14px "IBM Plex Sans", sans-serif; }
+.t3n { color: #f2b01e; font-size: 13px; } .t3w { color: #f6f1e6; font-size: 18px; font-weight: 600; }
+.t3bar { height: 6px; background: #161512; border-radius: 99px; margin: 8px 0 6px; overflow: hidden; }
+.t3bar i { display: block; height: 100%; background: #f2b01e; border-radius: 99px; }
+.t3r p { margin: 2px 0; font-size: 12.5px; }

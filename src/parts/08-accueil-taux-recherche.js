@@ -1,5 +1,6 @@
   /* ---------- Tableau de bord (refait le 7 déc. 2026, charte docs/DESIGN.md) ---------- */
   var DASH = [
+    { id: "top3", t: "Les 3 drivers du moment", f: top3Html, w: 1 },
     { id: "brief", t: "Briefing du jour", f: briefHtml, w: 1 },
     { id: "recap", t: "Récap des sessions", f: rcHtml, w: 1 },
     { id: "next", t: "Prochaines annonces", f: nextHtml },
@@ -27,6 +28,7 @@
   ];
   /* rubrique à ouvrir et phrase de lecture de chaque bloc */
   var DK_META = {
+    top3: ["drivers", "Le marché suit 2 ou 3 choses à la fois : les voici, avec leur poids."],
     brief: ["matin", "L'essentiel du jour avant d'ouvrir un graphique."], recap: ["direct", "Ce qui s'est passé à Tokyo, Londres et New York."],
     next: ["calendrier", "Annonces à venir, à l'heure de Kinshasa."], cours: ["direct", "Cours relevés en continu ; chaque cours garde son heure."],
     drivers: ["drivers", "Ce qui pousse chaque marché et le biais qui en sort."], conf: ["conf", "Les signaux qui vont dans le même sens."],
@@ -37,14 +39,14 @@
     geo: ["geo", "Tensions qui peuvent faire bouger l'or et les devises."], flash: ["actus", "Dernières nouvelles des marchés."],
     tv: ["direct", "Chaîne d'information en direct."], alertes: ["alertes", "Vos alertes de prix, d'annonces et de biais."]
   };
-  var DK_DEF = ["brief", "next", "cours", "drivers", "flash", "banques", "risque", "alertes"];
+  var DK_DEF = ["top3", "brief", "next", "cours", "drivers", "flash", "banques", "risque", "alertes"];
   var dashCfg = null;
   try { dashCfg = JSON.parse(localStorage.getItem("mf-dash2") || "null"); } catch (e) { dashCfg = null; }
   function dashOrder() {
     var ids = DASH.filter(function (b) { return !b.nodash; }).map(function (b) { return b.id; });
     ids = DK_DEF.filter(function (i) { return ids.indexOf(i) >= 0; }).concat(ids.filter(function (i) { return DK_DEF.indexOf(i) < 0; }));
     var cfg = dashCfg && Array.isArray(dashCfg.order) ? dashCfg.order.filter(function (i) { return ids.indexOf(i) >= 0; }) : [];
-    ids.forEach(function (i) { if (cfg.indexOf(i) < 0) cfg.push(i); });
+    ids.forEach(function (i) { if (cfg.indexOf(i) < 0) { if (i === "top3") cfg.unshift(i); else cfg.push(i); } }); /* 11 déc. 2026 : le nouveau bloc des 3 drivers arrive en tête */
     return cfg;
   }
   function dashHidden(id) { return dashCfg && dashCfg.hide ? dashCfg.hide.indexOf(id) >= 0 : DK_DEF.indexOf(id) < 0; }
@@ -55,6 +57,18 @@
   function dkFolded(id) { return !!(dashCfg && dashCfg.fold && dashCfg.fold.indexOf(id) >= 0); }
   function saveDash() { try { localStorage.setItem("mf-dash2", JSON.stringify(dashCfg)); } catch (e) { /* stockage indisponible */ } }
   var dashEdit = false;
+  /* 11 déc. 2026 : les 3 drivers du moment (moteur de drivers du robot, calcul maison) ; poids = part du score de chacun dans les trois */
+  function top3Html() {
+    var E = AUTO && AUTO.drv_engine, T = (E && E.themes || []).slice().sort(function (a, b) { return (b.score || 0) - (a.score || 0); }).slice(0, 3);
+    if (!T.length) return '<p class="hint">Drivers : Donnée non disponible (le moteur du robot n’a rien publié).</p>';
+    var tot = T.reduce(function (a, t) { return a + (t.score || 0); }, 0) || 1, at = E.last_change || E.asof;
+    return '<div class="t3">' + T.map(function (t, i) {
+      var w = Math.round((t.score || 0) / tot * 100), cl = t.dir > 0 ? "up" : t.dir < 0 ? "down" : "";
+      return '<div class="t3r"><div class="t3h"><span class="t3n num">' + (i + 1) + '</span><b>' + esc(t.n) + '</b><span class="t3w num">' + w + ' %</span></div><div class="t3bar"><i style="width:' + w + '%"></i></div>' +
+        '<p><span class="' + cl + '">' + esc(t.dirt || "") + "</span> · " + esc(t.status || "") + " · confiance " + (t.conf != null ? t.conf + " %" : "Donnée non disponible") + "</p>" +
+        '<p class="hint">' + esc(t.why || "") + "</p></div>";
+    }).join("") + '</div><p class="hint">Calcul maison à partir des cours, des taux, du calendrier et des nouvelles relevés par le robot ; dernière mise à jour ' + (at ? esc(new Date(at).toLocaleString("fr-FR", { timeZone: "Africa/Kinshasa", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) + " (Kinshasa)" : "inconnue") + ". Poids = part de chaque driver dans le score des trois.</p>";
+  }
   function renderDashBlock(id) {
     var b = DASH.filter(function (x) { return x.id === id; })[0]; if (!b) return;
     var anim = typeof UACT !== "undefined" && Date.now() - UACT < 900;
