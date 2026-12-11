@@ -4625,6 +4625,10 @@ def send_alert_mail(items):
 
 
 def do_alerts(data):
+    # 11 déc. 2026 : état des réglages e-mail à chaque passage (présents ou absents ; jamais leur contenu)
+    miss = [k for k in ("GMAIL_USER", "GMAIL_APP_PASSWORD") if not os.environ.get(k, "").strip()]
+    note("mail_cfg", "E-mail des alertes : " + ("réglages Gmail présents" if not miss else "secret(s) GitHub absent(s) : " + ", ".join(miss) + " (aucun e-mail ne peut partir)"),
+         "intraday", not miss, TODAY, err=None if not miss else "secret absent")
     sent = dict(PREVIOUS.get("alert_sent") or {})
     feed = list((PREVIOUS.get("alerts_feed") or []))
     new = []
