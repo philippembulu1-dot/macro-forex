@@ -70,7 +70,12 @@ def http(key, url, tries=2, headers=None, timeout=20):
         with open(p, encoding="utf-8") as f:
             return f.read()
     last = None
-    for i in range(tries):
+    # 11 déc. 2026 : pannes passagères (5xx, 429, délai, connexion coupée) = au moins 3 essais espacés (2 s puis 6 s) ;
+    # refus définitifs (403, 404…) = arrêt immédiat. Les sources encore en échec sont reprises au passage suivant (15 min).
+    for i in range(max(tries, 3)):
+        if i >= tries and not transient:
+            break
+        transient = False
         try:
             hd = {"User-Agent": UA, "Accept": "*/*", "Accept-Language": "en-US,en;q=0.8"}
             hd.update(headers or {})
@@ -94,10 +99,12 @@ def http(key, url, tries=2, headers=None, timeout=20):
             last = e
             if e.code in (400, 401, 403, 404, 410, 418):
                 break
-            time.sleep(2)
+            transient = e.code == 429 or e.code >= 500
+            time.sleep((2, 6, 6)[min(i, 2)])
         except Exception as e:  # noqa
             last = e
-            time.sleep(2)
+            transient = not isinstance(e, (ValueError, UnicodeError))
+            time.sleep((2, 6, 6)[min(i, 2)])
     raise last
 
 
@@ -2737,7 +2744,8 @@ FEEDS = [
     ("BNS", "CHF", ["https://www.snb.ch/public/en/rss/pressrel", "https://www.snb.ch/en/rss/pressrel"]),
     ("RBA", "AUD", ["https://www.rba.gov.au/rss/rss-cb-media-releases.xml"]),
     ("BoC", "CAD", ["https://www.bankofcanada.ca/content_type/press-releases/feed/", "https://news.google.com/rss/search?q=site:bankofcanada.ca+when:30d&hl=en-US&gl=US&ceid=US:en"]),
-    ("RBNZ", "NZD", ["https://www.rbnz.govt.nz/feeds/news", "https://www.rbnz.govt.nz/hub/news/rss"]),
+    ("RBNZ", "NZD", ["https://www.rbnz.govt.nz/feeds/news", "https://www.rbnz.govt.nz/hub/news/rss",
+                     "https://news.google.com/rss/search?q=site:rbnz.govt.nz+when:90d&hl=en-NZ&gl=NZ&ceid=NZ:en"]),   # 11 déc. 2026 : rbnz.govt.nz refuse GitHub (403) ; titres via Google Actualités
 ]
 ATOM = "{http://www.w3.org/2005/Atom}"
 
@@ -2803,10 +2811,13 @@ def do_rss(data):
         err, ok = None, False
         for k, url in enumerate(urls):
             try:
-                got = parse_feed(http("rss_%s_%d.xml" % (name, k), url, tries=2))[:6]
+                got = sorted(parse_feed(http("rss_%s_%d.xml" % (name, k), url, tries=2)), key=lambda g: g.get("ts") or g.get("d") or "", reverse=True)[:6]
                 if not got:
                     raise ValueError("flux vide")
                 for g in got:
+                    um = re.search(r"bing\.com/news/apiclick[^?]*\?.*?[?&]url=([^&]+)", g.get("l") or "")   # secours Bing : adresse réelle
+                    if um:
+                        g["l"] = urllib.parse.unquote(um.group(1))
                     g.update({"src": name, "c": cur_})
                 with LOCK:
                     items.extend(got)
@@ -4141,9 +4152,48 @@ def do_eia_wpsr(data):
         data["eia"] = {"asof": d0, "prev": d1, "yago": dy, "unit": "millions de barils", "rows": out, "src": "EIA, Weekly Petroleum Status Report (tableau 1)", "url": "https://www.eia.gov/petroleum/supply/weekly/"}
         note("eia.wpsr", "Stocks pétroliers hebdomadaires américains (EIA)", "weekly", True, d0, url=url)
     except Exception as e:
+        # 11 déc. 2026 : le site de l'EIA refuse les serveurs de GitHub (403) ; secours = mêmes séries EIA republiées par la FRED (API, clé FRED_API_KEY)
+        try:
+            eia_from_fred(data)
+            note("eia.wpsr", "Stocks pétroliers hebdomadaires américains (EIA, via l'API FRED : site de l'EIA refusé)", "weekly", True, data["eia"]["asof"], url="https://fred.stlouisfed.org/series/WCESTUS1")
+            return
+        except Exception as e2:
+            DIAG["eia_fred"] = fr_err(e2)[:100]
         if PREVIOUS.get("eia"):
             data["eia"] = PREVIOUS["eia"]
         note("eia.wpsr", "Stocks pétroliers hebdomadaires américains (EIA)", "weekly", False, err=e, url=url)
+
+
+EIA_FRED = [("WCRSTUS1", "Crude Oil"), ("WCESTUS1", "Commercial (Excluding SPR)"), ("WCSSTUS1", "Strategic Petroleum Reserve (SPR)"), ("WGTSTUS1", "Total Motor Gasoline"),
+            ("WDISTUS1", "Distillate Fuel Oil"), ("WKJSTUS1", "Kerosene-Type Jet Fuel"), ("WPRSTUS1", "Propane/Propylene"), ("WTESTUS1", "Total Stocks (Excluding SPR)")]
+
+
+def eia_from_fred(data):
+    key = os.environ.get("FRED_API_KEY", "").strip()
+    if not key:
+        raise ValueError("clé FRED absente")
+    start = (NOW - timedelta(days=420)).strftime("%Y-%m-%d")
+    fr = dict(EIA_ROWS)
+    out, dates = [], None
+    for sid, k in EIA_FRED:
+        url = "https://api.stlouisfed.org/fred/series/observations?" + urllib.parse.urlencode({"series_id": sid, "api_key": key, "file_type": "json", "observation_start": start})
+        try:
+            j = json.loads(http("fredeia_%s.json" % sid, url, tries=2, timeout=30))
+        except Exception as e:
+            raise ValueError(fr_err(e).replace(key, "***"))
+        obs = [(o["date"], num(o["value"])) for o in j.get("observations", []) if num(o.get("value")) is not None]
+        if len(obs) < 53:
+            continue
+        d0, v0 = obs[-1]
+        d1, v1 = obs[-2]
+        ya = min(obs, key=lambda o: abs((datetime.strptime(o[0], "%Y-%m-%d") - (datetime.strptime(d0, "%Y-%m-%d") - timedelta(days=364))).days))
+        dates = dates or (d0, d1, ya[0])
+        m = lambda v: round(v / 1000.0, 1)   # FRED : milliers de barils ; le site affiche des millions
+        out.append({"k": k, "n": fr[k], "v": m(v0), "prev": m(v1), "ch": m(v0 - v1), "yago": m(ya[1]), "chy": m(v0 - ya[1])})
+    if len(out) < 4:
+        raise ValueError("séries FRED incomplètes")
+    data["eia"] = {"asof": dates[0], "prev": dates[1], "yago": dates[2], "unit": "millions de barils", "rows": out,
+                   "src": "EIA (Weekly Petroleum Status Report), séries republiées par la FRED", "url": "https://fred.stlouisfed.org/series/WCESTUS1"}
 
 
 def do_treasury_fiscal(data):
