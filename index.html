@@ -89,6 +89,7 @@
     <div class="nticker" id="nTicker" aria-label="Fil de news en direct" hidden></div>
     <div class="rdr" id="reader" role="dialog" aria-modal="true" aria-label="Lecteur" hidden></div>
     <button type="button" id="trBtn" class="trbtn" aria-pressed="true">FR</button>
+    <button type="button" id="thBtn" class="trbtn thbtn" aria-pressed="false" title="Thème clair ou sombre">☀</button>
     <div class="tape" id="tape" aria-label="Cours des paires"></div>
     <p class="tapenote">Ligne du haut : cotations relues toutes les 60 s (Yahoo Finance via le relais du terminal ; changes, indices et crypto quasi en direct, contrats à terme et taux souvent différés de 10 à 15 min ; touchez une case pour le détail). Ligne du bas : * XAUUSD = jeton PAXG (Binance, toutes les 30 s), DXY* recalculé avec les taux BCE, paires BCE sur 7 jours.</p>
 
@@ -626,7 +627,7 @@
     <section class="panel" id="ia">
       <div class="ph"><h2>Séances et publications lues par l'IA, agent</h2><span class="meta" id="iaMeta">chargé à l'ouverture</span></div>
       <div class="iaagent" id="iaAgent">
-        <div class="iaag-h"><span>Agent IA</span><span class="badge" id="iaagBadge">bientôt</span></div>
+        <div class="iaag-h"><span><span id="iaagName">Agent IA</span> <button type="button" class="iaag-ren" id="iaagRen" title="Renommer l’agent" aria-label="Renommer l’agent">✎</button></span><span class="badge" id="iaagBadge">bientôt</span></div>
         <div class="iaag-log" id="iaagLog" aria-live="polite"></div>
         <form class="iaag-in" id="iaagForm" autocomplete="off">
           <input type="text" id="iaagQ" maxlength="600" disabled placeholder="Pose ta question à l'analyste (bientôt disponible)" aria-label="Question à l'agent IA">

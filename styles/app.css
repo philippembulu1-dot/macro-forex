@@ -2673,3 +2673,10 @@ details.srcs summary { font: 500 13px var(--font-body); color: #f2b01e; }
 .t3bar { height: 6px; background: #161512; border-radius: 99px; margin: 8px 0 6px; overflow: hidden; }
 .t3bar i { display: block; height: 100%; background: #f2b01e; border-radius: 99px; }
 .t3r p { margin: 2px 0; font-size: 12.5px; }
+
+/* 11 déc. 2026 : thème clair = inversion des couleurs ; photos, vidéos et icônes reprennent leurs vraies couleurs */
+.thbtn{left:62px;font-size:18px}
+html.theme-clair{filter:invert(1) hue-rotate(180deg);background:#060607}
+html.theme-clair img,html.theme-clair video,html.theme-clair iframe,html.theme-clair picture{filter:invert(1) hue-rotate(180deg)}
+.iaag-ren{background:none;border:0;color:inherit;opacity:.6;cursor:pointer;font-size:13px;padding:0 4px;min-height:24px}
+.iaag-ren:hover{opacity:1}

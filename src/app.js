@@ -8199,6 +8199,26 @@
       clearTimeout(trT); trT = setTimeout(function () { var L = trPend; trPend = []; L.forEach(function (n) { if (n.isConnected) trScan(n); }); }, 120);
     }).observe(document.body, { childList: true, subtree: true, characterData: true });
   }
+  /* 11 déc. 2026 : thème clair (inversion des couleurs du site, photos et vidéos gardées) et nom de l’agent IA choisi par l’utilisateur */
+  function thApply() {
+    var on = false; try { on = localStorage.getItem("mf-theme") === "clair"; } catch (e) { /* stockage indisponible */ }
+    document.documentElement.classList.toggle("theme-clair", on);
+    var b = $("thBtn"); if (b) { b.textContent = on ? "☾" : "☀"; b.setAttribute("aria-pressed", on ? "true" : "false"); b.title = on ? "Revenir au thème sombre" : "Passer au thème clair"; }
+  }
+  function agName() { var n = ""; try { n = localStorage.getItem("mf-agent-nom") || ""; } catch (e) { /* stockage indisponible */ } return n.trim() || "Agent IA"; }
+  function agApply() { var s = $("iaagName"); if (s) s.textContent = agName(); }
+  thApply(); agApply();
+  document.addEventListener("click", function (e) {
+    if (e.target.closest && e.target.closest("#thBtn")) {
+      try { localStorage.setItem("mf-theme", document.documentElement.classList.contains("theme-clair") ? "sombre" : "clair"); } catch (x) { /* stockage indisponible */ }
+      thApply(); return;
+    }
+    if (e.target.closest && e.target.closest("#iaagRen")) {
+      var n = window.prompt("Nom de votre agent IA :", agName()); if (n === null) return;
+      try { localStorage.setItem("mf-agent-nom", n.trim().slice(0, 30)); } catch (x) { /* stockage indisponible */ }
+      agApply();
+    }
+  });
   function trBtn() {
     var b = $("trBtn"); if (!b) return;
     b.textContent = TRX.on ? "FR" : "EN"; b.setAttribute("aria-pressed", TRX.on ? "true" : "false");
