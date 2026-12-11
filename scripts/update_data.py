@@ -2856,7 +2856,19 @@ def do_calendar(data):
             except Exception:
                 return None
         def words(x):
-            return set(w for w in re.findall(r"[a-z]{3,}", x.lower()) if w not in ("the", "and", "final", "prel", "flash", "rate", "index", "change"))
+            x = x.lower().replace("m/m", " mom ").replace("y/y", " yoy ").replace("q/q", " qoq ").replace("inflation", "cpi").replace("consumer price", "cpi")
+            return set(w for w in re.findall(r"[a-z]{3,}", x) if w not in ("the", "and", "final", "prel", "flash", "rate", "index", "change"))
+        def compatible(fe, e):
+            """11 déc. 2026 : « CPI m/m » recevait le niveau de l'indice (328.896) et « Core CPI y/y » le chiffre m/m.
+            On refuse un événement TradingView d'une autre unité (% contre niveau), d'une autre période (m/m, y/y, q/q) ou core contre non-core."""
+            fw, tw = words(fe["t"]), words(e.get("title") or "")
+            if ("%" in str(fe.get("f") or "") + str(fe.get("p") or "")) != ((e.get("unit") or "") == "%"):
+                return False
+            for grp in (("mom", "yoy", "qoq"), ("core",)):
+                a_, b_ = fw & set(grp), tw & set(grp)
+                if a_ != b_ and (a_ or grp == ("core",) and b_):
+                    return False
+            return True
         tvrows = j.get("result") or []
         for fe in evs:
             if fe.get("a") or fe.get("src"):
@@ -2872,6 +2884,8 @@ def do_calendar(data):
                 if not et or abs((et - ft).total_seconds()) > 360:
                     continue
                 sc = len(words(fe["t"]) & words(e.get("title") or ""))
+                if sc and not compatible(fe, e):
+                    continue
                 if sc and (not best or sc > best[0]):
                     best = (sc, e)
             if best:
