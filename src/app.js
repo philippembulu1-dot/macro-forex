@@ -8372,7 +8372,7 @@
     var rk = V.slice().sort(function (a, b) { return b.n.v - a.n.v; });
     var rank = '<ol class="g8rank">' + rk.map(function (x) { return "<li><span>" + x.c[1] + ' <small>' + x.c[0] + '</small></span><span class="dt"><i style="width:' + Math.max(3, mx > mn ? (x.n.v - Math.min(0, mn)) / (mx - Math.min(0, mn)) * 100 : 50).toFixed(0) + "%;background:" + col(x.n.v) + '"></i></span><b class="num">' + fmt(x.n.v, dg) + ind[2] + '</b><small class="g8d">' + esc(x.n.d) + "</small></li>"; }).join("") + "</ol>";
     /* comparaison sur 1, 5 ou 10 ans (séries annuelles) */
-    var cmp = "", G = AUTO && AUTO.g8 && AUTO.g8.s && AUTO.g8.s[g8Ind];
+    var cmp = "", G = g8Ind === "core" ? AUTO && AUTO.core_hist : AUTO && AUTO.g8 && AUTO.g8.s && AUTO.g8.s[g8Ind]; /* 11 déc. 2026 : sous-jacente = moyennes annuelles OCDE */
     if (G) {
       var lastY = Math.max.apply(null, Object.keys(G).map(function (k) { return G[k][G[k].length - 1][0]; })), y0 = lastY - g8Yrs + 1;
       var sel = g8Cmp.filter(function (c) { return G[c]; }), pts = [];
@@ -8389,7 +8389,7 @@
     }
     var yrs = '<div class="seg" role="group" aria-label="Période">' + [1, 5, 10].map(function (y) { return '<button type="button" data-g8y="' + y + '" aria-pressed="' + (g8Yrs === y) + '">' + y + " an" + (y > 1 ? "s" : "") + "</button>"; }).join("") + "</div>";
     return seg + map + chips + '<div class="g8two"><div><h3 class="cth">Classement</h3>' + rank + '</div><div><h3 class="cth">Comparer (touchez les pays)</h3>' + (G ? yrs + cmp : '<p class="hint">' + (g8Ind === "rate" || g8Ind === "pmi" ? "Pas d'historique annuel gratuit pour cet indicateur : seule la dernière valeur est montrée." : "Historique en attente du robot.") + "</p>") + "</div></div>" +
-      '<p class="hint">' + (g8Ind === "cpi" ? "Inflation sur 1 an, dernier mois publié (instituts officiels, OCDE) ; courbe = moyennes annuelles (Banque mondiale)." : g8Ind === "rate" ? "Taux directeurs officiels (BRI et banques centrales)." : g8Ind === "pmi" ? "Dernier PMI manufacturier publié (calendrier) : au-dessus de 50 = expansion." : "Banque mondiale, données annuelles (dernière année publiée).") + ' Carte complète : <a href="#/geo">Géopolitique</a>.</p>';
+      '<p class="hint">' + (g8Ind === "cpi" ? "Inflation sur 1 an, dernier mois publié (instituts officiels, OCDE) ; courbe = moyennes annuelles (Banque mondiale)." : g8Ind === "core" ? "Inflation hors alimentation et énergie sur 1 an, dernier mois publié (OCDE, Eurostat, BLS, BNS, Banque du Canada) ; courbe = moyennes annuelles OCDE (années complètes)." : g8Ind === "rate" ? "Taux directeurs officiels (BRI et banques centrales)." : g8Ind === "pmi" ? "Dernier PMI manufacturier publié (calendrier) : au-dessus de 50 = expansion." : "Banque mondiale, données annuelles (dernière année publiée).") + ' Carte complète : <a href="#/geo">Géopolitique</a>.</p>';
   }
 
   /* ---------- Particuliers (Myfxbook) : répartition, prix moyens, extrêmes ---------- */
@@ -10379,7 +10379,16 @@
     var X = J[IAJ] || {}, R = X.recap, S = X.sessions || {}, Db = X.debrief, h = [];
     var wk = days.slice().reverse().filter(function (k) { return J[k] && J[k].recap && J[k].recap.titre; });
     h.push('<div class="vl-card"><h4>La semaine en bref</h4>' + (wk.length ? "<ul>" + wk.map(function (k) { return '<li><span class="num">' + esc(jd(k)) + "</span> · " + esc(J[k].recap.titre) + "</li>"; }).join("") + "</ul>" : '<p class="vl-nd">Donnée non disponible (aucun récap global encore écrit)</p>') +
-      '<p class="vl-hint">Pour la semaine qui vient : onglet « rapport de la semaine » de la veille fondamentale (calendrier, enjeux, scénarios).</p></div>');
+      "</div>");
+    /* 11 déc. 2026 : la semaine qui vient = annonces à fort impact des 7 prochains jours (calendrier du robot, chiffres tels que publiés) */
+    var now = Date.now(), EV = (((AUTO && AUTO.calendar) || {}).events || []).filter(function (e) { var t = Date.parse(e.d); return e.i === "High" && t > now && t < now + 7 * 864e5; })
+      .sort(function (a, b) { return Date.parse(a.d) - Date.parse(b.d); }), byD = {};
+    EV.forEach(function (e) { var k = new Date(Date.parse(e.d)).toLocaleDateString("fr-FR", { timeZone: KIN, weekday: "long", day: "numeric", month: "long" }); (byD[k] = byD[k] || []).push(e); });
+    h.push('<div class="vl-card"><h4>La semaine qui vient <span class="og og-robot">robot</span></h4>' + (EV.length ? Object.keys(byD).map(function (k) {
+      return '<p class="bs-d"><b>' + esc(k) + '</b></p><div class="tbl"><table class="vl-t">' + byD[k].map(function (e) {
+        return '<tr><td class="num">' + new Date(Date.parse(e.d)).toLocaleTimeString("fr-FR", { timeZone: KIN, hour: "2-digit", minute: "2-digit" }) + "</td><td><b>" + esc(e.c) + "</b></td><td>" + esc(e.t) + '</td><td class="num">' + (e.f ? "prévu " + esc(e.f) : "") + (e.p ? ' <small class="muted">préc. ' + esc(e.p) + "</small>" : "") + "</td></tr>";
+      }).join("") + "</table></div>"; }).join("") : '<p class="vl-nd">Donnée non disponible (calendrier des 7 prochains jours vide)</p>') +
+      '<p class="vl-hint">Heures de Kinshasa. Annonces à fort impact seulement. Enjeux et scénarios : onglet « rapport de la semaine » de la veille fondamentale.</p></div>');
     h.push('<div class="gtabs" role="tablist">' + days.map(function (k) { return '<button type="button" role="tab" data-iaj="' + k + '" aria-selected="' + (k === IAJ) + '" class="' + (k === IAJ ? "on" : "") + '">' + jd(k) + "</button>"; }).join("") + "</div>");
     h.push('<div class="ij" id="iaJourBox"><h3 class="bs-h">' + esc(longD(IAJ)) + ' <span class="og og-ia">IA</span></h3>');
     if (R) {
@@ -12534,7 +12543,23 @@
     var P = Object.keys(last).map(function (k) { return last[k]; }).sort(function (a, b) { return a.d < b.d ? 1 : -1; }).slice(0, 14), AS = { gold: "Or", eurusd: "EUR/USD", dxy: "Dollar (DXY)", ecb: "Taux BCE", fed: "Taux Fed", brii: "Or (BRI)", usdjpy: "USD/JPY", gbpusd: "GBP/USD" };
     var proj = P.length ? '<div class="tbl"><table class="gxt"><thead><tr><th>Banque</th><th>Marché</th><th class="r">Prévision</th><th>Trajectoire</th><th>Sens</th><th>Date</th><th>Article source</th></tr></thead><tbody>' + P.map(function (c) { var dec = c.asset === "gold" ? 0 : c.asset === "eurusd" ? 3 : 2;
         return "<tr><td><b>" + esc(c.bank) + "</b></td><td>" + esc(AS[c.asset] || c.asset) + '</td><td class="r num"><b>' + fmtN(c.v, dec) + (c.asset === "ecb" || c.asset === "fed" ? " %" : "") + "</b></td><td>" + traj(c, dec) + "</td><td>" + (c.rev ? '<small class="' + (/hausse|relev/i.test(c.rev) ? "up" : /baisse|abaiss/i.test(c.rev) ? "down" : "") + '">' + esc(c.rev) + "</small>" : "–") + "</td><td>" + shortD(c.d) + "</td><td>" + (c.l ? '<a href="' + esc(c.l) + '" data-nwl="' + esc(c.l) + '">' + esc(String(c.t || "lire").slice(0, 90)) + "</a>" : "–") + "</td></tr>"; }).join("") + "</tbody></table></div>" : '<p class="hint">Aucune prévision de banque relevée ces 60 derniers jours.</p>';
+    /* 11 déc. 2026 : pages publiques gratuites des banques, testées depuis GitHub (sonde.yml, 11 déc. 2026). Liens seulement :
+       ces pages ne donnent pas toujours une date sûre, donc aucun chiffre n'en est recopié (risque de prévision périmée). */
+    var BP = [["JPMorgan", "Prévisions du prix de l’or", "https://www.jpmorgan.com/insights/global-research/commodities/gold-prices"],
+      ["JPMorgan", "Devises et dollar", "https://www.jpmorgan.com/insights/global-research/currencies"],
+      ["JPMorgan", "Recherche mondiale (perspectives)", "https://www.jpmorgan.com/insights/global-research"],
+      ["Morgan Stanley", "Idées et perspectives", "https://www.morganstanley.com/ideas"],
+      ["MUFG", "Recherche devises (FX)", "https://www.mufgresearch.com/fx/"],
+      ["Scotiabank", "Économie et tableaux de prévisions", "https://www.scotiabank.com/ca/en/about/economics.html"],
+      ["ABN AMRO", "FX Weekly et recherche", "https://www.abnamro.com/research/en/our-research"],
+      ["Danske Bank", "Recherche marchés", "https://research.danskebank.com/research/"],
+      ["Wells Fargo", "Économie", "https://www.wellsfargo.com/cib/insights/economics/"],
+      ["HSBC", "Recherche mondiale", "https://www.gbm.hsbc.com/en-gb/insights"],
+      ["Nomura", "Perspectives (Japon, yen)", "https://www.nomuraconnects.com/"],
+      ["Bank of America", "Institut (économie américaine)", "https://institute.bankofamerica.com/"]];
+    var bpH = '<div class="tbl"><table class="gxt"><thead><tr><th>Banque</th><th>Page</th></tr></thead><tbody>' + BP.map(function (x) { return "<tr><td><b>" + esc(x[0]) + '</b></td><td><a href="' + esc(x[2]) + '" target="_blank" rel="noopener">' + esc(x[1]) + "</a></td></tr>"; }).join("") + "</tbody></table></div>";
     return nwSec("Projections des banques", P.length, "Dernière prévision de chaque grande banque pour l'or, le dollar et les taux, relevée automatiquement dans la presse (niveau 3 : une opinion, pas un fait).", proj) +
+      nwSec("Pages de prévisions des banques", BP.length, "Pages publiques et gratuites, joignables depuis le robot (vérifié le 11 déc. 2026). Goldman Sachs et Rabobank refusent l’accès automatique. Ouvrez la page pour lire la prévision et sa date.", bpH) +
       nwSec("Rapport du jour ING", ing.length, "FX Daily, Rates Spark, Commodities Feed… publiés chaque matin par ING THINK.", nwGrid(ing, null, "Pas de note ING ces 4 derniers jours.")) +
       nwSec("Analyses de marché investingLive", il.length, "Analyses, niveaux techniques et récapitulatifs des 48 dernières heures.", nwGrid(il, null, "Pas d'analyse investingLive ces 48 dernières heures.")) +
       nwSec("Recherche des banques", res.length, "Notes publiques de grandes banques (UBS, Saxo, Rabobank, Goldman, JPMorgan…), trouvées automatiquement.", nwGrid(res)) +
@@ -12849,7 +12874,7 @@
       .catch(function (e) {
         autoErr = String(e && e.message || e); autoSame = false;
         if (!AUTO) { try { var c = JSON.parse(localStorage.getItem("mf-macro")); if (validAuto(c)) AUTO = fixAuto(c); } catch (x) { } }
-      }).then(function () { if (!autoSame) renderAuto(); });
+      }).then(function () { if (!autoSame) { renderAuto(); if (IAD && IAV === "jour") renderIA(); } }); /* 11 déc. 2026 : « la semaine qui vient » lit le calendrier du robot */
   }
 
   $("agendaMore").addEventListener("click", function () { agendaAll = !agendaAll; renderAgenda(); });
@@ -12983,7 +13008,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-11T21:46:31"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-11T21:57:35"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

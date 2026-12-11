@@ -2227,14 +2227,17 @@ def probe_credit(data):
             DIAG["credit_" + key] = fr_err(e)[:90]
 
 
+CC2CUR = {"US": "USD", "EZ": "EUR", "GB": "GBP", "JP": "JPY", "CH": "CHF", "AU": "AUD", "CA": "CAD", "NZ": "NZD"}
+
+
 def do_core(data):
     """Inflation sous-jacente (hors alimentation et énergie) des 8 économies : OCDE (SDMX) + Eurostat pour la zone euro ;
     inflation du Japon : BRI (série longue des prix), absente de l'API de l'OCDE."""
-    core, got = {}, []
+    core, got, core_hist = {}, [], {}
     for exp in ("_TXCP01_NRG", "TXCP01_NRG", "_TXNRG_01_02"):
         try:
             url = ("https://sdmx.oecd.org/public/rest/data/OECD.SDD.TPS,DSD_PRICES@DF_PRICES_ALL,1.0/%s.M+Q.N.CPI.PA.%s.N.GY?startPeriod=%d-01&dimensionAtObservation=AllDimensions&format=csvfile"
-                   % ("+".join(OECD_CPI), exp, NOW.year - 2))
+                   % ("+".join(OECD_CPI), exp, NOW.year - 11))
             rows = list(csv.DictReader(io.StringIO(http("oecd_core_%s.csv" % exp, url, tries=1, timeout=50))))
             by = {}
             for r in rows:
@@ -2250,6 +2253,13 @@ def do_core(data):
                 ser = sorted((by.get(a) or {}).get("M") or (by.get(a) or {}).get("Q") or [])
                 if ser:
                     core[cc] = {"v": round(ser[-1][1], 2), "prev": round(ser[-2][1], 2) if len(ser) > 1 else None, "asof": ser[-1][0], "via": "OCDE"}
+                    # 11 déc. 2026 : moyenne annuelle (années complètes seulement) pour le comparateur des 8 économies sur 1, 5 ou 10 ans
+                    yrs, need = {}, 12 if (by.get(a) or {}).get("M") else 4
+                    for t_, v_ in ser:
+                        yrs.setdefault(int(t_[:4]), []).append(v_)
+                    hist = [[y, round(sum(v_) / len(v_), 2)] for y, v_ in sorted(yrs.items()) if len(v_) >= need]
+                    if hist:
+                        core_hist[CC2CUR[cc]] = hist
             DIAG["oecd_core_" + exp] = ",".join(sorted(core)) or "vide"
             if core:
                 break
@@ -2295,6 +2305,7 @@ def do_core(data):
     if D:
         core["US"] = {"v": D["v"], "prev": D.get("prev"), "asof": D["asof"], "via": "BLS"}
     data["core"] = core
+    data["core_hist"] = core_hist or PREVIOUS.get("core_hist") or {}
     got = sorted(core)
     note("core.cpi", "Inflation sous-jacente des 8 économies (OCDE, Eurostat, BLS) : %s" % ", ".join(got), "monthly", len(got) >= 4,
          max((v["asof"] for v in core.values()), default=None), err=None if len(got) >= 4 else "trop peu de pays", url="https://data-explorer.oecd.org/")

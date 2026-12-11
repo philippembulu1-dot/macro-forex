@@ -886,7 +886,16 @@
     var X = J[IAJ] || {}, R = X.recap, S = X.sessions || {}, Db = X.debrief, h = [];
     var wk = days.slice().reverse().filter(function (k) { return J[k] && J[k].recap && J[k].recap.titre; });
     h.push('<div class="vl-card"><h4>La semaine en bref</h4>' + (wk.length ? "<ul>" + wk.map(function (k) { return '<li><span class="num">' + esc(jd(k)) + "</span> · " + esc(J[k].recap.titre) + "</li>"; }).join("") + "</ul>" : '<p class="vl-nd">Donnée non disponible (aucun récap global encore écrit)</p>') +
-      '<p class="vl-hint">Pour la semaine qui vient : onglet « rapport de la semaine » de la veille fondamentale (calendrier, enjeux, scénarios).</p></div>');
+      "</div>");
+    /* 11 déc. 2026 : la semaine qui vient = annonces à fort impact des 7 prochains jours (calendrier du robot, chiffres tels que publiés) */
+    var now = Date.now(), EV = (((AUTO && AUTO.calendar) || {}).events || []).filter(function (e) { var t = Date.parse(e.d); return e.i === "High" && t > now && t < now + 7 * 864e5; })
+      .sort(function (a, b) { return Date.parse(a.d) - Date.parse(b.d); }), byD = {};
+    EV.forEach(function (e) { var k = new Date(Date.parse(e.d)).toLocaleDateString("fr-FR", { timeZone: KIN, weekday: "long", day: "numeric", month: "long" }); (byD[k] = byD[k] || []).push(e); });
+    h.push('<div class="vl-card"><h4>La semaine qui vient <span class="og og-robot">robot</span></h4>' + (EV.length ? Object.keys(byD).map(function (k) {
+      return '<p class="bs-d"><b>' + esc(k) + '</b></p><div class="tbl"><table class="vl-t">' + byD[k].map(function (e) {
+        return '<tr><td class="num">' + new Date(Date.parse(e.d)).toLocaleTimeString("fr-FR", { timeZone: KIN, hour: "2-digit", minute: "2-digit" }) + "</td><td><b>" + esc(e.c) + "</b></td><td>" + esc(e.t) + '</td><td class="num">' + (e.f ? "prévu " + esc(e.f) : "") + (e.p ? ' <small class="muted">préc. ' + esc(e.p) + "</small>" : "") + "</td></tr>";
+      }).join("") + "</table></div>"; }).join("") : '<p class="vl-nd">Donnée non disponible (calendrier des 7 prochains jours vide)</p>') +
+      '<p class="vl-hint">Heures de Kinshasa. Annonces à fort impact seulement. Enjeux et scénarios : onglet « rapport de la semaine » de la veille fondamentale.</p></div>');
     h.push('<div class="gtabs" role="tablist">' + days.map(function (k) { return '<button type="button" role="tab" data-iaj="' + k + '" aria-selected="' + (k === IAJ) + '" class="' + (k === IAJ ? "on" : "") + '">' + jd(k) + "</button>"; }).join("") + "</div>");
     h.push('<div class="ij" id="iaJourBox"><h3 class="bs-h">' + esc(longD(IAJ)) + ' <span class="og og-ia">IA</span></h3>');
     if (R) {

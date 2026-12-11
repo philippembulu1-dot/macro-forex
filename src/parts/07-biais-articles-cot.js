@@ -954,7 +954,7 @@
     var rk = V.slice().sort(function (a, b) { return b.n.v - a.n.v; });
     var rank = '<ol class="g8rank">' + rk.map(function (x) { return "<li><span>" + x.c[1] + ' <small>' + x.c[0] + '</small></span><span class="dt"><i style="width:' + Math.max(3, mx > mn ? (x.n.v - Math.min(0, mn)) / (mx - Math.min(0, mn)) * 100 : 50).toFixed(0) + "%;background:" + col(x.n.v) + '"></i></span><b class="num">' + fmt(x.n.v, dg) + ind[2] + '</b><small class="g8d">' + esc(x.n.d) + "</small></li>"; }).join("") + "</ol>";
     /* comparaison sur 1, 5 ou 10 ans (séries annuelles) */
-    var cmp = "", G = AUTO && AUTO.g8 && AUTO.g8.s && AUTO.g8.s[g8Ind];
+    var cmp = "", G = g8Ind === "core" ? AUTO && AUTO.core_hist : AUTO && AUTO.g8 && AUTO.g8.s && AUTO.g8.s[g8Ind]; /* 11 déc. 2026 : sous-jacente = moyennes annuelles OCDE */
     if (G) {
       var lastY = Math.max.apply(null, Object.keys(G).map(function (k) { return G[k][G[k].length - 1][0]; })), y0 = lastY - g8Yrs + 1;
       var sel = g8Cmp.filter(function (c) { return G[c]; }), pts = [];
@@ -971,7 +971,7 @@
     }
     var yrs = '<div class="seg" role="group" aria-label="Période">' + [1, 5, 10].map(function (y) { return '<button type="button" data-g8y="' + y + '" aria-pressed="' + (g8Yrs === y) + '">' + y + " an" + (y > 1 ? "s" : "") + "</button>"; }).join("") + "</div>";
     return seg + map + chips + '<div class="g8two"><div><h3 class="cth">Classement</h3>' + rank + '</div><div><h3 class="cth">Comparer (touchez les pays)</h3>' + (G ? yrs + cmp : '<p class="hint">' + (g8Ind === "rate" || g8Ind === "pmi" ? "Pas d'historique annuel gratuit pour cet indicateur : seule la dernière valeur est montrée." : "Historique en attente du robot.") + "</p>") + "</div></div>" +
-      '<p class="hint">' + (g8Ind === "cpi" ? "Inflation sur 1 an, dernier mois publié (instituts officiels, OCDE) ; courbe = moyennes annuelles (Banque mondiale)." : g8Ind === "rate" ? "Taux directeurs officiels (BRI et banques centrales)." : g8Ind === "pmi" ? "Dernier PMI manufacturier publié (calendrier) : au-dessus de 50 = expansion." : "Banque mondiale, données annuelles (dernière année publiée).") + ' Carte complète : <a href="#/geo">Géopolitique</a>.</p>';
+      '<p class="hint">' + (g8Ind === "cpi" ? "Inflation sur 1 an, dernier mois publié (instituts officiels, OCDE) ; courbe = moyennes annuelles (Banque mondiale)." : g8Ind === "core" ? "Inflation hors alimentation et énergie sur 1 an, dernier mois publié (OCDE, Eurostat, BLS, BNS, Banque du Canada) ; courbe = moyennes annuelles OCDE (années complètes)." : g8Ind === "rate" ? "Taux directeurs officiels (BRI et banques centrales)." : g8Ind === "pmi" ? "Dernier PMI manufacturier publié (calendrier) : au-dessus de 50 = expansion." : "Banque mondiale, données annuelles (dernière année publiée).") + ' Carte complète : <a href="#/geo">Géopolitique</a>.</p>';
   }
 
   /* ---------- Particuliers (Myfxbook) : répartition, prix moyens, extrêmes ---------- */

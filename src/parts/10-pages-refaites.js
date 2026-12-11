@@ -1117,7 +1117,23 @@
     var P = Object.keys(last).map(function (k) { return last[k]; }).sort(function (a, b) { return a.d < b.d ? 1 : -1; }).slice(0, 14), AS = { gold: "Or", eurusd: "EUR/USD", dxy: "Dollar (DXY)", ecb: "Taux BCE", fed: "Taux Fed", brii: "Or (BRI)", usdjpy: "USD/JPY", gbpusd: "GBP/USD" };
     var proj = P.length ? '<div class="tbl"><table class="gxt"><thead><tr><th>Banque</th><th>Marché</th><th class="r">Prévision</th><th>Trajectoire</th><th>Sens</th><th>Date</th><th>Article source</th></tr></thead><tbody>' + P.map(function (c) { var dec = c.asset === "gold" ? 0 : c.asset === "eurusd" ? 3 : 2;
         return "<tr><td><b>" + esc(c.bank) + "</b></td><td>" + esc(AS[c.asset] || c.asset) + '</td><td class="r num"><b>' + fmtN(c.v, dec) + (c.asset === "ecb" || c.asset === "fed" ? " %" : "") + "</b></td><td>" + traj(c, dec) + "</td><td>" + (c.rev ? '<small class="' + (/hausse|relev/i.test(c.rev) ? "up" : /baisse|abaiss/i.test(c.rev) ? "down" : "") + '">' + esc(c.rev) + "</small>" : "–") + "</td><td>" + shortD(c.d) + "</td><td>" + (c.l ? '<a href="' + esc(c.l) + '" data-nwl="' + esc(c.l) + '">' + esc(String(c.t || "lire").slice(0, 90)) + "</a>" : "–") + "</td></tr>"; }).join("") + "</tbody></table></div>" : '<p class="hint">Aucune prévision de banque relevée ces 60 derniers jours.</p>';
+    /* 11 déc. 2026 : pages publiques gratuites des banques, testées depuis GitHub (sonde.yml, 11 déc. 2026). Liens seulement :
+       ces pages ne donnent pas toujours une date sûre, donc aucun chiffre n'en est recopié (risque de prévision périmée). */
+    var BP = [["JPMorgan", "Prévisions du prix de l’or", "https://www.jpmorgan.com/insights/global-research/commodities/gold-prices"],
+      ["JPMorgan", "Devises et dollar", "https://www.jpmorgan.com/insights/global-research/currencies"],
+      ["JPMorgan", "Recherche mondiale (perspectives)", "https://www.jpmorgan.com/insights/global-research"],
+      ["Morgan Stanley", "Idées et perspectives", "https://www.morganstanley.com/ideas"],
+      ["MUFG", "Recherche devises (FX)", "https://www.mufgresearch.com/fx/"],
+      ["Scotiabank", "Économie et tableaux de prévisions", "https://www.scotiabank.com/ca/en/about/economics.html"],
+      ["ABN AMRO", "FX Weekly et recherche", "https://www.abnamro.com/research/en/our-research"],
+      ["Danske Bank", "Recherche marchés", "https://research.danskebank.com/research/"],
+      ["Wells Fargo", "Économie", "https://www.wellsfargo.com/cib/insights/economics/"],
+      ["HSBC", "Recherche mondiale", "https://www.gbm.hsbc.com/en-gb/insights"],
+      ["Nomura", "Perspectives (Japon, yen)", "https://www.nomuraconnects.com/"],
+      ["Bank of America", "Institut (économie américaine)", "https://institute.bankofamerica.com/"]];
+    var bpH = '<div class="tbl"><table class="gxt"><thead><tr><th>Banque</th><th>Page</th></tr></thead><tbody>' + BP.map(function (x) { return "<tr><td><b>" + esc(x[0]) + '</b></td><td><a href="' + esc(x[2]) + '" target="_blank" rel="noopener">' + esc(x[1]) + "</a></td></tr>"; }).join("") + "</tbody></table></div>";
     return nwSec("Projections des banques", P.length, "Dernière prévision de chaque grande banque pour l'or, le dollar et les taux, relevée automatiquement dans la presse (niveau 3 : une opinion, pas un fait).", proj) +
+      nwSec("Pages de prévisions des banques", BP.length, "Pages publiques et gratuites, joignables depuis le robot (vérifié le 11 déc. 2026). Goldman Sachs et Rabobank refusent l’accès automatique. Ouvrez la page pour lire la prévision et sa date.", bpH) +
       nwSec("Rapport du jour ING", ing.length, "FX Daily, Rates Spark, Commodities Feed… publiés chaque matin par ING THINK.", nwGrid(ing, null, "Pas de note ING ces 4 derniers jours.")) +
       nwSec("Analyses de marché investingLive", il.length, "Analyses, niveaux techniques et récapitulatifs des 48 dernières heures.", nwGrid(il, null, "Pas d'analyse investingLive ces 48 dernières heures.")) +
       nwSec("Recherche des banques", res.length, "Notes publiques de grandes banques (UBS, Saxo, Rabobank, Goldman, JPMorgan…), trouvées automatiquement.", nwGrid(res)) +
@@ -1432,7 +1448,7 @@
       .catch(function (e) {
         autoErr = String(e && e.message || e); autoSame = false;
         if (!AUTO) { try { var c = JSON.parse(localStorage.getItem("mf-macro")); if (validAuto(c)) AUTO = fixAuto(c); } catch (x) { } }
-      }).then(function () { if (!autoSame) renderAuto(); });
+      }).then(function () { if (!autoSame) { renderAuto(); if (IAD && IAV === "jour") renderIA(); } }); /* 11 déc. 2026 : « la semaine qui vient » lit le calendrier du robot */
   }
 
   $("agendaMore").addEventListener("click", function () { agendaAll = !agendaAll; renderAgenda(); });
