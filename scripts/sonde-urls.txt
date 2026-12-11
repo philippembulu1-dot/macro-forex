@@ -1,2 +1,20 @@
-# Sonde du 7 déc. 2026 (3) : structure d un communiqué PMI. Format : nom | adresse
-PMI Royaume-Uni manufacturier | https://www.pmi.spglobal.com/Public/Home/PressRelease/a97de0368eb24384a9258ea14ed42516
+# Sonde du 11 déc. 2026 : pages publiques gratuites de recherche des banques (prévisions dollar, or, devises). Format : nom | adresse
+JPMorgan Global Research | https://www.jpmorgan.com/insights/global-research
+JPMorgan outlook devises | https://www.jpmorgan.com/insights/global-research/currencies
+JPMorgan outlook or | https://www.jpmorgan.com/insights/global-research/commodities/gold-prices
+Morgan Stanley Ideas | https://www.morganstanley.com/ideas
+Morgan Stanley Ideas RSS | https://www.morganstanley.com/ideas/rss
+Goldman Insights | https://www.goldmansachs.com/insights/articles
+Goldman Insights RSS | https://www.goldmansachs.com/insights/rss.xml
+MUFG Research FX | https://www.mufgresearch.com/fx/
+Wells Fargo Economics | https://www.wellsfargo.com/cib/insights/economics/
+Danske Research | https://research.danskebank.com/research/
+BBVA Research RSS | https://www.bbvaresearch.com/en/feed/
+ABN AMRO Research | https://www.abnamro.com/research/en/our-research
+Rabobank RaboResearch | https://www.rabobank.com/knowledge
+Commerzbank Research | https://www.research.commerzbank.com/
+Scotiabank Economics | https://www.scotiabank.com/ca/en/about/economics.html
+Bank of America Institute | https://institute.bankofamerica.com/
+HSBC Global Research | https://www.gbm.hsbc.com/en-gb/insights
+Nomura Research | https://www.nomuraconnects.com/
+Saxo analyses RSS | https://www.home.saxo/content/rss

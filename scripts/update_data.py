@@ -2864,7 +2864,8 @@ def do_calendar(data):
             except Exception:
                 return None
         def words(x):
-            x = x.lower().replace("m/m", " mom ").replace("y/y", " yoy ").replace("q/q", " qoq ").replace("inflation", "cpi").replace("consumer price", "cpi")
+            x = re.sub(r"federal funds rate|official cash rate|cash rate|overnight rate|main refinancing rate|official bank rate|(?:boj |snb )?policy rate|interest rate decision|rate decision", " polrate ", x.lower())   # 11 déc. 2026 : décisions de taux (TradingView : « Interest Rate Decision »)
+            x = x.replace("m/m", " mom ").replace("y/y", " yoy ").replace("q/q", " qoq ").replace("inflation", "cpi").replace("consumer price", "cpi")
             return set(w for w in re.findall(r"[a-z]{3,}", x) if w not in ("the", "and", "final", "prel", "flash", "rate", "index", "change"))
         def compatible(fe, e):
             """11 déc. 2026 : « CPI m/m » recevait le niveau de l'indice (328.896) et « Core CPI y/y » le chiffre m/m.
