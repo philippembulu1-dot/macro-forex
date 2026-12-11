@@ -3656,7 +3656,8 @@ def do_navwarn(data):
         ok = True
         note("nga.warn", "Avertissements de navigation en vigueur (NGA, NAVAREA)", "daily", True, TODAY, url="https://msi.nga.mil/NavWarnings")
     except Exception as e:
-        note("nga.warn", "Avertissements de navigation en vigueur (NGA, NAVAREA)", "daily", False, err=e, url="https://msi.nga.mil/NavWarnings")
+        # 11 déc. 2026 : site de la NGA en panne (503, même hors GitHub) : le relais est assuré par avis radio UKHO (Royaume-Uni)
+        note_state("nga.warn", "Avertissements de navigation en vigueur (NGA, NAVAREA) : site en panne, relais par avis radio UKHO (Royaume-Uni)", "daily", "partiel", TODAY, err=e, url="https://msi.nga.mil/NavWarnings")
     try:
         d0 = (NOW - timedelta(days=120)).strftime("%Y-%m-%d")
         j = json.loads(http("nga_asam.json", "https://msi.nga.mil/api/publications/asam?output=json&sort=date&minOccurDate=" + d0, timeout=40, tries=2))
@@ -3667,7 +3668,8 @@ def do_navwarn(data):
         ok = True
         note("nga.asam", "Actes hostiles contre des navires (NGA, ASAM)", "daily", True, TODAY, url="https://msi.nga.mil/Piracy")
     except Exception as e:
-        note("nga.asam", "Actes hostiles contre des navires (NGA, ASAM)", "daily", False, err=e, url="https://msi.nga.mil/Piracy")
+        # 11 déc. 2026 : site de la NGA en panne (503, même hors GitHub) : le relais est assuré par incidents UKMTO et presse maritime (Google Actualités)
+        note_state("nga.asam", "Actes hostiles contre des navires (NGA, ASAM) : site en panne, relais par incidents UKMTO et presse maritime (Google Actualités)", "daily", "partiel", TODAY, err=e, url="https://msi.nga.mil/Piracy")
     if ok:
         data["navwarn"] = out
 
