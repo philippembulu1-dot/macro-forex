@@ -1339,6 +1339,10 @@ def main():
 
     nar = load_json(NARR_PATH, {})
     vdue = veille_due(d, nar, state)
+    gd = parse_ts(d.get("generated"))
+    if vdue and not MOCK and (not gd or NOW - gd > timedelta(hours=2)):   # 8 déc. 2026 (bloc 1) : pas de veille sur des données du robot de plus de 2 h
+        print("Veille reportée : données du robot trop anciennes (%s)" % d.get("generated"))
+        vdue = None
     print("Tâches prévues : %s%s ; appels du jour : %d/%d" % (", ".join(t[0] for t in tasks) or "aucune", " + veille (%s)" % vdue if vdue else "", state["calls"], lim["max_calls_per_day"]))
     if DRY:
         vc = build_veille_context(d, cfg, dict(react, _surprises=surprise_lines()))

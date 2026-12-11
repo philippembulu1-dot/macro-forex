@@ -2657,3 +2657,9 @@ details.srcs summary { font: 500 13px var(--font-body); color: #f2b01e; }
 .bs-l p { margin: 0; color: #f6f1e6; font-size: 14.5px; line-height: 1.5; }
 .bs-l ul { margin: 2px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.55; color: #ddd7c9; }
 #bsumIA .vl-hint, #bsumIA .vl-nd { font-size: 12px; }
+/* Bloc 1 : étiquettes d'origine et dates (8 déc. 2026) */
+.og { display: inline-block; vertical-align: middle; margin-left: 6px; border-radius: 999px; padding: 1px 8px; font: 600 10.5px "IBM Plex Mono", monospace; cursor: help; }
+.og-ia { background: rgba(192,132,252,.14); color: #c084fc; } .og-calc { background: rgba(242,176,30,.14); color: #f2b01e; } .og-robot { background: rgba(90,169,230,.14); color: #5aa9e6; }
+.bs-h { margin: 2px 0 6px; font: 600 14px "IBM Plex Sans", sans-serif; color: #f6f1e6; }
+#mtTop .bs-h { padding: 10px 12px 0; }
+.bs-d { color: #8d877a; font: 500 11px "IBM Plex Mono", monospace; }

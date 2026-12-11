@@ -612,7 +612,7 @@
     var td = cal.map(function (e, i) { return [e, i]; }).filter(function (x) { var d = new Date(x[0].d); return !isNaN(d) && kinDay(d) === today && (x[0].i === "High" || x[0].i === "Medium"); });
     $("mtToday").innerHTML = td.length ? '<thead><tr><th>Heure</th><th>Dev.</th><th>Publication</th><th class="r col-core">D\'habitude (or, 1 h)</th></tr></thead><tbody>' + td.map(function (x) {
       var e = x[0], st = reactStats(e.c, react_type(e.t)), past = Date.parse(e.d) < Date.now();
-      return '<tr data-det="ev:' + x[1] + '"' + (past ? ' class="past"' : "") + '><td class="num">' + kinTime(new Date(e.d)) + '</td><td><span class="imp ' + esc(e.i) + '"></span>' + esc(e.c) + '</td><td style="white-space:normal">' + esc(frEvent(e.t).t) + ' <span class="more">›</span></td><td class="r num col-core">' + (st && st.gold.abs1 !== null ? "± " + fmt(st.gold.abs1, 2) + " % <small>(" + st.n + ")</small>" : "–") + "</td></tr>";
+      return '<tr data-det="ev:' + x[1] + '"' + (past ? ' class="past"' : "") + '><td class="num">' + kinTime(new Date(e.d)) + '</td><td><span class="imp ' + esc(e.i) + '"></span>' + esc(e.c) + '</td><td style="white-space:normal">' + esc(frEvent(e.t).t) + ' <span class="more">›</span></td><td class="r num col-core">' + (st && st.gold.abs1 !== null ? "± " + fmt(st.gold.abs1, 2) + " % <small>(" + st.n + ")</small>" : '<span class="vl-nd">Donnée non disponible</span>') + "</td></tr>";
     }).join("") + "</tbody>" : '<tbody><tr><td>' + (cal.length ? "Aucune publication à impact moyen ou fort aujourd'hui." : "Calendrier pas encore publié par le robot.") + "</td></tr></tbody>";
     var nxt = cal.filter(function (e) { return e.i === "High" && Date.parse(e.d) > Date.now(); })[0];
     $("mtTmeta").innerHTML = td.length + " publication(s) · cliquez pour l'analyse détaillée";
@@ -626,19 +626,27 @@
     /* À retenir */
     var pts = [];
     movers.sort(function (a, b) { return Math.abs(b[1]) - Math.abs(a[1]); });
-    if (movers.length) pts.push((lastD && lastD < kinDay(new Date(Date.now() - 864e5)) ? "Plus forte variation de la dernière séance (" + parseD(lastD).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) + ")" : "Plus forte variation hier") + " : <b>" + movers[0][0] + ' <span class="' + cls(movers[0][1]) + '">' + pct(movers[0][1]) + "</span></b>" + (movers[1] ? ", puis " + movers[1][0] + ' <span class="' + cls(movers[1][1]) + '">' + pct(movers[1][1]) + "</span>" : "") + ".");
+    /* 8 déc. 2026 (bloc 1) : chaque point reste affiché, daté, et « Donnée non disponible » s'il manque */
+    var ptD = function (t) { return t ? ' <span class="bs-d">· ' + t + "</span>" : ""; }, ptND = function (l) { return l + " : " + ND1 + "."; }, ND1 = '<span class="vl-nd">Donnée non disponible</span>', genD = gen ? "robot " + kinTime(new Date(gen)) : "";
+    if (!movers.length) pts.push(ptND("Plus forte variation de la dernière séance"));
+    if (movers.length) pts.push((lastD && lastD < kinDay(new Date(Date.now() - 864e5)) ? "Plus forte variation de la dernière séance (" + parseD(lastD).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) + ")" : "Plus forte variation hier") + " : <b>" + movers[0][0] + ' <span class="' + cls(movers[0][1]) + '">' + pct(movers[0][1]) + "</span></b>" + (movers[1] ? ", puis " + movers[1][0] + ' <span class="' + cls(movers[1][1]) + '">' + pct(movers[1][1]) + "</span>" : "") + "." + ptD(lastD ? "séance du " + shortD(lastD) : ""));
     var hi = td.filter(function (x) { return x[0].i === "High" && Date.parse(x[0].d) > Date.now(); });
-    if (hi.length) pts.push("À surveiller aujourd'hui : <b>" + hi.map(function (x) { return kinTime(new Date(x[0].d)) + " " + esc(frEvent(x[0].t).t) + " (" + x[0].c + ")"; }).slice(0, 3).join(" · ") + "</b>. Réduisez la taille des positions juste avant.");
-    else if (nxt) pts.push("Pas de publication à fort impact aujourd'hui. Prochaine : <b>" + new Date(nxt.d).toLocaleDateString("fr-FR", { timeZone: KIN, weekday: "long" }) + " " + kinTime(new Date(nxt.d)) + " · " + esc(frEvent(nxt.t).t) + " (" + nxt.c + ")</b>.");
+    if (hi.length) pts.push("À surveiller aujourd'hui : <b>" + hi.map(function (x) { return kinTime(new Date(x[0].d)) + " " + esc(frEvent(x[0].t).t) + " (" + x[0].c + ")"; }).slice(0, 3).join(" · ") + "</b>. Réduisez la taille des positions juste avant." + ptD(genD));
+    else if (nxt) pts.push("Pas de publication à fort impact aujourd'hui. Prochaine : <b>" + new Date(nxt.d).toLocaleDateString("fr-FR", { timeZone: KIN, weekday: "long" }) + " " + kinTime(new Date(nxt.d)) + " · " + esc(frEvent(nxt.t).t) + " (" + nxt.c + ")</b>." + ptD(genD));
+    else pts.push(ptND("Publications à fort impact"));
     var fg = AUTO && AUTO.fng, v = vixNow();
-    if (fg || v) pts.push("Ambiance : " + (fg ? "Peur et avidité <b>" + Math.round(fg.score) + "</b> (" + (fg.score < 25 ? "peur extrême" : fg.score < 45 ? "peur" : fg.score <= 55 ? "neutre" : fg.score <= 75 ? "avidité" : "avidité extrême") + ")" : "") + (v ? (fg ? ", " : "") + "VIX <b>" + fmt(v.v, 1) + "</b>" : "") + ".");
+    if (fg || v) pts.push("Ambiance : " + (fg ? "Peur et avidité <b>" + Math.round(fg.score) + "</b> (" + (fg.score < 25 ? "peur extrême" : fg.score < 45 ? "peur" : fg.score <= 55 ? "neutre" : fg.score <= 75 ? "avidité" : "avidité extrême") + ")" : "Peur et avidité " + ND1) + ", " + (v ? "VIX <b>" + fmt(v.v, 1) + "</b>" : "VIX " + ND1) + "." + ptD([fg && fg.asof ? "peur et avidité du " + shortD(fg.asof) : "", v && v.asof ? "VIX du " + shortD(String(v.asof).slice(0, 10)) : ""].filter(Boolean).join(", ")));
+    else pts.push(ptND("Ambiance (peur et avidité, VIX)"));
     var cy = typeof cycleCalc === "function" ? cycleCalc() : null;
-    if (cy) { var q = cy.g >= 0 ? (cy.i < 0 ? "rep" : "sur") : (cy.i >= 0 ? "sta" : "rec"); var c4 = typeof cycle4 === "function" ? cycle4() : null; pts.push("Cycle américain : <b>" + (c4 ? c4.P[c4.best].n.toLowerCase() + "</b> (" + c4.P[c4.best].s + " critères sur 5) ; tendance : " + QUAD[q][0].toLowerCase() + " (" + QUAD[q][1] + ")." : QUAD[q][0].toLowerCase() + "</b> (" + QUAD[q][1] + ").")); }
+    var cyD = AUTO && AUTO.cycle_src && AUTO.cycle_src.nfp && AUTO.cycle_src.nfp.length ? AUTO.cycle_src.nfp[AUTO.cycle_src.nfp.length - 1][0] : "";
+    if (!cy) pts.push(ptND("Cycle américain"));
+    if (cy) { var q = cy.g >= 0 ? (cy.i < 0 ? "rep" : "sur") : (cy.i >= 0 ? "sta" : "rec"); var c4 = typeof cycle4 === "function" ? cycle4() : null; pts.push("Cycle américain : <b>" + (c4 ? c4.P[c4.best].n.toLowerCase() + "</b> (" + c4.P[c4.best].s + " critères sur 5) ; tendance : " + QUAD[q][0].toLowerCase() + " (" + QUAD[q][1] + ")." : QUAD[q][0].toLowerCase() + "</b> (" + QUAD[q][1] + ").") + ptD(cyD ? "emploi publié jusqu'à " + String(cyD).slice(0, 7) : "")); }
     var dr = typeof DRV !== "undefined" ? DRV.map(function (d) { var c = drvCalc(d); return c ? { n: d.n, z: Math.abs(c.z) } : null; }).filter(Boolean).sort(function (a, b) { return b.z - a.z; }).slice(0, 4) : [];
-    if (dr.length) pts.push("Moteurs du moment : <b>" + dr.map(function (d) { return d.n.toLowerCase(); }).join("</b>, <b>") + "</b>.");
-    var strong = B.filter(function (b) { return Math.abs(b.tot) >= 2; });
-    if (strong.length) pts.push("Biais les plus nets : " + strong.map(function (b) { return "<b>" + b.n + " " + b.verd.toLowerCase() + "</b>"; }).join(", ") + ".");
-    $("mtTop").innerHTML = '<ul class="advice" style="padding:10px 12px 4px 30px;margin:0">' + pts.map(function (p) { return "<li>" + p + "</li>"; }).join("") + "</ul>";
+    if (dr.length) pts.push("Moteurs du moment : <b>" + dr.map(function (d) { return d.n.toLowerCase(); }).join("</b>, <b>") + "</b>." + ptD(genD));
+    else pts.push(ptND("Moteurs du moment"));
+    var strong = B.filter(function (b) { return Math.abs(b.tot) >= 2; }).sort(function (a, b) { return Math.abs(b.tot) - Math.abs(a.tot); }).slice(0, 3);
+    pts.push(strong.length ? "Biais les plus nets : " + strong.map(function (b) { return "<b>" + b.n + " " + b.verd.toLowerCase() + "</b>"; }).join(", ") + "." + ptD(genD) : B.length ? "Biais les plus nets : aucun (tous les actifs entre −1 et +1)." + ptD(genD) : ptND("Biais les plus nets"));
+    $("mtTop").innerHTML = '<h3 class="bs-h">Points à retenir ' + ogPill("calc") + '</h3><ul class="advice" style="padding:4px 12px 4px 30px;margin:0">' + pts.map(function (p) { return "<li>" + p + "</li>"; }).join("") + "</ul>";
     vlSide();
   }
 
@@ -1017,17 +1025,19 @@
       '<div class="vl-body">' + body + '</div><p class="vl-hint">' + esc(D.disclaimer || "Analyse indicative générée par IA, pas un conseil financier.") + "</p></div>";
   }
   /* Bloc 1 (résumé du jour) et bloc 4 (biais : terminal contre IA), alimentés par la veille ; 8 déc. 2026 */
+  function ogPill(k) { var L = { ia: ["IA", "texte écrit par l'IA (Gemini) à partir des données du robot"], calc: ["calcul maison", "règles fixes du terminal, sans IA"], robot: ["robot", "données publiques relevées par le robot toutes les 15 min en semaine"] }[k]; return '<span class="og og-' + k + '" title="' + L[1] + '">' + L[0] + "</span>"; }
   var VL_MAP = { gold: "XAUUSD", eur: "EURUSD", gbp: "GBPUSD", jpy: "USDJPY", nq: "Indices actions US" };
   function vlSide() {
     var D = VLD, C = (D && D.courant) || {}, N = C.narratif || {}, Bc = C.biais || {}, H = (D && D.hebdo) || {}, e1 = $("bsumIA"), e4 = $("bcmpBody");
     if (e1) {
       if (!D) e1.innerHTML = '<p class="vl-nd">Veille de l’IA ' + (VLERR ? "indisponible pour le moment." : "en chargement…") + "</p>";
       else {
-        var now = Date.now(), cal = (H.calendrier || []).filter(function (c) { var t = Date.parse(String(c.quand || "").replace(" ", "T") + (/Z$/.test(c.quand || "") ? "" : "Z")); return !isNaN(t) && t > now - 36e5; }).slice(0, 4);
-        e1.innerHTML = '<div class="bs-l"><small>narratif du moment</small><p>' + vlTxt(N.dominant) + "</p></div>" +
-          '<div class="bs-l"><small>biais fondamental de l’IA</small><p>' + [["XAUUSD", "Or"], ["DXY", "Dollar"], ["EURUSD", "EUR/USD"]].map(function (k) { var b = Bc[k[0]]; return '<span class="vl-chip">' + k[1] + " " + vlBias(b ? b.biais : "") + "</span>"; }).join(" ") + "</p></div>" +
-          (cal.length ? '<div class="bs-l"><small>enjeux à venir selon la veille (heure UTC)</small><ul>' + cal.map(function (c) { return '<li><span class="num">' + esc(c.quand) + "</span> " + esc(c.devise || "") + " · <b>" + esc(c.evenement) + "</b> : " + esc(c.enjeu || "") + (c.deja_integre ? ' <span class="vl-hint">(déjà intégré : ' + esc(c.deja_integre) + ")</span>" : "") + "</li>"; }).join("") + "</ul></div>" : "") +
-          '<p class="vl-hint">Veille mise à jour ' + esc(iaWhen(C.gen)) + ". Détail dans le bloc 2.</p>";
+        var now = Date.now(), cal = (H.calendrier || []).filter(function (c) { var q = String(c.quand || "").trim().replace(/\s*UTC$/i, "").replace(" ", "T"), t = Date.parse(q + (/Z$|[+-]\d\d:?\d\d$/.test(q) || q.length <= 10 ? "" : "Z")); return !isNaN(t) && t > now - 36e5; }).slice(0, 4);
+        var avT = function (x) { x = x == null ? "" : String(x).trim(); return x ? esc(x) : '<span class="vl-nd">À vérifier</span>'; };
+        e1.innerHTML = '<h3 class="bs-h">Synthèse de l\u2019IA ' + ogPill("ia") + '</h3><div class="bs-l"><small>narratif du moment</small><p>' + avT(N.dominant) + "</p></div>" +
+          '<div class="bs-l"><small>biais fondamental de l’IA</small><p>' + [["XAUUSD", "Or"], ["DXY", "Dollar"], ["EURUSD", "EUR/USD"]].map(function (k) { var b = Bc[k[0]]; return '<span class="vl-chip">' + k[1] + " " + (b && b.biais ? vlBias(b.biais) : '<span class="vl-nd">Donnée non disponible</span>') + "</span>"; }).join(" ") + "</p></div>" +
+          (cal.length ? '<div class="bs-l"><small>enjeux à venir selon la veille (heure UTC)</small><ul>' + cal.map(function (c) { return '<li><span class="num">' + esc(c.quand) + "</span> " + esc(c.devise || "") + " · <b>" + esc(c.evenement) + "</b> : " + esc(c.enjeu || "") + (c.deja_integre ? ' <span class="vl-hint">(déjà intégré : ' + esc(c.deja_integre) + ")</span>" : "") + "</li>"; }).join("") + "</ul></div>" : '<div class="bs-l"><small>enjeux à venir selon la veille</small><p class="vl-nd">Donnée non disponible</p></div>') +
+          '<p class="vl-hint">Veille mise à jour ' + (C.gen ? esc(iaWhen(C.gen)) : "à une date inconnue") + ". Détail dans le bloc 2.</p>";
       }
     }
     if (e4) {
