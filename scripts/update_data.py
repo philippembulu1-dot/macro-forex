@@ -4606,7 +4606,7 @@ def send_alert_mail(items):
     à l'adresse du propriétaire. Secrets GitHub GMAIL_USER, GMAIL_APP_PASSWORD, ALERT_EMAIL (facultatif). Sans secret : rien."""
     user, pw = os.environ.get("GMAIL_USER", "").strip(), re.sub(r"\s+", "", os.environ.get("GMAIL_APP_PASSWORD", ""))
     if not user or not pw:
-        return
+        return "secret %s absent" % ("GMAIL_USER" if not user else "GMAIL_APP_PASSWORD")   # 11 déc. 2026 : avant, « envoyé » était affiché quand même
     import smtplib
     from email.mime.text import MIMEText
     from email.header import Header
@@ -4618,7 +4618,10 @@ def send_alert_mail(items):
     m["Subject"], m["From"], m["To"] = Header("[Macro Forex] " + subj[:150], "utf-8"), user, to
     with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=20) as s_:
         s_.login(user, pw)
-        s_.sendmail(user, [to], m.as_string())
+        refused = s_.sendmail(user, [to], m.as_string())
+    if refused:
+        raise ValueError("destinataire refusé par Gmail")
+    return "ok (vers %s)" % ("une autre adresse" if to != user else "la même adresse que l'expéditeur")
 
 
 def do_alerts(data):
@@ -4679,8 +4682,11 @@ def do_alerts(data):
             DIAG["ntfy"] = fr_err(e)[:80]
     if mails:
         try:
-            send_alert_mail(mails)
-            note("alerts_mail", "Alertes par e-mail : %d alerte(s) envoyée(s) à ce passage" % len(mails), "intraday", True, TODAY)
+            st = send_alert_mail(mails)
+            if st.startswith("ok"):
+                note("alerts_mail", "Alertes par e-mail : %d alerte(s) remise(s) à Gmail à ce passage, %s" % (len(mails), st[3:]), "intraday", True, TODAY)
+            else:
+                note("alerts_mail", "Alertes par e-mail non envoyées : " + st, "intraday", False, TODAY)
         except Exception as e:
             note("alerts_mail", "Alertes par e-mail en échec : " + fr_err(e)[:120], "intraday", False, TODAY)
     data["alert_sent"] = dict(sorted(sent.items(), key=lambda kv: kv[1], reverse=True)[:600])
