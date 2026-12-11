@@ -11558,7 +11558,19 @@
   function bcChgHtml(F) {
     var C = F.chg || [], nm = { faucon: "faucon", colombe: "colombe", neutre: "neutre" }, col = { faucon: "#ff5c4f", colombe: "#3ddc97", neutre: "#bdb6a6" };
     var mv = function (c) { var o = { colombe: -1, neutre: 0, faucon: 1 }; return o[c.to] > o[c.from] ? ["plus ferme", "down", "favorable au dollar"] : ["plus souple", "up", "défavorable au dollar"]; };
-    return '<section class="gxsec"><h3>Changements de posture</h3>' + (C.length ? "<p>Quand un membre change de camp, surtout un votant, le comité peut basculer : c'est souvent le premier signe d'une surprise. Chaque changement est aussi envoyé en alerte sur votre téléphone (ntfy).</p>" + '<div class="tbl"><table class="gxt"><thead><tr><th>Date</th><th>Membre</th><th>Changement</th><th>Effet</th></tr></thead><tbody>' +
+    /* 11 déc. 2026 : message inhabituel = un membre dit l'inverse de sa posture habituelle (une colombe qui parle ferme, un faucon qui parle souple).
+       C'est souvent plus important qu'un message attendu. Posture et ton viennent du relevé du robot (titres des discours et de la presse). */
+    var P = F.post || {}, lim = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10), U = [];
+    (F.m || []).forEach(function (m) {
+      var po = P[m.last] && P[m.last].p, h = po === "colombe" ? -1 : po === "faucon" ? 1 : 0; if (!h) return;
+      (m.items || []).forEach(function (it) { if (it.tone && it.tone === -h && String(it.d || "") >= lim) U.push({ m: m, it: it, po: po }); });
+    });
+    U.sort(function (a, b) { return (b.m.voter ? 1 : 0) - (a.m.voter ? 1 : 0) || String(b.it.d).localeCompare(String(a.it.d)); });
+    var inh = '<section class="gxsec"><h3>Messages inhabituels (7 derniers jours)</h3><p>Un membre qui dit l’inverse de son habitude compte plus qu’un message attendu : une colombe qui parle ferme, ou un faucon qui parle souple. Un votant pèse plus qu’un non-votant.</p>' +
+      (U.length ? '<div class="tbl"><table class="gxt"><thead><tr><th>Date</th><th>Membre</th><th>Habitude → ce message</th><th>Titre</th></tr></thead><tbody>' + U.slice(0, 12).map(function (u) {
+        return "<tr><td>" + shortD(u.it.d) + "</td><td><b>" + esc(u.m.n) + "</b>" + (u.m.voter ? ' <span class="vpill" style="color:#f2b01e;border-color:#f2b01e">votant</span>' : " <small class=\"muted\">non votant</small>") + '</td><td><span style="color:' + col[u.po] + '">' + nm[u.po] + '</span> → <b style="color:' + (u.it.tone > 0 ? col.faucon : col.colombe) + '">' + (u.it.tone > 0 ? "message ferme" : "message souple") + "</b></td><td>" + (u.it.l ? '<a href="' + esc(u.it.l) + '" target="_blank" rel="noopener">' + esc(u.it.t) + "</a>" : esc(u.it.t)) + ' <small class="muted">' + esc(u.it.src || "") + "</small></td></tr>";
+      }).join("") + "</tbody></table></div>" : '<p class="hint">Aucun message inhabituel ces 7 derniers jours : chaque membre parle comme d’habitude.</p>') + "</section>";
+    return inh + '<section class="gxsec"><h3>Changements de posture</h3>' + (C.length ? "<p>Quand un membre change de camp, surtout un votant, le comité peut basculer : c'est souvent le premier signe d'une surprise. Chaque changement est aussi envoyé en alerte sur votre téléphone (ntfy).</p>" + '<div class="tbl"><table class="gxt"><thead><tr><th>Date</th><th>Membre</th><th>Changement</th><th>Effet</th></tr></thead><tbody>' +
       C.map(function (c) { var m = mv(c); return "<tr><td>" + shortD(c.d) + "</td><td><b>" + esc(c.n) + "</b>" + (c.voter ? ' <span class="vpill" style="color:#f2b01e;border-color:#f2b01e">votant</span>' : "") + '</td><td><span style="color:' + col[c.from] + '">' + nm[c.from] + '</span> → <b style="color:' + col[c.to] + '">' + nm[c.to] + '</b><br><small class="muted">' + esc(c.why || "") + '</small></td><td class="' + m[1] + '">' + m[0] + " : " + m[2] + "</td></tr>"; }).join("") + "</tbody></table></div>"
       : '<p class="hint">Aucun changement de posture relevé pour l\'instant. Le robot compare la posture de chaque membre à chaque relevé (toutes les 2 heures environ) ; dès qu\'un membre change de camp, il apparaît ici et une alerte part sur votre téléphone.</p>') + "</section>";
   }
