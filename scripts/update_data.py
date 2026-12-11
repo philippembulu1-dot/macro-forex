@@ -5851,6 +5851,77 @@ def do_analyses(data):
     data["analyses"] = out[:140]
 
 
+# ---------------------------------------------------------------- Articles du jour (11 déc. 2026, demande de l'utilisateur)
+# Tous les articles des dernières 36 h des grandes sources forex et macro, sans filtre de sujet, pour lire ce qui se passe.
+# Chaque adresse a été testée depuis GitHub (sonde.yml, 11 déc. 2026). FXStreet refuse les serveurs (403) : titres via Bing Actualités.
+ARTICLE_FEEDS = [
+    ("ING THINK", "banque", ["https://think.ing.com/rss/"]),
+    ("investingLive", "forex", ["https://investinglive.com/feed/news"]),
+    ("ActionForex", "forex", ["https://www.actionforex.com/feed/"]),
+    ("ActionForex analyses", "forex", ["https://www.actionforex.com/category/contributors/fundamental-analysis/feed/"]),
+    ("ActionForex technique", "forex", ["https://www.actionforex.com/category/action-insight/feed/"]),
+    ("FXStreet", "forex", ["https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Afxstreet.com"]),
+    ("MarketPulse (OANDA)", "forex", ["https://www.marketpulse.com/feed/"]),
+    ("BabyPips", "forex", ["https://www.babypips.com/feed.rss"]),
+    ("Investing.com forex", "forex", ["https://www.investing.com/rss/news_1.rss"]),
+    ("Investing.com", "marchés", ["https://www.investing.com/rss/news.rss"]),
+    ("ZeroHedge", "marchés", ["https://feeds.feedburner.com/zerohedge/feed"]),
+    ("Wolf Street", "macro", ["https://wolfstreet.com/feed/"]),
+    ("Calculated Risk", "macro", ["https://www.calculatedriskblog.com/feeds/posts/default?alt=rss"]),
+    ("Econbrowser", "macro", ["https://econbrowser.com/feed"]),
+]
+
+
+# rubriques sans rapport avec les marchés (politique intérieure, société, annonces d'entreprises)
+ART_SKIP = {"ZeroHedge": r"zerohedge\.com/(?:political|personal-finance|medical|technology|crypto|weather|military|energy-policy|ai|covid|news)/",
+            "Investing.com": r"/news/(?:sec-filings|company-news|stock-market-news|cryptocurrency-news|insider-trading-news|analyst-ratings|earnings|transcripts|pro)/",
+            "Investing.com forex": r"/news/(?:sec-filings|company-news|insider-trading-news)/"}
+
+
+def do_articles(data):
+    lim = (NOW - timedelta(hours=36)).strftime("%Y-%m-%dT%H:%MZ")
+    got_all, prev = [], [x for x in (PREVIOUS.get("articles") or []) if (x.get("ts") or "") >= lim]
+
+    def one(feed):
+        name, kind, urls = feed
+        err = None
+        for k, url in enumerate(urls):
+            try:
+                got = parse_feed(http("art_%s_%d.xml" % (re.sub(r"\W", "", name), k), url, tries=2, timeout=25))
+                if not got:
+                    raise ValueError("flux vide")
+                keep = []
+                for g in got:
+                    um = re.search(r"[?&]url=([^&]+)", g.get("l") or "")   # Bing : adresse réelle de l'article
+                    if um:
+                        g["l"] = urllib.parse.unquote(um.group(1))
+                    if not g.get("ts") or g["ts"] < lim or not g.get("l"):
+                        continue
+                    if name in ART_SKIP and re.search(ART_SKIP[name], g["l"]):
+                        continue
+                    g.update({"src": name, "k": kind})
+                    keep.append(g)
+                keep = keep[:25]
+                with LOCK:
+                    got_all.extend(keep)
+                note("art." + re.sub(r"\W", "", name).lower(), "Articles du jour : " + name + " (%d en 36 h)" % len(keep), "news", True,
+                     max((g["d"] for g in got if g.get("d")), default=TODAY), url=url)
+                return
+            except Exception as e:
+                err = "%s (%s)" % (fr_err(e), url)
+        note("art." + re.sub(r"\W", "", name).lower(), "Articles du jour : " + name, "news", False, err=err, url=urls[0])
+    with ThreadPoolExecutor(4) as ex:
+        list(ex.map(one, ARTICLE_FEEDS))
+    live = set(x["src"] for x in got_all)
+    seen, out = set(), []
+    for it in sorted(got_all + [x for x in prev if x.get("src") not in live], key=lambda i: i.get("ts") or "", reverse=True):   # une source en panne garde ses articles récents
+        key = re.sub(r"\W+", " ", it["t"].lower())[:90]
+        if key not in seen:
+            seen.add(key)
+            out.append(it)
+    data["articles"] = out[:260]
+
+
 # ---------------------------------------------------------------- Fil d'actualités « flash » (marchés + monde), avec repérage des urgences
 # Ajouté le 6 nov. 2026 (demande : outils de type FXOS). Chaque flux est isolé : une panne n'empêche pas les autres.
 B = "https://www.bing.com/news/search?format=rss&mkt=en-US&q="  # titres via Bing Actualités (adresse réelle dans le lien)
@@ -8330,7 +8401,7 @@ def main():
         DIAG["acces"] = fr_err(e)[:120]
     data = {"fred": {}, "derived": {}, "oecd": {}, "national": {}, "cot": {}, "news": []}
     steps = [("fred", do_fred), ("oecd", do_oecd), ("national", do_national), ("cot", do_cot), ("fng", do_fng),
-             ("rss", do_rss), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("ais", do_ais), ("tradereg", do_trade_reg), ("officials", do_officials), ("goldx", do_gold_extra), ("boc", do_boc_valet), ("nbs", do_nbs), ("wgc", do_wgc), ("spgpmi", do_spg_pmi), ("ukho", do_ukho), ("keyed", do_keyed), ("navwarn", do_navwarn), ("eiawpsr", do_eia_wpsr), ("ustfiscal", do_treasury_fiscal), ("entsog", do_entsog), ("comtrade", do_comtrade), ("sdnv", do_sdn_vessels), ("usni", do_usni), ("riskthermo", do_riskthermo), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
+             ("rss", do_rss), ("articles", do_articles), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("ais", do_ais), ("tradereg", do_trade_reg), ("officials", do_officials), ("goldx", do_gold_extra), ("boc", do_boc_valet), ("nbs", do_nbs), ("wgc", do_wgc), ("spgpmi", do_spg_pmi), ("ukho", do_ukho), ("keyed", do_keyed), ("navwarn", do_navwarn), ("eiawpsr", do_eia_wpsr), ("ustfiscal", do_treasury_fiscal), ("entsog", do_entsog), ("comtrade", do_comtrade), ("sdnv", do_sdn_vessels), ("usni", do_usni), ("riskthermo", do_riskthermo), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
              ("wgcproj", lambda d: (do_wgc(d), do_wgc_figures(d))), ("ecbproj", lambda d: (do_projections(d), do_ecb_proj_table(d))), ("geo", do_geo), ("euro", do_euro), ("deficits", do_deficits), ("move", do_move), ("ism", do_ism), ("blsinfl", do_bls_infl), ("bankcot", do_bank_cot), ("euguide", do_euro_guide), ("guideauto", do_guide_auto)]
     # Widget Dukascopy : testé le 30 oct. 2026, le site refuse les serveurs de GitHub (403) ; non affiché faute de vérification.
     def run(step):

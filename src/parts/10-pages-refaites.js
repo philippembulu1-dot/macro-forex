@@ -976,8 +976,8 @@
   }
   function nwRender() {
     var box = $("nwx"); if (!box) return;
-    var tabs = [["ess", "1. L'essentiel"], ["fil", "2. Le fil en direct"], ["officiel", "3. Sources officielles"], ["banques", "4. Banques et analyses"], ["lire", "5. À lire (non lus)"], ["videos", "Vidéos"], ["sources", "D'où viennent les articles"]];
-    var T = { fil: nwTabFeed, officiel: nwTabOff, banques: nwTabBanks, lire: nwTabRead, videos: nwTabVid, sources: nwTabSrc };
+    var tabs = [["ess", "1. L'essentiel"], ["fil", "2. Le fil en direct"], ["officiel", "3. Sources officielles"], ["banques", "4. Banques et analyses"], ["articles", "Articles du jour"], ["lire", "5. À lire (non lus)"], ["videos", "Vidéos"], ["sources", "D'où viennent les articles"]];
+    var T = { fil: nwTabFeed, officiel: nwTabOff, banques: nwTabBanks, articles: nwTabArt, lire: nwTabRead, videos: nwTabVid, sources: nwTabSrc };
     box.innerHTML = '<div class="gxhead"><div class="seg gxtabs" role="group">' + tabs.map(function (t) { return '<button type="button" data-nwtab="' + t[0] + '" aria-pressed="' + (NW.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div></div>" +
       '<p class="cxclair"><b>En clair :</b> toutes les nouvelles qui peuvent faire bouger l\'or, le dollar et les devises, rassemblées en un seul endroit. Touchez un titre : l\'article s\'ouvre dans le terminal, traduit en français, et passe en « lu ». Ce sont des informations, pas des conseils.</p>' +
       (T[NW.tab] || nwTabEss)();
@@ -1150,6 +1150,24 @@
       (top.length ? Object.keys(days).map(function (d) { return nwSec(d.replace(/^./, function (c) { return c.toUpperCase(); }), days[d].length, "", nwGrid(days[d])); }).join("") : '<section class="gxsec"><p class="hint">Vous avez tout lu.</p></section>');
   }
   /* 5. Vidéos des chaînes financières */
+  /* 11 déc. 2026 : articles du jour (36 dernières heures) des grandes sources forex et macro, récoltés par le robot (ARTICLE_FEEDS) */
+  var ART_K = [["all", "Tout"], ["forex", "Forex"], ["macro", "Macro"], ["marchés", "Marchés"], ["banque", "Banque (ING)"]];
+  function nwTabArt() {
+    var A = (AUTO && AUTO.articles) || [], k = NW.ak || "all", src = NW.as || "";
+    var L = A.filter(function (x) { return (k === "all" || x.k === k) && (!src || x.src === src); });
+    var by = {}; A.forEach(function (x) { by[x.src] = (by[x.src] || 0) + 1; });
+    var seg = '<div class="seg" role="group" aria-label="Type">' + ART_K.map(function (x) { return '<button type="button" data-nwak="' + x[0] + '" aria-pressed="' + (k === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>";
+    var chips = '<div class="seg" role="group" aria-label="Source" style="margin-top:8px;flex-wrap:wrap"><button type="button" data-nwas="" aria-pressed="' + !src + '">Toutes les sources</button>' +
+      Object.keys(by).sort().map(function (n) { return '<button type="button" data-nwas="' + esc(n) + '" aria-pressed="' + (src === n) + '">' + esc(n) + " <small>" + by[n] + "</small></button>"; }).join("") + "</div>";
+    var M = L.map(function (x) { return { t: x.t, l: x.l, x: x.x || "", src: x.src, ts: x.ts, kind: "" }; });
+    return nwSec("Articles du jour", L.length, "Les articles des 36 dernières heures : ING, investingLive, ActionForex, FXStreet (titres), MarketPulse, BabyPips, Investing.com, ZeroHedge, Wolf Street, Calculated Risk, Econbrowser. Touchez un titre : l’article s’ouvre traduit. ZeroHedge et Wolf Street sont des blogs d’opinion (niveau 3).", seg + chips) +
+      (A.length ? nwGrid(M, null, "Aucun article pour ce choix.") : '<p class="hint">Donnée non disponible : les articles arrivent au prochain passage du robot.</p>');
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-nwak],[data-nwas]"); if (!t) return; e.preventDefault();
+    if (t.dataset.nwak !== undefined) NW.ak = t.dataset.nwak; if (t.dataset.nwas !== undefined) NW.as = t.dataset.nwas;
+    var y = window.scrollY; nwRender(); window.scrollTo(0, y);
+  });
   function nwTabVid() {
     var V = ((AUTO && AUTO.videos) || []).filter(function (x) { return /^[\w-]{11}$/.test(x.id || ""); }), ch = {}; V.forEach(function (x) { ch[x.ch] = 1; });
     return '<section class="gxsec"><h3>Vidéos</h3><p class="hint">Dernières vidéos de ' + Object.keys(ch).map(esc).join(", ") + ". Touchez une vidéo pour la regarder ici (sous-titres en français quand YouTube les propose).</p>" +
