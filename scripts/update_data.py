@@ -2447,7 +2447,8 @@ def do_consensus_news(data):
                      ("eurusd", "EUR/USD forecast bank Goldman OR ING OR Citi OR UBS"), ("fed", "Fed rate cut forecast Goldman OR JPMorgan OR Morgan Stanley"),
                      ("dxy", "dollar index DXY forecast Goldman OR JPMorgan OR Morgan Stanley OR UBS OR Citi"),
                      ("ecb", "ECB rate forecast Goldman OR JPMorgan OR Morgan Stanley OR BofA OR Barclays"),
-                     ("brii", "BlackRock Investment Institute outlook"), ("gold", "BlackRock gold outlook")):
+                     ("brii", "BlackRock Investment Institute outlook"), ("gold", "BlackRock gold outlook"),
+                     ("usdjpy", "USD/JPY forecast Goldman OR JPMorgan OR Morgan Stanley OR MUFG OR Nomura"), ("gold", "gold price forecast 2027 Morgan Stanley OR HSBC OR Bank of America OR Citi")):
         url = "https://news.google.com/rss/search?" + urllib.parse.urlencode({"q": q + " when:60d", "hl": "en-US", "gl": "US", "ceid": "US:en"})
         try:
             root = ET.fromstring(http("gnews_%d.xml" % nfeed, url, tries=2, timeout=25).encode("utf-8"))
@@ -2466,8 +2467,10 @@ def do_consensus_news(data):
                 # garder le chiffre présenté comme une prévision, pas un niveau de prix du jour (« recule vers 4 000 $ », « support »…)
                 for m in re.finditer(r"\$\s?(\d{1,2},?\d{3})(?!\d)", t):
                     before = t[max(0, m.start() - 30):m.start()].lower()
-                    if re.search(r"toward|falls?|retest|support|near|hits?|below|above|drops?|slips?|tumbles?|surges? past|breaks?|tops?|record", before):
+                    if re.search(r"toward|falls?|retest|tests?|support|near|hits?|below|above|drops?|slips?|tumbles?|surges? past|breaks?|tops?|record|dimon|could easily", before):
                         continue
+                    if re.search(r"^\W{0,3}(?:-\s?\$?\d[\d,]*\s)?(?:support|resistance|level|floor)", t[m.end():m.end() + 25], re.I):
+                        continue  # 11 déc. 2026 : « UBS's $4,000 Support Call » n'est pas une prévision
                     if not re.search(r"sees?|forecast|target|predicts?|projects?|raises?|lifts?|cuts?|keeps?|expects?|\bto\b|\bat\b|by", before + " " + t[m.end():m.end() + 25].lower()):
                         continue
                     v = num(m.group(1).replace(",", ""))
@@ -2489,6 +2492,10 @@ def do_consensus_news(data):
             elif asset == "ecb" and re.search(r"ECB", t):
                 m = re.search(r"\b([0-4](?:\.\d{1,2})?)\s?%", t)
                 val = num(m.group(1)) if m else (re.search(r"\b(one|two|three|no|\d)\s+(?:more\s+)?(?:rate\s+)?(cuts?|hikes?)\b", t, re.I) or [None])[0]
+            elif asset == "usdjpy" and re.search(r"USD/?JPY|\byen\b", t, re.I):
+                m = re.search(r"\b(1[0-9]\d(?:\.\d{1,2})?)\b", t)
+                if m and re.search(r"forecast|target|sees?|expects?|predicts?|by (?:end|year|mid)", t, re.I):
+                    val = num(m.group(1))
             elif asset == "brii" and re.search(r"BlackRock", t):
                 val = "vue"  # pas de chiffre : direction et date (titre de l'article)
             if val is None:
@@ -2501,7 +2508,8 @@ def do_consensus_news(data):
                 d = datetime.strptime(pub[:25], "%a, %d %b %Y %H:%M:%S").strftime("%Y-%m-%d")
             except Exception:
                 d = TODAY
-            key = (bank.replace("J.P. Morgan", "JPMorgan").replace("BofA", "Bank of America"), asset, str(val))
+            bank = {"J.P. Morgan": "JPMorgan", "JP Morgan": "JPMorgan", "Goldman Sachs": "Goldman", "BofA": "Bank of America"}.get(bank, bank)   # 11 déc. 2026 : un seul nom par banque
+            key = (bank, asset, str(val))
             if key in seen:
                 continue
             seen.add(key)
