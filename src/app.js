@@ -4321,7 +4321,7 @@
     { id: "calendrier", grp: "MARCHÉ", t: "Calendrier économique", ic: "▦", d: "Prochaines annonces avec compte à rebours, chiffres réels contre prévus, semaine passée, surprises et réactions du marché", blocks: ["next", "rel"], p: ["calendrier", "semaine", "surprises", "reactions"], g: { calendrier: "Calendrier complet", surprises: "Surprises et réactions" } },
     { id: "actus", grp: "MARCHÉ", t: "Actualités et analyses", ic: "✎", d: "L'essentiel du jour, le fil en direct, les notes des banques, les articles à lire, les vidéos et d'où viennent les articles", p: ["nwx"] },
     { id: "geo", grp: "MARCHÉ", t: "Géopolitique", ic: "⚑", d: "Veille mondiale : dossiers d'événements, confirmation des faits, flux physiques, mesures et sanctions", blocks: [], p: ["geox", "p6geo", "geopol", "maritime"], g: { geopol: "Détails techniques (pour aller plus loin)" } },
-    { id: "macro", grp: "MACRO", t: "Données macro", ic: "▤", d: "Indicateurs des 8 économies, cycle américain, déficits et dettes, projections Fed et BCE, indicateurs des desks, guide de lecture", p: ["indicateurs", "desk", "bce34", "cycle", "regime", "deficits", "lecture"], g: { indicateurs: "Indicateurs", bce34: "Zone euro (étape 3.4)", cycle: "Cycle et finances publiques", lecture: "Guide" } },
+    { id: "macro", grp: "MACRO", t: "Données macro", ic: "▤", d: "Indicateurs des 8 économies, cycle américain, déficits et dettes, projections Fed et BCE, indicateurs des desks, guide de lecture", blocks: ["g8"], p: ["indicateurs", "desk", "bce34", "cycle", "regime", "deficits", "lecture"], g: { indicateurs: "Indicateurs", bce34: "Zone euro (étape 3.4)", cycle: "Cycle et finances publiques", lecture: "Guide" } },
     { id: "banques", grp: "MACRO", t: "Banques centrales", ic: "⌂", d: "Les 8 banques centrales en clair : taux, prochaine réunion, ce que le marché attend, effet sur la devise ; fiche par banque, membres de la Fed, prévisions, taux neutre, liquidité, votes, zone euro, Japon", blocks: [], p: ["bcx"] },
     { id: "taux", grp: "MACRO", t: "Taux et courbes", ic: "%", d: "Les taux maintenant, courbes US et zone euro, règle de Taylor, écarts de la zone euro et avec le dollar", p: ["tcx"] },
     { id: "courbes", grp: "MACRO", t: "Courbes", ic: "∿", d: "Toutes les courbes : or, dollar, taux, volatilité, inflation, emploi, devises, positionnement COT (3 mois à maximum)", p: ["courbes"] },
@@ -8309,7 +8309,7 @@
   var flKw = "";
   /* ---------- Carte et classement du G8 (6 nov. 2026) ---------- */
   var G8 = [["USD", "États-Unis", "USA", "US"], ["EUR", "Zone euro", "EMU", "EZ"], ["GBP", "Royaume-Uni", "GBR", "GB"], ["JPY", "Japon", "JPN", "JP"], ["CHF", "Suisse", "CHE", "CH"], ["AUD", "Australie", "AUS", "AU"], ["CAD", "Canada", "CAN", "CA"], ["NZD", "Nouvelle-Zélande", "NZL", "NZ"]];
-  var G8_IND = [["cpi", "Inflation", " %"], ["rate", "Taux directeur", " %"], ["gdp", "Croissance", " %"], ["unemp", "Chômage", " %"], ["debt", "Dette publique", " % PIB"], ["pmi", "PMI manufacturier", ""]];
+  var G8_IND = [["cpi", "Inflation", " %"], ["core", "Inflation sous-jacente", " %"], ["rate", "Taux directeur", " %"], ["gdp", "Croissance", " %"], ["unemp", "Chômage", " %"], ["debt", "Dette publique", " % PIB"], ["pmi", "PMI manufacturier", ""]];
   var g8Ind = "cpi", g8Yrs = 5, g8Cmp = ["USD", "EUR", "GBP", "JPY"];
   try { var g8s = JSON.parse(localStorage.getItem("mf-g8") || "null"); if (g8s) { g8Ind = g8s.i || g8Ind; g8Yrs = g8s.y || g8Yrs; g8Cmp = g8s.c || g8Cmp; } } catch (e) { /* stockage indisponible */ }
   function g8Save() { try { localStorage.setItem("mf-g8", JSON.stringify({ i: g8Ind, y: g8Yrs, c: g8Cmp })); } catch (e) { /* stockage indisponible */ } }
@@ -8319,6 +8319,7 @@
        contre 4,00 % borne haute ailleurs ; chômage et croissance annuels de la Banque mondiale au lieu du dernier publié) */
     var same = { cpi: "cpi", rate: "rate", unemp: "unemp", gdp: "gdpy" }[ind];
     if (same && IND_C.indexOf(cur) >= 0) { var a = indAuto(same, cur); if (a) return { v: a.v, d: a.per, src: (ind === "gdp" ? "PIB sur 1 an ; " : "") + a.src }; }
+    if (ind === "core") { var k = AUTO && AUTO.core && AUTO.core[c[3]]; return k && typeof k.v === "number" ? { v: k.v, d: new Date(k.asof + "T12:00:00Z").toLocaleDateString("fr-FR", { month: "short", year: "numeric", timeZone: "UTC" }), src: "sur 1 an, " + (k.via || "") } : null; } /* 11 déc. 2026 */
     if (ind === "rate") { var p = AUTO && AUTO.policy && AUTO.policy[cur]; return p ? { v: p.v, d: shortD(p.asof), src: p.via || "BRI" } : null; }
     if (ind === "cpi") {
       var n = cur === "USD" ? AUTO && AUTO.derived && AUTO.derived.us_cpi : AUTO && AUTO.national && AUTO.national["cpi_" + c[3]];
@@ -8429,6 +8430,7 @@
     { id: "risque", t: "Sentiment de risque", f: riskHtml },
     { id: "banques", t: "Banques centrales : prochaines réunions", f: banksHtml },
     { id: "geo", t: "Géopolitique", f: geoHtml },
+    { id: "g8", t: "Comparateur macro des 8 économies", f: g8Html, w: 1 },
     { id: "geoclair", nodash: 1, t: "Géopolitique en clair : où ça chauffe et ce que ça change", f: gcHtml, w: 1 },
     { id: "guide", nodash: 1, t: "Mon biais XAUUSD : le guide en 8 parties", f: guideHtml, w: 1 },
     { id: "flash", t: "Actualités", f: function () { return flashHtml(18); }, w: 1 },
@@ -8449,7 +8451,7 @@
     cot: ["cot", "Positions des grands fonds (CFTC, chaque vendredi)."], rel: ["calendrier", "Derniers chiffres publiés et surprise par rapport au consensus."],
     dmx: ["dmx", "Ce que font les particuliers : à lire à contre-courant aux extrêmes."], corr: ["correl", "Les marchés qui bougent ensemble."],
     risque: ["direct", "Appétit ou peur du risque sur les marchés."], banques: ["banques", "Prochaines décisions de taux."],
-    geo: ["geo", "Tensions qui peuvent faire bouger l'or et les devises."], flash: ["actus", "Dernières nouvelles des marchés."],
+    geo: ["geo", "Tensions qui peuvent faire bouger l'or et les devises."], g8: ["macro", "Inflation, sous-jacente, taux, croissance, chômage, dette et PMI des 8 économies, comparés sur 1, 5 ou 10 ans."], flash: ["actus", "Dernières nouvelles des marchés."],
     tv: ["direct", "Chaîne d'information en direct."], alertes: ["alertes", "Vos alertes de prix, d'annonces et de biais."]
   };
   var DK_DEF = ["top3", "brief", "next", "cours", "drivers", "flash", "banques", "risque", "alertes"];

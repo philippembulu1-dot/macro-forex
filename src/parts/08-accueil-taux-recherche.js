@@ -16,6 +16,7 @@
     { id: "risque", t: "Sentiment de risque", f: riskHtml },
     { id: "banques", t: "Banques centrales : prochaines réunions", f: banksHtml },
     { id: "geo", t: "Géopolitique", f: geoHtml },
+    { id: "g8", t: "Comparateur macro des 8 économies", f: g8Html, w: 1 },
     { id: "geoclair", nodash: 1, t: "Géopolitique en clair : où ça chauffe et ce que ça change", f: gcHtml, w: 1 },
     { id: "guide", nodash: 1, t: "Mon biais XAUUSD : le guide en 8 parties", f: guideHtml, w: 1 },
     { id: "flash", t: "Actualités", f: function () { return flashHtml(18); }, w: 1 },
@@ -36,7 +37,7 @@
     cot: ["cot", "Positions des grands fonds (CFTC, chaque vendredi)."], rel: ["calendrier", "Derniers chiffres publiés et surprise par rapport au consensus."],
     dmx: ["dmx", "Ce que font les particuliers : à lire à contre-courant aux extrêmes."], corr: ["correl", "Les marchés qui bougent ensemble."],
     risque: ["direct", "Appétit ou peur du risque sur les marchés."], banques: ["banques", "Prochaines décisions de taux."],
-    geo: ["geo", "Tensions qui peuvent faire bouger l'or et les devises."], flash: ["actus", "Dernières nouvelles des marchés."],
+    geo: ["geo", "Tensions qui peuvent faire bouger l'or et les devises."], g8: ["macro", "Inflation, sous-jacente, taux, croissance, chômage, dette et PMI des 8 économies, comparés sur 1, 5 ou 10 ans."], flash: ["actus", "Dernières nouvelles des marchés."],
     tv: ["direct", "Chaîne d'information en direct."], alertes: ["alertes", "Vos alertes de prix, d'annonces et de biais."]
   };
   var DK_DEF = ["top3", "brief", "next", "cours", "drivers", "flash", "banques", "risque", "alertes"];

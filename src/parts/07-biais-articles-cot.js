@@ -891,7 +891,7 @@
   var flKw = "";
   /* ---------- Carte et classement du G8 (6 nov. 2026) ---------- */
   var G8 = [["USD", "États-Unis", "USA", "US"], ["EUR", "Zone euro", "EMU", "EZ"], ["GBP", "Royaume-Uni", "GBR", "GB"], ["JPY", "Japon", "JPN", "JP"], ["CHF", "Suisse", "CHE", "CH"], ["AUD", "Australie", "AUS", "AU"], ["CAD", "Canada", "CAN", "CA"], ["NZD", "Nouvelle-Zélande", "NZL", "NZ"]];
-  var G8_IND = [["cpi", "Inflation", " %"], ["rate", "Taux directeur", " %"], ["gdp", "Croissance", " %"], ["unemp", "Chômage", " %"], ["debt", "Dette publique", " % PIB"], ["pmi", "PMI manufacturier", ""]];
+  var G8_IND = [["cpi", "Inflation", " %"], ["core", "Inflation sous-jacente", " %"], ["rate", "Taux directeur", " %"], ["gdp", "Croissance", " %"], ["unemp", "Chômage", " %"], ["debt", "Dette publique", " % PIB"], ["pmi", "PMI manufacturier", ""]];
   var g8Ind = "cpi", g8Yrs = 5, g8Cmp = ["USD", "EUR", "GBP", "JPY"];
   try { var g8s = JSON.parse(localStorage.getItem("mf-g8") || "null"); if (g8s) { g8Ind = g8s.i || g8Ind; g8Yrs = g8s.y || g8Yrs; g8Cmp = g8s.c || g8Cmp; } } catch (e) { /* stockage indisponible */ }
   function g8Save() { try { localStorage.setItem("mf-g8", JSON.stringify({ i: g8Ind, y: g8Yrs, c: g8Cmp })); } catch (e) { /* stockage indisponible */ } }
@@ -901,6 +901,7 @@
        contre 4,00 % borne haute ailleurs ; chômage et croissance annuels de la Banque mondiale au lieu du dernier publié) */
     var same = { cpi: "cpi", rate: "rate", unemp: "unemp", gdp: "gdpy" }[ind];
     if (same && IND_C.indexOf(cur) >= 0) { var a = indAuto(same, cur); if (a) return { v: a.v, d: a.per, src: (ind === "gdp" ? "PIB sur 1 an ; " : "") + a.src }; }
+    if (ind === "core") { var k = AUTO && AUTO.core && AUTO.core[c[3]]; return k && typeof k.v === "number" ? { v: k.v, d: new Date(k.asof + "T12:00:00Z").toLocaleDateString("fr-FR", { month: "short", year: "numeric", timeZone: "UTC" }), src: "sur 1 an, " + (k.via || "") } : null; } /* 11 déc. 2026 */
     if (ind === "rate") { var p = AUTO && AUTO.policy && AUTO.policy[cur]; return p ? { v: p.v, d: shortD(p.asof), src: p.via || "BRI" } : null; }
     if (ind === "cpi") {
       var n = cur === "USD" ? AUTO && AUTO.derived && AUTO.derived.us_cpi : AUTO && AUTO.national && AUTO.national["cpi_" + c[3]];
