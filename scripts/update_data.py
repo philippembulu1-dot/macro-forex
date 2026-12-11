@@ -4181,8 +4181,9 @@ def eia_from_fred(data):
         url = "https://api.stlouisfed.org/fred/series/observations?" + urllib.parse.urlencode({"series_id": sid, "api_key": key, "file_type": "json", "observation_start": start})
         try:
             j = json.loads(http("fredeia_%s.json" % sid, url, tries=2, timeout=30))
-        except Exception as e:
-            raise ValueError(fr_err(e).replace(key, "***"))
+        except Exception as e:   # une série absente de la FRED (400) ne bloque pas les autres
+            DIAG.setdefault("eia_fred_ko", {})[sid] = fr_err(e).replace(key, "***")[:60]
+            continue
         obs = [(o["date"], num(o["value"])) for o in j.get("observations", []) if num(o.get("value")) is not None]
         if len(obs) < 53:
             continue
