@@ -755,7 +755,7 @@
 
     <div class="tools">
       <section class="panel" id="calc">
-        <div class="ph"><h2>Calculateur de position</h2><span class="meta">compte en USD</span></div>
+        <div class="ph"><h2>Calculateur de position</h2><span class="meta">compte en USD · devises, or, matières premières, indices, Bitcoin</span></div>
         <div class="calc">
           <div class="form">
             <label for="cBal">Capital (USD)<input id="cBal" inputmode="decimal" value="10000" autocomplete="off"></label>
@@ -765,6 +765,7 @@
             <label for="cEntry">Prix d'entrée<input id="cEntry" inputmode="decimal" autocomplete="off"></label>
             <label for="cStop">Stop (prix)<input id="cStop" inputmode="decimal" autocomplete="off"></label>
             <label for="cRR">Gain visé / risque<input id="cRR" inputmode="decimal" value="2" autocomplete="off"></label>
+            <label for="cSize" id="cSizeW" hidden>Taille du contrat (par lot)<input id="cSize" inputmode="decimal" autocomplete="off"></label>
           </div>
           <div class="out" id="cOut" aria-live="polite"></div>
         </div>

@@ -1541,14 +1541,48 @@
 
   /* ---------- Calculateur ---------- */
   var touched = false;
+  /* 11 déc. 2026 : autres actifs (or, argent, pétrole, indices, Bitcoin). Taille de contrat = convention usuelle des CFD,
+     modifiable car elle change d'un courtier à l'autre ; prix de départ = dernière clôture relevée par le robot. */
+  var XCALC = [["gold", "Or (XAU/USD)", 100, "once", 2], ["silver", "Argent (XAG/USD)", 5000, "once", 3], ["oil", "Pétrole WTI", 1000, "baril", 2], ["brent", "Pétrole Brent", 1000, "baril", 2],
+    ["es", "S&P 500", 1, "point", 1], ["nq", "Nasdaq 100", 1, "point", 1], ["dow", "Dow Jones", 1, "point", 0], ["dax", "DAX 40 (en euros)", 1, "point", 1], ["btc", "Bitcoin (BTC/USD)", 1, "bitcoin", 0]];
+  function xOf(v) { var m = /^x:(\w+)$/.exec(v || ""); return m ? XCALC.filter(function (x) { return x[0] === m[1]; })[0] : null; }
+  function xPrice(k) { var x = typeof AUTO !== "undefined" && AUTO && AUTO.daily && AUTO.daily[k]; var c = x && x.c; return c && c.length ? (x.live || c[c.length - 1][1]) : null; }
+  function xDay(k) { var x = typeof AUTO !== "undefined" && AUTO && AUTO.daily && AUTO.daily[k]; var c = x && x.c; return c && c.length ? c[c.length - 1][0] : ""; }
+  function xCalc(X) {
+    var bal = num("cBal"), rk = num("cRisk"), en = num("cEntry"), st = num("cStop"), rr = num("cRR"), sz = num("cSize"), buy = $("cDir").value === "buy", out = $("cOut");
+    if (!(bal > 0) || !(rk > 0) || !(en > 0) || !(st > 0) || !(rr > 0) || !(sz > 0)) { out.innerHTML = '<div class="err">Renseignez un capital, un risque, un prix d’entrée, un stop, un ratio et une taille de contrat supérieurs à zéro.</div>'; return; }
+    var dist = buy ? en - st : st - en; if (!(dist > 0)) { out.innerHTML = '<div class="err">' + (buy ? "Pour un achat, le stop doit être sous le prix d'entrée." : "Pour une vente, le stop doit être au-dessus du prix d'entrée.") + "</div>"; return; }
+    var fx = 1, eurN = "";
+    if (X[0] === "dax") { var ds = dates(), r = state.data[ds[ds.length - 1]]; fx = r ? usdPer("EUR", r) : NaN; eurN = " (1 € = " + fmt(fx, 4) + " $)"; }
+    if (!(fx > 0)) { out.innerHTML = '<div class="err">Taux euro / dollar : Donnée non disponible.</div>'; return; }
+    var perLot = dist * sz * fx, riskUSD = bal * rk / 100, lots = Math.floor(riskUSD / perLot * 100 + 1e-6) / 100, real = lots * perLot, money = function (v) { return "$" + v.toFixed(2).replace(".", ","); };
+    out.innerHTML = '<div class="stat big"><small>Taille de position</small><b>' + fmt(lots, 2) + " lot" + (lots >= 2 ? "s" : "") + "</b></div>" +
+      (X[3] === "point" ? "" : '<div class="stat"><small>Quantité</small><b>' + fmt(lots * sz, 2) + " " + X[3] + (lots * sz >= 2 ? "s" : "") + "</b></div>") +
+      '<div class="stat"><small>Stop</small><b>' + fmt(dist, X[4]) + "</b></div>" +
+      '<div class="stat"><small>Risque réel</small><b class="down">' + money(real) + "</b></div>" +
+      '<div class="stat"><small>Gain visé</small><b class="up">' + money(real * rr) + "</b></div>" +
+      '<div class="stat"><small>Objectif (prix)</small><b>' + fmt(buy ? en + dist * rr : en - dist * rr, X[4]) + "</b></div>" +
+      '<div class="stat"><small>Réussite minimale</small><b>' + fmt(100 / (1 + rr), 1) + " %</b></div>" +
+      '<div class="stat"><small>Valeur de 1 ' + (X[3] === "point" ? "point" : "dollar de variation") + ' / lot</small><b>' + money(sz * fx) + "</b></div>" +
+      (lots === 0 ? '<div class="err">Le risque choisi est trop faible pour 0,01 lot avec ce stop. Réduisez le stop ou augmentez le capital.</div>' : "") +
+      '<p class="hint" style="grid-column:1/-1">Contrat de ' + sz + " " + X[3] + (sz > 1 ? "s" : "") + " par lot" + eurN + (xDay(X[0]) ? " ; prix de départ : clôture du " + shortD(xDay(X[0])) : "") + " : convention courante, vérifiez la taille exacte chez votre courtier et corrigez-la au besoin.</p>";
+  }
   function num(id) { return parseFloat(String($(id).value).replace(",", ".").replace(/\s/g, "")); }
   function resetEntry() {
+    var X = xOf($("cPair").value), sw = $("cSizeW");
+    if (sw) sw.hidden = !X;
+    if (X) {
+      $("cSize").value = X[2]; var px = xPrice(X[0]), b = $("cDir").value === "buy";
+      if (!px) { $("cEntry").value = ""; $("cStop").value = ""; touched = false; return; }
+      var dd = Math.max(0, X[4]), d = px * 0.005; $("cEntry").value = px.toFixed(dd); $("cStop").value = (b ? px - d : px + d).toFixed(dd); touched = false; return;
+    }
     var p = pairOf($("cPair").value), s = series(p), price = s[s.length - 1].v, buy = $("cDir").value === "buy", d = 25 * pipSize(p);
     $("cEntry").value = price.toFixed(p.dec === 2 ? 3 : 5);
     $("cStop").value = (buy ? price - d : price + d).toFixed(p.dec === 2 ? 3 : 5);
     touched = false;
   }
   function calc() {
+    var X = xOf($("cPair").value); if (X) { xCalc(X); return; }
     var p = pairOf($("cPair").value), dates_ = dates(), rates = state.data[dates_[dates_.length - 1]];
     var r = sizing({ balance: num("cBal"), riskPct: num("cRisk"), pair: p, dir: $("cDir").value, entry: num("cEntry"), stop: num("cStop"), rr: num("cRR"), rates: rates });
     var out = $("cOut");
@@ -1566,9 +1600,9 @@
       (r.lots === 0 ? '<div class="err">Le risque choisi est trop faible pour 0,01 lot avec ce stop. Réduisez le stop ou augmentez le capital.</div>' : "");
   }
   function initCalc() {
-    $("cPair").innerHTML = PAIRS.map(function (p) { return '<option value="' + p.id + '">' + p.n + "</option>"; }).join("");
+    $("cPair").innerHTML = '<optgroup label="Devises">' + PAIRS.map(function (p) { return '<option value="' + p.id + '">' + p.n + "</option>"; }).join("") + '</optgroup><optgroup label="Or, matières premières, indices, crypto">' + XCALC.map(function (x) { return '<option value="x:' + x[0] + '">' + x[1] + "</option>"; }).join("") + "</optgroup>";
     resetEntry(); calc();
-    ["cBal", "cRisk", "cRR", "cStop"].forEach(function (id) { $(id).addEventListener("input", calc); });
+    ["cBal", "cRisk", "cRR", "cStop", "cSize"].forEach(function (id) { $(id).addEventListener("input", calc); });
     $("cEntry").addEventListener("input", function () { touched = true; calc(); });
     $("cPair").addEventListener("change", function () { resetEntry(); calc(); });
     $("cDir").addEventListener("change", function () { resetEntry(); calc(); });

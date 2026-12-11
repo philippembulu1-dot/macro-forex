@@ -2663,3 +2663,4 @@ details.srcs summary { font: 500 13px var(--font-body); color: #f2b01e; }
 .bs-h { margin: 2px 0 6px; font: 600 14px "IBM Plex Sans", sans-serif; color: #f6f1e6; }
 #mtTop .bs-h { padding: 10px 12px 0; }
 .bs-d { color: #8d877a; font: 500 11px "IBM Plex Mono", monospace; }
+#cSizeW[hidden] { display: none !important; }
