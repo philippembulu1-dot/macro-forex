@@ -1,20 +1,23 @@
-# Sonde du 11 déc. 2026 : pages publiques gratuites de recherche des banques (prévisions dollar, or, devises). Format : nom | adresse
-JPMorgan Global Research | https://www.jpmorgan.com/insights/global-research
-JPMorgan outlook devises | https://www.jpmorgan.com/insights/global-research/currencies
-JPMorgan outlook or | https://www.jpmorgan.com/insights/global-research/commodities/gold-prices
-Morgan Stanley Ideas | https://www.morganstanley.com/ideas
-Morgan Stanley Ideas RSS | https://www.morganstanley.com/ideas/rss
-Goldman Insights | https://www.goldmansachs.com/insights/articles
-Goldman Insights RSS | https://www.goldmansachs.com/insights/rss.xml
-MUFG Research FX | https://www.mufgresearch.com/fx/
-Wells Fargo Economics | https://www.wellsfargo.com/cib/insights/economics/
-Danske Research | https://research.danskebank.com/research/
-BBVA Research RSS | https://www.bbvaresearch.com/en/feed/
-ABN AMRO Research | https://www.abnamro.com/research/en/our-research
-Rabobank RaboResearch | https://www.rabobank.com/knowledge
-Commerzbank Research | https://www.research.commerzbank.com/
-Scotiabank Economics | https://www.scotiabank.com/ca/en/about/economics.html
-Bank of America Institute | https://institute.bankofamerica.com/
-HSBC Global Research | https://www.gbm.hsbc.com/en-gb/insights
-Nomura Research | https://www.nomuraconnects.com/
-Saxo analyses RSS | https://www.home.saxo/content/rss
+# Sonde du 11 déc. 2026 (2) : flux d'articles quotidiens (forex, or, macro). Format : nom | adresse
+ActionForex RSS | https://www.actionforex.com/feed/
+ActionForex analyses RSS | https://www.actionforex.com/category/contributors/fundamental-analysis/feed/
+ActionForex technique RSS | https://www.actionforex.com/category/action-insight/feed/
+ZeroHedge RSS | https://feeds.feedburner.com/zerohedge/feed
+ZeroHedge RSS direct | https://www.zerohedge.com/fullrss2.xml
+FXStreet RSS | https://www.fxstreet.com/rss/news
+FXStreet analyses RSS | https://www.fxstreet.com/rss/analysis
+FXStreet via Google Actualites | https://news.google.com/rss/search?q=site:fxstreet.com+when:1d&hl=en-US&gl=US&ceid=US:en
+FXStreet via Bing | https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Afxstreet.com
+ING THINK RSS | https://think.ing.com/rss/
+investingLive RSS | https://investinglive.com/feed/news
+Kitco actualites RSS | https://www.kitco.com/news/category/mining/rss
+Kitco or via Google | https://news.google.com/rss/search?q=site:kitco.com+gold+when:1d&hl=en-US&gl=US&ceid=US:en
+MarketPulse OANDA RSS | https://www.marketpulse.com/feed/
+BabyPips RSS | https://www.babypips.com/feed.rss
+Forex.com analyses RSS | https://www.forex.com/en-us/news-and-analysis/rss/
+Econbrowser RSS | https://econbrowser.com/feed
+Calculated Risk RSS | https://www.calculatedriskblog.com/feeds/posts/default?alt=rss
+Wolf Street RSS | https://wolfstreet.com/feed/
+Investing.com actualites RSS | https://www.investing.com/rss/news.rss
+Investing.com forex RSS | https://www.investing.com/rss/news_1.rss
+Yahoo Finance RSS | https://finance.yahoo.com/news/rssindex
