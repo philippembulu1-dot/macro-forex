@@ -1,0 +1,109 @@
+{
+ "date": "2026-12-12T12:24:52Z",
+ "resultats": [
+  {
+   "nom": "EIA WPSR table1 csv",
+   "url": "https://ir.eia.gov/wpsr/table1.csv",
+   "code": 403,
+   "ms": 146,
+   "cors": null,
+   "debut": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <title>Energy Information Administration - Access Restricted</title>\n    <meta name=\"description\" content=\"Access to this resource is restricted. It may n"
+  },
+  {
+   "nom": "EIA dnav xls brut commercial",
+   "url": "https://www.eia.gov/dnav/pet/hist_xls/WCESTUS1w.xls",
+   "code": 200,
+   "page": "pages/01.txt",
+   "ms": 163,
+   "cors": null,
+   "type": "application/vnd.ms-excel",
+   "octets": 130560,
+   "debut": "��\u0011ࡱ\u001a�\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000;\u0000\u0003\u0000��\t\u0000\u0006\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0002\u0000\u0000\u0000�\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0010\u0000\u0000�\u0000\u0000\u0000\u0001\u0000\u0000\u0000����\u0000\u0000\u0000\u0000�\u0000\u0000\u0000�\u0000\u0000\u0000������������������������������������������������������������������������������������������������������������������������������������������������������������������������������������������������������������������������"
+  },
+  {
+   "nom": "EIA dnav page stocks",
+   "url": "https://www.eia.gov/dnav/pet/pet_stoc_wstk_dcu_nus_w.htm",
+   "code": 200,
+   "page": "pages/02.txt",
+   "ms": 126,
+   "cors": null,
+   "type": "text/html",
+   "octets": 36456,
+   "debut": "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.01 Transitional//EN\">\r\n\r\n<html>\r\n<head>\r\n\t<title>U.S. Stocks of Crude Oil and Petroleum Products</title>\r\n\t<meta name=\"robots\" content=\"index, follow\">\r\n    <meta http-equiv=\"X-UA-Compatible\" content=\"IE=9\" />\r\n\t\t<link rel=\"StyleSheet\" href=\"Styles/pet_wrapp"
+  },
+  {
+   "nom": "EIA WPSR csv www",
+   "url": "https://www.eia.gov/petroleum/supply/weekly/csv/table1.csv",
+   "code": 404,
+   "ms": 99,
+   "cors": null,
+   "debut": "<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\">\r\n<html xmlns=\"http://www.w3.org/1999/xhtml\" xml:lang=\"en\" lang=\"en\">\r\n<head>\r\n\r\n<meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\" />\r\n<meta http-equiv=\"X-UA-Comp"
+  },
+  {
+   "nom": "EIA WPSR resume",
+   "url": "https://www.eia.gov/petroleum/supply/weekly/",
+   "code": 200,
+   "page": "pages/03.txt",
+   "ms": 333,
+   "cors": null,
+   "type": "text/html; charset=UTF-8",
+   "octets": 94951,
+   "debut": "<!doctype html>\r\n<html>\r\n\r\n<head>\r\n\t<title>\r\n\t\tU.S. Energy Information Administration (EIA)\t</title>\r\n\t<meta property=\"og:title\" content=\"Weekly Petroleum Status Report - U.S. Energy Information Administration (EIA)\">\r\n\t<meta property=\"og:url\" content=\"https://www.eia.gov/petroleum/supply/weekly/ind"
+  },
+  {
+   "nom": "EIA flux RSS",
+   "url": "https://www.eia.gov/rss/todayinenergy.xml",
+   "code": 200,
+   "page": "pages/04.txt",
+   "ms": 146,
+   "cors": null,
+   "type": "text/xml",
+   "octets": 12274,
+   "debut": "<?xml version=\"1.0\" encoding=\"ISO-8859-1\" ?>\r\n<?xml-stylesheet href=\"rss.xsl\" type=\"text/xsl\" media=\"screen\"?>\r\n<rss version=\"2.0\">\r\n\t<channel>\r\n\t\t<title>Today in Energy</title>\r\n\t\t<link>http://www.eia.gov/todayinenergy</link>\r\n\t\t<description>Short, timely articles with graphics on energy facts, iss"
+  },
+  {
+   "nom": "Calculated Risk feedburner",
+   "url": "http://feeds.feedburner.com/CalculatedRisk",
+   "code": 200,
+   "page": "pages/05.txt",
+   "ms": 136,
+   "cors": null,
+   "type": "text/xml; charset=utf-8",
+   "octets": 118147,
+   "debut": "<?xml version='1.0' encoding='UTF-8'?><?xml-stylesheet href=\"http://www.blogger.com/styles/atom.css\" type=\"text/css\"?><feed xmlns='http://www.w3.org/2005/Atom' xmlns:openSearch='http://a9.com/-/spec/opensearchrss/1.0/' xmlns:blogger='http://schemas.google.com/blogger/2008' xmlns:georss='http://www.g"
+  },
+  {
+   "nom": "Calculated Risk feedburner https",
+   "url": "https://feeds.feedburner.com/CalculatedRisk",
+   "code": 200,
+   "page": "pages/06.txt",
+   "ms": 269,
+   "cors": null,
+   "type": "text/xml; charset=utf-8",
+   "octets": 118147,
+   "debut": "<?xml version='1.0' encoding='UTF-8'?><?xml-stylesheet href=\"http://www.blogger.com/styles/atom.css\" type=\"text/css\"?><feed xmlns='http://www.w3.org/2005/Atom' xmlns:openSearch='http://a9.com/-/spec/opensearchrss/1.0/' xmlns:blogger='http://schemas.google.com/blogger/2008' xmlns:georss='http://www.g"
+  },
+  {
+   "nom": "Banque du Canada Valet taux",
+   "url": "https://www.bankofcanada.ca/valet/observations/V39079/json?recent=5",
+   "code": 200,
+   "page": "pages/07.txt",
+   "ms": 177,
+   "cors": "*",
+   "type": "application/json; charset=utf-8",
+   "octets": 1264,
+   "debut": "{\n    \"terms\": {\n        \"url\": \"https://www.bankofcanada.ca/terms/\"\n    },\n    \"seriesDetail\": {\n        \"V39079\": {\n            \"label\": \"Target for the overnight rate (business daily)\",\n            \"description\": \"Also called the policy interest rate, the average rate that the Bank of Canada want"
+  },
+  {
+   "nom": "Banque du Canada Valet IPC",
+   "url": "https://www.bankofcanada.ca/valet/observations/group/CPI_MONTHLY/json?recent=3",
+   "code": 200,
+   "page": "pages/08.txt",
+   "ms": 49,
+   "cors": "*",
+   "type": "application/json; charset=utf-8",
+   "octets": 7633,
+   "debut": "{\n    \"terms\": {\n        \"url\": \"https://www.bankofcanada.ca/terms/\"\n    },\n    \"groupDetail\": {\n        \"label\": \"Consumer Price Index\",\n        \"description\": \"The monthly series group that includes the Consumer Price Index (CPI) and its core inflation measures, such as CPI-trim and CPI-median.\",\n"
+  }
+ ]
+}
