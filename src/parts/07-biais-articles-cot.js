@@ -39,6 +39,19 @@
   function gNext(F) { if (!F || !F.res.length) return null; var r = F.res[0], pu = 0, ph = 0, pd = 0; r.single.forEach(function (x) { if (x.s > 0) pu += x.p; else if (x.s < 0) pd += x.p; else ph += x.p; }); return { d: r.d, pu: pu, ph: ph, pd: pd }; }
   function g12m(F) { if (!F) return null; var lim = new Date(Date.now() + 365 * 864e5).toISOString().slice(0, 10), r = F.res.filter(function (x) { return x.d <= lim; }).pop(); return r ? { bp: (r.rate - F.effr) * 100, d: r.d } : null; }
   function gCOT(code, grp) { var c = AUTO && AUTO.cot2 && AUTO.cot2[code] && AUTO.cot2[code].g && AUTO.cot2[code].g[grp]; return c ? { net: c.net, prev: c.prev, pct: c.hist ? gPctl(c.hist, c.net) : c.pct3y, date: AUTO.cot2[code].date } : null; }
+  /* 12 déc. 2026 : étape 1.9 expliquée en français simple, à partir des chiffres du jour */
+  function gCotNiv(p) { return p < 10 ? "presque au plus bas de 3 ans" : p < 20 ? "très bas" : p < 40 ? "plutôt bas" : p <= 60 ? "dans la moyenne" : p <= 80 ? "plutôt haut" : p <= 90 ? "très haut" : "presque au plus haut de 3 ans"; }
+  function gCotClair() {
+    var g = gCOT("XAU", "mm"), e = gCOT("EUR", "lev"), u = AUTO && AUTO.cot && AUTO.cot.DXY, L = [];
+    var intro = "<b>En clair :</b> chaque semaine, les grands acteurs (fonds, banques) doivent déclarer leurs paris aux États-Unis (rapport COT de la CFTC). Le « percentile » dit où se situe leur pari par rapport aux 3 dernières années : 0 = jamais aussi peu acheteurs, 100 = jamais autant. Quand presque tout le monde a déjà acheté (au-dessus de 90), il reste peu d'acheteurs et le prix peut se retourner à la baisse. Quand presque personne n'a acheté (sous 20), il y a de la place pour acheter : c'est plutôt un soutien.";
+    if (g) L.push("<b>Or :</b> les fonds spéculatifs sont " + gCotNiv(g.pct) + " (" + g.pct + " sur 100). " + (g.pct < 20 ? "Ils ont peu acheté : ils ont de la marge pour acheter, c'est plutôt bon pour l'or." : g.pct > 90 ? "Ils ont déjà beaucoup acheté : attention à une baisse si des vendeurs arrivent." : "Rien d'extrême : pas de signal fort.") + " Cette semaine ils ont " + (g.net >= g.prev ? "un peu racheté." : "un peu vendu."));
+    if (u) L.push("<b>Dollar :</b> les spéculateurs sont " + gCotNiv(u.pctl) + " (" + u.pctl + " sur 100). " + (u.pctl > 90 ? "Le dollar est très acheté : il pourrait baisser, ce qui aiderait l'or." : u.pctl < 10 ? "Le dollar est très vendu : il pourrait rebondir, ce qui gênerait l'or." : "Pas d'extrême."));
+    if (e) L.push("<b>Euro :</b> les fonds à effet de levier sont " + gCotNiv(e.pct) + " (" + e.pct + " sur 100). " + (e.pct < 10 ? "L'euro est très vendu : un rebond de l'euro est possible." : e.pct > 90 ? "L'euro est très acheté : risque de baisse de l'euro." : "Pas d'extrême."));
+    if (g && e && u) { var gl = g.pct >= 50, el = e.pct >= 50, ul = u.pctl >= 50, ok = (gl && el && !ul) || (!gl && !el && ul);
+      L.push("<b>Ensemble :</b> " + (ok ? "les trois racontent la même histoire (" + (gl ? "fonds acheteurs d'or et d'euro, vendeurs de dollar" : "fonds peu acheteurs d'or et d'euro, plutôt acheteurs de dollar") + "), le signal est clair." : "les trois ne racontent pas la même histoire : il faut chercher pourquoi avant de conclure.")); }
+    L.push("<b>Flux physiques</b> (lignes du bas) : ETF = ce que les investisseurs mettent ou retirent de l'or ; banques centrales = leurs achats d'or ; prime de Shanghai et prime en Inde = si les Chinois et les Indiens paient l'or plus cher que Londres (forte demande) ou moins cher (demande faible).");
+    return '<p class="cxclair">' + intro + "</p>" + (g || u || e ? '<p class="cxclair">' + L.join("<br>") + "</p>" : "");
+  }
   /* définition des parties */
   var GUIDE = [
     { id: "p1", t: "1. Macro", steps: [
@@ -117,7 +130,7 @@
       ] }
     ] },
     { id: "p4", t: "4. Positionnement", steps: [
-      { id: "1.9", t: "COT et flux", h: "CFTC, publié le vendredi (positions du mardi). Position nette et percentile sur 3 ans.", rows: [
+      { id: "1.9", t: "COT et flux", h: "CFTC, publié le vendredi (positions du mardi). Position nette et percentile sur 3 ans.", clair: gCotClair, rows: [
         { l: "Or COMEX : managed money", f: function () { var c = gCOT("XAU", "mm"); if (!c) return null; return { v: gfmt(c.net, 0) + " contrats", ch: "semaine : " + gSgn(c.net - c.prev, 0) + " · percentile " + c.pct, th: "<20e percentile = soutien ; >90e = pression", sig: c.pct < 20 ? 1 : c.pct > 90 ? -1 : 0, d: c.date, src: "CFTC (désagrégé)" }; } },
         { l: "Or : commerciaux (lecture inverse)", f: function () { var c = AUTO && AUTO.cot && AUTO.cot.XAU; if (!c) return null; return { v: gfmt(c.comm_net, 0), ch: "semaine : " + gSgn(c.comm_net - c.comm_prev, 0), th: "couverture qui se réduit = soutien", sig: c.comm_net > c.comm_prev ? 1 : -1, d: c.date, src: "CFTC" }; } },
         { l: "Dollar (DXY ICE) : spéculateurs", f: function () { var c = AUTO && AUTO.cot && AUTO.cot.DXY; if (!c) return null; return { v: gfmt(c.net, 0), ch: "percentile " + c.pctl + " · semaine " + gSgn(c.net - c.prev_net, 0), th: "dollar très acheté (>90e) = risque de retournement", sig: c.pctl > 90 ? 1 : c.pctl < 10 ? -1 : 0, d: c.date, src: "CFTC" }; } },
@@ -325,7 +338,7 @@
     var body = P.steps.map(function (s) {
       var inner = s.avis ? gAvisHtml() : s.geo ? gcHtml() : s.libre ? '<div class="gavg"><label class="gav"><span>Titre</span><input data-gman="libre_t" data-gf="v" value="' + esc((GD.man.libre_t || {}).v || "") + '"></label><label class="gav"><span>Outils utilisés</span><textarea data-gman="libre_o" data-gf="v" rows="2">' + esc((GD.man.libre_o || {}).v || "") + '</textarea></label><label class="gav"><span>Conclusion</span><textarea data-gman="libre_c" data-gf="v" rows="2">' + esc((GD.man.libre_c || {}).v || "") + "</textarea></label></div>" : s.cal ? gCalHtml() : s.duo ? gDuoHtml() : s.concl ? gConclHtml() : gStepTable(s);
       var n = s.concl || s.avis || s.libre ? null : gStepNote(s);
-      return '<section class="gstep"><h3><span>' + s.id + "</span> " + esc(s.t) + (n !== null && n !== undefined ? ' <small class="gsn">proposition de note : ' + gSigH(n) + "</small>" : "") + "</h3>" + (s.h ? '<p class="hint">' + esc(s.h) + "</p>" : "") + inner + "</section>";
+      return '<section class="gstep"><h3><span>' + s.id + "</span> " + esc(s.t) + (n !== null && n !== undefined ? ' <small class="gsn">proposition de note : ' + gSigH(n) + "</small>" : "") + "</h3>" + (s.h ? '<p class="hint">' + esc(s.h) + "</p>" : "") + (s.clair ? s.clair() : "") + inner + "</section>";
     }).join("");
     return tabs + tools + body;
   }
