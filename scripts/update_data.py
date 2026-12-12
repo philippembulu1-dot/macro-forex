@@ -4180,13 +4180,13 @@ def do_eia_wpsr(data):
         data["eia"] = {"asof": d0, "prev": d1, "yago": dy, "unit": "millions de barils", "rows": out, "src": "EIA, Weekly Petroleum Status Report (tableau 1)", "url": "https://www.eia.gov/petroleum/supply/weekly/"}
         note("eia.wpsr", "Stocks pétroliers hebdomadaires américains (EIA)", "weekly", True, d0, url=url)
     except Exception as e:
-        # 11 déc. 2026 : le site de l'EIA refuse les serveurs de GitHub (403) ; secours = mêmes séries EIA republiées par la FRED (API, clé FRED_API_KEY)
+        # 12 déc. 2026 : ir.eia.gov refuse les serveurs de GitHub (403) ; secours = page publique www.eia.gov (acceptée, sonde du 12 déc.)
         try:
-            eia_from_fred(data)
-            note("eia.wpsr", "Stocks pétroliers hebdomadaires américains (EIA, via l'API FRED : site de l'EIA refusé)", "weekly", True, data["eia"]["asof"], url="https://fred.stlouisfed.org/series/WCESTUS1")
+            eia_from_dnav(data)
+            note("eia.wpsr", "Stocks pétroliers hebdomadaires américains (EIA, page publique : fichier ir.eia.gov refusé)", "weekly", True, data["eia"]["asof"], url="https://www.eia.gov/dnav/pet/pet_stoc_wstk_dcu_nus_w.htm")
             return
         except Exception as e2:
-            DIAG["eia_fred"] = fr_err(e2)[:100]
+            DIAG["eia_dnav"] = fr_err(e2)[:100]
         if PREVIOUS.get("eia"):
             data["eia"] = PREVIOUS["eia"]
         note("eia.wpsr", "Stocks pétroliers hebdomadaires américains (EIA)", "weekly", False, err=e, url=url)
@@ -4196,37 +4196,50 @@ EIA_FRED = [("WCRSTUS1", "Crude Oil"), ("WCESTUS1", "Commercial (Excluding SPR)"
             ("WDISTUS1", "Distillate Fuel Oil"), ("WKJSTUS1", "Kerosene-Type Jet Fuel"), ("WPRSTUS1", "Propane/Propylene"), ("WTESTUS1", "Total Stocks (Excluding SPR)")]
 
 
-def eia_from_fred(data):
-    key = os.environ.get("FRED_API_KEY", "").strip()
-    start = (NOW - timedelta(days=420)).strftime("%Y-%m-%d")
-    fr = dict(EIA_ROWS)
-    out, dates = [], None
+def eia_from_dnav(data):
+    """12 déc. 2026 : secours quand ir.eia.gov refuse GitHub (403). La page publique des stocks hebdomadaires de www.eia.gov
+    (6 dernières semaines, vérifiée par la sonde depuis GitHub) ; la valeur d'il y a un an vient de la page d'historique de chaque
+    série, relue seulement quand une nouvelle semaine est publiée."""
+    pg = http("eia_dnav.htm", "https://www.eia.gov/dnav/pet/pet_stoc_wstk_dcu_nus_w.htm", tries=2, timeout=30)
+    heads = re.findall(r'<th[^>]*class="Series5"[^>]*>\s*(\d\d/\d\d/\d\d)\s*</th>', pg)
+    if len(heads) < 2:
+        raise ValueError("page EIA : dates introuvables")
+    dt_ = lambda x: datetime.strptime(x, "%m/%d/%y").strftime("%Y-%m-%d")
+    d0, d1 = dt_(heads[-1]), dt_(heads[-2])
+    vals = {}
+    for ch in pg.split('<tr class="DataRow">')[1:]:
+        m_ = re.search(r"s=(\w+)&f=W", ch)
+        v_ = re.findall(r'class="(?:DataB|Current2)">([\d,]+)<', ch)
+        if m_ and len(v_) >= 2:
+            vals[m_.group(1)] = [float(x.replace(",", "")) for x in v_]
+    fr, prev = dict(EIA_ROWS), PREVIOUS.get("eia") or {}
+    old = {r.get("k"): r for r in prev.get("rows") or []} if prev.get("asof") == d0 else {}
+    out, ydate = [], prev.get("yago") if old else None
     for sid, k in EIA_FRED:
-        # 12 déc. 2026 : l'API FRED répond 400 pour ces séries depuis GitHub ; le fichier CSV public (fred(), sans clé) d'abord, l'API ensuite
-        try:
-            obs = [(d_, v_) for d_, v_ in fred(sid, start)]
-        except Exception as e0:
-            obs = []
-            if key:
-                url = "https://api.stlouisfed.org/fred/series/observations?" + urllib.parse.urlencode({"series_id": sid, "api_key": key, "file_type": "json", "observation_start": start})
-                try:
-                    j = json.loads(http("fredeia_%s.json" % sid, url, tries=2, timeout=30))
-                    obs = [(o["date"], num(o["value"])) for o in j.get("observations", []) if num(o.get("value")) is not None]
-                except Exception as e:   # une série refusée ne bloque pas les autres
-                    DIAG.setdefault("eia_fred_ko", {})[sid] = (fr_err(e0)[:40] + " / API " + fr_err(e).replace(key, "***"))[:90]
-                    continue
-        if len(obs) < 53:
+        L = vals.get(sid)
+        if not L:
             continue
-        d0, v0 = obs[-1]
-        d1, v1 = obs[-2]
-        ya = min(obs, key=lambda o: abs((datetime.strptime(o[0], "%Y-%m-%d") - (datetime.strptime(d0, "%Y-%m-%d") - timedelta(days=364))).days))
-        dates = dates or (d0, d1, ya[0])
-        m = lambda v: round(v / 1000.0, 1)   # FRED : milliers de barils ; le site affiche des millions
-        out.append({"k": k, "n": fr[k], "v": m(v0), "prev": m(v1), "ch": m(v0 - v1), "yago": m(ya[1]), "chy": m(v0 - ya[1])})
+        v0, v1 = L[-1], L[-2]
+        ya = old.get(k, {}).get("yago")
+        if ya is None:
+            try:   # historique complet de la série : valeur de la semaine la plus proche d'il y a un an
+                h = http("eia_leaf_%s.htm" % sid, "https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=%s&f=W" % sid, tries=2, timeout=30)
+                pts = []
+                for y_, body in re.findall(r"<td class='B6'>&nbsp;&nbsp;(\d{4})-\w{3}</td>(.*?)</tr>", h, re.S):
+                    for md, v in re.findall(r"<td class='B5'>(\d\d/\d\d)&nbsp;</td>\s*<td class='B3'>([\d,]+)", body):
+                        pts.append(("%s-%s-%s" % (y_, md[:2], md[3:]), float(v.replace(",", ""))))
+                tgt = datetime.strptime(d0, "%Y-%m-%d") - timedelta(days=364)
+                best = min(pts, key=lambda o: abs((datetime.strptime(o[0], "%Y-%m-%d") - tgt).days)) if pts else None
+                if best and abs((datetime.strptime(best[0], "%Y-%m-%d") - tgt).days) <= 4:
+                    ya, ydate = round(best[1] / 1000.0, 1), best[0]
+            except Exception as e:
+                DIAG.setdefault("eia_yago", {})[sid] = fr_err(e)[:60]
+        m = lambda v: round(v / 1000.0, 1)   # milliers de barils → millions
+        out.append({"k": k, "n": fr[k], "v": m(v0), "prev": m(v1), "ch": round(m(v0) - m(v1), 1), "yago": ya, "chy": round(m(v0) - ya, 1) if ya is not None else None})
     if len(out) < 4:
-        raise ValueError("séries FRED incomplètes")
-    data["eia"] = {"asof": dates[0], "prev": dates[1], "yago": dates[2], "unit": "millions de barils", "rows": out,
-                   "src": "EIA (Weekly Petroleum Status Report), séries republiées par la FRED", "url": "https://fred.stlouisfed.org/series/WCESTUS1"}
+        raise ValueError("page EIA : lignes manquantes")
+    data["eia"] = {"asof": d0, "prev": d1, "yago": ydate, "unit": "millions de barils", "rows": out,
+                   "src": "EIA, stocks hebdomadaires américains (page publique www.eia.gov)", "url": "https://www.eia.gov/dnav/pet/pet_stoc_wstk_dcu_nus_w.htm"}
 
 
 def do_treasury_fiscal(data):

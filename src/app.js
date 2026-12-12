@@ -12614,7 +12614,7 @@
       var sent = "Semaine au <b>" + shortD(E.asof) + "</b> : " + [mv(cr, "pétrole brut commercial"), mv(g, "essence"), mv(ds, "distillats")].filter(Boolean).join(", ") + " de barils. " +
         (cr ? (cr.ch > 1 ? "Les stocks de brut <b>augmentent</b> : offre abondante ou demande faible, plutôt <b>baissier pour le pétrole</b>." : cr.ch < -1 ? "Les stocks de brut <b>baissent</b> : demande soutenue ou offre plus faible, plutôt <b>haussier pour le pétrole</b>." : "Les stocks de brut bougent peu.") + " Le pétrole pèse sur l'inflation attendue, donc sur les taux et le dollar." : "");
       h += '<section class="gxsec"><div class="nwhd"><h3>Stocks pétroliers américains (EIA, chaque semaine)</h3>' + lvl + "</div><p>" + sent + '</p><div class="tbl"><table class="gxt"><thead><tr><th>Stock</th><th class="r">Niveau (M barils)</th><th class="r">Sur la semaine</th><th class="r">Sur un an</th></tr></thead><tbody>' +
-        E.rows.map(function (r) { return "<tr><td>" + esc(r.n) + '</td><td class="r num">' + fmt(r.v, 1) + '</td><td class="r num ' + (r.ch > 0 ? "down" : r.ch < 0 ? "up" : "") + '">' + (r.ch >= 0 ? "+" : "−") + fmt(Math.abs(r.ch), 1) + '</td><td class="r num">' + (r.chy >= 0 ? "+" : "−") + fmt(Math.abs(r.chy), 1) + "</td></tr>"; }).join("") +
+        E.rows.map(function (r) { return "<tr><td>" + esc(r.n) + '</td><td class="r num">' + fmt(r.v, 1) + '</td><td class="r num ' + (r.ch > 0 ? "down" : r.ch < 0 ? "up" : "") + '">' + (r.ch >= 0 ? "+" : "−") + fmt(Math.abs(r.ch), 1) + '</td><td class="r num">' + (typeof r.chy === "number" ? (r.chy >= 0 ? "+" : "−") + fmt(Math.abs(r.chy), 1) : "–") + "</td></tr>"; }).join("") +
         '</tbody></table></div><p class="hint">Source : ' + esc(E.src) + ", semaine close le " + shortD(E.asof) + " (publié le mercredi suivant, données hebdomadaires : pas du temps réel). Comparaison : semaine du " + shortD(E.prev) + " et même semaine il y a un an (" + shortD(E.yago) + ").</p></section>";
     }
     if (U.auctions && U.auctions.length) {
@@ -13145,7 +13145,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-12T12:12:34"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-12T12:32:01"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
