@@ -20,7 +20,8 @@ for wf in update-data.yml ai-analyst.yml; do
       [ -z "$id" ] && continue
       age=$(( (now - $(date -u -d "$created" +%s)) / 60 ))
       if [ "$age" -ge 30 ]; then
-        if gh run cancel "$id" -R "$REPO" >/dev/null 2>&1; then
+        # 12 déc. 2026 : un passage « zombie » refuse l'annulation normale (resté en file d'attente du 7 au 12 déc.) : annulation forcée
+        if gh run cancel "$id" -R "$REPO" >/dev/null 2>&1 || gh api -X POST "repos/$REPO/actions/runs/$id/force-cancel" >/dev/null 2>&1; then
           echo "Passage $id de $wf bloqué ($st) depuis $age min : annulé"
           alerte "Terminal : passage bloqué annulé" "$wf : un passage attendait depuis $age min ($st). Il a été annulé et le suivant sera relancé."
         fi
@@ -28,6 +29,26 @@ for wf in update-data.yml ai-analyst.yml; do
     done
   done
 done
+# 12 déc. 2026 : robot des données. Si rien n'a été publié depuis 2 h (4 h le week-end), un passage est demandé et le téléphone prévenu.
+gen=$(curl -s -m 20 "https://raw.githubusercontent.com/$REPO/data/data/macro.json" | python3 -c "import json,sys; print(json.load(sys.stdin).get('generated',''))" 2>/dev/null || echo "")
+if [ -n "$gen" ]; then
+  age=$(( (now - $(date -u -d "$gen" +%s)) / 60 ))
+  lim=120; [ "$(date -u +%u)" -ge 6 ] && lim=240
+  echo "Robot des données : dernière publication il y a $age min (limite $lim)"
+  if [ "$age" -ge "$lim" ]; then
+    busy=0
+    for st in queued pending waiting requested in_progress; do
+      k=$(gh run list -R "$REPO" -w update-data.yml -s "$st" --json createdAt --jq '[.[] | select((now - (.createdAt | fromdateiso8601)) < 1800)] | length' 2>/dev/null || echo 0)
+      busy=$((busy + ${k:-0}))
+    done
+    if [ "$busy" -eq 0 ]; then
+      gh workflow run update-data.yml -R "$REPO" --ref main >/dev/null 2>&1 && echo "Passage du robot demandé"
+      if [ "${minute#0}" -lt 15 ]; then
+        alerte "Terminal : robot en retard" "Aucune donnée publiée depuis $((age / 60)) h $((age % 60)) min. Un passage vient d'être relancé automatiquement."
+      fi
+    fi
+  fi
+fi
 # analyste IA : dernier passage terminé
 last=$(gh run list -R "$REPO" -w ai-analyst.yml -s completed -L 1 --json createdAt --jq '.[0].createdAt' 2>/dev/null || echo "")
 if [ -n "$last" ] && [ "$last" != "null" ]; then

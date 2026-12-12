@@ -1,23 +1,11 @@
-# Sonde du 11 déc. 2026 (2) : flux d'articles quotidiens (forex, or, macro). Format : nom | adresse
-ActionForex RSS | https://www.actionforex.com/feed/
-ActionForex analyses RSS | https://www.actionforex.com/category/contributors/fundamental-analysis/feed/
-ActionForex technique RSS | https://www.actionforex.com/category/action-insight/feed/
-ZeroHedge RSS | https://feeds.feedburner.com/zerohedge/feed
-ZeroHedge RSS direct | https://www.zerohedge.com/fullrss2.xml
-FXStreet RSS | https://www.fxstreet.com/rss/news
-FXStreet analyses RSS | https://www.fxstreet.com/rss/analysis
-FXStreet via Google Actualites | https://news.google.com/rss/search?q=site:fxstreet.com+when:1d&hl=en-US&gl=US&ceid=US:en
-FXStreet via Bing | https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Afxstreet.com
-ING THINK RSS | https://think.ing.com/rss/
-investingLive RSS | https://investinglive.com/feed/news
-Kitco actualites RSS | https://www.kitco.com/news/category/mining/rss
-Kitco or via Google | https://news.google.com/rss/search?q=site:kitco.com+gold+when:1d&hl=en-US&gl=US&ceid=US:en
-MarketPulse OANDA RSS | https://www.marketpulse.com/feed/
-BabyPips RSS | https://www.babypips.com/feed.rss
-Forex.com analyses RSS | https://www.forex.com/en-us/news-and-analysis/rss/
-Econbrowser RSS | https://econbrowser.com/feed
-Calculated Risk RSS | https://www.calculatedriskblog.com/feeds/posts/default?alt=rss
-Wolf Street RSS | https://wolfstreet.com/feed/
-Investing.com actualites RSS | https://www.investing.com/rss/news.rss
-Investing.com forex RSS | https://www.investing.com/rss/news_1.rss
-Yahoo Finance RSS | https://finance.yahoo.com/news/rssindex
+# Sonde du 12 déc. 2026 : secours des stocks pétroliers EIA, flux Calculated Risk, Banque du Canada. Format : nom | adresse
+EIA WPSR table1 csv | https://ir.eia.gov/wpsr/table1.csv
+EIA dnav xls brut commercial | https://www.eia.gov/dnav/pet/hist_xls/WCESTUS1w.xls
+EIA dnav page stocks | https://www.eia.gov/dnav/pet/pet_stoc_wstk_dcu_nus_w.htm
+EIA WPSR csv www | https://www.eia.gov/petroleum/supply/weekly/csv/table1.csv
+EIA WPSR resume | https://www.eia.gov/petroleum/supply/weekly/
+EIA flux RSS | https://www.eia.gov/rss/todayinenergy.xml
+Calculated Risk feedburner | http://feeds.feedburner.com/CalculatedRisk
+Calculated Risk feedburner https | https://feeds.feedburner.com/CalculatedRisk
+Banque du Canada Valet taux | https://www.bankofcanada.ca/valet/observations/V39079/json?recent=5
+Banque du Canada Valet IPC | https://www.bankofcanada.ca/valet/observations/group/CPI_MONTHLY/json?recent=3

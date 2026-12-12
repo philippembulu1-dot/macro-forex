@@ -133,7 +133,7 @@ jobs:
           bash scripts/watchdog.sh || true   # passages bloqués annulés, analyste IA relancé s'il est arrêté depuis 3 h
           n=0
           for st in queued pending waiting requested; do
-            k=$(gh run list -R "$GITHUB_REPOSITORY" -w update-data.yml -s $st --json databaseId --jq length 2>/dev/null || echo 0)
+            k=$(gh run list -R "$GITHUB_REPOSITORY" -w update-data.yml -s $st --json createdAt --jq '[.[] | select((now - (.createdAt | fromdateiso8601)) < 1800)] | length' 2>/dev/null || echo 0)   # 12 déc. 2026 : un passage « zombie » en attente depuis le 7 déc. bloquait tous les relais ; on ne compte que les attentes de moins de 30 min
             n=$((n + ${k:-0}))
           done
           if [ "$n" -gt 0 ]; then echo "Un passage attend déjà : pas de relais"; exit 0; fi

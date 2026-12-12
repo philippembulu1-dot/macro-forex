@@ -4198,19 +4198,23 @@ EIA_FRED = [("WCRSTUS1", "Crude Oil"), ("WCESTUS1", "Commercial (Excluding SPR)"
 
 def eia_from_fred(data):
     key = os.environ.get("FRED_API_KEY", "").strip()
-    if not key:
-        raise ValueError("clé FRED absente")
     start = (NOW - timedelta(days=420)).strftime("%Y-%m-%d")
     fr = dict(EIA_ROWS)
     out, dates = [], None
     for sid, k in EIA_FRED:
-        url = "https://api.stlouisfed.org/fred/series/observations?" + urllib.parse.urlencode({"series_id": sid, "api_key": key, "file_type": "json", "observation_start": start})
+        # 12 déc. 2026 : l'API FRED répond 400 pour ces séries depuis GitHub ; le fichier CSV public (fred(), sans clé) d'abord, l'API ensuite
         try:
-            j = json.loads(http("fredeia_%s.json" % sid, url, tries=2, timeout=30))
-        except Exception as e:   # une série absente de la FRED (400) ne bloque pas les autres
-            DIAG.setdefault("eia_fred_ko", {})[sid] = fr_err(e).replace(key, "***")[:60]
-            continue
-        obs = [(o["date"], num(o["value"])) for o in j.get("observations", []) if num(o.get("value")) is not None]
+            obs = [(d_, v_) for d_, v_ in fred(sid, start)]
+        except Exception as e0:
+            obs = []
+            if key:
+                url = "https://api.stlouisfed.org/fred/series/observations?" + urllib.parse.urlencode({"series_id": sid, "api_key": key, "file_type": "json", "observation_start": start})
+                try:
+                    j = json.loads(http("fredeia_%s.json" % sid, url, tries=2, timeout=30))
+                    obs = [(o["date"], num(o["value"])) for o in j.get("observations", []) if num(o.get("value")) is not None]
+                except Exception as e:   # une série refusée ne bloque pas les autres
+                    DIAG.setdefault("eia_fred_ko", {})[sid] = (fr_err(e0)[:40] + " / API " + fr_err(e).replace(key, "***"))[:90]
+                    continue
         if len(obs) < 53:
             continue
         d0, v0 = obs[-1]
@@ -5950,7 +5954,7 @@ ARTICLE_FEEDS = [
     ("Investing.com", "marchés", ["https://www.investing.com/rss/news.rss"]),
     ("ZeroHedge", "marchés", ["https://feeds.feedburner.com/zerohedge/feed"]),
     ("Wolf Street", "macro", ["https://wolfstreet.com/feed/"]),
-    ("Calculated Risk", "macro", ["https://www.calculatedriskblog.com/feeds/posts/default?alt=rss"]),
+    ("Calculated Risk", "macro", ["https://feeds.feedburner.com/CalculatedRisk", "https://www.calculatedriskblog.com/feeds/posts/default?alt=rss"]),   # 12 déc. 2026 : l'ancienne adresse redirige vers feedburner
     ("Econbrowser", "macro", ["https://econbrowser.com/feed"]),
 ]
 
