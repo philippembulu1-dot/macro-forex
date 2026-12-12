@@ -1004,7 +1004,7 @@
     { id: "geo", grp: "MARCHÉ", t: "Géopolitique", ic: "⚑", d: "Veille mondiale : dossiers d'événements, confirmation des faits, flux physiques, mesures et sanctions", blocks: [], p: ["geox", "p6geo", "geopol", "maritime"], g: { geopol: "Détails techniques (pour aller plus loin)" } },
     { id: "macro", grp: "MACRO", t: "Données macro", ic: "▤", d: "Indicateurs des 8 économies, cycle américain, déficits et dettes, projections Fed et BCE, indicateurs des desks, guide de lecture", blocks: ["g8"], p: ["indicateurs", "desk", "bce34", "cycle", "regime", "deficits", "lecture"], g: { indicateurs: "Indicateurs", bce34: "Zone euro (étape 3.4)", cycle: "Cycle et finances publiques", lecture: "Guide" } },
     { id: "banques", grp: "MACRO", t: "Banques centrales", ic: "⌂", d: "Les 8 banques centrales en clair : taux, prochaine réunion, ce que le marché attend, effet sur la devise ; fiche par banque, membres de la Fed, prévisions, taux neutre, liquidité, votes, zone euro, Japon", blocks: [], p: ["bcx"] },
-    { id: "taux", grp: "MACRO", t: "Taux et courbes", ic: "%", d: "Les taux maintenant, courbes US et zone euro, règle de Taylor, écarts de la zone euro et avec le dollar", p: ["tcx"] },
+    { id: "taux", grp: "MACRO", t: "Taux et courbes", ic: "%", d: "Les taux maintenant, qui est le plus hawkish (classement et cycles des 8 banques centrales), courbes US et zone euro, règle de Taylor, écarts de la zone euro et avec le dollar", p: ["tcx", "cbhawk"] },
     { id: "courbes", grp: "MACRO", t: "Courbes", ic: "∿", d: "Toutes les courbes : or, dollar, taux, volatilité, inflation, emploi, devises, positionnement COT (3 mois à maximum)", p: ["courbes"] },
     { id: "saison", grp: "MACRO", t: "Saisonnalité", ic: "◔", d: "Ce que font l'or, les devises, le dollar et les indices chaque mois depuis 20 ans, en clair : ce mois-ci, année par année, semaine par semaine", p: ["snx", "saison"] },
     { id: "cot", grp: "POSITIONNEMENT", t: "COT", ic: "⚖", d: "Qui achète et qui vend sur les contrats à terme, en clair : 16 marchés, records sur 3 ans, fiche par marché avec l'historique, banques", blocks: [], p: ["cqx", "e19", "cot"] },
@@ -1042,7 +1042,7 @@
   };
 
   /* Panneaux ouverts d'office dans chaque branche (les autres sont repliés) */
-  var ESS = { matin: ["bsum", "veille", "p6mat", "ia", "matin", "bcmp"], direct: ["marches"], or: ["or", "scorecard"], drivers: ["moteurs", "fstr"], analyse: [], guide: [], calendrier: ["calendrier"], actus: ["analyses"], geo: [], macro: ["indicateurs", "bce34"], carte: ["monde"], banques: ["bcx"], taux: ["pricing", "courbe"], saison: ["saison"], courbes: ["courbes"], cot: ["cqx"], dmx: ["pqx"], correl: ["correl"], conf: [], alertes: [], outils: ["notes"], donnees: ["robot"] };
+  var ESS = { matin: ["bsum", "veille", "p6mat", "ia", "matin", "bcmp"], direct: ["marches"], or: ["or", "scorecard"], drivers: ["moteurs", "fstr"], analyse: [], guide: [], calendrier: ["calendrier"], actus: ["analyses"], geo: [], macro: ["indicateurs", "bce34"], carte: ["monde"], banques: ["bcx"], taux: ["pricing", "courbe", "tcx", "cbhawk"], saison: ["saison"], courbes: ["courbes"], cot: ["cqx"], dmx: ["pqx"], correl: ["correl"], conf: [], alertes: [], outils: ["notes"], donnees: ["robot"] };
   function setFold(el, folded) {
     el.classList.toggle("fold", folded);
     var b = el.querySelector(":scope > .ph > .foldbtn"); if (b) { b.textContent = folded ? "Afficher ▾" : "Replier ▴"; b.setAttribute("aria-expanded", folded ? "false" : "true"); }

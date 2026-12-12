@@ -405,7 +405,7 @@
       var nx = nextOf(m.c), nd = nx ? Math.round((parseD(nx.d) - today) / 864e5) : null, nextCell = nx ? parseD(nx.d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) + "<br><small>" + (nd === 0 ? "aujourd'hui" : nd === 1 ? "demain" : "dans " + nd + " j") + (nx.t ? " · provisoire" : "") + "</small>" : "–";
       return '<tr data-det="rate:' + m.c + '"><td><b>' + m.b + "</b> <small>" + m.c + '</small> <span class="more">›</span></td><td class="r num">' + rateCell + "</td><td>" + dec + '</td><td class="r num">' + nextCell + '</td><td class="r num">' + cpiCell + '</td><td class="r num col-core">' + coreCell + '</td><td class="r num">' + realCell + "</td></tr>";
     }).join("");
-    renderCbHist(); renderProbasX(); renderCbPath(); renderRdiff(); renderFedSpeak(); renderCbSurp(); renderCbVotes(); renderRstar(); renderMof();
+    renderCbHist(); renderProbasX(); renderCbPath(); renderCbHawk(); renderRdiff(); renderFedSpeak(); renderCbSurp(); renderCbVotes(); renderRstar(); renderMof();
   }
   /* Historique des décisions de taux (28 nov. 2026) : toutes les banques, de la plus récente à la plus ancienne,
      d'après la série quotidienne de la BRI (date d'effet). Robot : bis_rate() → policy[devise].dec */
@@ -472,6 +472,70 @@
   function cbPt(v) { return (v >= 0 ? "+" : "−") + fmt(Math.abs(v), 2) + " pt"; }
   function cbMoves(d) { if (d === null) return "–"; var n = d / 0.25; return Math.abs(d) < 0.08 ? "statu quo" : "≈ " + fmtN(Math.abs(n), 1) + (d > 0 ? " hausse" : " baisse") + (Math.abs(n) >= 1.5 ? "s" : "") + " de 0,25 pt"; }
   var CB_ORD = ["USD", "EUR", "GBP", "JPY", "CHF", "AUD", "CAD", "NZD"];
+  /* 12 déc. 2026 : classement des 8 banques centrales, de la plus hawkish (envisage de monter ses taux) à la plus dovish.
+     Données réelles seulement : chemin de taux du marché (Central Bank Watch), dernière décision (BRI / communiqués), inflation sous-jacente. */
+  var CBH_CC = { USD: "US", EUR: "EZ", GBP: "GB", JPY: "JP", CHF: "CH", AUD: "AU", CAD: "CA", NZD: "NZ" };
+  function renderCbHawk() {
+    var box = $("cbhawkBody"); if (!box || !AUTO) return;
+    var P = (AUTO.cbprob && AUTO.cbprob.b) || {}, POL = AUTO.policy || {}, NEWS = AUTO.cb_news || {}, CORE = AUTO.core || {}, H = (AUTO.cbprob && AUTO.cbprob.hist) || {};
+    var wk = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10), lim = new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10);
+    var L = CB_ORD.map(function (c) {
+      var x = P[c] || {}, cur = cbCur(c), path = x.path || [], h12 = cbHz(path, 365);
+      var m = MACRO.filter(function (y) { return y.c === c; })[0], pr = m ? policyRate(m) : null;   // même taux que le reste de la page (source la plus récente)
+      var rate = pr && pr.auto ? pr.v : null, rd = pr && pr.since, last = pr && pr.auto && pr.prev !== null && pr.prev !== undefined ? pr.v - pr.prev : null;
+      var hz = 12; if (!h12) { h12 = cbHz(path, 182); hz = 6; }
+      var d12 = h12 && cur !== null ? h12.rate - cur : null;
+      var old = (H[c] || []).filter(function (e) { return e.d <= wk && e.r12 !== null && e.r12 !== undefined; }).pop(), drift = old && h12 ? h12.rate - old.r12 : null;
+      var nx = null; if (x.what && typeof x.p === "number") nx = { up: /hike/i.test(x.what), dn: /cut/i.test(x.what), p: x.p, d: x.meet };
+      var co = CORE[CBH_CC[c]], real = co && co.asof >= lim && typeof rate === "number" ? rate - co.v : null;
+      var sc = d12 !== null ? d12 * 4 * (hz === 6 ? 1.5 : 1) : nx ? (nx.up ? 1 : nx.dn ? -1 : 0) * nx.p / 100 : 0;   // en nombre de hausses de 0,25 attendues
+      if (d12 === null && last !== null) sc += last > 0 ? 0.3 : last < 0 ? -0.3 : 0;
+      return { c: c, hz: hz, rate: rate, rd: rd, last: last, d12: d12, drift: drift, nx: nx, real: real, co: co, sc: sc, has: d12 !== null || !!nx };
+    });
+    L.sort(function (a, b) { return b.sc - a.sc; });
+    var lab = function (r) { return r.d12 === null && !r.nx && r.last === null ? ["", "données insuffisantes"] : r.sc >= 0.6 ? ["up", "hawkish"] : r.sc >= 0.2 ? ["up", "plutôt hawkish"] : r.sc <= -0.6 ? ["down", "dovish"] : r.sc <= -0.2 ? ["down", "plutôt dovish"] : ["", "neutre"]; };
+    var rows = L.map(function (r, i) {
+      var b = lab(r);
+      return "<tr><td class=\"num\">" + (i + 1) + "</td><td><b>" + CBN[r.c] + "</b> <small>" + r.c + "</small></td>" +
+        '<td><b class="' + b[0] + '">' + b[1] + "</b></td>" +
+        '<td class="r num">' + (typeof r.rate === "number" ? fmt(r.rate, 2) + " %" : "–") + "</td>" +
+        "<td>" + (r.last === null ? "–" : r.last > 0 ? '<span class="up">hausse</span>' : r.last < 0 ? '<span class="down">baisse</span>' : "maintien") + (r.rd ? "<br><small>" + shortD(r.rd) + "</small>" : "") + "</td>" +
+        "<td>" + (r.nx ? (r.nx.up ? '<span class="up">hausse</span>' : r.nx.dn ? '<span class="down">baisse</span>' : "maintien") + " à " + fmtN(r.nx.p, 0) + " %<br><small>" + shortD(r.nx.d) + "</small>" : "<small>non publié</small>") + "</td>" +
+        '<td class="r num">' + (r.d12 !== null ? '<b class="' + (Math.abs(r.d12) < 0.005 ? "" : cls(r.d12)) + '">' + cbBp(r.d12) + "</b><br><small>" + cbMoves(r.d12) + (r.hz === 6 ? " (sur 6 mois)" : "") + "</small>" : "<small>non publié</small>") + "</td>" +
+        '<td class="r num">' + (r.drift !== null ? '<span class="' + (Math.abs(r.drift) < 0.005 ? "" : cls(r.drift)) + '">' + cbBp(r.drift) + "</span>" : "–") + "</td>" +
+        '<td class="r num">' + (r.real !== null ? fmt(r.real, 2) + " pt<br><small>sous-jacente " + fmt(r.co.v, 1) + " %</small>" : "–") + "</td></tr>";
+    }).join("");
+    var top = L.filter(function (r) { return r.has; }), hi = top[0], lo = top[top.length - 1];
+    var txt = '<p class="cxclair"><b>En clair :</b> une banque centrale « hawkish » (faucon) veut freiner l\'inflation : elle monte ses taux ou s\'apprête à le faire. Sa monnaie a alors tendance à <b>monter</b>. Une banque « dovish » (colombe) baisse ses taux ou s\'apprête à le faire : sa monnaie a tendance à <b>baisser</b>. Le classement se base surtout sur ce que le marché attend dans les 12 prochains mois.' +
+      (hi && lo && hi !== lo ? "<br>Aujourd'hui, la plus hawkish est <b>" + CBN[hi.c] + "</b> (" + hi.c + ")" + (hi.d12 !== null ? " : le marché attend " + cbMoves(hi.d12) + " sur " + hi.hz + " mois" : "") + ". " + (lo.sc > 0.2 ? "Toutes vont plutôt vers des hausses ; la moins hawkish est <b>" : lo.sc >= -0.2 ? "La moins hawkish est <b>" : "La plus dovish est <b>") + CBN[lo.c] + "</b> (" + lo.c + ")" + (lo.d12 !== null ? " : " + cbMoves(lo.d12) : "") + ". Pour une paire de devises, acheter la monnaie de la banque la plus hawkish contre celle de la moins hawkish va dans le sens des taux (" + hi.c + "/" + lo.c + ") ; ce n'est pas un conseil, seulement une lecture." + (lo.d12 === null ? " Attention : pour " + CBN[lo.c] + ", les attentes du marché sur 12 mois ne sont pas publiées, son rang est moins sûr." : "") : "") + "</p>";
+    box.innerHTML = txt + '<div class="tbl"><table><thead><tr><th>#</th><th>Banque</th><th>Ton</th><th class="r">Taux</th><th>Dernière décision</th><th>Prochaine réunion (marché)</th><th class="r">Attendu sur 12 mois</th><th class="r">Changement en 7 j</th><th class="r">Taux réel</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
+      '<p class="note">Attendu sur 12 mois et prochaine réunion : contrats à terme de taux courts, via <a href="https://centralbank.watch/" target="_blank" rel="noopener">Central Bank Watch</a> (mis à jour chaque jour). « Changement en 7 j » positif = le marché devient plus hawkish. Taux réel = taux directeur moins inflation sous-jacente (positif = politique restrictive). Banques sans chemin publié (« non publié ») : classées d\'après la prochaine réunion et la dernière décision.</p>';
+    /* Visuel des cycles : taux directeur de chaque banque depuis 2024 (marches = décisions réelles), prolongé en pointillé par le chemin attendu par le marché */
+    var today = new Date().toISOString().slice(0, 10), S1 = [], S2 = [];
+    var stepsOf = function (c) {
+      var pol = POL[c] || {}, D = (pol.dec || []).slice(), out = [], cur = cbCur(c);
+      var m = MACRO.filter(function (y) { return y.c === c; })[0], pr = m ? policyRate(m) : null;
+      if (pr && pr.auto && pr.since && D.length && pr.since > D[D.length - 1][0] && cur !== null) D.push([pr.since, cur, cur - D[D.length - 1][1]]);
+      D.forEach(function (x, i) { if (i) { var dm = new Date(Date.parse(x[0]) - 864e5).toISOString().slice(0, 10); out.push([dm, D[i - 1][1]]); } out.push([x[0], x[1]]); });
+      if (out.length) out.push([today, out[out.length - 1][1]]);
+      return out;
+    };
+    var rateAt = function (st, d) { var v = null; st.forEach(function (p) { if (p[0] <= d) v = p[1]; }); return v; };
+    CB_ORD.forEach(function (c) {
+      var st = stepsOf(c); if (st.length < 2) return;
+      S1.push({ label: c, color: ANA_COL[c], width: 1.8, pts: st });
+      var path = (P[c] && P[c].path) || [];
+      if (path.length) S1.push({ label: c + " →", color: ANA_COL[c], width: 1.4, dash: [5, 4], pts: [[today, st[st.length - 1][1]]].concat(path.map(function (p) { return [p.d, p.rate]; })) });
+      var hs = (H[c] || []).filter(function (e) { return e.r12 !== null && e.r12 !== undefined; }).map(function (e) { var r = rateAt(st, e.d); return r === null ? null : [e.d, Math.round((e.r12 - r) * 100)]; }).filter(Boolean);
+      if (hs.length >= 3) S2.push({ label: c, color: ANA_COL[c], width: c === L[0].c ? 2.4 : 1.6, dots: true, pts: hs });
+    });
+    box.insertAdjacentHTML("beforeend",
+      '<h3 class="sub" style="padding:10px 14px 0">Les cycles de taux : qui monte, qui baisse</h3><p class="hint" style="max-width:none;padding:0 14px">Ligne pleine = taux décidé par la banque (chaque marche est une décision). Pointillé (étiquette « → ») = ce que le marché attend pour les prochaines réunions. Une courbe qui descend = cycle de baisse (dovish) ; qui remonte = cycle de hausse (hawkish).</p><div class="uchart" id="cbhawkChart" style="padding:4px 10px 0"></div>' +
+      '<h3 class="sub" style="padding:10px 14px 0">Hausse attendue sur 12 mois, jour après jour</h3><p class="hint" style="max-width:none;padding:0 14px">En points de base (100 pb = 1 point de taux). Plus la courbe est haute, plus le marché pense que la banque va monter ses taux (hawkish) ; une courbe qui monte = la banque devient plus hawkish, qui baisse = moins hawkish. Sous zéro = baisses attendues (dovish).</p><div class="uchart" id="cbhawkGauge" style="padding:4px 10px 0"></div>');
+    anaChart($("cbhawkChart"), S1, { h: 300, dec: 2, unit: " %", tags: true, empty: "Historique des décisions pas encore disponible." });
+    anaChart($("cbhawkGauge"), S2, { h: 240, dec: 0, unit: " pb", tags: true, empty: "L'historique des attentes se remplit chaque jour (il faut au moins 3 jours)." });
+    $("cbhawkMeta").innerHTML = AUTO.cbprob && AUTO.cbprob.fetched ? "Central Bank Watch · " + shortD(AUTO.cbprob.fetched.slice(0, 10)) : "robot";
+  }
   function renderCbPath() {
     var box = $("cbpathBody"); if (!box) return;
     var P = AUTO && AUTO.cbprob && AUTO.cbprob.b;
@@ -4323,7 +4387,7 @@
     { id: "geo", grp: "MARCHÉ", t: "Géopolitique", ic: "⚑", d: "Veille mondiale : dossiers d'événements, confirmation des faits, flux physiques, mesures et sanctions", blocks: [], p: ["geox", "p6geo", "geopol", "maritime"], g: { geopol: "Détails techniques (pour aller plus loin)" } },
     { id: "macro", grp: "MACRO", t: "Données macro", ic: "▤", d: "Indicateurs des 8 économies, cycle américain, déficits et dettes, projections Fed et BCE, indicateurs des desks, guide de lecture", blocks: ["g8"], p: ["indicateurs", "desk", "bce34", "cycle", "regime", "deficits", "lecture"], g: { indicateurs: "Indicateurs", bce34: "Zone euro (étape 3.4)", cycle: "Cycle et finances publiques", lecture: "Guide" } },
     { id: "banques", grp: "MACRO", t: "Banques centrales", ic: "⌂", d: "Les 8 banques centrales en clair : taux, prochaine réunion, ce que le marché attend, effet sur la devise ; fiche par banque, membres de la Fed, prévisions, taux neutre, liquidité, votes, zone euro, Japon", blocks: [], p: ["bcx"] },
-    { id: "taux", grp: "MACRO", t: "Taux et courbes", ic: "%", d: "Les taux maintenant, courbes US et zone euro, règle de Taylor, écarts de la zone euro et avec le dollar", p: ["tcx"] },
+    { id: "taux", grp: "MACRO", t: "Taux et courbes", ic: "%", d: "Les taux maintenant, qui est le plus hawkish (classement et cycles des 8 banques centrales), courbes US et zone euro, règle de Taylor, écarts de la zone euro et avec le dollar", p: ["tcx", "cbhawk"] },
     { id: "courbes", grp: "MACRO", t: "Courbes", ic: "∿", d: "Toutes les courbes : or, dollar, taux, volatilité, inflation, emploi, devises, positionnement COT (3 mois à maximum)", p: ["courbes"] },
     { id: "saison", grp: "MACRO", t: "Saisonnalité", ic: "◔", d: "Ce que font l'or, les devises, le dollar et les indices chaque mois depuis 20 ans, en clair : ce mois-ci, année par année, semaine par semaine", p: ["snx", "saison"] },
     { id: "cot", grp: "POSITIONNEMENT", t: "COT", ic: "⚖", d: "Qui achète et qui vend sur les contrats à terme, en clair : 16 marchés, records sur 3 ans, fiche par marché avec l'historique, banques", blocks: [], p: ["cqx", "e19", "cot"] },
@@ -4361,7 +4425,7 @@
   };
 
   /* Panneaux ouverts d'office dans chaque branche (les autres sont repliés) */
-  var ESS = { matin: ["bsum", "veille", "p6mat", "ia", "matin", "bcmp"], direct: ["marches"], or: ["or", "scorecard"], drivers: ["moteurs", "fstr"], analyse: [], guide: [], calendrier: ["calendrier"], actus: ["analyses"], geo: [], macro: ["indicateurs", "bce34"], carte: ["monde"], banques: ["bcx"], taux: ["pricing", "courbe"], saison: ["saison"], courbes: ["courbes"], cot: ["cqx"], dmx: ["pqx"], correl: ["correl"], conf: [], alertes: [], outils: ["notes"], donnees: ["robot"] };
+  var ESS = { matin: ["bsum", "veille", "p6mat", "ia", "matin", "bcmp"], direct: ["marches"], or: ["or", "scorecard"], drivers: ["moteurs", "fstr"], analyse: [], guide: [], calendrier: ["calendrier"], actus: ["analyses"], geo: [], macro: ["indicateurs", "bce34"], carte: ["monde"], banques: ["bcx"], taux: ["pricing", "courbe", "tcx", "cbhawk"], saison: ["saison"], courbes: ["courbes"], cot: ["cqx"], dmx: ["pqx"], correl: ["correl"], conf: [], alertes: [], outils: ["notes"], donnees: ["robot"] };
   function setFold(el, folded) {
     el.classList.toggle("fold", folded);
     var b = el.querySelector(":scope > .ph > .foldbtn"); if (b) { b.textContent = folded ? "Afficher ▾" : "Replier ▴"; b.setAttribute("aria-expanded", folded ? "false" : "true"); }
@@ -13040,7 +13104,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-12T11:19:20"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-12T11:40:47"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
