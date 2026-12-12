@@ -474,7 +474,8 @@
   var CB_ORD = ["USD", "EUR", "GBP", "JPY", "CHF", "AUD", "CAD", "NZD"];
   /* 12 déc. 2026 : classement des 8 banques centrales, de la plus hawkish (envisage de monter ses taux) à la plus dovish.
      Données réelles seulement : chemin de taux du marché (Central Bank Watch), dernière décision (BRI / communiqués), inflation sous-jacente. */
-  var CBH_SEL = "all";
+  var CBH_SEL = "all", CBH_PER = 3;
+  document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-cbhp]"); if (!t) return; e.preventDefault(); CBH_PER = +t.getAttribute("data-cbhp"); renderCbHawk(); var v = document.querySelector(".cbhviz"); if (v) v.scrollIntoView({ block: "start" }); });
   document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-cbh]"); if (!t) return; e.preventDefault(); CBH_SEL = t.getAttribute("data-cbh"); renderCbHawk(); var v = document.querySelector(".cbhviz"); if (v) v.scrollIntoView({ block: "start" }); });
   var CBH_CC = { USD: "US", EUR: "EZ", GBP: "GB", JPY: "JP", CHF: "CH", AUD: "AU", CAD: "CA", NZD: "NZ" };
   function renderCbHawk() {
@@ -514,12 +515,20 @@
       '<p class="note">Attendu sur 12 mois et prochaine réunion : contrats à terme de taux courts, via <a href="https://centralbank.watch/" target="_blank" rel="noopener">Central Bank Watch</a> (mis à jour chaque jour). « Changement en 7 j » positif = le marché devient plus hawkish. Taux réel = taux directeur moins inflation sous-jacente (positif = politique restrictive). Banques sans chemin publié (« non publié ») : classées d\'après la prochaine réunion et la dernière décision.</p>';
     /* Visuel des cycles : taux directeur de chaque banque depuis 2024 (marches = décisions réelles), prolongé en pointillé par le chemin attendu par le marché */
     var today = new Date().toISOString().slice(0, 10), S1 = [], S2 = [];
+    var y0 = new Date(Date.now() - CBH_PER * 365.25 * 864e5).toISOString().slice(0, 10);
     var stepsOf = function (c) {
-      var pol = POL[c] || {}, D = (pol.dec || []).slice(), out = [], cur = cbCur(c);
+      var pol = POL[c] || {}, long = pol.dall && pol.dall.length && pol.d0, D = ((long ? pol.dall : pol.dec) || []).slice(), cur = cbCur(c), lv = [];
       var m = MACRO.filter(function (y) { return y.c === c; })[0], pr = m ? policyRate(m) : null;
       if (pr && pr.auto && pr.since && D.length && pr.since > D[D.length - 1][0] && cur !== null) D.push([pr.since, cur, cur - D[D.length - 1][1]]);
-      if (D.length && D[0][0] > "2024-01-01" && typeof D[0][2] === "number") out.push(["2024-01-01", Math.round((D[0][1] - D[0][2]) * 1000) / 1000]);   // toutes les courbes partent du même jour
-      D.forEach(function (x, i) { if (i) { var dm = new Date(Date.parse(x[0]) - 864e5).toISOString().slice(0, 10); out.push([dm, D[i - 1][1]]); } out.push([x[0], x[1]]); });
+      if (!D.length) return [];
+      /* avant la fenêtre quotidienne (3 ans) : niveaux de fin de mois (BRI mensuel, 20 ans), seulement quand le niveau change */
+      if (long && pol.mlong) { var pv = null; pol.mlong.forEach(function (x) { var d = x[0] + "-28"; if (d < pol.d0[0] && x[1] !== pv) { lv.push([d, x[1]]); pv = x[1]; } }); }
+      if (long) lv.push([pol.d0[0], pol.d0[1]]); else if (typeof D[0][2] === "number") lv.push(["2000-01-01", Math.round((D[0][1] - D[0][2]) * 1000) / 1000]);
+      D.forEach(function (x) { lv.push([x[0], x[1]]); });
+      /* coupe à la période choisie : niveau en vigueur au début de la période, puis les décisions suivantes */
+      var before = lv.filter(function (x) { return x[0] <= y0; }), after = lv.filter(function (x) { return x[0] > y0; });
+      var pts = (before.length ? [[y0 < lv[0][0] ? lv[0][0] : y0, before[before.length - 1][1]]] : []).concat(after), out = [];
+      pts.forEach(function (x, i) { if (i) { var dm = new Date(Date.parse(x[0]) - 864e5).toISOString().slice(0, 10); out.push([dm, pts[i - 1][1]]); } out.push([x[0], x[1]]); });
       if (out.length) out.push([today, out[out.length - 1][1]]);
       return out;
     };
@@ -540,18 +549,28 @@
     /* Résumé en clair du cycle de la banque choisie */
     var cyc = "";
     if (sel !== "all" && ST[sel]) {
-      var st = ST[sel], pk = st[0], lo = st[0], dec = (POL[sel] && POL[sel].dec) || [];
-      st.forEach(function (p) { if (p[1] < lo[1]) lo = p; });
-      var afterLo = st.filter(function (p) { return p[0] >= lo[0]; }), last = st[st.length - 1], rr = L.filter(function (r) { return r.c === sel; })[0];
-      var fu = rr && rr.d12 !== null ? " Le marché attend ensuite " + cbMoves(rr.d12) + " sur " + rr.hz + " mois." : rr && rr.nx ? " Prochaine réunion (" + shortD(rr.nx.d) + ") : " + (rr.nx.up ? "hausse" : rr.nx.dn ? "baisse" : "maintien") + " probable à " + fmtN(rr.nx.p, 0) + " %." : "";
-      var down = pk[1] - lo[1], up = last[1] - lo[1];
-      cyc = '<p class="cxclair"><b>' + CBN[sel] + " :</b> " + (down > 0.01 ? "cycle de <span class=\"down\">baisse</span> de " + fmt(pk[1], 2) + " % (" + shortD(pk[0]) + " " + pk[0].slice(0, 4) + ") à " + fmt(lo[1], 2) + " % (" + shortD(lo[0]) + " " + lo[0].slice(0, 4) + "), " : "") +
-        (up > 0.01 ? "puis cycle de <span class=\"up\">hausse</span> jusqu'à " + fmt(last[1], 2) + " % aujourd'hui (+" + fmtN(up * 100, 0) + " pb)." : "taux aujourd'hui à " + fmt(last[1], 2) + " %.") + fu + "</p>";
+      /* découpe en cycles : suite de décisions dans le même sens ; les petits allers-retours (< 0,3 pt) ne comptent pas comme un cycle */
+      var st = ST[sel], lv = [], cyl = [], MO = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+      var md = function (d) { return MO[+d.slice(5, 7) - 1] + " " + d.slice(0, 4); };
+      st.forEach(function (p) { if (!lv.length || Math.abs(p[1] - lv[lv.length - 1][1]) > 1e-9) lv.push(p); });
+      var a = lv[0], b = lv[0], dir = 0, f0 = null;   // f0 = date de la première décision du cycle
+      for (var k = 1; k < lv.length; k++) { var dd = lv[k][1] > b[1] ? 1 : -1;
+        if (dir && dd !== dir) { if (Math.abs(b[1] - a[1]) >= 0.3) cyl.push([dir, a, b, f0]); a = b; f0 = null; }
+        if (f0 === null) f0 = lv[k][0];
+        dir = dd; b = lv[k]; }
+      if (dir && Math.abs(b[1] - a[1]) >= 0.3) cyl.push([dir, a, b, f0]);
+      var rr = L.filter(function (r) { return r.c === sel; })[0], last = st[st.length - 1];
+      var fu = rr && rr.d12 !== null ? " <b>Ensuite</b>, le marché attend " + cbMoves(rr.d12) + " sur " + rr.hz + " mois." : rr && rr.nx ? " Prochaine réunion (" + shortD(rr.nx.d) + ") : " + (rr.nx.up ? "hausse" : rr.nx.dn ? "baisse" : "maintien") + " probable à " + fmtN(rr.nx.p, 0) + " %." : "";
+      var txc = cyl.slice(-5).map(function (c) { return "<li>" + (c[0] > 0 ? '<span class="up">hausse</span>' : '<span class="down">baisse</span>') + " de " + fmt(c[1][1], 2) + " % à " + fmt(c[2][1], 2) + " % (" + md(c[3] || c[1][0]) + " → " + md(c[2][0]) + ", " + (c[0] > 0 ? "+" : "−") + fmtN(Math.abs(c[2][1] - c[1][1]) * 100, 0) + " pb)</li>"; }).join("");
+      cyc = '<div class="cxclair"><b>' + CBN[sel] + "</b> : " + (cyl.length ? cyl.length + " cycle" + (cyl.length > 1 ? "s" : "") + " sur la période" + (cyl.length > 5 ? " (les 5 derniers)" : "") + "<ul style=\"margin:6px 0 6px 18px;padding:0\">" + txc + "</ul>" : "pas de cycle marqué sur la période. ") +
+        "Taux aujourd'hui : <b>" + fmt(last[1], 2) + " %</b>." + fu + "</div>";
     }
     var seg = '<div class="seg cbhseg" role="group" aria-label="Banque">' + [["all", "Toutes"]].concat(CB_ORD.filter(function (c) { return ST[c]; }).map(function (c) { return [c, { USD: "Fed", EUR: "BCE", GBP: "BoE", JPY: "BoJ", CHF: "BNS", AUD: "RBA", CAD: "BoC", NZD: "RBNZ" }[c]]; })).map(function (x) {
       return '<button type="button" data-cbh="' + x[0] + '" aria-pressed="' + (sel === x[0]) + '">' + (x[0] !== "all" ? '<i style="background:' + ANA_COL[x[0]] + '"></i>' : "") + esc(x[1]) + "</button>"; }).join("") + "</div>";
+    var per = '<div class="seg cbhper" role="group" aria-label="Période">' + [[1, "1 an"], [3, "3 ans"], [5, "5 ans"], [10, "10 ans"], [20, "20 ans"]].map(function (x) {
+      return '<button type="button" data-cbhp="' + x[0] + '" aria-pressed="' + (CBH_PER === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>";
     box.insertAdjacentHTML("beforeend",
-      '<div class="cbhviz"><h3 class="sub">Les cycles de taux : qui monte, qui baisse</h3><p class="hint">Touchez une banque pour voir sa courbe seule. Ligne pleine = taux décidé (chaque marche est une décision). Pointillé « → » (quand une banque est choisie) = ce que le marché attend.</p>' + seg + cyc +
+      '<div class="cbhviz"><h3 class="sub">Les cycles de taux : qui monte, qui baisse</h3><p class="hint">Touchez une banque pour voir sa courbe seule. Ligne pleine = taux décidé (chaque marche est une décision). Pointillé « → » (quand une banque est choisie) = ce que le marché attend.</p>' + per + seg + cyc +
       '<div class="uchart" id="cbhawkChart"></div>' +
       '<h3 class="sub">Hausse attendue sur 12 mois, jour après jour</h3><p class="hint">En points de base (100 pb = 1 point de taux). Plus haut = plus hawkish ; courbe qui monte = la banque devient plus hawkish ; sous zéro = baisses attendues (dovish).</p><div class="uchart" id="cbhawkGauge"></div></div>');
     anaChart($("cbhawkChart"), S1, { tagW: [116, 150], h: sel === "all" ? 340 : 300, dec: 2, unit: " %", tags: true, empty: "Historique des décisions pas encore disponible." });

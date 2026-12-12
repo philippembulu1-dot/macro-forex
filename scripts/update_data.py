@@ -761,6 +761,8 @@ def bis_rate(cc):
                     dec.append([d, v, round(v - pv, 4)])
                 pv = v
             res["dec"] = dec[-12:]
+            res["dall"] = dec                       # toutes les décisions de la fenêtre de 3 ans (graphique des cycles)
+            res["d0"] = [obs[0][0], obs[0][1]]      # niveau au début de la fenêtre
             res["via"] = "BRI (WS_CBPOL)"
             return res
         except Exception as e:
@@ -771,16 +773,40 @@ def bis_rate(cc):
 BIS_CB = [("US", "USD", "Fed"), ("XM", "EUR", "BCE"), ("GB", "GBP", "BoE"), ("JP", "JPY", "BoJ"), ("CH", "CHF", "BNS"), ("AU", "AUD", "RBA"), ("CA", "CAD", "BoC"), ("NZ", "NZD", "RBNZ")]
 
 
+def bis_monthly(cc):
+    """12 déc. 2026 : taux directeur en fin de mois sur 20 ans (BRI, WS_CBPOL mensuel, ~150 ko) pour les cycles longs.
+    La série quotidienne sur 20 ans pèse 2 Mo par banque : trop lente pour le robot."""
+    start = (NOW - timedelta(days=7400)).strftime("%Y-%m")
+    txt = http("bism_%s.csv" % cc, "https://stats.bis.org/api/v1/data/WS_CBPOL/M.%s?startPeriod=%s&format=csv" % (cc, start), tries=2, timeout=30)
+    obs = sorted((r.get("TIME_PERIOD", "")[:7], num(r.get("OBS_VALUE"))) for r in csv.DictReader(io.StringIO(txt)) if r.get("TIME_PERIOD"))
+    obs = [[d, v] for d, v in obs if v is not None]
+    if len(obs) < 24:
+        raise ValueError("série mensuelle trop courte")
+    return obs
+
+
 def do_policy(data):
     """Taux directeurs des 8 banques centrales, source unique et officielle : BRI (WS_CBPOL, quotidien, quelques jours de retard)."""
     out = {}
-    for cc, cur, name in BIS_CB:
+
+    def one(row):
+        cc, cur, name = row
         try:
             r = bis_rate(cc)
             r["cb"] = name
-            out[cur] = r
+            try:
+                r["mlong"] = bis_monthly(cc)
+            except Exception as e:
+                DIAG["bism_" + cc] = fr_err(e)[:100]
+                old = ((PREVIOUS.get("policy") or {}).get(cur) or {}).get("mlong")
+                if old:
+                    r["mlong"] = old
+            with LOCK:
+                out[cur] = r
         except Exception as e:
             DIAG["bis_" + cc] = fr_err(e)[:120]
+    with ThreadPoolExecutor(4) as ex:
+        list(ex.map(one, BIS_CB))
     data["policy"] = out
     newest = max((v["asof"] for v in out.values()), default=None)
     note("bis.policy", "Taux directeurs des 8 banques centrales (BRI, publiés avec environ une semaine de retard) %d/8" % len(out), "weekly", len(out) > 0, newest,
