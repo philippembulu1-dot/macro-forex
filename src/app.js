@@ -518,6 +518,7 @@
       var pol = POL[c] || {}, D = (pol.dec || []).slice(), out = [], cur = cbCur(c);
       var m = MACRO.filter(function (y) { return y.c === c; })[0], pr = m ? policyRate(m) : null;
       if (pr && pr.auto && pr.since && D.length && pr.since > D[D.length - 1][0] && cur !== null) D.push([pr.since, cur, cur - D[D.length - 1][1]]);
+      if (D.length && D[0][0] > "2024-01-01" && typeof D[0][2] === "number") out.push(["2024-01-01", Math.round((D[0][1] - D[0][2]) * 1000) / 1000]);   // toutes les courbes partent du même jour
       D.forEach(function (x, i) { if (i) { var dm = new Date(Date.parse(x[0]) - 864e5).toISOString().slice(0, 10); out.push([dm, D[i - 1][1]]); } out.push([x[0], x[1]]); });
       if (out.length) out.push([today, out[out.length - 1][1]]);
       return out;
@@ -533,7 +534,7 @@
       var st = ST[c]; if (!st) return; var one = sel !== "all";
       S1.push({ label: c, color: ANA_COL[c], width: one ? 3.2 : 2.2, fill: one, pts: st });
       var path = (P[c] && P[c].path) || [];
-      if (path.length) S1.push({ label: c + " →", color: ANA_COL[c], width: one ? 2.6 : 1.6, dash: [6, 5], dots: one, pts: [[today, st[st.length - 1][1]]].concat(path.map(function (p) { return [p.d, p.rate]; })) });
+      if (path.length && one) S1.push({ label: c + " →", color: ANA_COL[c], width: one ? 2.6 : 1.6, dash: [6, 5], dots: one, pts: [[today, st[st.length - 1][1]]].concat(path.map(function (p) { return [p.d, p.rate]; })) });
       if (GA[c] && GA[c].length >= 3) S2.push({ label: c, color: ANA_COL[c], width: one ? 3 : 2, dots: true, pts: GA[c] });
     });
     /* Résumé en clair du cycle de la banque choisie */
@@ -550,11 +551,11 @@
     var seg = '<div class="seg cbhseg" role="group" aria-label="Banque">' + [["all", "Toutes"]].concat(CB_ORD.filter(function (c) { return ST[c]; }).map(function (c) { return [c, { USD: "Fed", EUR: "BCE", GBP: "BoE", JPY: "BoJ", CHF: "BNS", AUD: "RBA", CAD: "BoC", NZD: "RBNZ" }[c]]; })).map(function (x) {
       return '<button type="button" data-cbh="' + x[0] + '" aria-pressed="' + (sel === x[0]) + '">' + (x[0] !== "all" ? '<i style="background:' + ANA_COL[x[0]] + '"></i>' : "") + esc(x[1]) + "</button>"; }).join("") + "</div>";
     box.insertAdjacentHTML("beforeend",
-      '<div class="cbhviz"><h3 class="sub">Les cycles de taux : qui monte, qui baisse</h3><p class="hint">Touchez une banque pour voir sa courbe seule. Ligne pleine = taux décidé (chaque marche est une décision). Pointillé « → » = ce que le marché attend.</p>' + seg + cyc +
+      '<div class="cbhviz"><h3 class="sub">Les cycles de taux : qui monte, qui baisse</h3><p class="hint">Touchez une banque pour voir sa courbe seule. Ligne pleine = taux décidé (chaque marche est une décision). Pointillé « → » (quand une banque est choisie) = ce que le marché attend.</p>' + seg + cyc +
       '<div class="uchart" id="cbhawkChart"></div>' +
       '<h3 class="sub">Hausse attendue sur 12 mois, jour après jour</h3><p class="hint">En points de base (100 pb = 1 point de taux). Plus haut = plus hawkish ; courbe qui monte = la banque devient plus hawkish ; sous zéro = baisses attendues (dovish).</p><div class="uchart" id="cbhawkGauge"></div></div>');
-    anaChart($("cbhawkChart"), S1, { h: sel === "all" ? 340 : 300, dec: 2, unit: " %", tags: true, empty: "Historique des décisions pas encore disponible." });
-    anaChart($("cbhawkGauge"), S2, { h: 240, dec: 0, unit: " pb", tags: true, empty: sel === "all" ? "L'historique des attentes se remplit chaque jour (il faut au moins 3 jours)." : "Pas d'attentes de marché publiées pour cette banque." });
+    anaChart($("cbhawkChart"), S1, { tagW: [116, 150], h: sel === "all" ? 340 : 300, dec: 2, unit: " %", tags: true, empty: "Historique des décisions pas encore disponible." });
+    anaChart($("cbhawkGauge"), S2, { tagW: [116, 150], h: 240, dec: 0, unit: " pb", tags: true, empty: sel === "all" ? "L'historique des attentes se remplit chaque jour (il faut au moins 3 jours)." : "Pas d'attentes de marché publiées pour cette banque." });
     $("cbhawkMeta").innerHTML = AUTO.cbprob && AUTO.cbprob.fetched ? "Central Bank Watch · " + shortD(AUTO.cbprob.fetched.slice(0, 10)) : "robot";
   }
   function renderCbPath() {
@@ -1211,7 +1212,7 @@
           tip.style.left = (L + 14 + tw > W ? Math.max(0, L - tw - 14) : L + 14) + "px"; tip.style.top = Math.max(0, (u.cursor.top || 0) - 10) + "px";
         } } };
       var ax = { stroke: "#8f897b", grid: { stroke: "rgba(255,255,255,.055)", width: 1 }, ticks: { show: false }, font: "12px IBM Plex Sans, system-ui, sans-serif" };
-      var u = new uPlot({ width: Math.max(200, box.clientWidth), height: opt.h || 300, plugins: [plug], legend: { show: false }, padding: [14, opt.tags ? (box.clientWidth < 500 ? 96 : 124) : 12, 0, 0],
+      var u = new uPlot({ width: Math.max(200, box.clientWidth), height: opt.h || 300, plugins: [plug], legend: { show: false }, padding: [14, opt.tags ? (opt.tagW ? (box.clientWidth < 500 ? opt.tagW[0] : opt.tagW[1]) : (box.clientWidth < 500 ? 96 : 124)) : 12, 0, 0],
         fmtDate: function (tpl) { return uPlot.fmtDate(tpl, UFR); }, tzDate: function (ts) { return uPlot.tzDate(new Date(ts * 1e3), opt.hourly ? "Africa/Kinshasa" : "UTC"); },
         cursor: { drag: opt.zoom ? { x: true, y: false, setScale: true } : { x: false, y: false }, points: { size: 7 }, y: false }, scales: { x: { time: true } },
         series: [{}].concat(series.map(function (s) {
@@ -13125,7 +13126,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-12T11:46:38"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-12T11:50:37"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
