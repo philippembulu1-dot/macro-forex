@@ -2680,3 +2680,13 @@ html.theme-clair{filter:invert(1) hue-rotate(180deg);background:#060607}
 html.theme-clair img,html.theme-clair video,html.theme-clair iframe,html.theme-clair picture{filter:invert(1) hue-rotate(180deg)}
 .iaag-ren{background:none;border:0;color:inherit;opacity:.6;cursor:pointer;font-size:13px;padding:0 4px;min-height:24px}
 .iaag-ren:hover{opacity:1}
+
+/* 12 déc. 2026 : cycles des banques centrales (Taux et courbes) : sélecteur facile à toucher */
+.cbhviz{padding:12px 14px 4px}
+.cbhviz .sub{margin:14px 0 4px}
+.cbhviz .hint{max-width:none;margin:0 0 10px}
+.cbhseg{display:grid!important;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:10px;padding:4px}
+.cbhseg button{min-height:40px;padding:6px 8px!important;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:13px!important}
+@media(min-width:700px){.cbhseg{grid-template-columns:repeat(9,auto)}}
+.cbhseg button i{width:11px;height:11px;border-radius:50%;display:inline-block;flex:none}
+.cbhviz .uchart{margin:0 -4px 6px}

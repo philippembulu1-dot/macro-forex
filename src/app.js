@@ -474,6 +474,8 @@
   var CB_ORD = ["USD", "EUR", "GBP", "JPY", "CHF", "AUD", "CAD", "NZD"];
   /* 12 déc. 2026 : classement des 8 banques centrales, de la plus hawkish (envisage de monter ses taux) à la plus dovish.
      Données réelles seulement : chemin de taux du marché (Central Bank Watch), dernière décision (BRI / communiqués), inflation sous-jacente. */
+  var CBH_SEL = "all";
+  document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-cbh]"); if (!t) return; e.preventDefault(); CBH_SEL = t.getAttribute("data-cbh"); renderCbHawk(); var v = document.querySelector(".cbhviz"); if (v) v.scrollIntoView({ block: "start" }); });
   var CBH_CC = { USD: "US", EUR: "EZ", GBP: "GB", JPY: "JP", CHF: "CH", AUD: "AU", CAD: "CA", NZD: "NZ" };
   function renderCbHawk() {
     var box = $("cbhawkBody"); if (!box || !AUTO) return;
@@ -521,19 +523,38 @@
       return out;
     };
     var rateAt = function (st, d) { var v = null; st.forEach(function (p) { if (p[0] <= d) v = p[1]; }); return v; };
+    var sel = CBH_SEL, ST = {}, GA = {};
     CB_ORD.forEach(function (c) {
-      var st = stepsOf(c); if (st.length < 2) return;
-      S1.push({ label: c, color: ANA_COL[c], width: 1.8, pts: st });
-      var path = (P[c] && P[c].path) || [];
-      if (path.length) S1.push({ label: c + " →", color: ANA_COL[c], width: 1.4, dash: [5, 4], pts: [[today, st[st.length - 1][1]]].concat(path.map(function (p) { return [p.d, p.rate]; })) });
-      var hs = (H[c] || []).filter(function (e) { return e.r12 !== null && e.r12 !== undefined; }).map(function (e) { var r = rateAt(st, e.d); return r === null ? null : [e.d, Math.round((e.r12 - r) * 100)]; }).filter(Boolean);
-      if (hs.length >= 3) S2.push({ label: c, color: ANA_COL[c], width: c === L[0].c ? 2.4 : 1.6, dots: true, pts: hs });
+      var st = stepsOf(c); if (st.length < 2) return; ST[c] = st;
+      GA[c] = (H[c] || []).filter(function (e) { return e.r12 !== null && e.r12 !== undefined; }).map(function (e) { var r = rateAt(st, e.d); return r === null ? null : [e.d, Math.round((e.r12 - r) * 100)]; }).filter(Boolean);
     });
+    var show = sel === "all" ? CB_ORD.filter(function (c) { return ST[c]; }) : [sel];
+    show.forEach(function (c) {
+      var st = ST[c]; if (!st) return; var one = sel !== "all";
+      S1.push({ label: c, color: ANA_COL[c], width: one ? 3.2 : 2.2, fill: one, pts: st });
+      var path = (P[c] && P[c].path) || [];
+      if (path.length) S1.push({ label: c + " →", color: ANA_COL[c], width: one ? 2.6 : 1.6, dash: [6, 5], dots: one, pts: [[today, st[st.length - 1][1]]].concat(path.map(function (p) { return [p.d, p.rate]; })) });
+      if (GA[c] && GA[c].length >= 3) S2.push({ label: c, color: ANA_COL[c], width: one ? 3 : 2, dots: true, pts: GA[c] });
+    });
+    /* Résumé en clair du cycle de la banque choisie */
+    var cyc = "";
+    if (sel !== "all" && ST[sel]) {
+      var st = ST[sel], pk = st[0], lo = st[0], dec = (POL[sel] && POL[sel].dec) || [];
+      st.forEach(function (p) { if (p[1] < lo[1]) lo = p; });
+      var afterLo = st.filter(function (p) { return p[0] >= lo[0]; }), last = st[st.length - 1], rr = L.filter(function (r) { return r.c === sel; })[0];
+      var fu = rr && rr.d12 !== null ? " Le marché attend ensuite " + cbMoves(rr.d12) + " sur " + rr.hz + " mois." : rr && rr.nx ? " Prochaine réunion (" + shortD(rr.nx.d) + ") : " + (rr.nx.up ? "hausse" : rr.nx.dn ? "baisse" : "maintien") + " probable à " + fmtN(rr.nx.p, 0) + " %." : "";
+      var down = pk[1] - lo[1], up = last[1] - lo[1];
+      cyc = '<p class="cxclair"><b>' + CBN[sel] + " :</b> " + (down > 0.01 ? "cycle de <span class=\"down\">baisse</span> de " + fmt(pk[1], 2) + " % (" + shortD(pk[0]) + " " + pk[0].slice(0, 4) + ") à " + fmt(lo[1], 2) + " % (" + shortD(lo[0]) + " " + lo[0].slice(0, 4) + "), " : "") +
+        (up > 0.01 ? "puis cycle de <span class=\"up\">hausse</span> jusqu'à " + fmt(last[1], 2) + " % aujourd'hui (+" + fmtN(up * 100, 0) + " pb)." : "taux aujourd'hui à " + fmt(last[1], 2) + " %.") + fu + "</p>";
+    }
+    var seg = '<div class="seg cbhseg" role="group" aria-label="Banque">' + [["all", "Toutes"]].concat(CB_ORD.filter(function (c) { return ST[c]; }).map(function (c) { return [c, { USD: "Fed", EUR: "BCE", GBP: "BoE", JPY: "BoJ", CHF: "BNS", AUD: "RBA", CAD: "BoC", NZD: "RBNZ" }[c]]; })).map(function (x) {
+      return '<button type="button" data-cbh="' + x[0] + '" aria-pressed="' + (sel === x[0]) + '">' + (x[0] !== "all" ? '<i style="background:' + ANA_COL[x[0]] + '"></i>' : "") + esc(x[1]) + "</button>"; }).join("") + "</div>";
     box.insertAdjacentHTML("beforeend",
-      '<h3 class="sub" style="padding:10px 14px 0">Les cycles de taux : qui monte, qui baisse</h3><p class="hint" style="max-width:none;padding:0 14px">Ligne pleine = taux décidé par la banque (chaque marche est une décision). Pointillé (étiquette « → ») = ce que le marché attend pour les prochaines réunions. Une courbe qui descend = cycle de baisse (dovish) ; qui remonte = cycle de hausse (hawkish).</p><div class="uchart" id="cbhawkChart" style="padding:4px 10px 0"></div>' +
-      '<h3 class="sub" style="padding:10px 14px 0">Hausse attendue sur 12 mois, jour après jour</h3><p class="hint" style="max-width:none;padding:0 14px">En points de base (100 pb = 1 point de taux). Plus la courbe est haute, plus le marché pense que la banque va monter ses taux (hawkish) ; une courbe qui monte = la banque devient plus hawkish, qui baisse = moins hawkish. Sous zéro = baisses attendues (dovish).</p><div class="uchart" id="cbhawkGauge" style="padding:4px 10px 0"></div>');
-    anaChart($("cbhawkChart"), S1, { h: 300, dec: 2, unit: " %", tags: true, empty: "Historique des décisions pas encore disponible." });
-    anaChart($("cbhawkGauge"), S2, { h: 240, dec: 0, unit: " pb", tags: true, empty: "L'historique des attentes se remplit chaque jour (il faut au moins 3 jours)." });
+      '<div class="cbhviz"><h3 class="sub">Les cycles de taux : qui monte, qui baisse</h3><p class="hint">Touchez une banque pour voir sa courbe seule. Ligne pleine = taux décidé (chaque marche est une décision). Pointillé « → » = ce que le marché attend.</p>' + seg + cyc +
+      '<div class="uchart" id="cbhawkChart"></div>' +
+      '<h3 class="sub">Hausse attendue sur 12 mois, jour après jour</h3><p class="hint">En points de base (100 pb = 1 point de taux). Plus haut = plus hawkish ; courbe qui monte = la banque devient plus hawkish ; sous zéro = baisses attendues (dovish).</p><div class="uchart" id="cbhawkGauge"></div></div>');
+    anaChart($("cbhawkChart"), S1, { h: sel === "all" ? 340 : 300, dec: 2, unit: " %", tags: true, empty: "Historique des décisions pas encore disponible." });
+    anaChart($("cbhawkGauge"), S2, { h: 240, dec: 0, unit: " pb", tags: true, empty: sel === "all" ? "L'historique des attentes se remplit chaque jour (il faut au moins 3 jours)." : "Pas d'attentes de marché publiées pour cette banque." });
     $("cbhawkMeta").innerHTML = AUTO.cbprob && AUTO.cbprob.fetched ? "Central Bank Watch · " + shortD(AUTO.cbprob.fetched.slice(0, 10)) : "robot";
   }
   function renderCbPath() {
@@ -13104,7 +13125,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-12T11:40:47"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-12T11:46:38"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
