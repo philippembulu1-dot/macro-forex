@@ -275,7 +275,7 @@
   var SW = null;
   function drawStrength() {
     var ds = windowDates(state.win), S = strengthOver(ds), n = ds.length, svg = $("strength");
-    var W = 760, H = 340, L = 50, Rm = 50, T = 12, B = 24, min = 0, max = 0;
+    var W = 760, H = 340, L = 50, Rm = 112, T = 12, B = 24, min = 0, max = 0;   /* 13 déc. 2026 : place pour « USD +0,63 % » au bout des courbes */
     CUR.forEach(function (c) { S[c].forEach(function (v) { if (v < min) min = v; if (v > max) max = v; }); });
     var pad = (max - min) * 0.1 || 0.1; min -= pad; max += pad;
     var sx = function (i) { return L + (W - L - Rm) * i / (n - 1); };
@@ -283,20 +283,24 @@
     svg.textContent = "";
     var step = (max - min) > 6 ? 2 : (max - min) > 3 ? 1 : 0.5;
     for (var g = Math.ceil(min / step) * step; g <= max; g += step) {
-      el("line", { x1: L, x2: W - Rm, y1: sy(g), y2: sy(g), stroke: g === 0 ? "#4a4430" : "#1c1a12", "stroke-width": 1, "stroke-dasharray": g === 0 ? "4 4" : "" }, svg);
+      el("line", { x1: L, x2: W - Rm, y1: sy(g), y2: sy(g), stroke: g === 0 ? "#8d877a" : "#1c1a12", "stroke-width": 1, "stroke-dasharray": "" }, svg);
       txt(svg, L - 6, sy(g) + 3, (g > 0 ? "+" : g < 0 ? "−" : "") + Math.abs(g).toFixed(1).replace(".", ",") + " %", "end");
     }
     var order = CUR.slice().sort(function (a, b) { return S[b][n - 1] - S[a][n - 1]; });
     order.forEach(function (c) {
       var d = S[c].map(function (v, i) { return (i ? "L" : "M") + sx(i).toFixed(1) + " " + sy(v).toFixed(1); }).join(" ");
-      el("path", { d: d, fill: "none", stroke: COL[c], "stroke-width": 1.8, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+      el("path", { d: d, fill: "none", stroke: COL[c], "stroke-width": 1.6, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
     });
+    order.forEach(function (c) { var x = sx(n - 1), y = sy(S[c][n - 1]); el("line", { x1: x, x2: W - Rm + 4, y1: y, y2: y, stroke: COL[c], "stroke-width": 1, "stroke-dasharray": "2 3", opacity: .5 }, svg);
+      el("circle", { cx: x, cy: y, r: 4, fill: COL[c] }, svg); el("circle", { cx: x, cy: y, r: 1.7, fill: "#0b0a09" }, svg); });
     var ys = order.map(function (c) { return { c: c, y: sy(S[c][n - 1]) }; });
     for (var i = 1; i < ys.length; i++) { if (ys[i].y - ys[i - 1].y < 15) ys[i].y = ys[i - 1].y + 15; }
     var over = ys[ys.length - 1].y - (H - B); if (over > 0) ys.forEach(function (o) { o.y -= over; });
     ys.forEach(function (o) {
-      el("rect", { x: W - Rm + 4, y: o.y - 7, width: 38, height: 14, fill: COL[o.c] }, svg);
-      txt(svg, W - Rm + 23, o.y + 3.5, o.c, "middle", { style: "fill:#0a0a0a;font-weight:600" });
+      var v = S[o.c][n - 1];
+      el("rect", { x: W - Rm + 6, y: o.y - 7, width: Rm - 8, height: 14, rx: 3, fill: COL[o.c] }, svg);
+      txt(svg, W - Rm + 10, o.y + 3.5, o.c, "start", { style: "fill:#0a0a0a;font-weight:600" });
+      txt(svg, W - 6, o.y + 3.5, (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2).replace(".", ",") + " %", "end", { style: "fill:#0a0a0a;font-weight:600" });
     });
     var mid = Math.floor((n - 1) / 2);
     txt(svg, sx(0), H - 6, shortD(ds[0]), "start"); txt(svg, sx(mid), H - 6, shortD(ds[mid]), "middle"); txt(svg, sx(n - 1), H - 6, shortD(ds[n - 1]), "end");
@@ -323,10 +327,22 @@
     }).join("");
     $("rankWin").textContent = state.win === 30 ? "1 mois" : "3 mois";
     try { drawRankHist(); } catch (e) { /* idem */ }
+    try { drawRankCurve(S); } catch (e) { /* idem */ }
     var top = order[0], bot = order[order.length - 1], pr = pairName(top, bot), buy = pr[0] === top;
     $("idea").innerHTML = "Écart maximal : <b>" + top + "</b> fort, <b>" + bot + "</b> faible. Paire à surveiller : <b>" + pr[0] + "/" + pr[1] + "</b>, biais " + (buy ? "haussier" : "baissier") + ". C'est une piste de lecture, pas un signal : confirmez avec le graphique et l'agenda.";
   }
 
+  /* 13 déc. 2026 : force des 8 devises en courbes, façon terminal de trading (variation en % depuis le début de la période,
+     étiquette « USD +0,63 % » au bout de chaque courbe, ligne du zéro, réticule et valeur au doigt) */
+  function drawRankCurve(S) {
+    if (!SW || !SW.ds || !$("rankHist")) return;
+    var box = $("rankCurve");
+    if (!box) { var w = document.createElement("div"); w.innerHTML = '<h3 class="rkh">force des 8 devises, en courbes</h3><p class="hint">Variation de chaque devise contre la moyenne des 7 autres depuis le ' + shortD(SW.ds[0]) + ' (au-dessus de 0 : elle se renforce). Touchez une courbe pour lire les valeurs d’un jour.</p><div class="uchart" id="rankCurve"></div>';
+      $("rankHist").parentNode.insertBefore(w, $("rankHist")); box = $("rankCurve"); }
+    else box.previousElementSibling.textContent = "Variation de chaque devise contre la moyenne des 7 autres depuis le " + shortD(SW.ds[0]) + " (au-dessus de 0 : elle se renforce). Touchez une courbe pour lire les valeurs d'un jour.";
+    var order = CUR.slice().sort(function (a, b) { return S[b][S[b].length - 1] - S[a][S[a].length - 1]; });
+    anaChart(box, order.map(function (c) { return { label: c, color: COL[c], width: 1.6, pts: SW.ds.map(function (d, i) { return [d, S[c][i]]; }) }; }), { h: 320, dec: 2, unit: " %", tags: true, price: true });
+  }
   function drawGauge() {
     var s = riskScore(), svg = $("gauge");
     svg.textContent = "";
@@ -1200,7 +1216,7 @@
       var cols = series.map(function (s) { var m = {}; s.pts.forEach(function (p) { var t = toT(p[0]); if (t !== null) m[t] = p[1]; }); return X.map(function (t) { return m[t] === undefined ? null : m[t]; }); });
       box.innerHTML = "";
       var dec = opt.dec, unit = opt.unit || "", fv = function (v) { return anaNum(v, dec) + unit; };
-      var tip = document.createElement("div"); tip.className = "anatip";
+      var tip = document.createElement("div"); tip.className = "anatip"; var yl = document.createElement("div"); yl.className = "anayl";
       var pr = uPlot.pxRatio || 1;
       /* 7 déc. 2026 : courbes d'analyse (pas les prix) : apparition animée, date épinglée au clic, variations sur 1 j / 1 sem. / 1 mois / 3 mois / 1 an */
       var fx = !opt.spark && !opt.price && !opt.hourly && !series.some(function (x) { return x.bars; }), pin = null, mi = 0;
@@ -1211,6 +1227,14 @@
             c0.beginPath(); c0.moveTo(px, u.bbox.top); c0.lineTo(px, u.bbox.top + u.bbox.height); c0.stroke(); c0.setLineDash([]); c0.globalAlpha = 1;
             for (var s0 = 1; s0 < u.series.length; s0++) { var v0 = u.data[s0][pin]; if (v0 === null || v0 === undefined) continue; c0.fillStyle = series[s0 - 1].color; c0.beginPath(); c0.arc(px, u.valToPos(v0, "y", true), 4 * pr, 0, 7); c0.fill(); }
             c0.restore(); }
+          /* 13 déc. 2026 (style « force des devises ») : ligne du zéro bien visible et point au bout de chaque courbe */
+          if (!opt.spark) { var c1 = u.ctx, b1 = u.bbox, sy = u.scales.y;
+            if (sy && sy.min < 0 && sy.max > 0) { var y0 = Math.round(u.valToPos(0, "y", true)) + .5; c1.save(); c1.strokeStyle = "rgba(246,241,230,.36)"; c1.lineWidth = pr; c1.beginPath(); c1.moveTo(b1.left, y0); c1.lineTo(b1.left + b1.width, y0); c1.stroke(); c1.restore(); }
+            c1.save();
+            for (var e1 = 1; e1 < u.series.length; e1++) { var S1 = series[e1 - 1]; if (!S1 || S1.bars || S1.noDot || !S1.color || !u.series[e1].show) continue; var d1 = u.data[e1], k1 = d1.length - 1; while (k1 >= 0 && (d1[k1] === null || d1[k1] === undefined)) k1--; if (k1 < 0) continue;
+              var ex = u.valToPos(u.data[0][k1], "x", true), ey = u.valToPos(d1[k1], "y", true); if (ex < b1.left - 1 || ex > b1.left + b1.width + 1) continue;
+              c1.fillStyle = S1.color; c1.beginPath(); c1.arc(ex, ey, 4 * pr, 0, 7); c1.fill(); c1.fillStyle = "#0b0a09"; c1.beginPath(); c1.arc(ex, ey, 1.7 * pr, 0, 7); c1.fill(); }
+            c1.restore(); }
           if (!opt.tags) return;
           var ctx = u.ctx, bb = u.bbox, tags = [];
           for (var s = 1; s < u.series.length; s++) { if (series[s - 1].noTag) continue; var col = u.data[s], j = col.length - 1; while (j >= 0 && (col[j] === null || col[j] === undefined)) j--; if (j < 0) continue;
@@ -1228,9 +1252,11 @@
         },
         setScale: function (u, k) { if (k === "x" && opt.onRange) opt.onRange(u); },
         ready: function (u) { if (opt.onRange) opt.onRange(u); },
-        init: function (u) { u.over.appendChild(tip); },
+        init: function (u) { u.over.appendChild(tip); u.over.appendChild(yl); },
         setCursor: function (u) {
-          var i = u.cursor.idx; if (i === null || i === undefined) { tip.style.display = "none"; return; }
+          var i = u.cursor.idx, ct = u.cursor.top;   /* valeur sous le curseur, à droite, comme sur les terminaux de trading */
+          if (i === null || i === undefined || ct === null || ct === undefined || ct < 0) yl.style.display = "none"; else { yl.textContent = fv(u.posToVal(ct, "y")); yl.style.top = ct + "px"; yl.style.display = "block"; }
+          if (i === null || i === undefined) { tip.style.display = "none"; return; }
           var h = "";
           for (var s = 1; s < u.series.length; s++) { var col = u.data[s], j = i; while (j >= 0 && (col[j] === null || col[j] === undefined)) j--; if (j < 0 || (opt.exact && j !== i)) continue;
             h += '<div><i style="background:' + series[s - 1].color + '"></i>' + esc(series[s - 1].label) + "<b>" + fv(col[j]) + "</b></div>"; }
@@ -1241,20 +1267,20 @@
         } } };
       /* 13 déc. 2026 : étiquettes de fin de courbe à la bonne largeur ; sur un écran étroit (téléphone), seulement la valeur,
          pour que la courbe garde la place (le nom est dans le titre de la carte ou la légende) */
-      var narrow = box.clientWidth < 420 && series.filter(function (s0) { return !s0.noTag; }).length === 1, tagTxt = function (s0, v) { return (narrow ? "" : s0.label + "  ") + fv(v); }, padR = 12;
+      var bw0 = box.clientWidth || 640, narrow = bw0 < 420 && series.filter(function (s0) { return !s0.noTag; }).length === 1, tagTxt = function (s0, v) { return (narrow ? "" : s0.label + "  ") + fv(v); }, padR = 12;
       if (opt.tags) { var mc = document.createElement("canvas").getContext("2d"), mw = 0; mc.font = "600 12px IBM Plex Mono, monospace";
         series.forEach(function (s0, k0) { if (s0.noTag) return; var c0 = cols[k0], j0 = c0.length - 1; while (j0 >= 0 && (c0[j0] === null || c0[j0] === undefined)) j0--; if (j0 >= 0) mw = Math.max(mw, mc.measureText(tagTxt(s0, c0[j0])).width); });
-        padR = Math.min(Math.ceil(mw + 26), Math.round(box.clientWidth * (narrow ? .3 : .45))); }
+        padR = Math.min(Math.ceil(mw + 26), Math.round(Math.max(bw0, 360) * (narrow ? .3 : .45))); }
       var ax = { stroke: "#8f897b", grid: { stroke: "rgba(255,255,255,.055)", width: 1 }, ticks: { show: false }, font: "12px IBM Plex Sans, system-ui, sans-serif" };
-      var u = new uPlot({ width: Math.max(200, box.clientWidth), height: opt.h || 300, plugins: [plug], legend: { show: false }, padding: [14, padR, 0, 0],
+      var u = new uPlot({ width: Math.max(200, box.clientWidth), height: opt.h || 300, plugins: [plug], legend: { show: false }, padding: [14, 6, 0, 10],
         fmtDate: function (tpl) { return uPlot.fmtDate(tpl, UFR); }, tzDate: function (ts) { return uPlot.tzDate(new Date(ts * 1e3), opt.hourly ? "Africa/Kinshasa" : "UTC"); },
-        cursor: { drag: opt.zoom ? { x: true, y: false, setScale: true } : { x: false, y: false }, points: { size: 7 }, y: false }, scales: { x: { time: true } },
+        cursor: { drag: opt.zoom ? { x: true, y: false, setScale: true } : { x: false, y: false }, points: { size: 7 } }, scales: { x: { time: true } },
         series: [{}].concat(series.map(function (s) {
           var o = { label: s.label, stroke: s.color, width: s.width || 1.6, spanGaps: true, points: { show: !!s.dots, size: 4, fill: s.color } };
           if (s.dash) o.dash = s.dash; if (s.fill) o.fill = s.fill;
           if (s.bars) { o.paths = uPlot.paths.bars({ size: [0.55, 22] }); o.fill = s.color; o.fillTo = 0; o.points = { show: false }; o.width = 0; }
           return o; })),
-        axes: opt.spark ? [{ show: false }, { show: false }] : [Object.assign({}, ax, opt.hourly ? { values: function (u, v) { return v.map(function (t) { var d = new Date(t * 1e3 + 36e5), h = d.getUTCHours(); return h === 0 ? d.getUTCDate() + "/" + (d.getUTCMonth() + 1) : String(h).padStart(2, "0") + "h"; }); } } : { values: anaXDays }), Object.assign({ size: 54, values: function (u, v) {
+        axes: opt.spark ? [{ show: false }, { show: false }] : [Object.assign({}, ax, { grid: { show: false } }, opt.hourly ? { values: function (u, v) { return v.map(function (t) { var d = new Date(t * 1e3 + 36e5), h = d.getUTCHours(); return h === 0 ? d.getUTCDate() + "/" + (d.getUTCMonth() + 1) : String(h).padStart(2, "0") + "h"; }); } } : { values: anaXDays }), Object.assign({ side: 1, size: opt.tags ? Math.max(54, padR) : 58, values: function (u, v) {
           /* 13 déc. 2026 : axe des valeurs avec juste assez de décimales (« 178 » et non « 178,000 », qu'on lirait comme 178 mille) */
           var st = v.length > 1 ? Math.abs(v[1] - v[0]) : 0, ad = dec === undefined ? undefined : Math.min(dec, st >= 1 ? 0 : st >= .1 ? 1 : st >= .01 ? 2 : st >= .001 ? 3 : 4);
           return v.map(function (x) { return x == null ? "" : anaNum(x, ad) + unit; }); } }, ax)] }, [X].concat(cols), box);
@@ -13573,7 +13599,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-13T10:45:52"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-13T11:04:12"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

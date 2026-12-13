@@ -2815,3 +2815,7 @@ rect.khit.mftipon { fill: rgba(246, 241, 230, .08); filter: none; }
 .cqtg3.cqlg3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .cqtg3.cqlg3 > :first-child { grid-column: auto; }
 @media (max-width: 760px) { .cqtg3.cqlg3 { grid-template-columns: minmax(0, 1fr); } }
+/* 13 déc. 2026 : courbes façon terminal de trading (axe à droite, réticule en pointillés, valeur sous le curseur) */
+.uplot .u-cursor-x { border-right: 1px dashed rgba(246, 241, 230, .42) !important; }
+.uplot .u-cursor-y { border-bottom: 1px dashed rgba(246, 241, 230, .32) !important; }
+.anayl { position: absolute; right: 0; z-index: 4; display: none; pointer-events: none; transform: translateY(-50%); padding: 2px 6px; border-radius: 4px; background: #f6f1e6; color: #0b0a09; font: 600 11px "IBM Plex Mono", monospace; }
