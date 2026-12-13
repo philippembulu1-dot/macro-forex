@@ -122,7 +122,7 @@
   /* ---------- COT (réécrit le 30 nov. 2026) : qui achète et qui vend sur les contrats à terme, en clair ---------- */
   var CQ = { tab: "vue", a: "XAU" };
   try { CQ.tab = localStorage.getItem("mf-cq-tab") || "tableau"; CQ.a = localStorage.getItem("mf-cq-a") || "XAU";
-    if (!localStorage.getItem("mf-cqt-vu")) { CQ.tab = "tableau"; localStorage.setItem("mf-cqt-vu", "1"); } } catch (x) { /* facultatif */ }   // 13 déc. 2026 : nouvelle vue « Tableau » montrée une première fois
+    if (!localStorage.getItem("mf-cqt-vu")) { CQ.tab = "tableau"; localStorage.setItem("mf-cqt-vu", "1"); localStorage.setItem("mf-cq-tab", "tableau"); } } catch (x) { /* facultatif */ }   // 13 déc. 2026 : nouvelle vue « Tableau » montrée une première fois
   /* marché COT → [nom, série de prix quotidienne du robot, sens (+1 : acheter le contrat = le prix affiché monte), nom du prix] */
   var CQ_M = { XAU: ["Or", "gold", 1, "Or (XAU/USD)"], XAG: ["Argent", "silver", 1, "Argent"], WTI: ["Pétrole WTI", "oil", 1, "Pétrole WTI"], EUR: ["Euro", "eur", 1, "EUR/USD"], GBP: ["Livre sterling", "gbp", 1, "GBP/USD"],
     JPY: ["Yen", "jpy", -1, "USD/JPY"], CHF: ["Franc suisse", "chf", -1, "USD/CHF"], AUD: ["Dollar australien", "aud", 1, "AUD/USD"], CAD: ["Dollar canadien", "cad", -1, "USD/CAD"], NZD: ["Dollar néo-zélandais", "nzd", 1, "NZD/USD"],

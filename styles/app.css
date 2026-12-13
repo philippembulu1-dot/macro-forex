@@ -2740,3 +2740,5 @@ html.theme-clair img,html.theme-clair video,html.theme-clair iframe,html.theme-c
 .cqtread p { margin: 0; color: #ddd7c9; line-height: 1.6; }
 @media (max-width: 1100px) { .cqtg3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .cqtg3 > :first-child { grid-column: 1 / -1; } .cqtg2 { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 700px) { .cqtg3 { grid-template-columns: minmax(0, 1fr); } .cqthd { justify-content: flex-start; } }
+/* Particuliers · vue « Tableau » : ligne de la paire choisie */
+.cqtt tr.sel td { background: rgba(242, 176, 30, .08); }

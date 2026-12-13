@@ -667,7 +667,8 @@
   function renderSent() { renderRetail(); }
   /* ---------- Particuliers (réécrit le 30 nov. 2026) : ce que font les traders particuliers, lu à contre-courant ---------- */
   var PQ = { tab: "vue", a: "XAUUSD", all: 0 };
-  try { PQ.tab = localStorage.getItem("mf-pq-tab") || "vue"; PQ.a = localStorage.getItem("mf-pq-a") || "XAUUSD"; } catch (x) { /* facultatif */ }
+  try { PQ.tab = localStorage.getItem("mf-pq-tab") || "vue"; PQ.a = localStorage.getItem("mf-pq-a") || "XAUUSD";
+    if (!localStorage.getItem("mf-pqt-vu")) { PQ.tab = "tableau"; localStorage.setItem("mf-pqt-vu", "1"); localStorage.setItem("mf-pq-tab", "tableau"); } } catch (x) { /* facultatif */ }   // 13 déc. 2026 : nouvelle vue « Tableau » montrée une première fois
   var PQ_ORDER = ["XAUUSD", "EURUSD", "GBPUSD", "USDJPY", "USDCHF", "AUDUSD", "USDCAD", "NZDUSD", "XAGUSD", "EURJPY", "GBPJPY", "AUDJPY", "EURGBP"];
   /* paire Myfxbook → clé des clôtures quotidiennes du robot (corrSeries calcule les paires croisées) */
   var PQ_PX = { XAUUSD: "gold", XAGUSD: "silver", EURUSD: "eur", GBPUSD: "gbp", USDJPY: "jpy", USDCHF: "chf", AUDUSD: "aud", USDCAD: "cad", NZDUSD: "nzd", EURJPY: "eurjpy", GBPJPY: "gbpjpy", AUDJPY: "audjpy", EURGBP: "eurgbp", EURCHF: "eurchf", GBPCHF: "gbpchf", AUDNZD: "audnzd", EURAUD: "euraud", NZDJPY: "nzdjpy", CADJPY: "cadjpy", CHFJPY: "chfjpy", EURCAD: "eurcad" };
@@ -699,12 +700,12 @@
     if (PQ_LIVE.j && AUTO && AUTO.retail && !AUTO.retail.live) pqApply(PQ_LIVE.j); /* le rechargement du fichier du robot ne doit pas effacer le direct */
     var r = pqR(), s = typeof srcOf === "function" ? srcOf("myfxbook") : null;
     if (!r || !r.s) { box.innerHTML = '<section class="gxsec"><p class="hint">Sentiment des particuliers en attente du robot (Myfxbook).</p></section>'; return; }
-    var a = r.asof ? r.asof.slice(0, 10) : null, tabs = [["vue", "Vue d'ensemble"], ["paire", "Par paire"], ["comprendre", "Comprendre"]];
+    var a = r.asof ? r.asof.slice(0, 10) : null, tabs = [["tableau", "Tableau"], ["vue", "Vue d'ensemble"], ["paire", "Par paire"], ["comprendre", "Comprendre"]];
     var head = '<div class="gxhead"><div class="seg gxtabs" role="group" aria-label="Vue">' + tabs.map(function (t) { return '<button type="button" data-pqtab="' + t[0] + '" aria-pressed="' + (PQ.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + '</div><div class="gxfresh"><span>Relevé : <b>' + (r.asof ? gxWhen(Date.parse(r.asof.replace("Z", ":00Z"))) : "–") + "</b> " + badge(s && !s.ok ? "old" : a ? fresh(a, "daily") : "old") + ' <small>' + (r.live ? "en direct : Myfxbook via le relais, mis à jour chaque minute" : "Myfxbook, relevé du robot (toutes les 15 min)" + (PQ_LIVE.err ? " ; direct indisponible : " + esc(PQ_LIVE.err) : "")) + '</small></span>' + (s && !s.ok ? '<span class="down">Dernier relevé en échec : derniers chiffres valides affichés.</span>' : "") + "</div></div>" +
       '<p class="cxclair"><b>En clair :</b> on regarde ce que font les traders particuliers (des comptes réels reliés à Myfxbook). Ils perdent de l\'argent en majorité et ont tendance à acheter quand le prix baisse et à vendre quand il monte. On les lit donc <b>à l\'envers</b> : quand plus de 75 % sont acheteurs, c\'est plutôt un signe de baisse à venir, et inversement.</p>';
-    var T = PQ.tab, body = T === "paire" ? pqTabPair() : T === "comprendre" ? pqTabLearn() : pqTabAll();
+    var T = PQ.tab, body = T === "tableau" ? pqtTab() : T === "paire" ? pqTabPair() : T === "comprendre" ? pqTabLearn() : pqTabAll();
     box.innerHTML = head + body + '<p class="gxfoot">Source : Myfxbook Community Outlook (comptes de particuliers reliés au site), relevé par le robot. Prix de référence : dernière clôture quotidienne relevée par le robot (Yahoo ; l\'or et l\'argent via le contrat à terme, proche du comptant). Ce n\'est pas un conseil d\'investissement.</p>';
-    setTimeout(pqCharts, 60);
+    setTimeout(T === "tableau" ? pqtDraw : pqCharts, 60);
   }
   /* verdict en une phrase pour un débutant */
   function pqVerdict(k, x) {
@@ -724,6 +725,102 @@
     var fUp = c.net * m[1] > 0, cUp = x.long >= 50, strong = Math.abs(x.long - 50) >= 15;
     return { fUp: fUp, cUp: cUp, opp: fUp !== cUp, t: fUp !== cUp ? (strong ? "Fonds et petits traders sont opposés : on suit plutôt les fonds, <b>" + (fUp ? "hausse" : "baisse") + "</b> mieux soutenue." : "Opposés, mais la foule est partagée : signal faible.") : "Fonds et petits traders sont du même côté : pas de signal clair, prudence.", d: c.date };
   }
+  /* ---------- Particuliers · vue « Tableau » (13 déc. 2026) : même présentation simple que le COT, en un écran ---------- */
+  var PQT_FAM = [["dev", "Devises", ["EURUSD", "GBPUSD", "USDJPY", "USDCHF", "AUDUSD", "USDCAD", "NZDUSD"]], ["crx", "Croisées", ["EURJPY", "GBPJPY", "AUDJPY", "EURGBP"]], ["met", "Or et argent", ["XAUUSD", "XAGUSD"]]];
+  var PQT_PER = [[24, "24 h"], [168, "7 jours"], [720, "30 jours"], [1080, "45 jours"]];
+  PQ.fam = "met"; PQ.per = 168;
+  try { PQ.fam = localStorage.getItem("mf-pqt-fam") || "met"; PQ.per = +localStorage.getItem("mf-pqt-per") || 168; } catch (x) { /* facultatif */ }
+  function pqtPerN() { var p = PQT_PER.filter(function (q) { return q[0] === PQ.per; })[0]; return p ? p[1] : "7 jours"; }
+  /* heure du relevé (UTC) → date et heure de Kinshasa */
+  function pqtLab(t, withH) { var s = new Date(Date.parse(t + ":00Z") + 36e5).toISOString(); return shortD(s.slice(0, 10)).replace(/\.$/, "") + (withH ? " " + s.slice(11, 13) + " h" : ""); }
+  function pqtKey(S) {
+    var inF = PQT_FAM.filter(function (f) { return f[2].indexOf(PQ.a) >= 0; })[0]; if (inF) PQ.fam = inF[0];
+    var fam = PQT_FAM.filter(function (f) { return f[0] === PQ.fam; })[0] || PQT_FAM[2], list = fam[2].filter(function (k) { return S[k]; });
+    return { fam: fam, list: list, k: list.indexOf(PQ.a) >= 0 ? PQ.a : list[0] };
+  }
+  /* relevés horaires du robot sur la période : [heure UTC, % acheteurs, positions acheteuses, positions vendeuses] */
+  function pqtRows(k) {
+    var H = (pqR().h || {})[k] || []; if (!H.length) return [];
+    var lim = new Date(Date.parse(H[H.length - 1][0] + ":00Z") - PQ.per * 36e5).toISOString().slice(0, 13);
+    return H.filter(function (p) { return p[0] >= lim; });
+  }
+  /* barres : heure par heure jusqu'à 7 jours, puis le dernier relevé de chaque jour */
+  function pqtBuckets(R) {
+    if (PQ.per <= 168) return R.map(function (p) { return { lab: pqtLab(p[0], 1), p: p }; });
+    var m = {}, o = []; R.forEach(function (p) { var d = pqtLab(p[0]); if (!(d in m)) o.push(d); m[d] = p; });
+    return o.map(function (d) { return { lab: d, p: m[d] }; });
+  }
+  function pqtSplit(B) {
+    if (B.length < 2) return '<p class="hint">Pas encore assez de relevés pour cette période.</p>';
+    var W = 600, Hh = 210, n = B.length, bw = W / n, w = Math.max(0.8, bw - (n > 80 ? 0.4 : 1.5)).toFixed(2), y = function (pc) { return (Hh - pc / 100 * Hh).toFixed(1); };
+    var bars = B.map(function (b, i) { var hl = b.p[1] / 100 * Hh, x = (i * bw).toFixed(2);
+      return '<rect x="' + x + '" y="' + (Hh - hl).toFixed(1) + '" width="' + w + '" height="' + hl.toFixed(1) + '" fill="#3fbf86"><title>' + b.lab + " : " + Math.round(b.p[1]) + ' % acheteurs</title></rect><rect x="' + x + '" y="0" width="' + w + '" height="' + (Hh - hl).toFixed(1) + '" fill="#e5586c" opacity=".85"/>'; }).join("");
+    var ln = function (pc, o) { return '<line x1="0" x2="' + W + '" y1="' + y(pc) + '" y2="' + y(pc) + '" stroke="#f6f1e6" stroke-dasharray="4 4" opacity="' + o + '"/>'; };
+    return '<svg class="cqtsp" viewBox="0 0 ' + W + " " + Hh + '" preserveAspectRatio="none" role="img">' + bars + ln(50, 0.55) + ln(75, 0.3) + ln(25, 0.3) + '</svg><div class="cqtax"><span>' + B[0].lab + "</span><span>traits : 25 · 50 · 75 %</span><span>" + B[n - 1].lab + "</span></div>";
+  }
+  /* nombre total de positions ouvertes (achats + ventes) */
+  function pqtPos(B) {
+    var Q = B.filter(function (b) { return b.p.length >= 4 && b.p[2] !== null && b.p[3] !== null; }); if (Q.length < 2) return "";
+    var V = Q.map(function (b) { return b.p[2] + b.p[3]; }), mx = Math.max.apply(null, V), mn = Math.min.apply(null, V), lo = mn - (mx - mn) * 0.15, W = 600, Hh = 70, bw = W / Q.length;
+    var bars = Q.map(function (b, i) { var h = Math.max(2, (V[i] - lo) / Math.max(1, mx - lo) * Hh); return '<rect x="' + (i * bw).toFixed(2) + '" y="' + (Hh - h).toFixed(1) + '" width="' + Math.max(0.8, bw - (Q.length > 80 ? 0.3 : 1.2)).toFixed(2) + '" height="' + h.toFixed(1) + '" fill="' + (i === Q.length - 1 ? "#f2b01e" : "#5f594d") + '"><title>' + b.lab + " : " + V[i].toLocaleString("fr-FR") + " positions</title></rect>"; }).join("");
+    return '<svg class="cqtoi" viewBox="0 0 ' + W + " " + Hh + '" preserveAspectRatio="none" role="img">' + bars + '</svg><div class="cqtax"><span>' + Q[0].lab + "</span><span>plus bas " + mn.toLocaleString("fr-FR") + " · plus haut " + mx.toLocaleString("fr-FR") + "</span><span>" + Q[Q.length - 1].lab + "</span></div>";
+  }
+  /* 0 = la foule la plus vendeuse de la période, 100 = la plus acheteuse */
+  function pqtLvl(R) { if (R.length < 2) return null; var V = R.map(function (p) { return p[1]; }), lo = Math.min.apply(null, V), hi = Math.max.apply(null, V); return hi > lo ? Math.round((V[V.length - 1] - lo) / (hi - lo) * 100) : null; }
+  function pqtRead(k, x, R) {
+    var v = pqVerdict(k, x), z = pqVsCot(k, x), t = [v.s], per = pqtPerN(), lv = pqtLvl(R);
+    if (R.length >= 2) { var d = R[R.length - 1][1] - R[0][1];
+      t.push("Sur " + per + ", la part d'acheteurs a " + (Math.abs(d) < 1 ? "peu bougé" : (d > 0 ? "augmenté" : "baissé") + " de " + fmt(Math.abs(d), 0) + " point" + (Math.abs(d) >= 2 ? "s" : "")) + (Math.abs(d) >= 5 ? (d > 0 ? " : la foule achète de plus en plus (lu à l'envers : plutôt baissier)." : " : la foule vend de plus en plus (lu à l'envers : plutôt haussier).") : ".")); }
+    if (lv !== null && (lv >= 90 || lv <= 10)) t.push("Elle est <b>au plus " + (lv >= 90 ? "haut" : "bas") + " de la période</b>" + (lv >= 90 ? " : rarement autant d'acheteurs depuis " + per + "." : " : rarement aussi peu d'acheteurs depuis " + per + "."));
+    if (z) t.push("<b>Et les fonds (COT) ?</b> Ils " + (z.fUp ? "parient sur la hausse" : "parient sur la baisse") + ". " + z.t);
+    return '<section class="gxsec cqtread"><h3>Lecture en clair · ' + esc(v.p) + "</h3><p>" + t.join(" ") + '</p><p class="hint">Lecture calculée à partir des comptes de particuliers reliés à Myfxbook, lue à l\'envers (la foule se trompe souvent). Ce n\'est pas un conseil d\'investissement.</p></section>';
+  }
+  function pqtTab() {
+    var r = pqR(), S = r.s, K = pqtKey(S), k = K.k, x = S[k];
+    var head = '<div class="cqthd"><div class="seg" role="group" aria-label="Famille">' + PQT_FAM.map(function (f) { return '<button type="button" data-pqtf="' + f[0] + '" aria-pressed="' + (f[0] === K.fam[0]) + '">' + f[1] + "</button>"; }).join("") + "</div>" +
+      '<div class="seg" role="group" aria-label="Période">' + PQT_PER.map(function (p) { return '<button type="button" data-pqtp="' + p[0] + '" aria-pressed="' + (PQ.per === p[0]) + '">' + p[1] + "</button>"; }).join("") + "</div></div>" +
+      '<div class="seg cqtmk" role="group" aria-label="Paire">' + K.list.map(function (q) { return '<button type="button" data-pqv="' + q + '" aria-pressed="' + (q === k) + '">' + pqName(q) + "</button>"; }).join("") + "</div>";
+    if (!x) return head + '<section class="gxsec"><p class="hint">Paire indisponible dans le relevé Myfxbook.</p></section>';
+    var R = pqtRows(k), B = pqtBuckets(R), lp = x.lpos || 0, sp = x.spos || 0, pl = pqPL(k, x), dc = pqDec(k), tot = R.length && R[R.length - 1].length >= 4 && R[R.length - 1][2] !== null ? R[R.length - 1][2] + R[R.length - 1][3] : lp + sp;
+    var Q = R.filter(function (p) { return p.length >= 4 && p[2] !== null; }), totD = Q.length > 1 ? (Q[Q.length - 1][2] + Q[Q.length - 1][3]) - (Q[0][2] + Q[0][3]) : null;
+    var sum = '<h3 class="cqtsec">résumé</h3><div class="cqtg3">' +
+      '<section class="gxsec"><h3>prix · ' + pqName(k) + '</h3><p class="hint">Cours de clôture quotidien (' + Math.max(30, Math.round(PQ.per / 24)) + " derniers jours) ; dessous, le nombre de positions ouvertes par les particuliers sur la période.</p><div class=\"uchart\" id=\"pqtPx\"></div>" +
+      '<h4>positions ouvertes <span class="num">' + tot.toLocaleString("fr-FR") + '</span> <small class="num ' + (totD >= 0 ? "up" : "down") + '">' + cqN(totD) + "</small></h4>" + pqtPos(B) + "</section>" +
+      '<section class="gxsec"><h3>achats et ventes, ' + (PQ.per <= 168 ? "heure par heure" : "jour par jour") + '</h3><p class="hint">Part des particuliers à l\'achat (vert) et à la vente (rouge). Au-delà de 75 % d\'un côté : signal à contre-courant.</p>' + pqtSplit(B) + "</section>" +
+      '<section class="gxsec cqtbig"><h3>achats / ventes</h3><p class="hint">Positions ouvertes · relevé ' + (r.asof ? gxWhen(Date.parse(r.asof.replace("Z", ":00Z"))) : "–") + "</p>" + cqtDonut(lp, sp, 190, 1) +
+      '<div class="cqtlg"><span><i style="background:#3fbf86"></i>Achats <b class="num">' + lp.toLocaleString("fr-FR") + '</b></span><span><i style="background:#e5586c"></i>Ventes <b class="num">' + sp.toLocaleString("fr-FR") + "</b></span></div>" +
+      (pl ? '<p class="hint num">Prix moyen d\'entrée : achats ' + fmt(x.alp, dc) + ' (<span class="' + (pl.l >= 0 ? "up" : "down") + '">' + (pl.l >= 0 ? "+" : "−") + fmt(Math.abs(pl.l), 1) + " %</span>) · ventes " + fmt(x.asp, dc) + ' (<span class="' + (pl.s >= 0 ? "up" : "down") + '">' + (pl.s >= 0 ? "+" : "−") + fmt(Math.abs(pl.s), 1) + " %</span>) · dernier cours " + fmt(pl.px.v, dc) + "</p>" : "") + "</section></div>";
+    var all = PQ_ORDER.filter(function (q) { return S[q]; });
+    var tbl = '<div class="tbl"><table class="gxt cqtt"><thead><tr><th>Paire</th><th class="r">Achats</th><th class="r">Ventes</th><th class="r">Var. ' + pqtPerN() + "</th><th>Lecture</th></tr></thead><tbody>" + all.map(function (q) { var y = S[q], Rq = pqtRows(q), dq = Rq.length >= 2 ? Rq[Rq.length - 1][1] - Rq[0][1] : null, rd = pqRead(y);
+      return '<tr' + (q === k ? ' class="sel"' : "") + '><td><button type="button" class="gxlink" data-pqv="' + q + '">' + pqName(q) + '</button></td><td class="r num up">' + Math.round(y.long) + ' %</td><td class="r num down">' + Math.round(y.short) + " %</td><td class=\"r\">" + pqCh(dq) + '</td><td><small style="color:' + rd.c + '">' + rd.t + "</small></td></tr>"; }).join("") + "</tbody></table></div>";
+    var dns = '<div class="cqtdns">' + all.map(function (q) { var y = S[q]; return '<div class="cqtdi">' + cqtDonut(y.lpos || y.long, y.spos || y.short, 64) + '<b><span class="up">' + Math.round(y.long) + ' %</span> · <span class="down">' + Math.round(y.short) + " %</span></b><small>" + pqName(q) + "</small></div>"; }).join("") + "</div>";
+    var lvs = all.map(function (q) { var v = pqtLvl(pqtRows(q)); if (v === null) return ""; var col = v >= 80 ? "#3fbf86" : v <= 20 ? "#e5586c" : "#8d877a";
+      return '<div class="cqtlv"><span>' + pqName(q) + '</span><span class="cqtlb"><i style="left:' + v + "%;background:" + col + '"></i></span><b class="num" style="color:' + col + '">' + v + "</b></div>"; }).join("");
+    var det = '<h3 class="cqtsec">détail</h3><div class="cqtg2"><section class="gxsec"><h3>part d\'acheteurs · ' + pqName(k) + '</h3><p class="hint">Pourcentage des particuliers à l\'achat, à chaque relevé (environ toutes les heures). Au-dessus de 75 % : signal de baisse ; sous 25 % : signal de hausse.</p><div class="uchart" id="pqtL"></div></section>' +
+      '<section class="gxsec"><h3>positions acheteuses et vendeuses</h3><p class="hint">Nombre de positions ouvertes de chaque côté : quand les achats montent pendant que le prix baisse, la foule se renforce contre la tendance.</p><div class="uchart" id="pqtP"></div><div class="cqtlg cqtll" id="pqtPL"></div></section></div>' +
+      '<div class="cqtg2"><section class="gxsec"><h3>toutes les paires · maintenant</h3>' + tbl + "</section>" +
+      '<section class="gxsec"><h3>achats / ventes par paire</h3>' + dns + '<h4>Niveau sur ' + pqtPerN() + ' <small class="muted">(0 = la foule la plus vendeuse de la période, 100 = la plus acheteuse)</small></h4>' + (lvs || '<p class="hint">Pas encore assez de relevés.</p>') + "</section></div>";
+    return head + sum + pqtRead(k, x, R) + det;
+  }
+  function pqtDraw() {
+    var r = pqR(); if (PQ.tab !== "tableau" || !r || !r.s) return;
+    var K = pqtKey(r.s), k = K.k; if (!k) return; var R = pqtRows(k), p = pqPx(k);
+    if ($("pqtPx")) { if (p && p.pts.length) anaChart($("pqtPx"), [{ main: true, label: pqName(k), color: "#f6f1e6", width: 1.8, pts: p.pts.slice(-Math.max(30, Math.round(PQ.per / 24))) }], { h: 200, dec: pqDec(k), tags: true, price: true, tagW: [120, 150] });
+      else $("pqtPx").innerHTML = '<p class="anaempty">Prix non disponible pour cette paire.</p>'; }
+    var T = function (q) { return q[0] + ":00:00Z"; };
+    if ($("pqtL")) anaChart($("pqtL"), [{ main: true, label: "% acheteurs", color: "#5aa9e6", width: 2, pts: R.map(function (q) { return [T(q), q[1]]; }) }], { h: 220, dec: 0, unit: " %", hourly: true, tags: $("pqtL").clientWidth >= 520, tagW: [130, 160] });
+    var Q = R.filter(function (q) { return q.length >= 4 && q[2] !== null && q[3] !== null; }), b = $("pqtP");
+    if (b) { var nar = b.clientWidth < 520, S2 = [{ main: true, label: "Achats", color: "#3fbf86", width: 2, pts: Q.map(function (q) { return [T(q), q[2]]; }) }, { main: true, label: "Ventes", color: "#e5586c", width: 2, pts: Q.map(function (q) { return [T(q), q[3]]; }) }];
+      anaChart(b, S2, { h: 220, dec: 0, hourly: true, tags: !nar, tagW: [120, 150] });
+      if ($("pqtPL")) $("pqtPL").innerHTML = nar ? S2.map(function (s) { var v = s.pts.length ? s.pts[s.pts.length - 1][1] : null; return '<span><i style="background:' + s.color + '"></i>' + s.label + ' <b class="num">' + (v === null ? "–" : v.toLocaleString("fr-FR")) + "</b></span>"; }).join("") : ""; }
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-pqtf],[data-pqtp]"); if (!t) return; e.preventDefault();
+    if (t.dataset.pqtf) { PQ.fam = t.dataset.pqtf; var f = PQT_FAM.filter(function (q) { return q[0] === PQ.fam; })[0]; if (f && f[2].indexOf(PQ.a) < 0) PQ.a = f[2][0]; }
+    if (t.dataset.pqtp) PQ.per = +t.dataset.pqtp;
+    try { localStorage.setItem("mf-pqt-fam", PQ.fam); localStorage.setItem("mf-pqt-per", String(PQ.per)); localStorage.setItem("mf-pq-a", PQ.a); } catch (x) { /* facultatif */ }
+    pqRender();
+  });
   function pqTabAll() {
     var S = pqR().s, ks = PQ_ORDER.filter(function (k) { return S[k]; }), rest = Object.keys(S).filter(function (k) { return PQ_ORDER.indexOf(k) < 0; }).sort(function (a, b) { return (pqMain(b, S[b]) - pqMain(a, S[a])) || (a < b ? -1 : 1); });
     var all = ks.concat(rest), list = PQ.all ? all : ks;
