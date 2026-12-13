@@ -32,12 +32,14 @@
 1. **Chaque source est isolée** : une panne n'arrête jamais les autres. Une source en panne garde ses derniers chiffres, avec leur date et un badge de fraîcheur. On n'affiche jamais de chiffre inventé.
 2. **Nouvel essai immédiat** : 3 tentatives espacées en cas de panne passagère. Un refus définitif (403, 404) passe directement au secours.
 3. **Secours par source** : une seconde adresse officielle ou publique quand la première refuse (EIA, RBNZ, NGA, banques centrales…).
+3 bis. **Seconde chance (13 déc.)** : à la fin du passage, le robot relance une fois les blocs touchés par une panne passagère. Ce nouvel essai ne peut qu'ajouter des chiffres, jamais en effacer.
 4. **Nouvel essai à chaque passage** : toutes les 15 min en semaine, toutes les heures le week-end.
 5. **Relais** : après chaque passage, le relais demande le suivant. Le minuteur de GitHub est peu fiable, le relais le complète.
 6. **Surveillant** (`scripts/watchdog.sh`) :
    - il annule les passages bloqués, de force si besoin ;
    - il relance le robot s'il n'a rien publié depuis 2 h, et l'analyste IA s'il est arrêté depuis 3 h ;
    - il prévient le téléphone (ntfy).
+6 bis. **Alerte de panne durable (13 déc.)** : une source qui marchait et échoue 12 passages d'affilée fait partir une alerte sur le téléphone, une seule fois. Une autre alerte part quand elle revient. Les clés, licences et secrets manquants ne déclenchent pas d'alerte.
 7. **Contrôle du site** (`verif.yml`) : 22 pages testées à chaque envoi et chaque jour, avec une alerte ntfy en cas d'échec.
 8. **Sans abonnement Claude** : le robot, l'analyste IA (Gemini) et les contrôles tournent sur GitHub, gratuitement. Seules les nouvelles modifications du site demandent Claude.
 

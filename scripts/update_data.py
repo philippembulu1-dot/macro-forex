@@ -12,7 +12,16 @@ Diagnostic : MF_ONLY=fred,cot,... ne lance que certaines sources."""
 import csv
 import gzip, io, json, os, re, sys, time, statistics, threading, urllib.request, urllib.parse
 import html as _html
-from concurrent.futures import ThreadPoolExecutor, wait
+import contextvars
+from concurrent.futures import ThreadPoolExecutor as _TPE, wait
+_STEP = contextvars.ContextVar("mf_step", default=None)   # 13 déc. 2026 : bloc en cours, connu de note() même dans les sous-tâches
+STEP_OF = {}   # source -> bloc qui l'a produite (pour la seconde chance)
+
+
+class ThreadPoolExecutor(_TPE):
+    """Comme ThreadPoolExecutor, mais chaque tâche garde le « bloc en cours » de celle qui l'a lancée."""
+    def submit(self, fn, *a, **k):
+        return super().submit(contextvars.copy_context().run, fn, *a, **k)
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone, timedelta, date
 
@@ -140,6 +149,8 @@ def note(sid, label, kind, ok, asof=None, err=None, url=None):
         if PREV_SRC is None:
             PREV_SRC = {x.get("id"): x for x in (PREVIOUS.get("sources") or [])}
         pv, now_ = PREV_SRC.get(sid) or {}, NOW.strftime("%Y-%m-%dT%H:%MZ")
+        if _STEP.get():
+            STEP_OF[sid] = _STEP.get()
         SOURCES.append({"id": sid, "label": label, "kind": kind, "ok": bool(ok), "asof": asof,
                         "err": (fr_err(err)[:160] if err else None), "url": url, "at": now_,
                         "okat": now_ if ok else pv.get("okat"), "fails": 0 if ok else int(pv.get("fails") or 0) + 1})
@@ -8494,6 +8505,88 @@ def do_access():
             json.dump(out, f)
 
 
+# 13 déc. 2026 : robot « malin » face aux pannes.
+# 1. Seconde chance : à la fin du passage, les blocs dont une source a échoué pour une panne passagère (site lent,
+#    502/503/429, connexion coupée) sont relancés une fois après une courte pause. Le nouvel essai ne peut qu'ajouter
+#    ou rafraîchir des chiffres : il n'efface jamais ce que le premier essai a obtenu.
+# 2. Surveillance : une source qui marchait et échoue depuis 12 passages d'affilée déclenche une alerte téléphone
+#    (une seule fois), puis une autre quand elle revient. Les clés, licences et secrets manquants ne sont pas signalés.
+TRANSIENT_RX = re.compile(r"\((429|5\d\d)\)|pas répondu à temps|connexion refusée|délai|reset|closed|IncompleteRead|temporar|SSL|EOF|indisponible|URLError|Errno", re.I)
+PERM_RX = re.compile(r"en attente|licence|protégé|secret|clé|identifiant", re.I)
+
+
+def second_chance(data, todo, budget):
+    left = budget + 150 - (time.time() - T0)
+    with LOCK:
+        bad = {}
+        for x in SOURCES:
+            st = STEP_OF.get(x["id"])
+            if not x["ok"] and st and TRANSIENT_RX.search(x.get("err") or "") and not PERM_RX.search(x.get("label") or ""):
+                bad.setdefault(st, []).append(x["id"])
+    steps2 = [st for st in todo if st[0] in bad][:8]
+    if not steps2 or left < 75:
+        print("Seconde chance : %s" % ("rien à refaire" if not steps2 else "plus assez de temps"), flush=True)
+        return
+    print("Seconde chance pour %d bloc(s) : %s" % (len(steps2), ", ".join("%s (%s)" % (n, ", ".join(bad[n][:3])) for n, _ in steps2)), flush=True)
+    time.sleep(15)
+    d2 = {k: (dict(v) if isinstance(v, dict) else v) for k, v in data.items()}
+    with LOCK:
+        n0 = len(SOURCES)
+    def run2(step):  # même bloc, mais sur une copie : le premier essai reste intact
+        name, fn = step
+        _STEP.set(name)
+        try:
+            fn(d2)
+        except Exception as e:
+            note("robot." + name, "Bloc " + name + " (seconde chance)", "daily", False, err=e)
+    ex2 = ThreadPoolExecutor(len(steps2))
+    _, pend = wait([ex2.submit(run2, st) for st in steps2], timeout=left - 15)
+    ex2.shutdown(wait=False)
+    # fusion prudente : seules les valeurs non vides du nouvel essai remplacent celles du premier
+    for k, v in list(d2.items()):
+        if isinstance(v, dict) and isinstance(data.get(k), dict):
+            data[k].update({kk: vv for kk, vv in v.items() if vv not in (None, "", [], {})})
+        elif v not in (None, "", [], {}):
+            data[k] = v
+    with LOCK:
+        # une seule note par source : la dernière réussie, sinon la dernière
+        keep = {}
+        for i, x in enumerate(SOURCES):
+            j = keep.get(x["id"])
+            if j is None or x["ok"] or not SOURCES[j]["ok"]:
+                keep[x["id"]] = i
+        fixed = [x["id"] for i, x in enumerate(SOURCES[n0:], n0) if x["ok"] and keep.get(x["id"]) == i and any(x["id"] in v for v in bad.values())]
+        SOURCES[:] = [x for i, x in enumerate(SOURCES) if keep.get(x["id"]) == i]
+    DIAG["seconde_chance"] = "%s : %d bloc(s) relancé(s), %d source(s) réparée(s)%s" % (NOW.strftime("%Y-%m-%d %H:%M"), len(steps2), len(fixed), (" : " + ", ".join(fixed[:8])) if fixed else "")
+    print("Seconde chance : " + DIAG["seconde_chance"] + (" (%d bloc(s) encore en cours)" % len(pend) if pend else ""), flush=True)
+
+
+def src_watch(data):
+    prev, cur, msgs = dict(PREVIOUS.get("src_alert") or {}), {}, []
+    with LOCK:
+        for x in SOURCES:
+            sid, f = x["id"], int(x.get("fails") or 0)
+            if sid.startswith("robot."):
+                continue
+            if not x["ok"] and f >= 12 and x.get("okat") and not PERM_RX.search((x.get("label") or "") + " " + (x.get("err") or "")):
+                cur[sid] = prev.get(sid) or NOW.strftime("%Y-%m-%dT%H:%MZ")
+                if sid not in prev:
+                    msgs.append("EN PANNE : %s (%d passages d'affilée, dernière réussite %s). Cause : %s" % ((x.get("label") or sid)[:70], f, str(x.get("okat"))[:16].replace("T", " "), (x.get("err") or "?")[:80]))
+            elif x["ok"] and sid in prev:
+                msgs.append("REVENUE : %s" % (x.get("label") or sid)[:80])
+    data["src_alert"] = cur
+    if not msgs:
+        return
+    body = "\n".join(msgs[:8]) + ("\n… et %d autre(s)" % (len(msgs) - 8) if len(msgs) > 8 else "") + "\nLe robot réessaie seul à chaque passage et garde les derniers chiffres."
+    try:
+        req = urllib.request.Request("https://ntfy.sh/" + NTFY_TOPIC, data=body[:1500].encode("utf-8"), method="POST",
+                                     headers={"Title": "Terminal : etat des sources", "Priority": "3", "Tags": "wrench",
+                                              "Click": "https://philippembulu1-dot.github.io/macro-forex/#/sources"})
+        urllib.request.urlopen(req, timeout=15).read()
+    except Exception as e:
+        DIAG["ntfy_src"] = fr_err(e)[:80]
+
+
 def main():
     try:
         do_access()
@@ -8506,6 +8599,7 @@ def main():
     # Widget Dukascopy : testé le 30 oct. 2026, le site refuse les serveurs de GitHub (403) ; non affiché faute de vérification.
     def run(step):
         name, fn = step
+        _STEP.set(name)
         try:
             fn(data)
         except Exception as e:  # filet de sécurité : une erreur de code n'arrête pas le reste
@@ -8532,6 +8626,11 @@ def main():
     done, pending = wait(futs, timeout=budget)
     for f in pending:
         note("robot." + futs[f], "Bloc " + futs[f] + " (arrêté : délai global de %d s dépassé)" % budget, "daily", False, err="délai dépassé")
+    if not pending:
+        try:
+            second_chance(data, todo, budget)
+        except Exception as e:
+            DIAG["seconde_chance"] = fr_err(e)[:120]
     if not ONLY:
         merge_previous(data)  # avant les calculs qui combinent plusieurs blocs
     if want("calendar") or want("surprises"):
@@ -8608,6 +8707,11 @@ def main():
         SOURCES[:] = [x for x in SOURCES if not (x["id"].startswith("fred.") and not x["ok"] and x["id"][5:] in (data.get("fred") or {}))
                       and not (x["id"] in repl and not x["ok"] and (d_.get(repl[x["id"]]) or (data.get("fred") or {}).get("DXY")))]
     data["sched"] = SCHED
+    if not ONLY:
+        try:
+            src_watch(data)
+        except Exception as e:
+            DIAG["src_watch"] = fr_err(e)[:120]
     out = {"generated": NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "sources": SOURCES, "diag": DIAG}
     out.update(data)
     ok = sum(1 for s in SOURCES if s["ok"])
