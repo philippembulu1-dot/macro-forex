@@ -10,5 +10,12 @@ new = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
 s = s.replace(m.group(0), 'var APP_BUILD = "%s"' % new, 1)
 open(p, "w", encoding="utf-8", newline="").write(s)
 open("build.json", "w", encoding="utf-8", newline="\n").write('{"b": "%s"}\n' % new)  # 8 déc. 2026 : lu par le site pour l'avis de nouvelle version
+# 13 déc. 2026 : numéro de version dans les adresses du programme et du style (index.html). Juste après un envoi, le serveur
+# de GitHub garde l'ancien fichier en mémoire jusqu'à 10 min ; une adresse nouvelle l'oblige à servir le fichier à jour.
+h = open("index.html", encoding="utf-8").read()
+h2 = re.sub(r'href="styles/app\.css(\?b=[^"]*)?"', 'href="styles/app.css?b=%s"' % new, h, count=1)
+h2 = re.sub(r'src="src/app\.js(\?b=[^"]*)?"', 'src="src/app.js?b=%s"' % new, h2, count=1)
+assert h2.count("?b=" + new) == 2, "index.html : adresses du programme ou du style introuvables"
+open("index.html", "w", encoding="utf-8", newline="").write(h2)
 subprocess.run([sys.executable, "scripts/build_app.py"], check=True)
 print(m.group(1), "->", new)
