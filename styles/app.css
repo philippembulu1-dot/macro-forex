@@ -2949,3 +2949,21 @@ header.top .mftools .thbtn { font-size: 15px; }
   .nwlead-side { contain: size; overflow-y: auto; scrollbar-width: thin; }
 }
 @media (max-width: 640px) { .nwlead-side li:nth-child(n+6) { display: none; } }
+
+/* ---------- Photos dans tous les articles (13 déc. 2026, sauf le fil flash) ---------- */
+.nwc.hasph .nwc-ph { margin: -4px -6px 4px; border-radius: 10px; }
+.nwc.noph { grid-template-columns: 46px minmax(0, 1fr); column-gap: 12px; }
+.nwc.noph > * { grid-column: 1 / -1; }
+.nwc.noph > .nwph.slim { grid-column: 1; grid-row: 1 / span 2; align-self: start; width: 46px; height: 46px; aspect-ratio: auto; margin: 0; border-radius: 10px; }
+.nwc.noph > .nwc-top, .nwc.noph > .nwc-h { grid-column: 2; }
+.nwph.slim .nwph-ph b { font-size: 15px; } .nwph.slim .nwph-ph small { display: none; }
+.evcard.hasph .evph { margin: 0 0 10px; border-radius: 10px; aspect-ratio: 16 / 7; }
+.flash li.artli-ph, .rdrel li.artli-ph { display: grid; grid-template-columns: 88px minmax(0, 1fr); column-gap: 12px; align-items: start; }
+.flash li.artli-ph > :not(.artth), .rdrel li.artli-ph > :not(.artth) { grid-column: 2; }
+.flash li.artli-ph .artth, .rdrel li.artli-ph .artth { grid-column: 1; grid-row: 1 / span 6; border-radius: 8px; }
+.artth .nwph-ph b { font-size: 14px; } .artth .nwph-ph small { display: none; }
+.rdrel li.artli-ph { grid-template-columns: 64px minmax(0, 1fr); }
+.rdph { aspect-ratio: 16 / 9; margin: 0 0 14px; border-radius: 14px; }
+.rdph figcaption { position: absolute; right: 8px; bottom: 8px; padding: 2px 8px; border-radius: 999px; background: rgba(5,5,5,.72); color: #ddd7c9; font: 500 10.5px var(--font-body); }
+.rdph.noimg { display: none; }
+@media (max-width: 640px) { .flash li.artli-ph { grid-template-columns: 68px minmax(0, 1fr); column-gap: 10px; } }

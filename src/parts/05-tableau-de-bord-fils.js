@@ -921,11 +921,12 @@
      l'heure, le résumé publié dans le flux, la traduction en français, et un bouton pour ouvrir l'article complet si on le veut. */
   var RD_TR = {};
   function rdIndex() {
-    var m = {}, add = function (x, kind) { if (x && x.l && !m[x.l]) m[x.l] = { t: x.t, l: x.l, u: x.u, src: x.src || x.bank || "", ts: x.ts, d: x.d, x: x.x || "", a: x.a || [], kind: kind, bank: x.bank, v: x.v, asset: x.asset, rev: x.rev, alt: x.alt, alts: x.alts }; };
+    var m = {}, add = function (x, kind) { if (x && x.l && !m[x.l]) m[x.l] = { t: x.t, l: x.l, u: x.u, src: x.src || x.bank || "", ts: x.ts, d: x.d, x: x.x || "", a: x.a || [], kind: kind, bank: x.bank, v: x.v, asset: x.asset, rev: x.rev, alt: x.alt, alts: x.alts, img: x.img || "" }; };
     /* prévisions des banques relevées dans la presse (lien Google Actualités + adresse réelle trouvée par le robot) */
     ((AUTO && AUTO.consensus_auto) || []).forEach(function (c) { var src = (String(c.t).match(/ - ([^-]+)$/) || [])[1] || "presse"; add({ t: String(c.t).replace(/ - [^-]+$/, ""), l: c.l, u: c.u, src: src.trim(), d: c.d, x: "", a: c.asset === "gold" ? ["XAU", "USD"] : c.asset === "eurusd" ? ["EUR", "USD"] : ["USD"], bank: c.bank, v: c.v, asset: c.asset, rev: c.rev }, "prévision"); });
     allNews().forEach(function (x) { add(x, "news"); });
     ((AUTO && AUTO.analyses) || []).forEach(function (x) { add(x, "analyse"); });
+    ((AUTO && AUTO.articles) || []).forEach(function (x) { add(x, "article"); }); /* 13 déc. 2026 : articles du jour (source, résumé et photo dans le lecteur) */
     ((AUTO && AUTO.news) || []).forEach(function (x) { add(x, "banque"); });
     ((AUTO && AUTO.officials) || []).forEach(function (x) { add(x, "officiel"); if (x.full && m[x.l]) m[x.l].full = x.full; }); /* 7 déc. 2026 : texte récupéré par le robot (OMC) */
     var cbn = AUTO && AUTO.cb_news; if (cbn && !Array.isArray(cbn)) cbn = [].concat.apply([], Object.keys(cbn).map(function (k) { return Array.isArray(cbn[k]) ? cbn[k] : []; }));
@@ -999,7 +1000,7 @@
   }
   function artLi(x) {
     var t = new Date(Date.parse(x.ts)), rd = ART.read[x.l], st = ART.star[x.l];
-    return '<li class="' + (x.u ? "urg " : "") + (rd ? "artrd" : "artnew") + '"><span class="ft num">' + t.toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + "</span>" +
+    return '<li class="artli-ph ' + (x.u ? "urg " : "") + (rd ? "artrd" : "artnew") + '">' + (typeof nwPh === "function" ? nwPh(x, "artth", "data-artl") : "") + '<span class="ft num">' + t.toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + "</span>" +
       '<a href="' + esc(x.l) + '" target="_blank" rel="noopener" data-artl="' + esc(x.l) + '">' + esc(x.t) + "</a>" + (x.x ? '<p class="fx">' + esc(x.x.length > 200 ? x.x.slice(0, 197).replace(/\s+\S*$/, "") + "…" : x.x) + "</p>" : "") +
       '<span class="fs">' + esc(x.src) + (x.kind === "bank" ? ' · <b class="artbk">Banque</b>' : x.kind === "trader" ? ' · <b class="artbk">Traders</b>' : "") + (x.a && x.a.length ? " · " + x.a.join(" ") : "") + (rd ? "" : ' · <b class="artnw">Non lu</b>') + '</span><button type="button" class="artst' + (st ? " on" : "") + '" data-artst="' + esc(x.l) + '" aria-pressed="' + !!st + '" title="' + (st ? "Retirer de « à lire »" : "Garder pour plus tard") + '">' + (st ? "★" : "☆") + "</button></li>";
   }

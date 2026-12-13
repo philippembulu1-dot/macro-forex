@@ -888,7 +888,8 @@
   function evStatus(e) { return e.off ? ["confirmé par une source officielle", "up"] : e.ind >= 3 ? ["confirmé par " + e.ind + " sources indépendantes", "up"] : e.ind === 2 ? ["2 sources indépendantes", ""] : ["une seule origine : à confirmer", "down"]; }
   function evCard(e) {
     var f = function (t) { return new Date(t).toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); }, st = evStatus(e), srcs = {}; e.items.forEach(function (x) { srcs[x.src] = 1; });
-    return '<div class="evcard"><div class="nwm"><span class="num">' + f(e.t0) + (e.t1 - e.t0 > 6e4 ? " → " + f(e.t1) : "") + '</span><b class="' + st[1] + '">' + st[0] + "</b>" + relBadge(e.first) + "</div>" +
+    var eph = e.items.filter(function (x) { return x.img; })[0];
+    return '<div class="evcard' + (eph ? " hasph" : "") + '">' + (eph ? nwPh(eph, "evph") : "") + '<div class="nwm"><span class="num">' + f(e.t0) + (e.t1 - e.t0 > 6e4 ? " → " + f(e.t1) : "") + '</span><b class="' + st[1] + '">' + st[0] + "</b>" + relBadge(e.first) + "</div>" +
       '<a href="' + esc(e.first.l) + '" data-nwl="' + esc(e.first.l) + '">' + esc(String(e.first.t).replace(/^FinancialJuice:\s*/i, "")) + "</a>" +
       '<p class="evsrc">Première publication : <b>' + esc(e.first.src) + "</b> · " + e.n + " titre" + (e.n > 1 ? "s" : "") + " · origines indépendantes : " + (e.origs.length ? e.origs.map(esc).join(", ") : "aucune agence") + (e.relays ? " · " + e.relays + " reprise" + (e.relays > 1 ? "s" : "") + " par des fils de flashs (non comptées)" : "") + "</p>" +
       (e.news.length ? '<ul class="evnew">' + e.news.map(function (x) { return '<li><span class="num">' + f(flashTime(x)) + "</span> " + esc(x.src) + ' : <a href="' + esc(x.l) + '" data-nwl="' + esc(x.l) + '">' + esc(String(x.t).replace(/^FinancialJuice:\s*/i, "")) + "</a></li>"; }).join("") + '</ul><p class="hint">Éléments nouveaux apparus depuis la première publication.</p>' : "") + "</div>";
@@ -1102,8 +1103,8 @@
     ["fx", "Devises", /\b(dollar|euro|yen|sterling|pound|franc|forex|FX|currenc\w+|EUR\/USD|USD\/JPY|GBP\/USD)\b/i],
     ["geo", "Géopolitique", /\b(war|missile|attack|strike|military|Iran|Israel|Russia|Ukraine|Houthi|China|Taiwan|sanction\w*|tariff\w*|ceasefire|nuclear)\b/i]];
   function nwInit(src) { return String(src || "?").replace(/[^A-Za-zÀ-ÿ0-9 ]/g, " ").split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w.charAt(0); }).join("").toUpperCase() || "?"; }
-  function nwPh(x, cls) {
-    return '<a class="nwph ' + (cls || "") + (x.img ? "" : " noimg") + '" href="' + esc(x.l) + '" data-nwl="' + esc(x.l) + '" tabindex="-1" aria-hidden="true">' +
+  function nwPh(x, cls, attr) {
+    return '<a class="nwph ' + (cls || "") + (x.img ? "" : " noimg") + '" href="' + esc(x.l) + '" ' + (attr || "data-nwl") + '="' + esc(x.l) + '" tabindex="-1" aria-hidden="true">' +
       '<span class="nwph-ph"><b>' + esc(nwInit(x.src)) + "</b><small>" + esc(x.src || "") + "</small></span>" +
       (x.img ? '<img src="' + esc(x.img) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' : "") + "</a>";
   }
@@ -1140,7 +1141,7 @@
   function nwCard(x, opt) {
     opt = opt || {}; var t = flashTime(x), rd = ART.read[x.l], e = evBuild().byL[x.l], tm = isNaN(t) ? "" : new Date(t).toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
     var ex = x.x ? String(x.x).replace(/\s+/g, " ").trim() : "";
-    return '<article class="nwc' + (x.u ? " urg" : "") + (rd ? " rd" : "") + (x.img ? " hasph" : "") + '">' + (x.img && !opt.short ? nwPh(x, "nwc-ph") : "") + '<div class="nwc-top"><span class="nwc-src">' + esc(x.src || "") + '</span><span class="num nwc-t">' + tm + "</span></div>" +
+    return '<article class="nwc' + (x.u ? " urg" : "") + (rd ? " rd" : "") + (opt.short ? "" : x.img ? " hasph" : " noph") + '">' + (!opt.short ? nwPh(x, "nwc-ph" + (x.img ? "" : " slim")) : "") + '<div class="nwc-top"><span class="nwc-src">' + esc(x.src || "") + '</span><span class="num nwc-t">' + tm + "</span></div>" +
       '<a class="nwc-h" href="' + esc(x.l) + '" data-nwl="' + esc(x.l) + '">' + esc(String(x.t).replace(/^FinancialJuice:\s*/i, "")) + "</a>" + (ex && !opt.short ? '<p class="nwc-x">' + esc(ex.length > 260 ? ex.slice(0, 257).replace(/\s+\S*$/, "") + "…" : ex) + "</p>" : "") +
       '<div class="nwc-b">' + relBadge(x) + (e && e.n > 1 ? '<span class="evn">' + e.n + " titres · " + e.ind + " origine" + (e.ind > 1 ? "s" : "") + "</span>" : "") + (x.u ? '<b class="nwu">urgent</b>' : "") + (x.a && x.a.length ? x.a.map(function (a) { return '<span class="nwa">' + esc(nwAn(a)) + "</span>"; }).join("") : "") + (rd ? "" : '<span class="nwnew">non lu</span>') + "</div></article>";
   }
@@ -1148,7 +1149,7 @@
   function nwSec(title, n, hint, body) { return '<section class="gxsec nwsec"><div class="nwsec-h"><h3>' + title + (n !== null && n !== undefined ? ' <small class="muted">' + n + "</small>" : "") + "</h3>" + (hint ? '<p class="hint">' + hint + "</p>" : "") + "</div>" + body + "</section>"; }
   /* 4. Banques et analyses, tout en sections pleine largeur */
   function nwTabBanks() {
-    var A = artList(), lim2 = Date.now() - 96 * 36e5, map = function (x) { return { t: x.t, l: x.l, x: x.x || "", src: x.src || x.bank || "", ts: x.ts || (x.d ? x.d + "T12:00Z" : null), kind: "bank" }; };
+    var A = artList(), lim2 = Date.now() - 96 * 36e5, map = function (x) { return { t: x.t, l: x.l, x: x.x || "", src: x.src || x.bank || "", ts: x.ts || (x.d ? x.d + "T12:00Z" : null), img: x.img || "", kind: "bank" }; };
     var ing = A.filter(function (x) { return /^ING\b/.test(x.src) && Date.parse(x.ts) >= lim2; }).sort(function (a, b) { return Date.parse(b.ts) - Date.parse(a.ts); }).slice(0, 6);
     var il = A.filter(function (x) { return /investingLive/i.test(x.src) && Date.parse(x.ts) >= Date.now() - 48 * 36e5 && /analys|forecast|outlook|technical|levels?|preview|review|wrap|recap|what to watch|chart|support|resistance|trade idea/i.test(x.t); }).slice(0, 6);
     var an = ((AUTO && AUTO.analyses) || []).slice().sort(function (a, b) { return (b.ts || b.d || "") < (a.ts || a.d || "") ? -1 : 1; });
@@ -1207,7 +1208,7 @@
     var seg = '<div class="seg" role="group" aria-label="Type">' + ART_K.map(function (x) { return '<button type="button" data-nwak="' + x[0] + '" aria-pressed="' + (k === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>";
     var chips = '<div class="seg" role="group" aria-label="Source" style="margin-top:8px;flex-wrap:wrap"><button type="button" data-nwas="" aria-pressed="' + !src + '">Toutes les sources</button>' +
       Object.keys(by).sort().map(function (n) { return '<button type="button" data-nwas="' + esc(n) + '" aria-pressed="' + (src === n) + '">' + esc(n) + " <small>" + by[n] + "</small></button>"; }).join("") + "</div>";
-    var M = L.map(function (x) { return { t: x.t, l: x.l, x: x.x || "", src: x.src, ts: x.ts, kind: "" }; });
+    var M = L.map(function (x) { return { t: x.t, l: x.l, x: x.x || "", src: x.src, ts: x.ts, img: x.img || "", kind: "" }; });
     return nwSec("Articles du jour", L.length, "Les articles des 36 dernières heures : ING, investingLive, ActionForex, FXStreet (titres), MarketPulse, BabyPips, Investing.com, ZeroHedge, Wolf Street, Calculated Risk, Econbrowser. Touchez un titre : l’article s’ouvre traduit. ZeroHedge et Wolf Street sont des blogs d’opinion (niveau 3).", seg + chips) +
       (A.length ? nwGrid(M, null, "Aucun article pour ce choix.") : '<p class="hint">Donnée non disponible : les articles arrivent au prochain passage du robot.</p>');
   }
