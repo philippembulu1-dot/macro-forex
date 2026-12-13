@@ -31,4 +31,4 @@ Historique complet du projet (sources vérifiées, pièges, décisions, détail 
 ## Pistes ouvertes (voir `docs/HISTORIQUE.md` §17-18)
 - Confirmer la première publication du robot sur la branche `data` (workflow « Mise à jour des données »).
 - Suivre `docs/PLAN-TRAVAIL.md` (étapes 1 à 3 faites le 8 déc. 2026).
-- Défauts connus : pas d'or dans le calculateur de position ; alertes de prix sans repli PAXG ; la recherche ne trouve pas les sigles (« NFCI ») ; noms de sources traduits ; jours fériés dans le calendrier.
+- Défaut connu restant : noms de sources traduits (or dans le calculateur, repli PAXG des alertes, sigles dans la recherche et jours fériés : corrigés, vérifié le 13 déc. 2026).
