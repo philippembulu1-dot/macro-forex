@@ -1179,6 +1179,15 @@
   var ANA_PER = [["6m", "6 mois", 183], ["1a", "1 an", 366], ["2a", "2 ans", 731], ["max", "Tout", 0]];
   function anaCut(rows) { var p = ANA_PER.filter(function (x) { return x[0] === anaCur.per; })[0]; if (!p || !p[2]) return rows; var lim = new Date(Date.now() - p[2] * 864e5).toISOString().slice(0, 10); return rows.filter(function (e) { return e.d >= lim; }); }
   function anaNum(v, dec) { return v === null || v === undefined ? "–" : fmtN(v, dec === undefined ? (Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2) : dec); }
+  /* 13 déc. 2026 : dates de l'axe horizontal en français (« 2 nov. », « nov. 2026 », « 2025 ») au lieu du format américain « 11/2 » */
+  var ANA_MO = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+  function anaXDays(u, v) {
+    var st = v.length > 1 ? v[1] - v[0] : 864e2;
+    return v.map(function (t, i) { if (t == null) return ""; var d = new Date(t * 1e3), m = d.getUTCMonth(), y = d.getUTCFullYear();
+      if (st >= 300 * 864e2) return String(y);
+      if (st >= 27 * 864e2) return ANA_MO[m] + (m === 0 || i === 0 ? " " + y : "");
+      return d.getUTCDate() + " " + ANA_MO[m]; });
+  }
   /* Graphique uPlot net (écrans haute définition), sans légende encombrante : info-bulle au survol et redessin à chaque changement de taille */
   function anaChart(box, series, opt) {
     opt = opt || {}; if (!box) return;
@@ -1205,7 +1214,7 @@
           if (!opt.tags) return;
           var ctx = u.ctx, bb = u.bbox, tags = [];
           for (var s = 1; s < u.series.length; s++) { if (series[s - 1].noTag) continue; var col = u.data[s], j = col.length - 1; while (j >= 0 && (col[j] === null || col[j] === undefined)) j--; if (j < 0) continue;
-            tags.push({ y: u.valToPos(col[j], "y", true), x: u.valToPos(u.data[0][j], "x", true), c: series[s - 1].color, t: series[s - 1].label + "  " + fv(col[j]), main: !!series[s - 1].main }); }
+            tags.push({ y: u.valToPos(col[j], "y", true), x: u.valToPos(u.data[0][j], "x", true), c: series[s - 1].color, t: tagTxt(series[s - 1], col[j]), main: !!series[s - 1].main }); }
           ctx.save();
           tags.forEach(function (g) { if (!g.main) return; ctx.strokeStyle = g.c; ctx.globalAlpha = .55; ctx.lineWidth = pr; ctx.setLineDash([3 * pr, 4 * pr]); ctx.beginPath(); ctx.moveTo(g.x, g.y); ctx.lineTo(bb.left + bb.width, g.y); ctx.stroke(); });
           ctx.globalAlpha = 1; ctx.setLineDash([]);
@@ -1230,8 +1239,14 @@
           tip.style.display = "block"; var L = u.cursor.left, W = u.over.clientWidth, tw = tip.offsetWidth;
           tip.style.left = (L + 14 + tw > W ? Math.max(0, L - tw - 14) : L + 14) + "px"; tip.style.top = Math.max(0, (u.cursor.top || 0) - 10) + "px";
         } } };
+      /* 13 déc. 2026 : étiquettes de fin de courbe à la bonne largeur ; sur un écran étroit (téléphone), seulement la valeur,
+         pour que la courbe garde la place (le nom est dans le titre de la carte ou la légende) */
+      var narrow = box.clientWidth < 420 && series.filter(function (s0) { return !s0.noTag; }).length === 1, tagTxt = function (s0, v) { return (narrow ? "" : s0.label + "  ") + fv(v); }, padR = 12;
+      if (opt.tags) { var mc = document.createElement("canvas").getContext("2d"), mw = 0; mc.font = "600 12px IBM Plex Mono, monospace";
+        series.forEach(function (s0, k0) { if (s0.noTag) return; var c0 = cols[k0], j0 = c0.length - 1; while (j0 >= 0 && (c0[j0] === null || c0[j0] === undefined)) j0--; if (j0 >= 0) mw = Math.max(mw, mc.measureText(tagTxt(s0, c0[j0])).width); });
+        padR = Math.min(Math.ceil(mw + 26), Math.round(box.clientWidth * (narrow ? .3 : .45))); }
       var ax = { stroke: "#8f897b", grid: { stroke: "rgba(255,255,255,.055)", width: 1 }, ticks: { show: false }, font: "12px IBM Plex Sans, system-ui, sans-serif" };
-      var u = new uPlot({ width: Math.max(200, box.clientWidth), height: opt.h || 300, plugins: [plug], legend: { show: false }, padding: [14, opt.tags ? (opt.tagW ? (box.clientWidth < 500 ? opt.tagW[0] : opt.tagW[1]) : (box.clientWidth < 500 ? 96 : 124)) : 12, 0, 0],
+      var u = new uPlot({ width: Math.max(200, box.clientWidth), height: opt.h || 300, plugins: [plug], legend: { show: false }, padding: [14, padR, 0, 0],
         fmtDate: function (tpl) { return uPlot.fmtDate(tpl, UFR); }, tzDate: function (ts) { return uPlot.tzDate(new Date(ts * 1e3), opt.hourly ? "Africa/Kinshasa" : "UTC"); },
         cursor: { drag: opt.zoom ? { x: true, y: false, setScale: true } : { x: false, y: false }, points: { size: 7 }, y: false }, scales: { x: { time: true } },
         series: [{}].concat(series.map(function (s) {
@@ -1239,7 +1254,10 @@
           if (s.dash) o.dash = s.dash; if (s.fill) o.fill = s.fill;
           if (s.bars) { o.paths = uPlot.paths.bars({ size: [0.55, 22] }); o.fill = s.color; o.fillTo = 0; o.points = { show: false }; o.width = 0; }
           return o; })),
-        axes: opt.spark ? [{ show: false }, { show: false }] : [Object.assign({}, ax, opt.hourly ? { values: function (u, v) { return v.map(function (t) { var d = new Date(t * 1e3 + 36e5), h = d.getUTCHours(); return h === 0 ? d.getUTCDate() + "/" + (d.getUTCMonth() + 1) : String(h).padStart(2, "0") + "h"; }); } } : {}), Object.assign({ size: 54, values: function (u, v) { return v.map(function (x) { return x == null ? "" : anaNum(x, dec) + unit; }); } }, ax)] }, [X].concat(cols), box);
+        axes: opt.spark ? [{ show: false }, { show: false }] : [Object.assign({}, ax, opt.hourly ? { values: function (u, v) { return v.map(function (t) { var d = new Date(t * 1e3 + 36e5), h = d.getUTCHours(); return h === 0 ? d.getUTCDate() + "/" + (d.getUTCMonth() + 1) : String(h).padStart(2, "0") + "h"; }); } } : { values: anaXDays }), Object.assign({ size: 54, values: function (u, v) {
+          /* 13 déc. 2026 : axe des valeurs avec juste assez de décimales (« 178 » et non « 178,000 », qu'on lirait comme 178 mille) */
+          var st = v.length > 1 ? Math.abs(v[1] - v[0]) : 0, ad = dec === undefined ? undefined : Math.min(dec, st >= 1 ? 0 : st >= .1 ? 1 : st >= .01 ? 2 : st >= .001 ? 3 : 4);
+          return v.map(function (x) { return x == null ? "" : anaNum(x, ad) + unit; }); } }, ax)] }, [X].concat(cols), box);
       anaTouch(u);
       if (window.ResizeObserver) { var ro = new ResizeObserver(function () { var w = box.clientWidth; if (w && Math.abs(w - u.width) > 2) u.setSize({ width: w, height: opt.h || 300 }); }); ro.observe(box); anaRO.push(ro); }
       if (!fx) { if (box.__bar && box.__bar.parentNode) box.__bar.remove(); return; }
@@ -1308,7 +1326,7 @@
     var dt = new Date(X[end] * 1e3).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
     var vals = pin === null ? "" : series.map(function (s, k) { var v = cols[k][pin]; return v === null || v === undefined ? "" : '<span class="anav"><i style="background:' + s.color + '"></i>' + esc(s.label) + ' <b class="num">' + anaNum(v, dec) + unit + "</b></span>"; }).join("");
     return '<div class="anvb-h">' + (pin === null ? '<span class="muted">' + (fut ? "Projection jusqu'au " + dt : "Variation" + (series[mi].label ? " de « " + esc(series[mi].label) + " »" : "") + " jusqu'au " + dt) + "</span>" : '<span class="anapin">📌 ' + dt + "</span>" + vals) +
-      (pin === null ? '<span class="muted anahint">Cliquez sur la courbe pour épingler une date</span>' : '<button type="button" class="anax" data-anax="1" aria-label="Retirer la date épinglée">×</button>') + "</div>" +
+      (pin === null ? '<span class="muted anahint">Touchez ou cliquez la courbe pour épingler une date</span>' : '<button type="button" class="anax" data-anax="1" aria-label="Retirer la date épinglée">×</button>') + "</div>" +
       (chg ? '<div class="anachg">' + (pin === null ? "" : '<small class="muted">variation' + (series[mi].label ? " de « " + esc(series[mi].label) + " »" : "") + " sur</small>") + chg + "</div>" : "");
   }
   /* Phrase de lecture automatique, en français simple */
