@@ -1969,6 +1969,7 @@
     var head = '<div class="gxhead"><div class="seg gxtabs" role="group" aria-label="Vue">' + tabs.map(function (t) { return '<button type="button" data-cqtab="' + t[0] + '" aria-pressed="' + (CQ.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + '</div><div class="gxfresh"><span>Positions du <b>' + shortD(dt) + "</b> " + badge(fresh(dt, "weekly")) + ' <small>CFTC, publiées le ' + shortD(pub) + '</small></span><span>' + cqNext(dt) + "</span></div></div>" +
       '<p class="cxclair"><b>En clair :</b> chaque vendredi, le régulateur américain (CFTC) publie qui achète et qui vend sur les contrats à terme (or, devises, indices…) au mardi précédent. On suit surtout les <b>spéculateurs</b> (fonds) : quand ils sont massivement acheteurs, beaucoup ont déjà acheté, et il reste peu d\'acheteurs pour pousser le prix ; au record, le risque de retournement augmente.</p>';
     var T = CQ.tab, body = T === "tableau" ? cqtTab() : T === "marche" ? cqTabMkt() : T === "banques" ? cqTabBank() : T === "comprendre" ? cqTabLearn() : cqTabAll(L);
+    if (T !== "tableau" && T !== "comprendre") body = aipSec("cot", CQ.a) + body;   /* 13 déc. 2026 : analyse IA en haut de chaque onglet */
     box.innerHTML = head + body + '<p class="gxfoot">Source : CFTC (rapports « Legacy », « Disaggregated » pour les métaux et le pétrole, « Traders in Financial Futures » pour les devises et les indices, « Bank Participation » mensuel), relevés par le robot. Contrats à terme américains seulement. Ce n\'est pas un conseil d\'investissement.</p>';
     setTimeout(T === "tableau" ? cqtDraw : cqCharts, 60);
   }
@@ -4350,6 +4351,7 @@
     var head = '<div class="gxhead"><div class="seg gxtabs" role="group" aria-label="Vue">' + tabs.map(function (t) { return '<button type="button" data-pqtab="' + t[0] + '" aria-pressed="' + (PQ.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + '</div><div class="gxfresh"><span>Relevé : <b>' + (r.asof ? gxWhen(Date.parse(r.asof.replace("Z", ":00Z"))) : "–") + "</b> " + badge(s && !s.ok ? "old" : a ? fresh(a, "daily") : "old") + ' <small>' + (r.live ? "en direct : Myfxbook via le relais, mis à jour chaque minute" : "Myfxbook, relevé du robot (toutes les 15 min)" + (PQ_LIVE.err ? " ; direct indisponible : " + esc(PQ_LIVE.err) : "")) + '</small></span>' + (s && !s.ok ? '<span class="down">Dernier relevé en échec : derniers chiffres valides affichés.</span>' : "") + "</div></div>" +
       '<p class="cxclair"><b>En clair :</b> on regarde ce que font les traders particuliers (des comptes réels reliés à Myfxbook). Ils perdent de l\'argent en majorité et ont tendance à acheter quand le prix baisse et à vendre quand il monte. On les lit donc <b>à l\'envers</b> : quand plus de 75 % sont acheteurs, c\'est plutôt un signe de baisse à venir, et inversement.</p>';
     var T = PQ.tab, body = T === "tableau" ? pqtTab() : T === "paire" ? pqTabPair() : T === "comprendre" ? pqTabLearn() : pqTabAll();
+    if (T !== "tableau" && T !== "comprendre") body = aipSec("particuliers", pqtKey(pqR().s).k) + body;   /* 13 déc. 2026 : analyse IA en haut de chaque onglet */
     box.innerHTML = head + body + '<p class="gxfoot">Source : Myfxbook Community Outlook (comptes de particuliers reliés au site), relevé par le robot. Prix de référence : dernière clôture quotidienne relevée par le robot (Yahoo ; l\'or et l\'argent via le contrat à terme, proche du comptant). Ce n\'est pas un conseil d\'investissement.</p>';
     setTimeout(T === "tableau" ? pqtDraw : pqCharts, 60);
   }
@@ -13465,7 +13467,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-13T10:24:58"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-13T10:30:22"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
