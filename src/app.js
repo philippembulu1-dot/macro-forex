@@ -2416,7 +2416,7 @@
     p.then(function (j) { AIP.j = j; }).catch(function () { /* fichier absent : message « en préparation » */ }).then(function () { AIP.ld = 2; aipFill(); });
   }
   function aipPill(b) { var x = AIP_B[String(b || "").toLowerCase()] || AIP_B.incertain; return '<span class="vpill" style="color:' + x[1] + ";border-color:" + x[1] + '">' + x[0] + "</span>"; }
-  function aipName(kind, c, fb) { return kind === "cot" ? (CQT_SHORT[c] || fb || c) : (/^[A-Z]{6}$/.test(c) ? pqName(c) : fb || c); }
+  function aipName(kind, c, fb) { return kind === "cot" ? ((CQ_M[c] && CQ_M[c][3]) || CQT_SHORT[c] || fb || c) : (/^[A-Z]{6}$/.test(c) ? pqName(c) : fb || c); }
   function aipHtml(kind, code) {
     var j = AIP.j, a = j && j[kind], all = kind === "cot" ? "tous les marchés" : "toutes les paires";
     var hd = '<div class="aiphd"><h3>analyse IA · ' + all + "</h3>";
@@ -13465,7 +13465,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-13T10:19:21"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-13T10:24:58"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
