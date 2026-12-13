@@ -2054,6 +2054,48 @@
     return '<section class="gxsec"><h3>Le biais des institutionnels</h3><p class="hint">Deux types de gros acteurs donnent un biais : les <b>fonds</b> (rapport COT : dans quel sens ils parient et s\'ils en rajoutent) et les <b>banques centrales</b> (si elles vont monter ou baisser leurs taux plus que la Fed, d\'après les contrats à terme de taux ; pour l\'or, si elles achètent). Quand les deux vont dans le même sens, le biais est fort.</p><div class="cqinsts">' +
       main.filter(function (k) { return byk[k]; }).map(function (k) { return cqInstCard(byk[k]); }).join("") + '</div><p class="hint">Sources : CFTC (positions du mardi), Central Bank Watch (anticipations de taux, ' + (AUTO && AUTO.cbprob && AUTO.cbprob.hist && AUTO.cbprob.hist.USD ? "relevé du " + shortD(AUTO.cbprob.hist.USD[AUTO.cbprob.hist.USD.length - 1].d) : "") + "), FMI (réserves d'or). Un biais n'est pas un signal d'entrée.</p></section>";
   }
+  /* ---------- 13 déc. 2026 : onglets Résumé, Un marché en détail, Banques et Comprendre dans le style du Tableau ---------- */
+  function cqtHead(k) {
+    var C = (AUTO && AUTO.cot) || {}, fam = CQT_FAM.filter(function (f) { return f[2].indexOf(k) >= 0; })[0] || CQT_FAM[0];
+    var list = fam[2].filter(function (x) { return C[x]; });
+    return '<div class="cqthd"><div class="seg" role="group" aria-label="Famille">' + CQT_FAM.map(function (f) { return '<button type="button" data-cqtf="' + f[0] + '" aria-pressed="' + (f[0] === fam[0]) + '">' + f[1] + "</button>"; }).join("") + "</div></div>" +
+      '<div class="seg cqtmk" role="group" aria-label="Marché">' + list.map(function (x) { return '<button type="button" data-cqv="' + x + '" aria-pressed="' + (x === k) + '">' + esc(CQT_SHORT[x] || x) + "</button>"; }).join("") + "</div>";
+  }
+  function cqTile(r) {
+    var x = r.x, v = cqVerdict(r), w = x.prev_net === null || x.prev_net === undefined ? null : x.net - x.prev_net, lv = cqLvl(x.idx3y), ix = x.idx3y === null || x.idx3y === undefined ? 50 : x.idx3y;
+    var L = x.long || 0, S = x.short || 0, pl = Math.round(L / Math.max(1, L + S) * 100);
+    return '<button type="button" class="cqtile" data-cqgo="' + r.k + '" aria-label="' + esc(r.m[0]) + ' : ouvrir le tableau">' +
+      '<span class="cqtn"><b>' + esc(CQT_SHORT[r.k] || r.m[0]) + "</b><small>" + esc(r.m[3]) + "</small></span>" + cqPill(v) +
+      '<span class="cqtrow">' + cqtDonut(L, S, 62) + '<span class="cqtnum"><small>' + (pl >= 50 ? pl + " % des fonds à l'achat" : (100 - pl) + " % des fonds à la vente") + '</small><b class="num ' + (x.net >= 0 ? "up" : "down") + '">' + cqN(x.net) + "</b>" +
+      (w === null ? "" : '<small class="num ' + (w >= 0 ? "up" : "down") + '">' + (w >= 0 ? "▲ " : "▼ ") + cqN(w) + " sur 1 sem.</small>") + "</span></span>" +
+      '<span class="cqtlv2"><small>niveau sur 3 ans <b style="color:' + lv[1] + '">' + (x.idx3y === null || x.idx3y === undefined ? "–" : x.idx3y + "/100") + "</b> · " + lv[0] + '</small><span class="cqgauge"><i style="left:' + ix + "%;background:" + lv[1] + '"></i></span></span>' +
+      (x.hist && x.hist.length > 3 ? '<span class="cqtsp2">' + geoSpark(x.hist, 200, 26) + "<small>net des fonds, 3 derniers mois</small></span>" : "") +
+      '<small class="cqtsay">' + v.s + "</small></button>";
+  }
+  function cqKpis(L) {
+    var up = L.filter(function (r) { return r.x.net >= 0; }), ext = L.filter(function (r) { return r.x.idx3y !== undefined && r.x.idx3y !== null && (r.x.idx3y >= 90 || r.x.idx3y <= 10); });
+    var dv = L.filter(function (r) { var d = cqDiv(r); return d && !d.same && Math.abs(d.am) >= 1; });
+    var nm = function (a) { return a.length ? a.map(function (r) { return esc(CQT_SHORT[r.k] || r.m[0]); }).join(", ") : "aucun"; };
+    var k = function (t, n, s, c) { return '<div class="cqkpi"><small>' + t + '</small><b class="num"' + (c ? ' style="color:' + c + '"' : "") + ">" + n + "</b><span>" + s + "</span></div>"; };
+    return '<div class="cqkpis">' + k("fonds acheteurs", up.length + "/" + L.length, nm(up), "#3fbf86") + k("fonds vendeurs", (L.length - up.length) + "/" + L.length, nm(L.filter(function (r) { return r.x.net < 0; })), "#e5586c") +
+      k("positions extrêmes (3 ans)", ext.length, nm(ext), "#f2b01e") + k("prix contre les fonds", dv.length, nm(dv), "") + "</div>";
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-cqgo]"); if (!t) return; e.preventDefault();
+    CQ.a = t.dataset.cqgo; CQ.tab = "tableau"; try { localStorage.setItem("mf-cq-a", CQ.a); localStorage.setItem("mf-cq-tab", "tableau"); } catch (x) { /* facultatif */ }
+    cqRender(); var b = $("cqx"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" });
+  });
+  function cqBankViz(B, K, NM, ds) {
+    var dl = ds[ds.length - 1], last = ds.slice(-12), rows = K.filter(function (k) { return B[dl][k] && B[dl][k].net_pct !== null && B[dl][k].net_pct !== undefined; });
+    var mx = Math.max(30, Math.max.apply(null, rows.map(function (k) { return Math.abs(B[dl][k].net_pct); })));
+    rows.sort(function (a, b) { return B[dl][b].net_pct - B[dl][a].net_pct; });
+    return rows.map(function (k) {
+      var p = B[dl][k].net_pct, wd = Math.abs(p) / mx * 50, hist = last.map(function (d) { var y = B[d] && B[d][k]; return y && y.net_pct !== null && y.net_pct !== undefined ? y.net_pct : null; }).filter(function (v) { return v !== null; });
+      var ago = function (n) { var d = ds[ds.length - 1 - n], y = d && B[d][k]; return y && y.net_pct !== null && y.net_pct !== undefined ? (y.net_pct > 0 ? "+" : "") + fmt(y.net_pct, 0) + " % (" + shortD(d) + ")" : "–"; };
+      var tip = NM[k] + " : banques " + (p >= 0 ? "acheteuses" : "vendeuses") + ", " + (p > 0 ? "+" : "") + fmt(p, 0) + " % des contrats ouverts\nIl y a 1 mois : " + ago(1) + "\nIl y a 3 mois : " + ago(3) + "\nIl y a 6 mois : " + ago(6);
+      return '<div class="cqbk" data-tip="' + esc(tip) + '"><span class="cqbn">' + esc(NM[k]) + '</span><span class="cqbb"><i style="left:' + (p >= 0 ? 50 : 50 - wd).toFixed(1) + "%;width:" + wd.toFixed(1) + "%;background:" + (p >= 0 ? "#3fbf86" : "#e5586c") + '"></i></span><b class="num ' + (p >= 0 ? "up" : "down") + '">' + (p > 0 ? "+" : "") + fmt(p, 0) + ' %</b><span class="cqbs">' + (hist.length > 2 ? geoSpark(hist, 90, 22) : "") + "</span></div>";
+    }).join("");
+  }
   function cqTabAll(L) {
     L = L.slice().sort(function (a, b) { return Math.abs((b.x.idx3y === undefined ? 50 : b.x.idx3y) - 50) - Math.abs((a.x.idx3y === undefined ? 50 : a.x.idx3y) - 50); });
     var main = ["XAU", "EUR", "GBP", "JPY", "DXY", "SPX", "NAS", "XAG"], byk = {}; L.forEach(function (r) { byk[r.k] = r; });
@@ -2061,19 +2103,20 @@
       return '<button type="button" class="vcard" data-cqa="' + k + '"><span class="vn">' + esc(r.m[0]) + "</span>" + cqPill(v) + "<small>" + v.s + "</small></button>"; }).join("");
     var dv = L.map(function (r) { return { r: r, d: cqDiv(r) }; }).filter(function (z) { return z.d && !z.d.same && Math.abs(z.d.am) >= 1; });
     var fk = byk[CQ.a] ? CQ.a : "XAU", chips = '<div class="gxfil"><div class="seg" role="group" aria-label="Marché">' + main.filter(function (k) { return byk[k]; }).map(function (k) { return '<button type="button" data-cqv="' + k + '" aria-pressed="' + (k === fk) + '">' + esc(byk[k].m[0]) + "</button>"; }).join("") + "</div></div>";
-    return chips + cqBlock(fk) + cqInstHtml(L) + '<section class="gxsec"><h3>En un coup d\'œil : les principaux marchés</h3><p class="hint">Chaque carte dit, en une phrase, ce que font les gros investisseurs (les fonds) et ce que ça veut dire pour le prix. Touchez une carte pour le détail.</p><div class="vcards">' + cards + "</div>" +
-      (dv.length ? '<p><b>Désaccord prix / fonds :</b> ' + dv.map(function (z) { return '<button type="button" class="gxlink" data-cqa="' + z.r.k + '">' + esc(z.r.m[0]) + "</button> " + (z.d.am > 0 ? "monte" : "baisse") + " (" + fmt(Math.abs(z.d.am), 1) + " % en 4 semaines) alors que les fonds " + (z.d.dn > 0 ? "achètent" : "vendent"); }).join(" ; ") + ". Quand le prix va dans un sens et les fonds dans l'autre, le mouvement est fragile.</p>" : "") + "</section>" +
-      '<section class="gxsec"><h3>Tous les marchés</h3><div class="tbl"><table class="gxt"><thead><tr><th>Marché</th><th>Les gros investisseurs parient sur…</th><th>Cette semaine</th><th>Par rapport aux 3 dernières années</th><th>Ce que ça veut dire</th><th>3 derniers mois</th></tr></thead><tbody>' +
+    var tiles = CQT_FAM.map(function (f) { var rs = f[2].filter(function (k) { return byk[k]; }).map(function (k) { return byk[k]; }); return rs.length ? '<h3 class="cqtsec">' + f[1].toLowerCase() + '</h3><div class="cqtiles">' + rs.map(cqTile).join("") + "</div>" : ""; }).join("");
+    return '<h3 class="cqtsec">en chiffres</h3>' + cqKpis(L) + tiles +
+      (dv.length ? '<section class="gxsec"><h3>prix contre les fonds</h3><p>' + dv.map(function (z) { return '<button type="button" class="gxlink" data-cqgo="' + z.r.k + '">' + esc(z.r.m[0]) + "</button> " + (z.d.am > 0 ? "monte" : "baisse") + " (" + fmt(Math.abs(z.d.am), 1) + " % en 4 semaines) alors que les fonds " + (z.d.dn > 0 ? "achètent" : "vendent"); }).join(" ; ") + '.</p><p class="hint">Quand le prix va dans un sens et les fonds dans l\'autre, le mouvement est fragile.</p></section>' : "") +
+      '<h3 class="cqtsec">tous les marchés</h3>' + '<section class="gxsec"><div class="tbl"><table class="gxt"><thead><tr><th>Marché</th><th>Les gros investisseurs parient sur…</th><th>Cette semaine</th><th>Par rapport aux 3 dernières années</th><th>Ce que ça veut dire</th><th>3 derniers mois</th></tr></thead><tbody>' +
       L.map(function (r) { var x = r.x, pl = x.long / Math.max(1, x.long + x.short) * 100, w = cqWeek(x), lv = cqLvl(x.idx3y), st = cqStreak(x), v = cqVerdict(r), up = x.net >= 0;
         return '<tr><td><button type="button" class="gxlink" data-cqa="' + r.k + '">' + esc(r.m[0]) + '</button></td><td><b class="' + (up ? "up" : "down") + '">' + (up ? "la hausse" : "la baisse") + '</b><br><small class="muted">' + fmt(up ? pl : 100 - pl, 0) + " % de leurs paris</small></td><td><span class=\"" + w[1] + '">' + w[0] + "</span>" + (Math.abs(st) >= 2 ? '<br><small class="muted">' + (st > 0 ? "achats" : "ventes") + " depuis " + Math.abs(st) + " semaines</small>" : "") + "</td>" +
           '<td><div class="cqgauge"><i style="left:' + (x.idx3y === undefined ? 50 : x.idx3y) + "%;background:" + lv[1] + '"></i></div><small style="color:' + lv[1] + '">' + lv[0] + "</small></td><td>" + cqPill(v) + "</td><td>" + (x.hist && x.hist.length > 3 ? geoSpark(x.hist, 100, 22) : "") + "</td></tr>"; }).join("") +
-      '</tbody></table></div><p class="hint">« Les fonds » = les spéculateurs (fonds d\'investissement qui parient sur la direction). « Comparé aux 3 dernières années » : la jauge va de « au plus bas » (jamais autant parié sur la baisse) à « au plus haut » (jamais autant parié sur la hausse). Touchez un marché pour sa fiche avec les chiffres.</p></section>';
+      '</tbody></table></div><p class="hint">« Les fonds » = les spéculateurs (fonds d\'investissement qui parient sur la direction). « Comparé aux 3 dernières années » : la jauge va de « au plus bas » (jamais autant parié sur la baisse) à « au plus haut » (jamais autant parié sur la hausse). Touchez un marché pour sa fiche avec les chiffres.</p></section>' + '<h3 class="cqtsec">fonds et banques centrales</h3>' + cqInstHtml(L);
   }
   /* Fiche d'un marché (refaite le 2 déc. 2026) : 4 questions simples ; tous les chiffres détaillés sont repliés en bas */
   document.addEventListener("toggle", function (e) { if (e.target && e.target.classList && e.target.classList.contains("cqmore") && e.target.open) setTimeout(cqCharts, 30); }, true);
   function cqTabMkt() {
     var C = (AUTO && AUTO.cot) || {}, k = C[CQ.a] ? CQ.a : "XAU", x = C[k], m = CQ_M[k]; if (!x) return '<section class="gxsec"><p class="hint">Marché indisponible.</p></section>';
-    var L = cqAll(), chips = '<div class="gxfil"><div class="seg" role="group" aria-label="Marché">' + L.map(function (r) { return '<button type="button" data-cqv="' + r.k + '" aria-pressed="' + (r.k === k) + '">' + esc(r.m[0]) + "</button>"; }).join("") + "</div></div>";
+    var L = cqAll(), chips = cqtHead(k);
     var H = x.h52 || [], P = cqPx(m[1]), inv = m[2] < 0 ? ' <small class="muted">(attention, sens inverse : quand ' + esc(m[0].toLowerCase()) + " monte, " + esc(m[3]) + " baisse)</small>" : "";
     /* 2. semaine par semaine, en phrases */
     var W = []; for (var i = Math.max(1, H.length - 8); i < H.length; i++) { var a = H[i - 1], b = H[i], dn = (b[1] - b[2]) - (a[1] - a[2]), pa = cqPxAt(P, a[0]), pb = cqPxAt(P, b[0]); W.push({ d: b[0], dn: dn, dp: pa && pb ? (pb / pa - 1) * 100 : null }); }
@@ -2208,7 +2251,7 @@
     var v = Math.max(0, Math.min(100, val)), z = arc(0, o.z1 - 0.4, o.c1, 0.9) + arc(o.z1 + 0.4, o.z2 - 0.4, "#3a352b", 0.9) + arc(o.z2 + 0.4, 100, o.c2, 0.9) + arc(0, Math.max(0.5, v), "#f2b01e", 0.18);
     var ticks = [0, o.z1, 50, o.z2, 100].map(function (t) { var a = pt(t, R + 8), b = pt(t, R + 20); return '<line x1="' + a[0].toFixed(1) + '" y1="' + a[1].toFixed(1) + '" x2="' + pt(t, R + 2)[0].toFixed(1) + '" y2="' + pt(t, R + 2)[1].toFixed(1) + '" stroke="#5a5448"/><text x="' + b[0].toFixed(1) + '" y="' + (b[1] + 4).toFixed(1) + '" text-anchor="middle" class="ksvt">' + t + "</text>"; }).join("");
     var n = pt(v, R - 6), col = o.col;
-    return '<div class="kgauge"><svg viewBox="0 0 320 178" role="img">' + z + ticks +
+    return '<div class="kgauge"><svg viewBox="-34 0 388 178" role="img">' + z + ticks +
       '<text x="' + (cx - R) + '" y="172" text-anchor="middle" class="kgl" fill="' + o.c1 + '">' + o.lo + '</text><text x="' + (cx + R) + '" y="172" text-anchor="middle" class="kgl" fill="' + o.c2 + '">' + o.hi + "</text>" +
       '<line x1="' + cx + '" y1="' + cy + '" x2="' + n[0].toFixed(1) + '" y2="' + n[1].toFixed(1) + '" stroke="' + col + '" stroke-width="4" stroke-linecap="round"/><circle cx="' + cx + '" cy="' + cy + '" r="9" fill="' + col + '"/><circle cx="' + cx + '" cy="' + cy + '" r="4" fill="#0d0c0b"/>' +
       '<text x="' + cx + '" y="' + (cy - 34) + '" text-anchor="middle" class="kgv" fill="' + col + '">' + Math.round(val) + (o.unit || "") + '</text><text x="' + cx + '" y="' + (cy - 16) + '" text-anchor="middle" class="kgs">' + o.sub + "</text></svg>" +
@@ -2315,16 +2358,25 @@
     var NM = { or: "Or", argent: "Argent", EUR: "Euro", JPY: "Yen", GBP: "Livre sterling", CHF: "Franc suisse", AUD: "Dollar australien", CAD: "Dollar canadien", NZD: "Dollar néo-zélandais", UST10: "Obligation US 10 ans", UST2: "Obligation US 2 ans" };
     var K = Object.keys(NM).filter(function (k) { return B[dl][k]; });
     var big = K.map(function (k) { return { k: k, p: B[dl][k].net_pct }; }).filter(function (z) { return z.p !== null && Math.abs(z.p) >= 25; });
-    return '<section class="gxsec"><h3>Les banques sur les contrats à terme</h3><p>Rapport mensuel de la CFTC (« Bank Participation »), positions au <b>' + shortD(dl) + "</b> " + badge(ageDays(dl) <= 45 ? "ok" : "old") + ". Les banques servent surtout de contrepartie à leurs clients : quand elles sont très vendeuses, c'est souvent que leurs clients sont très acheteurs. " + (big.length ? "Positions les plus marquées : " + big.map(function (z) { return NM[z.k] + " (" + (z.p > 0 ? "acheteuses" : "vendeuses") + ", " + fmt(Math.abs(z.p), 0) + " % des contrats ouverts)"; }).join(", ") + "." : "") + "</p>" +
-      '<div class="tbl"><table class="gxt"><thead><tr><th>Marché</th><th class="r">Banques américaines</th><th class="r">Banques étrangères</th><th class="r">Toutes (net)</th>' + last.map(function (d) { return '<th class="r">' + shortD(d) + "</th>"; }).join("") + '</tr></thead><tbody>' +
+    return '<h3 class="cqtsec">résumé</h3><div class="cqtg2"><section class="gxsec"><h3>position nette des banques · ' + shortD(dl) + '</h3><p class="hint">En % des contrats ouverts. Vert : les banques sont acheteuses ; rouge : vendeuses. À droite, les 12 derniers mois. Touchez une ligne pour le détail.</p>' + cqBankViz(B, K, NM, ds) + '</section>' +
+      '<section class="gxsec"><h3>en clair</h3><p>Rapport mensuel de la CFTC (« Bank Participation »), positions au <b>' + shortD(dl) + "</b> " + badge(ageDays(dl) <= 45 ? "ok" : "old") + ". Les banques servent surtout de contrepartie à leurs clients : quand elles sont très vendeuses, c'est souvent que leurs clients sont très acheteurs. " + (big.length ? "Positions les plus marquées : " + big.map(function (z) { return NM[z.k] + " (" + (z.p > 0 ? "acheteuses" : "vendeuses") + ", " + fmt(Math.abs(z.p), 0) + " % des contrats ouverts)"; }).join(", ") + "." : "") + '</p><p class="hint">Les banques ne parient pas sur la direction comme les fonds : elles prennent l\'autre côté des ordres de leurs clients. Une position bancaire très vendeuse montre donc surtout une forte demande des clients à l\'achat.</p></section></div>' +
+      '<h3 class="cqtsec">détail</h3><section class="gxsec"><h3>banques américaines et étrangères</h3><div class="tbl"><table class="gxt"><thead><tr><th>Marché</th><th class="r">Banques américaines</th><th class="r">Banques étrangères</th><th class="r">Toutes (net)</th>' + last.map(function (d) { return '<th class="r">' + shortD(d) + "</th>"; }).join("") + '</tr></thead><tbody>' +
       K.map(function (k) { var x = B[dl][k];
         return "<tr><td><b>" + NM[k] + '</b></td><td class="r num">' + cqN(x.us_l - x.us_s) + '</td><td class="r num">' + cqN(x.nus_l - x.nus_s) + '</td><td class="r num ' + (x.net >= 0 ? "up" : "down") + '"><b>' + cqN(x.net) + "</b></td>" + last.map(function (d) { var y = B[d] && B[d][k]; return '<td class="r num ' + (y && y.net_pct >= 0 ? "up" : "down") + '">' + (y && y.net_pct !== null ? (y.net_pct > 0 ? "+" : "") + fmt(y.net_pct, 0) + " %" : "–") + "</td>"; }).join("") + "</tr>"; }).join("") +
       '</tbody></table></div><p class="hint">Colonnes de dates : position nette des banques en % des contrats ouverts, mois par mois (premier mardi du mois).</p></section>';
   }
   function cqTabLearn() {
-    return '<section class="gxsec"><h3>Le rapport COT en 4 points</h3><ul class="gxlist"><li><b>Ce que c\'est :</b> la liste officielle des positions sur les contrats à terme américains, par type d\'acteur, chaque mardi, publiée le vendredi à 21 h 30 (heure de Kinshasa).</li><li><b>Spéculateurs :</b> fonds qui parient sur la direction. Ils suivent la tendance : leurs achats poussent le prix, mais quand ils sont tous du même côté, il n\'y a plus personne pour continuer.</li><li><b>Commerciaux :</b> producteurs, entreprises et banques qui se couvrent. Ils vendent quand le prix monte (pour protéger leurs ventes futures) : ils sont souvent à l\'opposé des spéculateurs.</li><li><b>Niveau sur 3 ans :</b> on compare la position d\'aujourd\'hui à celles des 3 dernières années. Au-dessus de 90 ou en dessous de 10, c\'est un extrême.</li></ul></section>' +
-      '<section class="gxsec"><h3>Comment s\'en servir</h3><ul class="gxlist"><li><b>Suivre la tendance tant qu\'elle n\'est pas extrême :</b> spéculateurs qui achètent de plus en plus et prix qui monte = mouvement soutenu.</li><li><b>Se méfier des records :</b> à un extrême, une mauvaise nouvelle peut déclencher des ventes en chaîne (et l\'inverse pour un record vendeur).</li><li><b>Repérer les désaccords :</b> prix qui monte alors que les fonds vendent = hausse fragile.</li><li><b>Ce n\'est pas un signal d\'entrée :</b> le rapport a 3 jours de retard et les extrêmes peuvent durer des semaines ; il complète les drivers et l\'analyse technique.</li></ul></section>' +
-      '<section class="gxsec"><h3>Les limites</h3><ul class="gxlist"><li>Seulement les contrats à terme américains : le marché des changes au comptant (le plus gros) n\'y est pas.</li><li>Positions du mardi, publiées le vendredi : elles peuvent avoir changé depuis.</li><li>Le rapport des banques est mensuel.</li></ul></section>';
+    var c = function (col, t, x) { return '<section class="gxsec cqlrn"><h3><i style="background:' + col + '"></i>' + t + "</h3><p>" + x + "</p></section>"; };
+    return '<h3 class="cqtsec">le rapport COT</h3><div class="cqtg3 cqlg3">' +
+      c("#f2b01e", "ce que c'est", "La liste officielle des positions sur les contrats à terme américains (or, devises, indices…), par type d'acteur, chaque <b>mardi</b>, publiée le <b>vendredi à 21 h 30</b> (heure de Kinshasa).") +
+      c("#8d877a", "niveau sur 3 ans", "On compare la position d'aujourd'hui à celles des 3 dernières années, de 0 (jamais aussi vendeurs) à 100 (jamais aussi acheteurs). <b>Au-dessus de 90 ou en dessous de 10</b> : c'est un extrême.") +
+      c("#8d877a", "achats / ventes", "L'anneau donne la part des contrats à l'achat (vert) et à la vente (rouge). La <b>position nette</b> = achats moins ventes : au-dessus de 0, la catégorie parie sur la hausse.") + "</div>" +
+      '<h3 class="cqtsec">les acteurs</h3><div class="cqtg3 cqlg3">' +
+      c("#5aa9e6", "spéculateurs (fonds)", "Ils parient sur la direction et suivent la tendance : leurs achats poussent le prix, mais quand ils sont tous du même côté, il n'y a plus personne pour continuer.") +
+      c("#fb923c", "commerciaux", "Producteurs, entreprises et banques qui se couvrent. Ils vendent quand le prix monte (pour protéger leurs ventes futures) : souvent à l'opposé des spéculateurs.") +
+      c("#c084fc", "petits porteurs", "Les petites positions, sous le seuil de déclaration. Souvent du mauvais côté aux extrêmes : un signal à lire à contre-courant.") + "</div>" +
+      '<h3 class="cqtsec">s\'en servir</h3><div class="cqtg2"><section class="gxsec"><h3>comment s\'en servir</h3><ol class="gxlist"><li><b>Suivre la tendance tant qu\'elle n\'est pas extrême :</b> spéculateurs qui achètent de plus en plus et prix qui monte = mouvement soutenu.</li><li><b>Se méfier des records :</b> à un extrême, une mauvaise nouvelle peut déclencher des ventes en chaîne (et l\'inverse pour un record vendeur).</li><li><b>Repérer les désaccords :</b> prix qui monte alors que les fonds vendent = hausse fragile.</li><li><b>Ce n\'est pas un signal d\'entrée :</b> le rapport a 3 jours de retard et les extrêmes peuvent durer des semaines ; il complète les drivers et l\'analyse technique.</li></ol></section>' +
+      '<section class="gxsec"><h3>les limites</h3><ul class="gxlist"><li>Seulement les contrats à terme américains : le marché des changes au comptant (le plus gros) n\'y est pas.</li><li>Positions du mardi, publiées le vendredi : elles peuvent avoir changé depuis.</li><li>Le rapport des banques est mensuel.</li></ul></section></div>';
   }
   document.addEventListener("click", function (e) {
     var cv = e.target.closest && e.target.closest("[data-cqv]"); if (cv) { e.preventDefault(); CQ.a = cv.dataset.cqv; try { localStorage.setItem("mf-cq-a", CQ.a); } catch (x) { /* facultatif */ } cqRender(); return; }
@@ -4488,6 +4540,33 @@
     try { localStorage.setItem("mf-pqt-fam", PQ.fam); localStorage.setItem("mf-pqt-per", String(PQ.per)); localStorage.setItem("mf-pq-a", PQ.a); } catch (x) { /* facultatif */ }
     pqRender();
   });
+  /* ---------- 13 déc. 2026 : onglets Vue d'ensemble, Par paire et Comprendre dans le style du Tableau ---------- */
+  function pqtHead(k) {
+    var S = pqR().s, fam = PQT_FAM.filter(function (f) { return f[2].indexOf(k) >= 0; })[0], list = fam ? fam[2].filter(function (q) { return S[q]; }) : [k];
+    return '<div class="cqthd"><div class="seg" role="group" aria-label="Famille">' + PQT_FAM.map(function (f) { return '<button type="button" data-pqtf="' + f[0] + '" aria-pressed="' + (!!fam && f[0] === fam[0]) + '">' + f[1] + "</button>"; }).join("") + "</div></div>" +
+      '<div class="seg cqtmk" role="group" aria-label="Paire">' + list.map(function (q) { return '<button type="button" data-pqv="' + q + '" aria-pressed="' + (q === k) + '">' + pqName(q) + "</button>"; }).join("") + "</div>";
+  }
+  function pqTile(k, x) {
+    var v = pqVerdict(k, x), c24 = pqChg(k, 24), pl = pqPL(k, x), H = ((pqR().h || {})[k] || []).slice(-168).map(function (p) { return p[1]; }).filter(function (n) { return typeof n === "number"; });
+    var cl = function (n) { return n === null ? "" : '<small class="num ' + (n >= 0 ? "up" : "down") + '">' + (n >= 0 ? "▲ +" : "▼ −") + fmt(Math.abs(n), 0) + " pt sur 24 h</small>"; };
+    return '<button type="button" class="cqtile" data-pqgo="' + k + '" aria-label="' + pqName(k) + ' : ouvrir le tableau"><span class="cqtn"><b>' + pqName(k) + "</b><small>" + ((x.lpos || 0) + (x.spos || 0)).toLocaleString("fr-FR") + " positions</small></span>" + cqPill(v) +
+      '<span class="cqtrow">' + cqtDonut(x.long, x.short, 62) + '<span class="cqtnum"><small>' + (x.long >= 50 ? "acheteurs" : "vendeurs") + '</small><b class="num ' + (x.long >= 50 ? "up" : "down") + '">' + Math.round(Math.max(x.long, x.short)) + " %</b>" + cl(c24) + "</span></span>" +
+      (pl ? '<span class="cqtlv2"><small>acheteurs <b class="' + (pl.l >= 0 ? "up" : "down") + '">' + (pl.l >= 0 ? "en gain " : "en perte ") + fmt(Math.abs(pl.l), 1) + " %</b> · vendeurs <b class=\"" + (pl.s >= 0 ? "up" : "down") + '">' + (pl.s >= 0 ? "en gain " : "en perte ") + fmt(Math.abs(pl.s), 1) + " %</b></small></span>" : "") +
+      (H.length > 3 ? '<span class="cqtsp2">' + geoSpark(H, 200, 26) + "<small>% d'acheteurs, 7 derniers jours</small></span>" : "") +
+      '<small class="cqtsay">' + v.s + "</small></button>";
+  }
+  function pqKpis(S, all) {
+    var mainK = all.filter(function (k) { return pqMain(k, S[k]); }), str = mainK.filter(function (k) { return Math.max(S[k].long, S[k].short) >= 75; }), mid = mainK.filter(function (k) { var m = Math.max(S[k].long, S[k].short); return m >= 65 && m < 75; });
+    var opp = Object.keys(PQ_COT).filter(function (k) { var z = S[k] && pqVsCot(k, S[k]); return z && z.opp; }), los = mainK.filter(function (k) { var p = pqPL(k, S[k]); return p && ((S[k].long >= 50 && p.l < 0) || (S[k].long < 50 && p.s < 0)); });
+    var nm = function (a) { return a.length ? a.map(pqName).join(", ") : "aucune"; };
+    var k = function (t, n, s, c) { return '<div class="cqkpi"><small>' + t + '</small><b class="num"' + (c ? ' style="color:' + c + '"' : "") + ">" + n + "</b><span>" + s + "</span></div>"; };
+    return '<div class="cqkpis">' + k("signaux forts (plus de 75 %)", str.length, nm(str), "#f2b01e") + k("simples indices (65 à 75 %)", mid.length, nm(mid), "") + k("fonds contre foule", opp.length, nm(opp), "#5aa9e6") + k("foule majoritaire en perte", los.length + "/" + mainK.length, nm(los), "#e5586c") + "</div>";
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-pqgo]"); if (!t) return; e.preventDefault();
+    PQ.a = t.dataset.pqgo; PQ.tab = "tableau"; try { localStorage.setItem("mf-pq-a", PQ.a); localStorage.setItem("mf-pq-tab", "tableau"); } catch (x) { /* facultatif */ }
+    pqRender(); var b = $("pqx"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" });
+  });
   function pqTabAll() {
     var S = pqR().s, ks = PQ_ORDER.filter(function (k) { return S[k]; }), rest = Object.keys(S).filter(function (k) { return PQ_ORDER.indexOf(k) < 0; }).sort(function (a, b) { return (pqMain(b, S[b]) - pqMain(a, S[a])) || (a < b ? -1 : 1); });
     var all = ks.concat(rest), list = PQ.all ? all : ks;
@@ -4496,8 +4575,9 @@
     var ext = all.filter(function (k) { return pqMain(k, S[k]) && Math.abs(pqRead(S[k]).s) === 2 && ks.indexOf(k) < 0; });
     var vs = Object.keys(PQ_COT).filter(function (k) { return S[k] && pqVsCot(k, S[k]); }), cd = vs.length ? pqVsCot(vs[0], S[vs[0]]).d : null;
     var fk = S[PQ.a] ? PQ.a : "XAUUSD", chips = '<div class="gxfil"><div class="seg" role="group" aria-label="Paire">' + ks.slice(0, 9).map(function (q) { return '<button type="button" data-pqv="' + q + '" aria-pressed="' + (q === fk) + '">' + pqName(q) + "</button>"; }).join("") + "</div></div>";
-    return chips + (S[fk] ? pqSC(fk, S[fk]).replace("<h3>Qui achète, qui vend :", "<h3>" + pqName(fk) + " · qui achète, qui vend :") : "") + '<section class="gxsec"><h3>En un coup d\'œil : les principales paires</h3><p class="hint">Chaque carte dit ce que font les petits traders et ce que ça veut dire, lu à l\'envers (la foule se trompe souvent). Touchez une carte pour le détail.</p><div class="vcards">' + cards + "</div>" +
-      (ext.length ? "<p><b>Autres paires où la foule est presque toute du même côté :</b> " + ext.slice(0, 10).map(function (k) { var x = S[k]; return '<button type="button" class="gxlink" data-pqa="' + k + '">' + pqName(k) + "</button> (" + (x.long >= 75 ? Math.round(x.long) + " % achètent → plutôt baisse" : Math.round(x.short) + " % vendent → plutôt hausse") + ")"; }).join(", ") + ".</p>" : "") + "</section>" +
+    var tiles = PQT_FAM.map(function (f) { var q = f[2].filter(function (k) { return S[k]; }); return q.length ? '<h3 class="cqtsec">' + f[1].toLowerCase() + '</h3><div class="cqtiles">' + q.map(function (k) { return pqTile(k, S[k]); }).join("") + "</div>" : ""; }).join("");
+    return '<h3 class="cqtsec">en chiffres</h3>' + pqKpis(S, [].concat.apply([], PQT_FAM.map(function (f) { return f[2]; })).filter(function (k) { return S[k]; })) + tiles + '<h3 class="cqtsec">tableaux</h3>' +
+      (ext.length ? '<section class="gxsec"><h3>autres paires où la foule est presque toute du même côté</h3><p>' + "<b>Autres paires où la foule est presque toute du même côté :</b> " + ext.slice(0, 10).map(function (k) { var x = S[k]; return '<button type="button" class="gxlink" data-pqa="' + k + '">' + pqName(k) + "</button> (" + (x.long >= 75 ? Math.round(x.long) + " % achètent → plutôt baisse" : Math.round(x.short) + " % vendent → plutôt hausse") + ")"; }).join(", ") + ".</p></section>" : "") +
       (vs.length ? '<section class="gxsec"><h3>Gros investisseurs contre petits traders</h3><p class="hint">Le meilleur signal : quand les fonds (rapport COT du ' + shortD(cd) + ") parient d'un côté et les petits traders de l'autre, on donne raison aux fonds.</p><div class=\"tbl\"><table class=\"gxt\"><thead><tr><th>Paire</th><th>Les fonds (COT)</th><th>Les petits traders</th><th>Ce que ça veut dire</th></tr></thead><tbody>" +
         vs.map(function (k) { var x = S[k], z = pqVsCot(k, x); return '<tr><td><button type="button" class="gxlink" data-pqa="' + k + '">' + pqName(k) + '</button></td><td><b class="' + (z.fUp ? "up" : "down") + '">' + (z.fUp ? "parient sur la hausse" : "parient sur la baisse") + '</b></td><td><b class="' + (z.cUp ? "up" : "down") + '">' + Math.round(z.cUp ? x.long : x.short) + " % " + (z.cUp ? "achètent" : "vendent") + "</b></td><td><small>" + z.t + "</small></td></tr>"; }).join("") + "</tbody></table></div></section>" : "") +
       '<section class="gxsec"><h3>Paire par paire</h3><div class="tbl"><table class="gxt"><thead><tr><th>Paire</th><th>Petits traders : achètent / vendent</th><th>Ce que ça veut dire</th><th class="r">Changement 24 h</th><th class="r">Changement 7 jours</th><th>Gagnent ou perdent ?</th></tr></thead><tbody>' +
@@ -4532,7 +4612,7 @@
       (mv < -0.5 && x.long >= 60 ? "Ils <b>achètent un prix qui baisse</b> : ce n'est pas une contradiction, c'est le schéma classique. La foule parie sur un rebond, et tant qu'elle reste acheteuse la baisse a souvent encore de la marge (c'est pourquoi on lit la foule à l'envers)." :
         mv > 0.5 && x.short >= 60 ? "Ils <b>vendent un prix qui monte</b> : c'est le schéma classique. La foule parie sur une rechute, et tant qu'elle reste vendeuse la hausse a souvent encore de la marge." :
         mv < -0.5 && x.short >= 60 ? "Ils vendent un prix qui baisse : la foule suit la tendance, ce qui arrive souvent près de la fin d'un mouvement." : mv > 0.5 && x.long >= 60 ? "Ils achètent un prix qui monte : la foule suit la tendance, ce qui arrive souvent près de la fin d'un mouvement." : "Pas de décalage net entre le prix et la foule.") + "</p>";
-    return '<section class="gxsec"><div class="gxfil"><label>Paire <select data-pqsel="1">' + opts + "</select></label></div><h3>" + pqName(k) + " : ce que font les petits traders</h3>" + (function () { var v = pqVerdict(k, x), z = pqVsCot(k, x); return '<div class="vbig">' + cqPill(v) + "<p>" + v.s + (z ? " <b>Et les fonds ?</b> Ils " + (z.fUp ? "parient sur la hausse" : "parient sur la baisse") + " (COT du " + shortD(z.d) + ") : " + z.t : "") + "</p></div>"; })() + "<p><b>Les chiffres :</b> " + txt + "</p>" + pqBar(x) +
+    return pqtHead(k) + '<section class="gxsec"><h3>' + pqName(k) + " : ce que font les petits traders</h3>" + (function () { var v = pqVerdict(k, x), z = pqVsCot(k, x); return '<div class="vbig">' + cqPill(v) + "<p>" + v.s + (z ? " <b>Et les fonds ?</b> Ils " + (z.fUp ? "parient sur la hausse" : "parient sur la baisse") + " (COT du " + shortD(z.d) + ") : " + z.t : "") + "</p></div>"; })() + "<p><b>Les chiffres :</b> " + txt + "</p>" + pqBar(x) +
       '<p class="hint num">' + (x.lpos || 0).toLocaleString("fr-FR") + " positions acheteuses (" + fmt(x.lvol || 0, 0) + " lots) · " + (x.spos || 0).toLocaleString("fr-FR") + " positions vendeuses (" + fmt(x.svol || 0, 0) + " lots)</p>" + (lvl ? "<h4>Où sont entrés les petits traders</h4>" + lvl : "") + "</section>" +
       pqSC(k, x) + pqDay(k) +
       '<section class="gxsec"><h3>Le prix et la foule</h3>' + both + '<h4><span class="pqkey" style="background:#5aa9e6"></span>Courbe bleue : le prix de ' + pqName(k) + ' (clôtures quotidiennes)</h4><div class="uchart" id="pqP"></div>' +
@@ -4564,9 +4644,17 @@
     if ($("pqP") && p && p.pts.length) anaChart($("pqP"), [{ main: true, label: pqName(k), color: "#5aa9e6", width: 1.8, pts: p.pts.slice(-130) }], { h: 140, dec: pqDec(k), tags: true, price: true });
   }
   function pqTabLearn() {
-    return '<section class="gxsec"><h3>Pourquoi lire les particuliers à l\'envers</h3><ul class="gxlist"><li><b>Ils perdent en majorité :</b> les courtiers européens doivent publier la part de leurs clients particuliers qui perdent de l\'argent, souvent entre 70 et 80 %.</li><li><b>Ils vont contre la tendance :</b> ils achètent une paire qui baisse (« elle est moins chère ») et vendent une paire qui monte. Quand la foule est très acheteuse, le prix baisse souvent encore.</li><li><b>Ils gardent leurs pertes :</b> le prix moyen des acheteurs perdants indique où beaucoup pourraient abandonner (et vendre), ce qui accélère le mouvement.</li></ul></section>' +
-      '<section class="gxsec"><h3>Comment s\'en servir</h3><ul class="gxlist"><li><b>Plus de 75 % d\'un côté :</b> signal à contre-courant fort, à confirmer par les drivers et l\'analyse technique.</li><li><b>Entre 65 et 75 % :</b> simple indice, pas un signal.</li><li><b>Regardez l\'évolution :</b> une foule qui devient de plus en plus acheteuse pendant que le prix baisse confirme la baisse.</li><li><b>Comparez avec le COT :</b> les fonds (COT) et les particuliers sont souvent opposés ; quand les fonds achètent et la foule vend, la hausse est mieux soutenue.</li></ul></section>' +
-      '<section class="gxsec"><h3>Les limites</h3><ul class="gxlist"><li>Seulement les comptes reliés à Myfxbook : un échantillon, pas tout le marché.</li><li>Un extrême peut durer longtemps pendant une forte tendance.</li><li>Les prix moyens sont des moyennes : chaque trader a son propre prix d\'entrée.</li></ul></section>';
+    var c = function (col, t, x) { return '<section class="gxsec cqlrn"><h3><i style="background:' + col + '"></i>' + t + "</h3><p>" + x + "</p></section>"; };
+    return '<h3 class="cqtsec">pourquoi lire les particuliers à l\'envers</h3><div class="cqtg3 cqlg3">' +
+      c("#e5586c", "ils perdent en majorité", "Les courtiers européens doivent publier la part de leurs clients particuliers qui perdent de l'argent : souvent <b>entre 70 et 80 %</b>.") +
+      c("#f2b01e", "ils vont contre la tendance", "Ils achètent une paire qui baisse (« elle est moins chère ») et vendent une paire qui monte. Quand la foule est très acheteuse, le prix baisse souvent encore.") +
+      c("#5aa9e6", "ils gardent leurs pertes", "Le prix moyen des acheteurs perdants indique où beaucoup pourraient abandonner (et vendre), ce qui accélère le mouvement.") + "</div>" +
+      '<h3 class="cqtsec">les seuils</h3><div class="cqtg3 cqlg3">' +
+      c("#f2b01e", "plus de 75 % d'un côté", "Signal à contre-courant <b>fort</b>, à confirmer par les drivers et l'analyse technique.") +
+      c("#8d877a", "entre 65 et 75 %", "Simple indice, pas un signal.") +
+      c("#5b564c", "moins de 65 %", "La foule est partagée : pas de signal.") + "</div>" +
+      '<h3 class="cqtsec">s\'en servir</h3><div class="cqtg2"><section class="gxsec"><h3>comment s\'en servir</h3><ol class="gxlist"><li><b>Regardez l\'évolution :</b> une foule qui devient de plus en plus acheteuse pendant que le prix baisse confirme la baisse.</li><li><b>Comparez avec le COT :</b> les fonds (COT) et les particuliers sont souvent opposés ; quand les fonds achètent et la foule vend, la hausse est mieux soutenue.</li><li><b>Regardez qui perd :</b> une foule en perte qui abandonne peut accélérer le mouvement.</li></ol></section>' +
+      '<section class="gxsec"><h3>les limites</h3><ul class="gxlist"><li>Seulement les comptes reliés à Myfxbook : un échantillon, pas tout le marché.</li><li>Un extrême peut durer longtemps pendant une forte tendance.</li><li>Les prix moyens sont des moyennes : chaque trader a son propre prix d\'entrée.</li></ul></section></div>';
   }
   document.addEventListener("click", function (e) {
     var v = e.target.closest && e.target.closest("[data-pqv]"); if (v) { e.preventDefault(); PQ.a = v.dataset.pqv; try { localStorage.setItem("mf-pq-a", PQ.a); } catch (x) { /* facultatif */ } pqRender(); return; }
@@ -13485,7 +13573,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-13T10:36:05"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-13T10:45:52"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

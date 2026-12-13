@@ -2772,3 +2772,46 @@ rect.khit.mftipon { fill: rgba(246, 241, 230, .08); filter: none; }
 .aipi[aria-pressed="true"] { border-color: rgba(242, 176, 30, .6); }
 .aipi small { color: #8d877a; }
 @media (max-width: 700px) { .aipg { grid-template-columns: minmax(0, 1fr); } }
+/* 13 déc. 2026 : onglets Résumé, Banques, Comprendre du COT dans le style du Tableau */
+.cqkpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 8px; }
+.cqkpi { background: #12110f; border: 1px solid #26231e; border-radius: 14px; padding: 12px 14px; display: grid; gap: 4px; }
+.cqkpi small { color: #8d877a; font-size: 12px; }
+.cqkpi b { font: 600 24px var(--font-mono); color: #f6f1e6; }
+.cqkpi span { font-size: 12.5px; color: #c9c2b3; line-height: 1.45; }
+.cqtiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.cqtile { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 8px; align-content: start; background: #12110f; border: 1px solid #26231e; border-radius: 16px; padding: 14px; }
+.cqtile:hover, .cqtile:focus-visible { border-color: #f2b01e; }
+.cqtn { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.cqtn b { font: 600 16px var(--font-body); color: #f6f1e6; }
+.cqtn small { font: 11.5px var(--font-mono); color: #8d877a; }
+.cqtile .vpill { justify-self: start; }
+.cqtrow { display: flex; align-items: center; gap: 12px; }
+.cqtrow .cqtdn { flex: none; }
+.cqtnum { display: grid; gap: 2px; }
+.cqtnum small { font-size: 11.5px; color: #8d877a; }
+.cqtnum b { font: 600 20px var(--font-mono); }
+.cqtlv2 small { font-size: 11.5px; color: #8d877a; }
+.cqtlv2 .cqgauge { width: 100%; }
+.cqtsp2 { display: grid; gap: 2px; }
+.cqtsp2 svg { width: 100%; height: 26px; }
+.cqtsp2 small { font-size: 10.5px; color: #6f6a5f; }
+.cqtsay { font-size: 12.5px; line-height: 1.45; color: #c9c2b3; }
+.cqbk { display: grid; grid-template-columns: 130px minmax(0, 1fr) 58px 90px; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid rgba(255, 255, 255, .05); touch-action: pan-y; cursor: default; }
+.cqbk.mftipon { background: rgba(255, 255, 255, .03); }
+.cqbn { font-size: 13px; color: #f6f1e6; }
+.cqbb { position: relative; height: 14px; border-radius: 4px; background: rgba(255, 255, 255, .04); }
+.cqbb::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: #5b564c; }
+.cqbb i { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+.cqbk > b { text-align: right; font: 600 13px var(--font-mono); }
+.cqbs svg { width: 90px; height: 22px; }
+.cqlrn h3 { display: flex; align-items: center; gap: 8px; }
+.cqlrn h3 i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.cqlrn p { line-height: 1.6; }
+@media (max-width: 700px) {
+  .cqkpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cqbk { grid-template-columns: 96px minmax(0, 1fr) 50px; }
+  .cqbs { display: none; }
+}
+.cqtg3.cqlg3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cqtg3.cqlg3 > :first-child { grid-column: auto; }
+@media (max-width: 760px) { .cqtg3.cqlg3 { grid-template-columns: minmax(0, 1fr); } }

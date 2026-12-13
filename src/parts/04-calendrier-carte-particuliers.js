@@ -823,6 +823,33 @@
     try { localStorage.setItem("mf-pqt-fam", PQ.fam); localStorage.setItem("mf-pqt-per", String(PQ.per)); localStorage.setItem("mf-pq-a", PQ.a); } catch (x) { /* facultatif */ }
     pqRender();
   });
+  /* ---------- 13 déc. 2026 : onglets Vue d'ensemble, Par paire et Comprendre dans le style du Tableau ---------- */
+  function pqtHead(k) {
+    var S = pqR().s, fam = PQT_FAM.filter(function (f) { return f[2].indexOf(k) >= 0; })[0], list = fam ? fam[2].filter(function (q) { return S[q]; }) : [k];
+    return '<div class="cqthd"><div class="seg" role="group" aria-label="Famille">' + PQT_FAM.map(function (f) { return '<button type="button" data-pqtf="' + f[0] + '" aria-pressed="' + (!!fam && f[0] === fam[0]) + '">' + f[1] + "</button>"; }).join("") + "</div></div>" +
+      '<div class="seg cqtmk" role="group" aria-label="Paire">' + list.map(function (q) { return '<button type="button" data-pqv="' + q + '" aria-pressed="' + (q === k) + '">' + pqName(q) + "</button>"; }).join("") + "</div>";
+  }
+  function pqTile(k, x) {
+    var v = pqVerdict(k, x), c24 = pqChg(k, 24), pl = pqPL(k, x), H = ((pqR().h || {})[k] || []).slice(-168).map(function (p) { return p[1]; }).filter(function (n) { return typeof n === "number"; });
+    var cl = function (n) { return n === null ? "" : '<small class="num ' + (n >= 0 ? "up" : "down") + '">' + (n >= 0 ? "▲ +" : "▼ −") + fmt(Math.abs(n), 0) + " pt sur 24 h</small>"; };
+    return '<button type="button" class="cqtile" data-pqgo="' + k + '" aria-label="' + pqName(k) + ' : ouvrir le tableau"><span class="cqtn"><b>' + pqName(k) + "</b><small>" + ((x.lpos || 0) + (x.spos || 0)).toLocaleString("fr-FR") + " positions</small></span>" + cqPill(v) +
+      '<span class="cqtrow">' + cqtDonut(x.long, x.short, 62) + '<span class="cqtnum"><small>' + (x.long >= 50 ? "acheteurs" : "vendeurs") + '</small><b class="num ' + (x.long >= 50 ? "up" : "down") + '">' + Math.round(Math.max(x.long, x.short)) + " %</b>" + cl(c24) + "</span></span>" +
+      (pl ? '<span class="cqtlv2"><small>acheteurs <b class="' + (pl.l >= 0 ? "up" : "down") + '">' + (pl.l >= 0 ? "en gain " : "en perte ") + fmt(Math.abs(pl.l), 1) + " %</b> · vendeurs <b class=\"" + (pl.s >= 0 ? "up" : "down") + '">' + (pl.s >= 0 ? "en gain " : "en perte ") + fmt(Math.abs(pl.s), 1) + " %</b></small></span>" : "") +
+      (H.length > 3 ? '<span class="cqtsp2">' + geoSpark(H, 200, 26) + "<small>% d'acheteurs, 7 derniers jours</small></span>" : "") +
+      '<small class="cqtsay">' + v.s + "</small></button>";
+  }
+  function pqKpis(S, all) {
+    var mainK = all.filter(function (k) { return pqMain(k, S[k]); }), str = mainK.filter(function (k) { return Math.max(S[k].long, S[k].short) >= 75; }), mid = mainK.filter(function (k) { var m = Math.max(S[k].long, S[k].short); return m >= 65 && m < 75; });
+    var opp = Object.keys(PQ_COT).filter(function (k) { var z = S[k] && pqVsCot(k, S[k]); return z && z.opp; }), los = mainK.filter(function (k) { var p = pqPL(k, S[k]); return p && ((S[k].long >= 50 && p.l < 0) || (S[k].long < 50 && p.s < 0)); });
+    var nm = function (a) { return a.length ? a.map(pqName).join(", ") : "aucune"; };
+    var k = function (t, n, s, c) { return '<div class="cqkpi"><small>' + t + '</small><b class="num"' + (c ? ' style="color:' + c + '"' : "") + ">" + n + "</b><span>" + s + "</span></div>"; };
+    return '<div class="cqkpis">' + k("signaux forts (plus de 75 %)", str.length, nm(str), "#f2b01e") + k("simples indices (65 à 75 %)", mid.length, nm(mid), "") + k("fonds contre foule", opp.length, nm(opp), "#5aa9e6") + k("foule majoritaire en perte", los.length + "/" + mainK.length, nm(los), "#e5586c") + "</div>";
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-pqgo]"); if (!t) return; e.preventDefault();
+    PQ.a = t.dataset.pqgo; PQ.tab = "tableau"; try { localStorage.setItem("mf-pq-a", PQ.a); localStorage.setItem("mf-pq-tab", "tableau"); } catch (x) { /* facultatif */ }
+    pqRender(); var b = $("pqx"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" });
+  });
   function pqTabAll() {
     var S = pqR().s, ks = PQ_ORDER.filter(function (k) { return S[k]; }), rest = Object.keys(S).filter(function (k) { return PQ_ORDER.indexOf(k) < 0; }).sort(function (a, b) { return (pqMain(b, S[b]) - pqMain(a, S[a])) || (a < b ? -1 : 1); });
     var all = ks.concat(rest), list = PQ.all ? all : ks;
@@ -831,8 +858,9 @@
     var ext = all.filter(function (k) { return pqMain(k, S[k]) && Math.abs(pqRead(S[k]).s) === 2 && ks.indexOf(k) < 0; });
     var vs = Object.keys(PQ_COT).filter(function (k) { return S[k] && pqVsCot(k, S[k]); }), cd = vs.length ? pqVsCot(vs[0], S[vs[0]]).d : null;
     var fk = S[PQ.a] ? PQ.a : "XAUUSD", chips = '<div class="gxfil"><div class="seg" role="group" aria-label="Paire">' + ks.slice(0, 9).map(function (q) { return '<button type="button" data-pqv="' + q + '" aria-pressed="' + (q === fk) + '">' + pqName(q) + "</button>"; }).join("") + "</div></div>";
-    return chips + (S[fk] ? pqSC(fk, S[fk]).replace("<h3>Qui achète, qui vend :", "<h3>" + pqName(fk) + " · qui achète, qui vend :") : "") + '<section class="gxsec"><h3>En un coup d\'œil : les principales paires</h3><p class="hint">Chaque carte dit ce que font les petits traders et ce que ça veut dire, lu à l\'envers (la foule se trompe souvent). Touchez une carte pour le détail.</p><div class="vcards">' + cards + "</div>" +
-      (ext.length ? "<p><b>Autres paires où la foule est presque toute du même côté :</b> " + ext.slice(0, 10).map(function (k) { var x = S[k]; return '<button type="button" class="gxlink" data-pqa="' + k + '">' + pqName(k) + "</button> (" + (x.long >= 75 ? Math.round(x.long) + " % achètent → plutôt baisse" : Math.round(x.short) + " % vendent → plutôt hausse") + ")"; }).join(", ") + ".</p>" : "") + "</section>" +
+    var tiles = PQT_FAM.map(function (f) { var q = f[2].filter(function (k) { return S[k]; }); return q.length ? '<h3 class="cqtsec">' + f[1].toLowerCase() + '</h3><div class="cqtiles">' + q.map(function (k) { return pqTile(k, S[k]); }).join("") + "</div>" : ""; }).join("");
+    return '<h3 class="cqtsec">en chiffres</h3>' + pqKpis(S, [].concat.apply([], PQT_FAM.map(function (f) { return f[2]; })).filter(function (k) { return S[k]; })) + tiles + '<h3 class="cqtsec">tableaux</h3>' +
+      (ext.length ? '<section class="gxsec"><h3>autres paires où la foule est presque toute du même côté</h3><p>' + "<b>Autres paires où la foule est presque toute du même côté :</b> " + ext.slice(0, 10).map(function (k) { var x = S[k]; return '<button type="button" class="gxlink" data-pqa="' + k + '">' + pqName(k) + "</button> (" + (x.long >= 75 ? Math.round(x.long) + " % achètent → plutôt baisse" : Math.round(x.short) + " % vendent → plutôt hausse") + ")"; }).join(", ") + ".</p></section>" : "") +
       (vs.length ? '<section class="gxsec"><h3>Gros investisseurs contre petits traders</h3><p class="hint">Le meilleur signal : quand les fonds (rapport COT du ' + shortD(cd) + ") parient d'un côté et les petits traders de l'autre, on donne raison aux fonds.</p><div class=\"tbl\"><table class=\"gxt\"><thead><tr><th>Paire</th><th>Les fonds (COT)</th><th>Les petits traders</th><th>Ce que ça veut dire</th></tr></thead><tbody>" +
         vs.map(function (k) { var x = S[k], z = pqVsCot(k, x); return '<tr><td><button type="button" class="gxlink" data-pqa="' + k + '">' + pqName(k) + '</button></td><td><b class="' + (z.fUp ? "up" : "down") + '">' + (z.fUp ? "parient sur la hausse" : "parient sur la baisse") + '</b></td><td><b class="' + (z.cUp ? "up" : "down") + '">' + Math.round(z.cUp ? x.long : x.short) + " % " + (z.cUp ? "achètent" : "vendent") + "</b></td><td><small>" + z.t + "</small></td></tr>"; }).join("") + "</tbody></table></div></section>" : "") +
       '<section class="gxsec"><h3>Paire par paire</h3><div class="tbl"><table class="gxt"><thead><tr><th>Paire</th><th>Petits traders : achètent / vendent</th><th>Ce que ça veut dire</th><th class="r">Changement 24 h</th><th class="r">Changement 7 jours</th><th>Gagnent ou perdent ?</th></tr></thead><tbody>' +
@@ -867,7 +895,7 @@
       (mv < -0.5 && x.long >= 60 ? "Ils <b>achètent un prix qui baisse</b> : ce n'est pas une contradiction, c'est le schéma classique. La foule parie sur un rebond, et tant qu'elle reste acheteuse la baisse a souvent encore de la marge (c'est pourquoi on lit la foule à l'envers)." :
         mv > 0.5 && x.short >= 60 ? "Ils <b>vendent un prix qui monte</b> : c'est le schéma classique. La foule parie sur une rechute, et tant qu'elle reste vendeuse la hausse a souvent encore de la marge." :
         mv < -0.5 && x.short >= 60 ? "Ils vendent un prix qui baisse : la foule suit la tendance, ce qui arrive souvent près de la fin d'un mouvement." : mv > 0.5 && x.long >= 60 ? "Ils achètent un prix qui monte : la foule suit la tendance, ce qui arrive souvent près de la fin d'un mouvement." : "Pas de décalage net entre le prix et la foule.") + "</p>";
-    return '<section class="gxsec"><div class="gxfil"><label>Paire <select data-pqsel="1">' + opts + "</select></label></div><h3>" + pqName(k) + " : ce que font les petits traders</h3>" + (function () { var v = pqVerdict(k, x), z = pqVsCot(k, x); return '<div class="vbig">' + cqPill(v) + "<p>" + v.s + (z ? " <b>Et les fonds ?</b> Ils " + (z.fUp ? "parient sur la hausse" : "parient sur la baisse") + " (COT du " + shortD(z.d) + ") : " + z.t : "") + "</p></div>"; })() + "<p><b>Les chiffres :</b> " + txt + "</p>" + pqBar(x) +
+    return pqtHead(k) + '<section class="gxsec"><h3>' + pqName(k) + " : ce que font les petits traders</h3>" + (function () { var v = pqVerdict(k, x), z = pqVsCot(k, x); return '<div class="vbig">' + cqPill(v) + "<p>" + v.s + (z ? " <b>Et les fonds ?</b> Ils " + (z.fUp ? "parient sur la hausse" : "parient sur la baisse") + " (COT du " + shortD(z.d) + ") : " + z.t : "") + "</p></div>"; })() + "<p><b>Les chiffres :</b> " + txt + "</p>" + pqBar(x) +
       '<p class="hint num">' + (x.lpos || 0).toLocaleString("fr-FR") + " positions acheteuses (" + fmt(x.lvol || 0, 0) + " lots) · " + (x.spos || 0).toLocaleString("fr-FR") + " positions vendeuses (" + fmt(x.svol || 0, 0) + " lots)</p>" + (lvl ? "<h4>Où sont entrés les petits traders</h4>" + lvl : "") + "</section>" +
       pqSC(k, x) + pqDay(k) +
       '<section class="gxsec"><h3>Le prix et la foule</h3>' + both + '<h4><span class="pqkey" style="background:#5aa9e6"></span>Courbe bleue : le prix de ' + pqName(k) + ' (clôtures quotidiennes)</h4><div class="uchart" id="pqP"></div>' +
@@ -899,9 +927,17 @@
     if ($("pqP") && p && p.pts.length) anaChart($("pqP"), [{ main: true, label: pqName(k), color: "#5aa9e6", width: 1.8, pts: p.pts.slice(-130) }], { h: 140, dec: pqDec(k), tags: true, price: true });
   }
   function pqTabLearn() {
-    return '<section class="gxsec"><h3>Pourquoi lire les particuliers à l\'envers</h3><ul class="gxlist"><li><b>Ils perdent en majorité :</b> les courtiers européens doivent publier la part de leurs clients particuliers qui perdent de l\'argent, souvent entre 70 et 80 %.</li><li><b>Ils vont contre la tendance :</b> ils achètent une paire qui baisse (« elle est moins chère ») et vendent une paire qui monte. Quand la foule est très acheteuse, le prix baisse souvent encore.</li><li><b>Ils gardent leurs pertes :</b> le prix moyen des acheteurs perdants indique où beaucoup pourraient abandonner (et vendre), ce qui accélère le mouvement.</li></ul></section>' +
-      '<section class="gxsec"><h3>Comment s\'en servir</h3><ul class="gxlist"><li><b>Plus de 75 % d\'un côté :</b> signal à contre-courant fort, à confirmer par les drivers et l\'analyse technique.</li><li><b>Entre 65 et 75 % :</b> simple indice, pas un signal.</li><li><b>Regardez l\'évolution :</b> une foule qui devient de plus en plus acheteuse pendant que le prix baisse confirme la baisse.</li><li><b>Comparez avec le COT :</b> les fonds (COT) et les particuliers sont souvent opposés ; quand les fonds achètent et la foule vend, la hausse est mieux soutenue.</li></ul></section>' +
-      '<section class="gxsec"><h3>Les limites</h3><ul class="gxlist"><li>Seulement les comptes reliés à Myfxbook : un échantillon, pas tout le marché.</li><li>Un extrême peut durer longtemps pendant une forte tendance.</li><li>Les prix moyens sont des moyennes : chaque trader a son propre prix d\'entrée.</li></ul></section>';
+    var c = function (col, t, x) { return '<section class="gxsec cqlrn"><h3><i style="background:' + col + '"></i>' + t + "</h3><p>" + x + "</p></section>"; };
+    return '<h3 class="cqtsec">pourquoi lire les particuliers à l\'envers</h3><div class="cqtg3 cqlg3">' +
+      c("#e5586c", "ils perdent en majorité", "Les courtiers européens doivent publier la part de leurs clients particuliers qui perdent de l'argent : souvent <b>entre 70 et 80 %</b>.") +
+      c("#f2b01e", "ils vont contre la tendance", "Ils achètent une paire qui baisse (« elle est moins chère ») et vendent une paire qui monte. Quand la foule est très acheteuse, le prix baisse souvent encore.") +
+      c("#5aa9e6", "ils gardent leurs pertes", "Le prix moyen des acheteurs perdants indique où beaucoup pourraient abandonner (et vendre), ce qui accélère le mouvement.") + "</div>" +
+      '<h3 class="cqtsec">les seuils</h3><div class="cqtg3 cqlg3">' +
+      c("#f2b01e", "plus de 75 % d'un côté", "Signal à contre-courant <b>fort</b>, à confirmer par les drivers et l'analyse technique.") +
+      c("#8d877a", "entre 65 et 75 %", "Simple indice, pas un signal.") +
+      c("#5b564c", "moins de 65 %", "La foule est partagée : pas de signal.") + "</div>" +
+      '<h3 class="cqtsec">s\'en servir</h3><div class="cqtg2"><section class="gxsec"><h3>comment s\'en servir</h3><ol class="gxlist"><li><b>Regardez l\'évolution :</b> une foule qui devient de plus en plus acheteuse pendant que le prix baisse confirme la baisse.</li><li><b>Comparez avec le COT :</b> les fonds (COT) et les particuliers sont souvent opposés ; quand les fonds achètent et la foule vend, la hausse est mieux soutenue.</li><li><b>Regardez qui perd :</b> une foule en perte qui abandonne peut accélérer le mouvement.</li></ol></section>' +
+      '<section class="gxsec"><h3>les limites</h3><ul class="gxlist"><li>Seulement les comptes reliés à Myfxbook : un échantillon, pas tout le marché.</li><li>Un extrême peut durer longtemps pendant une forte tendance.</li><li>Les prix moyens sont des moyennes : chaque trader a son propre prix d\'entrée.</li></ul></section></div>';
   }
   document.addEventListener("click", function (e) {
     var v = e.target.closest && e.target.closest("[data-pqv]"); if (v) { e.preventDefault(); PQ.a = v.dataset.pqv; try { localStorage.setItem("mf-pq-a", PQ.a); } catch (x) { /* facultatif */ } pqRender(); return; }
