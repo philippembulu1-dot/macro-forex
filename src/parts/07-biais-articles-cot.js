@@ -624,7 +624,7 @@
     var when = it.ts ? new Date(Date.parse(it.ts)).toLocaleString("fr-FR", { timeZone: KIN, weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : it.d ? longD(it.d) : "";
     var yt = rdYt(orig);
     var body = yt ? '<div class="rdvid"><iframe src="https://www.youtube-nocookie.com/embed/' + yt + '?autoplay=1&rel=0" title="Vidéo" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>' :
-      (it.img ? '<figure class="nwph rdph"><img src="' + esc(it.img) + '" alt="" decoding="async" referrerpolicy="no-referrer"><figcaption>Photo : ' + esc(it.src || host) + "</figcaption></figure>" : "") +
+      (it.img ? '<figure class="nwph rdph"><img src="' + esc(it.img) + '" alt="" decoding="async" referrerpolicy="no-referrer"><figcaption>Photo : ' + esc(it.img_src || it.src || host) + "</figcaption></figure>" : "") +
       '<div id="rdBank"></div><div class="rdsec rdfull" id="rdFull" hidden></div><div class="rdsec" id="rdSum"><h4>Résumé publié par ' + esc(it.src || host) + '</h4><p class="rdx" id="rdX">' + (it.x ? esc(it.x.length >= 390 ? it.x.replace(/\s+\S*$/, "") + "…" : it.x) : "Cette source ne publie que le titre dans son fil : le terminal complète avec les chiffres, la réaction des marchés et l'explication ci-dessous.") + "</p></div>";
     var srcl = '<p class="rdsrcl">' + (yt ? "Vidéo lue dans le terminal. " : (/financialjuice/i.test(orig) ? "FinancialJuice ne publie que des flashs d'une ligne. Page d'origine : " : "Page d'origine : ")) + '<a data-ext="1" href="' + esc(orig) + '" target="_blank" rel="noopener">' + esc(host || "lien") + " ↗</a></p>";
     var side = yt ? "" : relSheet(it) + rdFigures(it) + rdMoves(it) + rdTopic(it) + rdRelated(it);

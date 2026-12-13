@@ -5860,9 +5860,13 @@
     return lnGet(MF_RELAY + "/t?sl=" + sl + "&q=" + encodeURIComponent(q), ms || 10000).then(function (r) { if (String(r).charAt(0) !== "[") throw new Error("relais"); TRX.via.relais = (TRX.via.relais || 0) + 1; return r; })
       .catch(function () { return lnGet("https://translate.googleapis.com/translate_a/single?client=gtx&sl=" + sl + tail, ms || 10000); });
   }
+  /* 13 déc. 2026 : hors sujet pour un terminal de trading (sport, spectacle, faits divers), sauf si le titre parle aussi d'économie ; même règle que le robot */
+  var NW_OFF = /\b(football|soccer|Premier League|Champions League|Europa League|La Liga|Serie A|Bundesliga|Ligue 1|World Cup|FIFA|UEFA|Ballon d.Or|goalkeeper|striker|midfielder|hat-?trick|penalty shoot-?out|transfer window|NFL|NBA|MLB|NHL|WNBA|Super Bowl|touchdown|quarterback|playoffs?|tennis|Wimbledon|Roland[- ]Garros|Grand Slam|cricket|Ashes|rugby|Six Nations|Formula (One|1)|F1|Grand Prix|MotoGP|NASCAR|Olympics?|Olympic Games|Paralympic\w*|athletics|marathon|boxing|boxer|UFC|heavyweight title|golfer|PGA|LIV Golf|Ryder Cup|cyclist|Tour de France|snooker|darts|jockey|horse racing|Arsenal|Chelsea FC|Liverpool FC|Manchester United|Manchester City|Man Utd|Tottenham|Real Madrid|FC Barcelona|PSG|Bayern Munich|Juventus|Messi|Ronaldo|Mbapp\w*|Haaland|celebrit\w*|Hollywood|Oscars?|Grammys?|Emmys?|Golden Globes?|box office|red carpet|actor|actress|pop star|singer|rapper|album|film festival|TV series|reality (TV|show)|Eurovision|Kardashian\w*|Taylor Swift|Prince Harry|Meghan Markle|royal baby|horoscope|recipes?|crossword|Wordle|quiz|pantomime|fashion week|wedding|zoo|murder\w*|stabb\w*|rape[sd]?|sexual assault|manslaughter|inquest|serial killer|police hunt|knife attack|car crash|road crash|obituary|dies aged|died aged|funeral|coupe du monde|ligue des champions|jeux olympiques|meurtre|faits? divers)\b/i,
+    NW_KEEP = /\b(econom\w*|GDP|inflation|tariffs?|sanctions?|central bank|interest rates?|currenc\w*|dollar|yen|bond yields?|oil prices?|recession|stocks?|shares|investors?|markets?|Wall Street|budget|deficit|sovereign)\b/i;
+  function nwOff(t) { t = String(t || ""); return NW_OFF.test(t) && !NW_KEEP.test(t); }
   function allNews() { /* fil direct + fil du robot, sans doublon, du plus récent au plus ancien */
     var seen = {}, out = [];
-    LN.items.concat((AUTO && AUTO.flash) || []).forEach(function (x) { if (/^FinancialJuice:\s*/i.test(x.t)) x.t = x.t.replace(/^FinancialJuice:\s*/i, ""); var key = String(x.t).toLowerCase().replace(/\W+/g, " ").trim().slice(0, 70); if (!seen[key]) { seen[key] = 1; out.push(x); } });
+    LN.items.concat((AUTO && AUTO.flash) || []).forEach(function (x) { if (/^FinancialJuice:\s*/i.test(x.t)) x.t = x.t.replace(/^FinancialJuice:\s*/i, ""); if (nwOff(x.t)) return; var key = String(x.t).toLowerCase().replace(/\W+/g, " ").trim().slice(0, 70); if (!seen[key]) { seen[key] = 1; out.push(x); } });
     return out.sort(function (a, b) { return (flashTime(b) || 0) - (flashTime(a) || 0); });
   }
   function lnNew(x) { var t = flashTime(x); return x.live && t > LN.t0 - 10 * 6e4 && Date.now() - t < 20 * 6e4; }
@@ -6215,12 +6219,12 @@
      l'heure, le résumé publié dans le flux, la traduction en français, et un bouton pour ouvrir l'article complet si on le veut. */
   var RD_TR = {};
   function rdIndex() {
-    var m = {}, add = function (x, kind) { if (x && x.l && !m[x.l]) m[x.l] = { t: x.t, l: x.l, u: x.u, src: x.src || x.bank || "", ts: x.ts, d: x.d, x: x.x || "", a: x.a || [], kind: kind, bank: x.bank, v: x.v, asset: x.asset, rev: x.rev, alt: x.alt, alts: x.alts, img: x.img || "" }; };
+    var m = {}, add = function (x, kind) { if (x && x.l && !m[x.l]) m[x.l] = { t: x.t, l: x.l, u: x.u, src: x.src || x.bank || "", ts: x.ts, d: x.d, x: x.x || "", a: x.a || [], kind: kind, bank: x.bank, v: x.v, asset: x.asset, rev: x.rev, alt: x.alt, alts: x.alts, img: x.img || "", img_src: x.img_src || "" }; };
     /* prévisions des banques relevées dans la presse (lien Google Actualités + adresse réelle trouvée par le robot) */
     ((AUTO && AUTO.consensus_auto) || []).forEach(function (c) { var src = (String(c.t).match(/ - ([^-]+)$/) || [])[1] || "presse"; add({ t: String(c.t).replace(/ - [^-]+$/, ""), l: c.l, u: c.u, src: src.trim(), d: c.d, x: "", a: c.asset === "gold" ? ["XAU", "USD"] : c.asset === "eurusd" ? ["EUR", "USD"] : ["USD"], bank: c.bank, v: c.v, asset: c.asset, rev: c.rev }, "prévision"); });
     allNews().forEach(function (x) { add(x, "news"); });
     ((AUTO && AUTO.analyses) || []).forEach(function (x) { add(x, "analyse"); });
-    ((AUTO && AUTO.articles) || []).forEach(function (x) { add(x, "article"); }); /* 13 déc. 2026 : articles du jour (source, résumé et photo dans le lecteur) */
+    ((AUTO && AUTO.articles) || []).forEach(function (x) { if (!nwOff(x.t)) add(x, "article"); }); /* 13 déc. 2026 : articles du jour (source, résumé et photo dans le lecteur) */
     ((AUTO && AUTO.news) || []).forEach(function (x) { add(x, "banque"); });
     ((AUTO && AUTO.officials) || []).forEach(function (x) { add(x, "officiel"); if (x.full && m[x.l]) m[x.l].full = x.full; }); /* 7 déc. 2026 : texte récupéré par le robot (OMC) */
     var cbn = AUTO && AUTO.cb_news; if (cbn && !Array.isArray(cbn)) cbn = [].concat.apply([], Object.keys(cbn).map(function (k) { return Array.isArray(cbn[k]) ? cbn[k] : []; }));
@@ -8616,7 +8620,7 @@
     var when = it.ts ? new Date(Date.parse(it.ts)).toLocaleString("fr-FR", { timeZone: KIN, weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : it.d ? longD(it.d) : "";
     var yt = rdYt(orig);
     var body = yt ? '<div class="rdvid"><iframe src="https://www.youtube-nocookie.com/embed/' + yt + '?autoplay=1&rel=0" title="Vidéo" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>' :
-      (it.img ? '<figure class="nwph rdph"><img src="' + esc(it.img) + '" alt="" decoding="async" referrerpolicy="no-referrer"><figcaption>Photo : ' + esc(it.src || host) + "</figcaption></figure>" : "") +
+      (it.img ? '<figure class="nwph rdph"><img src="' + esc(it.img) + '" alt="" decoding="async" referrerpolicy="no-referrer"><figcaption>Photo : ' + esc(it.img_src || it.src || host) + "</figcaption></figure>" : "") +
       '<div id="rdBank"></div><div class="rdsec rdfull" id="rdFull" hidden></div><div class="rdsec" id="rdSum"><h4>Résumé publié par ' + esc(it.src || host) + '</h4><p class="rdx" id="rdX">' + (it.x ? esc(it.x.length >= 390 ? it.x.replace(/\s+\S*$/, "") + "…" : it.x) : "Cette source ne publie que le titre dans son fil : le terminal complète avec les chiffres, la réaction des marchés et l'explication ci-dessous.") + "</p></div>";
     var srcl = '<p class="rdsrcl">' + (yt ? "Vidéo lue dans le terminal. " : (/financialjuice/i.test(orig) ? "FinancialJuice ne publie que des flashs d'une ligne. Page d'origine : " : "Page d'origine : ")) + '<a data-ext="1" href="' + esc(orig) + '" target="_blank" rel="noopener">' + esc(host || "lien") + " ↗</a></p>";
     var side = yt ? "" : relSheet(it) + rdFigures(it) + rdMoves(it) + rdTopic(it) + rdRelated(it);
@@ -13099,7 +13103,7 @@
     }
     var CAT = [["énergie", "Énergie"], ["géopolitique", "Géopolitique et crises"], ["commerce", "Commerce mondial"]], wk = Date.now() - 7 * 864e5;
     h += CAT.map(function (c) { var L = O.filter(function (x) { return x.cat === c[0]; }).slice(0, 9);
-      return nwSec("Publications officielles : " + c[1].toLowerCase(), O.filter(function (x) { return x.cat === c[0] && Date.parse(x.ts || x.d) >= wk; }).length + " en 7 jours", "", nwGrid(L.map(function (x) { return { t: x.t, l: x.l, x: x.x, src: x.src + (x.via ? " (via " + x.via + ")" : ""), ts: x.ts || (x.d ? x.d + "T12:00Z" : null), lvl: 1 }; }))); }).join("");
+      return nwSec("Publications officielles : " + c[1].toLowerCase(), O.filter(function (x) { return x.cat === c[0] && Date.parse(x.ts || x.d) >= wk; }).length + " en 7 jours", "", nwGrid(L.map(function (x) { return { t: x.t, l: x.l, x: x.x, src: x.src + (x.via ? " (via " + x.via + ")" : ""), ts: x.ts || (x.d ? x.d + "T12:00Z" : null), img: x.img || "", lvl: 1 }; }))); }).join("");
     return (h || '<section class="gxsec"><p class="hint">Sources officielles en attente du prochain passage du robot.</p></section>') +
       '<p class="hint">Niveau 1 = publication de l\'organisme lui-même (EIA, Trésor, AIE, OPEP, AIEA, OCHA, OMC, CNUCED). Quand un site refuse les robots, ses titres sont trouvés via Google Actualités, avec le lien réel vers l\'organisme.</p>';
   }
@@ -13118,9 +13122,26 @@
     ["fx", "Devises", /\b(dollar|euro|yen|sterling|pound|franc|forex|FX|currenc\w+|EUR\/USD|USD\/JPY|GBP\/USD)\b/i],
     ["geo", "Géopolitique", /\b(war|missile|attack|strike|military|Iran|Israel|Russia|Ukraine|Houthi|China|Taiwan|sanction\w*|tariff\w*|ceasefire|nuclear)\b/i]];
   function nwInit(src) { return String(src || "?").replace(/[^A-Za-zÀ-ÿ0-9 ]/g, " ").split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w.charAt(0); }).join("").toUpperCase() || "?"; }
+  /* 13 déc. 2026 : sans photo publiée par le média, un visuel du thème de l'article (dessin, pas une photo : aucune image inventée) */
+  var NWV = { or: ["Or", '<path d="M3 19h8l-1.6-5H4.6zM13 19h8l-1.6-5h-4.8zM8 12h8l-1.6-5H9.6z"/>'],
+    petrole: ["Pétrole", '<path d="M12 3c3 4.5 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 3-6.5 6-11z"/><path d="M9.5 15a2.5 2.5 0 0 0 2.5 2.5"/>'],
+    bc: ["Banque centrale", '<path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>'],
+    infl: ["Inflation", '<path d="M19 5L5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>'],
+    emploi: ["Emploi", '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c2.9-.6 5.5 1.6 5.5 4.8"/>'],
+    fx: ["Devises", '<path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/>'],
+    ind: ["Actions", '<path d="M3 20h18M4 16l5-5 4 3 7-8"/><path d="M16 6h4v4"/>'],
+    geo: ["Géopolitique", '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/>'],
+    crois: ["Croissance", '<path d="M5 20v-6M10 20V9M15 20v-4M20 20V5"/>'],
+    gen: ["Actualité", '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h10M7 13h6M7 16h8"/>'] };
+  function nwVis(x) {
+    var s = x.t + " " + (x.x || ""), a = x.a || [], has = function (c) { return a.indexOf(c) >= 0; }, cat = function (id) { var c = NWC_CAT.filter(function (k) { return k[0] === id; })[0]; return c && c[2].test(s); };
+    return has("XAU") || cat("or") ? "or" : has("OIL") || cat("petrole") ? "petrole" : cat("bc") || x.kind === "bank" && /Fed|BCE|ECB|BoE|BoJ|BNS|SNB|RBA|BoC|RBNZ|BRI|BIS/.test(x.src || "") ? "bc" : cat("infl") ? "infl" : cat("emploi") ? "emploi" :
+      has("USD") || has("EUR") || has("GBP") || has("JPY") || cat("fx") ? "fx" : has("NAS") || /\b(stocks?|shares|Nasdaq|S&P|Dow|equit\w+|Wall Street)\b/i.test(s) ? "ind" : cat("geo") ? "geo" : cat("crois") ? "crois" : "gen";
+  }
   function nwPh(x, cls, attr) {
+    var v = nwVis(x), V = NWV[v];
     return '<a class="nwph ' + (cls || "") + (x.img ? "" : " noimg") + '" href="' + esc(x.l) + '" ' + (attr || "data-nwl") + '="' + esc(x.l) + '" tabindex="-1" aria-hidden="true">' +
-      '<span class="nwph-ph"><b>' + esc(nwInit(x.src)) + "</b><small>" + esc(x.src || "") + "</small></span>" +
+      '<span class="nwph-ph nwv-' + v + '"><svg class="nwv-i" viewBox="0 0 24 24" aria-hidden="true">' + V[1] + "</svg><small>" + V[0] + " · " + esc(x.src || "") + "</small></span>" +
       (x.img ? '<img src="' + esc(x.img) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' : "") + "</a>";
   }
   /* une photo qui ne se charge pas (lien expiré, site qui refuse) laisse place à la vignette */
@@ -13217,13 +13238,13 @@
   /* 11 déc. 2026 : articles du jour (36 dernières heures) des grandes sources forex et macro, récoltés par le robot (ARTICLE_FEEDS) */
   var ART_K = [["all", "Tout"], ["forex", "Forex"], ["macro", "Macro"], ["marchés", "Marchés"], ["banque", "Banque (ING)"]];
   function nwTabArt() {
-    var A = (AUTO && AUTO.articles) || [], k = NW.ak || "all", src = NW.as || "";
+    var A = ((AUTO && AUTO.articles) || []).filter(function (x) { return !nwOff(x.t); }), k = NW.ak || "all", src = NW.as || "";
     var L = A.filter(function (x) { return (k === "all" || x.k === k) && (!src || x.src === src); });
     var by = {}; A.forEach(function (x) { by[x.src] = (by[x.src] || 0) + 1; });
     var seg = '<div class="seg" role="group" aria-label="Type">' + ART_K.map(function (x) { return '<button type="button" data-nwak="' + x[0] + '" aria-pressed="' + (k === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>";
     var chips = '<div class="seg" role="group" aria-label="Source" style="margin-top:8px;flex-wrap:wrap"><button type="button" data-nwas="" aria-pressed="' + !src + '">Toutes les sources</button>' +
       Object.keys(by).sort().map(function (n) { return '<button type="button" data-nwas="' + esc(n) + '" aria-pressed="' + (src === n) + '">' + esc(n) + " <small>" + by[n] + "</small></button>"; }).join("") + "</div>";
-    var M = L.map(function (x) { return { t: x.t, l: x.l, x: x.x || "", src: x.src, ts: x.ts, img: x.img || "", kind: "" }; });
+    var M = L.map(function (x) { return { t: x.t, l: x.l, x: x.x || "", src: x.src, ts: x.ts, img: x.img || "", a: x.a, kind: "" }; });
     return nwSec("Articles du jour", L.length, "Les articles des 36 dernières heures : ING, investingLive, ActionForex, FXStreet (titres), MarketPulse, BabyPips, Investing.com, ZeroHedge, Wolf Street, Calculated Risk, Econbrowser. Touchez un titre : l’article s’ouvre traduit. ZeroHedge et Wolf Street sont des blogs d’opinion (niveau 3).", seg + chips) +
       (A.length ? nwGrid(M, null, "Aucun article pour ce choix.") : '<p class="hint">Donnée non disponible : les articles arrivent au prochain passage du robot.</p>');
   }
@@ -13677,7 +13698,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-13T19:18:20"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-13T19:31:05"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

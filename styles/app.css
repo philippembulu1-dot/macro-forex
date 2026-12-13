@@ -2967,3 +2967,13 @@ header.top .mftools .thbtn { font-size: 15px; }
 .rdph figcaption { position: absolute; right: 8px; bottom: 8px; padding: 2px 8px; border-radius: 999px; background: rgba(5,5,5,.72); color: #ddd7c9; font: 500 10.5px var(--font-body); }
 .rdph.noimg { display: none; }
 @media (max-width: 640px) { .flash li.artli-ph { grid-template-columns: 68px minmax(0, 1fr); column-gap: 10px; } }
+
+/* ---------- Visuel du thème quand le média ne publie pas de photo (13 déc. 2026) ---------- */
+.nwph-ph { --tc: #a8a294; }
+.nwph-ph[class*="nwv-"] { background: radial-gradient(90% 80% at 80% 15%, color-mix(in srgb, var(--tc) 26%, transparent), transparent 65%), linear-gradient(155deg, #17150f, #0a0908); gap: 6px; }
+.nwph-ph .nwv-i { width: 34%; max-width: 64px; min-width: 20px; height: auto; fill: none; stroke: var(--tc); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 10px color-mix(in srgb, var(--tc) 45%, transparent)); }
+.nwph-ph[class*="nwv-"] small { color: color-mix(in srgb, var(--tc) 55%, #b9b3a6); }
+.nwv-or { --tc: #e2b23a; } .nwv-petrole { --tc: #5fb3a6; } .nwv-bc { --tc: #8fa6d8; } .nwv-infl { --tc: #e08a6b; } .nwv-emploi { --tc: #9ccf8a; }
+.nwv-fx { --tc: #7cc0e8; } .nwv-ind { --tc: #b59cf0; } .nwv-geo { --tc: #e06b6b; } .nwv-crois { --tc: #c9d46a; } .nwv-gen { --tc: #a8a294; }
+.nwph.slim .nwv-i, .artth .nwv-i, .nwit-th .nwv-i, .nwrow-th .nwv-i { width: 52%; }
+.nwph.slim .nwph-ph small, .artth .nwph-ph small { display: none; }

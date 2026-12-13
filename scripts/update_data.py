@@ -41,7 +41,7 @@ except Exception:
 # Mémoires internes du robot (adresses d'articles, équivalents publics) : gardées dans un fichier à part, JAMAIS dans macro.json,
 # car le site ne les lit pas et elles pesaient plus de la moitié du fichier téléchargé par chaque visiteur (nov. 2026).
 OUT_CACHE = os.environ.get("MF_OUT_CACHE", os.path.join(os.path.dirname(os.path.abspath(OUT)), "robot-cache.json"))
-CACHE_KEYS = ("gn_urls", "alt_cache", "sdn_vessels", "alert_sent")
+CACHE_KEYS = ("gn_urls", "alt_cache", "sdn_vessels", "alert_sent", "og_img")
 try:  # les paires croisées vivent dans macro-ta.json (sorties de macro.json) : on les reprend comme dernière donnée valide
     with open(OUT_TA, encoding="utf-8") as _f:
         _ta = json.load(_f)
@@ -2887,6 +2887,83 @@ def feed_img(it, de):
     # largeur la plus proche de 480 px (assez nette, pas trop lourde pour un téléphone) ; sinon la première
     sized = [g for g in good if g[0]]
     return (min(sized, key=lambda g: abs(g[0] - 480)) if sized else good[0])[1]
+
+
+RX_OG = [re.compile(r"<meta[^>]+(?:property|name)=[\"'](?:og:image|og:image:url|og:image:secure_url|twitter:image|twitter:image:src)[\"'][^>]*?content=[\"']([^\"']+)", re.I),
+         re.compile(r"<meta[^>]+content=[\"']([^\"']+)[\"'][^>]*?(?:property|name)=[\"'](?:og:image|og:image:url|twitter:image)[\"']", re.I)]
+RX_OG_BAD = re.compile(r"(?<!sites/)default|open_?graph|fallback|placeholder|generic|byline|og_img|need-to-know|share-image|social-media/|/brand", re.I)
+OG_SKIP = re.compile(r"(^|\.)(financialjuice|news\.google|bloomberg|bloomberglaw|reuters|marketwatch|wsj|ft|barrons|nytimes|economist|nikkei|youtube|x|twitter)\.", re.I)
+
+
+def page_img(url):
+    """Photo d'un article lue dans sa propre page (balise og:image, celle que le média affiche quand on partage l'article).
+    Jamais d'image inventée : sans balise valable, pas de photo."""
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html,application/xhtml+xml", "Accept-Language": "en-US,en;q=0.8"})
+    with urllib.request.urlopen(req, timeout=8) as r:
+        if "html" not in (r.headers.get("Content-Type") or "html"):
+            return ""
+        h = r.read(250000).decode("utf-8", "replace")
+    head = h.split("</head>", 1)[0]
+    for rx in RX_OG:
+        for m in rx.finditer(head):
+            u = urllib.parse.urljoin(url, _html.unescape(m.group(1).strip()))
+            u = u.replace("http://", "https://", 1) if u.startswith("http://") else u
+            if u.startswith("https://") and len(u) < 600 and not RX_IMG_BAD.search(u) and not RX_OG_BAD.search(u) and not RX_IMG_HUGE.search(u.split("?")[0]):
+                return u
+    return ""
+
+
+def do_photos(data):
+    """13 déc. 2026 (demande : chaque article doit sortir avec une photo) : pour les articles dont le flux ne donne pas
+    de photo, le robot lit la photo publiée dans la page de l'article. Mémoire par adresse (robot-cache.json) : chaque page
+    n'est lue qu'une fois. Reuters / Bloomberg (pages fermées) : photo de l'article public équivalent, avec son média."""
+    cache = dict(PREVIOUS.get("og_img") or {})
+    todo, seen = [], set()
+    for k in ("flash", "articles", "analyses", "officials"):
+        for it in data.get(k) or []:
+            if not isinstance(it, dict) or it.get("img") or not it.get("l"):
+                continue
+            url, via = it["l"], ""
+            if (it.get("src") or "").startswith(("Bloomberg", "Reuters")) and isinstance(it.get("alt"), dict) and it["alt"].get("l"):
+                url, via = it["alt"]["l"], it["alt"].get("s") or ""
+            host = urllib.parse.urlparse(url).netloc.lower().replace("www.", "")
+            if not url.startswith("http") or OG_SKIP.search(host + "."):
+                continue
+            todo.append((it, url, via))
+    fresh = [u for it, u, v in todo if u not in cache and not (u in seen or seen.add(u))]
+    end_ = time.time() + 75
+    stat = {"lu": 0, "photo": 0, "err": 0}
+
+    def one(u):
+        if time.time() > end_:
+            return
+        try:
+            cache[u] = page_img(u)
+            stat["lu"] += 1
+            stat["photo"] += 1 if cache[u] else 0
+        except urllib.error.HTTPError as e:
+            stat["err"] += 1
+            if 400 <= e.code < 500 and e.code != 429:
+                cache[u] = ""  # page refusée pour de bon (403, 404…) : pas relue à chaque passage
+        except Exception:
+            stat["err"] += 1  # page trop lente ou coupure : retentée à un prochain passage
+    with ThreadPoolExecutor(12) as ex:
+        list(ex.map(one, fresh[:220]))
+    # une même image pour 5 articles ou plus = image générique du site (logo, bandeau) : pas une photo de l'article
+    use = {}
+    for u in set(u for it, u, v in todo):
+        if cache.get(u):
+            use[cache[u]] = use.get(cache[u], 0) + 1
+    n = 0
+    for it, u, via in todo:
+        if cache.get(u) and use.get(cache[u], 0) < 5:
+            it["img"] = cache[u]
+            if via:
+                it["img_src"] = via
+            n += 1
+    keep = set(u for it, u, v in todo) | set(list(cache)[-1500:])
+    data["og_img"] = {k: v for k, v in cache.items() if k in keep}
+    DIAG["photos"] = "%d photos ajoutées depuis la page de l'article ; %d pages lues à ce passage (%d avec photo, %d refusées)" % (n, stat["lu"], stat["photo"], stat["err"])
 
 
 def parse_ts(s):
@@ -6075,6 +6152,8 @@ def do_articles(data):
                         continue
                     if name in ART_SKIP and re.search(ART_SKIP[name], g["l"]):
                         continue
+                    if off_topic(g["t"]):  # 13 déc. 2026 : hors sujet pour le trading
+                        continue
                     g.update({"src": name, "k": kind})
                     keep.append(g)
                 keep = keep[:25]
@@ -6170,6 +6249,30 @@ def flash_relevant(title):
     return bool(RX_MKT.search(title) or RX_URGENT.search(title) or any(rx.search(title) for code, rx in RX_ASSET))
 
 
+# Hors sujet pour un terminal de trading (13 déc. 2026, demande de l'utilisateur : « pas de foot ou autre ») : sport,
+# spectacle, faits divers, vie pratique. Écarté sur TOUS les fils, sauf si le titre parle aussi d'économie ou de marchés.
+RX_OFF = re.compile(r"\b(football|soccer|Premier League|Champions League|Europa League|Conference League|La Liga|Serie A|Bundesliga|Ligue 1|"
+                    r"World Cup|FIFA|UEFA|Ballon d.Or|goalkeeper|striker|midfielder|hat-?trick|penalty shoot-?out|transfer window|"
+                    r"NFL|NBA|MLB|NHL|WNBA|Super Bowl|touchdown|quarterback|playoffs?|tennis|Wimbledon|Roland[- ]Garros|Grand Slam|"
+                    r"cricket|Ashes|rugby|Six Nations|Formula (One|1)|F1|Grand Prix|MotoGP|NASCAR|Olympics?|Olympic Games|Paralympic\w*|"
+                    r"athletics|marathon|boxing|boxer|UFC|heavyweight title|golfer|PGA|LIV Golf|Ryder Cup|Masters champion|cyclist|Tour de France|"
+                    r"snooker|darts|jockey|horse racing|racecourse|Arsenal|Chelsea FC|Liverpool FC|Manchester United|Manchester City|Man Utd|"
+                    r"Tottenham|Real Madrid|FC Barcelona|PSG|Bayern Munich|Juventus|Messi|Ronaldo|Mbapp\w*|Haaland|"
+                    r"celebrit\w*|Hollywood|Oscars?|Grammys?|Emmys?|Golden Globes?|box office|red carpet|actor|actress|pop star|singer|rapper|"
+                    r"album|film festival|TV series|reality (TV|show)|Strictly Come Dancing|Love Island|Eurovision|Kardashian\w*|Taylor Swift|"
+                    r"Beyonc\w*|Prince Harry|Meghan Markle|royal baby|horoscope|recipes?|crossword|Wordle|quiz|Christmas (lights|jumper|tree|dinner|market)s?|"
+                    r"pantomime|fashion week|wedding|zoo|murder\w*|stabb\w*|rape[sd]?|sexual assault|manslaughter|inquest|serial killer|"
+                    r"paedophile|pedophile|police hunt|knife attack|car crash|road crash|missing (girl|boy|teen\w*|woman|man|child)|"
+                    r"obituary|dies aged|died aged|funeral|coupe du monde|ligue des champions|jeux olympiques|meurtre|féminicide|faits? divers)\b", re.I)
+RX_KEEP = re.compile(r"\b(econom\w*|GDP|inflation|tariffs?|sanctions?|central bank|interest rates?|currenc\w*|dollar|yen|bond yields?|"
+                     r"oil prices?|recession|stocks?|shares|investors?|markets?|Wall Street|budget|deficit|sovereign)\b", re.I)
+
+
+def off_topic(title, summary=""):
+    t = title or ""
+    return bool(RX_OFF.search(t) and not RX_KEEP.search(t))
+
+
 def do_flash(data):
     global FLASH_GOT  # heure de première collecte de chaque titre, gardée d'un passage à l'autre (fiche de fiabilité, 3 déc. 2026)
     FLASH_GOT = {x.get("l"): x.get("got") for x in (PREVIOUS.get("flash") or []) if x.get("l") and x.get("got")}
@@ -6188,6 +6291,7 @@ def do_flash(data):
                 newest = max((g["d"] for g in got if g["d"]), default=TODAY)  # date du flux, avant filtrage
                 if name.startswith(FLASH_GEN):  # médias généralistes : faits divers, sport, culture écartés
                     got = [g for g in got if flash_relevant(g["t"])]
+                got = [g for g in got if not off_topic(g["t"])]  # 13 déc. 2026 : sport, spectacle, faits divers écartés partout
                 if name.startswith("Reuters"):
                     got = [g for g in got if re.search(r"\s[-\u2013]\s*Reuters\s*$", g["t"])]
                     end_ = time.time() + 45
@@ -8698,6 +8802,14 @@ def main():
             DIAG["seconde_chance"] = fr_err(e)[:120]
     if not ONLY:
         merge_previous(data)  # avant les calculs qui combinent plusieurs blocs
+    if want("flash") or want("articles"):
+        try:
+            for k in ("flash", "articles"):  # 13 déc. 2026 : aussi sur les titres gardés des passages précédents
+                if isinstance(data.get(k), list):
+                    data[k] = [x for x in data[k] if not (isinstance(x, dict) and off_topic(x.get("t")))]
+            do_photos(data)
+        except Exception as e:
+            DIAG["photos"] = fr_err(e)[:120]
     if want("calendar") or want("surprises"):
         try:
             do_surprises(data)
