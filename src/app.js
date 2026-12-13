@@ -2288,12 +2288,22 @@
       h += '<div class="pad"><p class="warn">Le fichier du robot est introuvable' + (autoErr ? " (" + esc(autoErr) + ")" : "") + ". Le robot n'a probablement pas encore tourné : suivez le guide d'installation (Actions → Mise à jour des données → Run workflow).</p></div>";
       meta = "robot : aucun fichier";
     } else {
-      var st = age <= 6 ? "ok" : age <= 36 ? "old" : "ko";
-      meta = "robot : " + (age < 1 ? "il y a moins d'1 h" : age < 48 ? "il y a " + Math.round(age) + " h" : "il y a " + Math.round(age / 24) + " j");
-      var cnt = srcTally();
+      // 13 déc. 2026 : seuils resserrés (le robot passe toutes les 20 min environ, toutes les heures le week-end)
+      var wk = [0, 6].indexOf(new Date().getUTCDay()) >= 0, lim = wk ? 4 : 2;
+      var st = age <= lim ? "ok" : age <= 6 ? "old" : "ko";
+      var ageTxt = age < 1 / 60 ? "à l'instant" : age < 1 ? "il y a " + Math.round(age * 60) + " min" : age < 48 ? "il y a " + Math.floor(age) + " h " + String(Math.floor((age % 1) * 60)).padStart(2, "0") : "il y a " + Math.round(age / 24) + " j";
+      meta = "robot : " + ageTxt;
+      var cnt = srcTally(), dg = AUTO.diag || {}, sa = Object.keys(AUTO.src_alert || {});
+      var gd = new Date(gen), hm = gd.toLocaleTimeString("fr-FR", { timeZone: "Africa/Kinshasa", hour: "2-digit", minute: "2-digit" }), dd = gd.toLocaleDateString("fr-FR", { timeZone: "Africa/Kinshasa", weekday: "short", day: "numeric", month: "short" });
+      var lab = function (id) { var s0 = (AUTO.sources || []).filter(function (x) { return x.id === id; })[0]; return s0 ? s0.label : id; };
+      h += '<div class="rbhero rb-' + st + '"><div class="rbmain"><span class="rbl">Dernier passage du robot</span><b class="rbt">' + esc(hm) + '</b><span class="rbd">' + esc(dd) + " · heure de Kinshasa · " + esc(ageTxt) + "</span></div>" +
+        '<div class="rbside">' + badge(st, st === "ok" ? "robot actif" : st === "old" ? "robot en retard" : "robot arrêté ?") +
+        "<span>Rythme normal : toutes les 20 min environ en semaine, toutes les heures le week-end. Alerte si plus de " + lim + " h sans passage.</span>" +
+        (dg.seconde_chance ? "<span>Dernière seconde chance : " + esc(dg.seconde_chance) + "</span>" : "") +
+        "<span>" + (sa.length ? "Pannes durables (alerte envoyée) : " + sa.map(function (k) { return esc(lab(k)); }).join(" ; ") : "Aucune panne durable en ce moment.") + "</span></div></div>";
       h += '<div class="pad">' + badge(st, st === "ok" ? "robot actif" : st === "old" ? "robot en retard" : "robot arrêté?") + " &nbsp;" + cnt.tot + " sources : " + tallyTxt(cnt) + (cnt.nf ? " · " + cnt.nf + " non disponibles gratuitement" : "") + "</div>" +
         '<p class="note" style="margin:0 12px 8px">« À jour » = la dernière valeur correspond au rythme de publication de la source. « En retard » = une publication attendue n\'a pas encore été relevée. « Périmé » = source arrêtée ou figée depuis longtemps : le chiffre est affiché avec sa date, à ne pas utiliser comme une donnée récente.</p>';
-      if (st === "ko") h += '<p class="warn" style="margin:0 12px 8px">Le robot n\'a pas écrit de données depuis plus de 36 h : les chiffres automatiques ci-dessus peuvent être périmés. Vérifiez l\'onglet Actions du dépôt.</p>';
+      if (st === "ko") h += '<p class="warn" style="margin:0 12px 8px">Le robot n\'a pas écrit de données depuis plus de 6 h : les chiffres automatiques ci-dessus peuvent être périmés. Vérifiez l\'onglet Actions du dépôt.</p>';
       h += '<details class="srcs"><summary>Détail des ' + AUTO.sources.length + ' sources</summary><ul class="src-list">' + AUTO.sources.map(function (s) {
         var q = srcState(s); return "<li><span>" + (/^https?:/.test(s.url || "") ? '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.label) + "</a>" : esc(s.label)) + (s.ok ? "" : ' <small title="' + esc(s.err) + '">· ' + esc((s.err || "").slice(0, 40)) + "</small>") + "</span><span>" + (s.asof ? srcDateTxt(s.asof) + " " : "") + badge(q) + "</span></li>";
       }).join("") + "</ul></details>";
@@ -13145,7 +13155,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-12T12:32:01"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-13T09:40:16"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

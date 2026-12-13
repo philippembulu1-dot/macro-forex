@@ -25,7 +25,7 @@
 - **E-mails d'alerte** : il manque les secrets GitHub `GMAIL_USER` et `GMAIL_APP_PASSWORD`. Seul l'utilisateur peut les créer.
 - **En attente d'une clé gratuite** : ACLED (conflits), e-Stat (IPC officiel du Japon), OMC (commerce). L'utilisateur doit créer les clés lui-même.
 - **Licence ou protection anti-robots** : LBMA (or), AIE et OPEP (rapports mensuels). On ne contourne pas ces protections ; le site affiche les liens à la place.
-- **Calendrier Forex Factory « semaine suivante »** : l'export n'existe plus (404). Seule la semaine en cours est disponible.
+- **Calendrier « semaine suivante »** : l'export Forex Factory n'existe plus (404), mais TradingView fournit déjà les 2 semaines suivantes (vérifié le 13 déc. : événements du 21 au 25 déc. présents). L'appel inutile est retiré.
 - **Google Actualités** limite parfois le robot (503). C'est passager, le passage suivant reprend.
 
 ## 4. Comment tout fonctionne seul, même en cas de problème
@@ -44,7 +44,6 @@
 8. **Sans abonnement Claude** : le robot, l'analyste IA (Gemini) et les contrôles tournent sur GitHub, gratuitement. Seules les nouvelles modifications du site demandent Claude.
 
 ## 5. Améliorations proposées (prochaines étapes)
-- Afficher dans « Fraîcheur » la date du dernier passage réussi du robot, en grand, avec une alerte si elle dépasse 2 h.
-- Calendrier : trouver une source gratuite pour la semaine suivante (remplacer l'export Forex Factory supprimé).
+- Fait le 13 déc. : « Fraîcheur des données » affiche en grand l'heure du dernier passage (vert, orange au-delà de 2 h ou 4 h le week-end, rouge au-delà de 6 h), la dernière seconde chance et les pannes durables.
 - Prévoir une seconde source pour les fils Google Actualités (Bing) quand Google limite le robot.
 - Mettre à jour la règle de fraîcheur des données trimestrielles et mensuelles : la date d'une donnée trimestrielle est le début du trimestre, pas sa publication.

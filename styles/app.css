@@ -2691,3 +2691,14 @@ html.theme-clair img,html.theme-clair video,html.theme-clair iframe,html.theme-c
 .cbhviz .uchart{margin:0 0 6px;overflow:visible}
 .cbhper{display:grid!important;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:8px;padding:4px}
 .cbhper button{min-height:40px;padding:6px 4px!important;font-size:13px!important}
+
+/* 13 déc. 2026 : heure du dernier passage du robot en grand (Fraîcheur des données) */
+.rbhero { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; margin: 10px 12px 8px; padding: 14px 16px; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line); }
+.rbhero.rb-ok { border-color: #1f5a41; } .rbhero.rb-old { border-color: #6b5214; } .rbhero.rb-ko { border-color: #6b2a24; }
+.rbmain { display: flex; flex-direction: column; min-width: 150px; }
+.rbl { font-size: 12px; color: var(--muted); }
+.rbt { font: 600 34px/1.1 var(--font-mono); font-variant-numeric: tabular-nums; }
+.rb-ok .rbt { color: var(--up); } .rb-old .rbt { color: var(--amber); } .rb-ko .rbt { color: var(--down); }
+.rbd { font: 12px var(--font-mono); color: var(--muted); }
+.rbside { display: flex; flex-direction: column; gap: 4px; flex: 1 1 260px; min-width: 0; font-size: 12px; color: var(--muted); }
+.rbside .badge { align-self: flex-start; }

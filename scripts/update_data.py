@@ -2889,7 +2889,9 @@ def do_calendar(data):
                  "calendar", False, err=e, url="https://www.forexfactory.com/calendar")
     # Semaines voisines (si Forex Factory les publie) : seulement pour mémoriser les derniers chiffres connus, sans les afficher
     extra = []
-    for key in ("nextweek", "lastweek"):
+    # 13 déc. 2026 : « nextweek » retiré (supprimé par Forex Factory, 404) ; la semaine suivante vient de TradingView ci-dessous
+    DIAG.pop("ff_nextweek", None)
+    for key in ("lastweek",):
         try:
             rows = json.loads(http("ff_%s.json" % key, "https://nfs.faireconomy.media/ff_calendar_%s.json" % key, tries=1, timeout=20))
             for r in rows if isinstance(rows, list) else []:
