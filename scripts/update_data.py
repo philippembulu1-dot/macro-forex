@@ -5967,7 +5967,7 @@ ARTICLE_FEEDS = [
     ("Investing.com", "marchés", ["https://www.investing.com/rss/news.rss"]),
     ("ZeroHedge", "marchés", ["https://feeds.feedburner.com/zerohedge/feed"]),
     ("Wolf Street", "macro", ["https://wolfstreet.com/feed/"]),
-    ("Calculated Risk", "macro", ["https://feeds.feedburner.com/CalculatedRisk", "https://www.calculatedriskblog.com/feeds/posts/default?alt=rss"]),   # 12 déc. 2026 : l'ancienne adresse redirige vers feedburner
+    ("Calculated Risk", "macro", ["https://calculatedrisk.substack.com/feed", "https://feeds.feedburner.com/CalculatedRisk", "https://www.calculatedriskblog.com/feeds/posts/default?alt=rss"]),   # 13 déc. 2026 : le blog publie désormais sur Substack (l'ancien flux s'arrête en janv. 2026)
     ("Econbrowser", "macro", ["https://econbrowser.com/feed"]),
 ]
 

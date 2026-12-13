@@ -1,11 +1,2 @@
-# Sonde du 12 déc. 2026 : secours des stocks pétroliers EIA, flux Calculated Risk, Banque du Canada. Format : nom | adresse
-EIA WPSR table1 csv | https://ir.eia.gov/wpsr/table1.csv
-EIA dnav xls brut commercial | https://www.eia.gov/dnav/pet/hist_xls/WCESTUS1w.xls
-EIA dnav page stocks | https://www.eia.gov/dnav/pet/pet_stoc_wstk_dcu_nus_w.htm
-EIA WPSR csv www | https://www.eia.gov/petroleum/supply/weekly/csv/table1.csv
-EIA WPSR resume | https://www.eia.gov/petroleum/supply/weekly/
-EIA flux RSS | https://www.eia.gov/rss/todayinenergy.xml
-Calculated Risk feedburner | http://feeds.feedburner.com/CalculatedRisk
-Calculated Risk feedburner https | https://feeds.feedburner.com/CalculatedRisk
-Banque du Canada Valet taux | https://www.bankofcanada.ca/valet/observations/V39079/json?recent=5
-Banque du Canada Valet IPC | https://www.bankofcanada.ca/valet/observations/group/CPI_MONTHLY/json?recent=3
+# Sonde du 13 déc. 2026 : nouveau flux Calculated Risk (Substack). Format : nom | adresse
+Calculated Risk Substack | https://calculatedrisk.substack.com/feed
