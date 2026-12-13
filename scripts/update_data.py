@@ -153,7 +153,8 @@ def note(sid, label, kind, ok, asof=None, err=None, url=None):
             STEP_OF[sid] = _STEP.get()
         SOURCES.append({"id": sid, "label": label, "kind": kind, "ok": bool(ok), "asof": asof,
                         "err": (fr_err(err)[:160] if err else None), "url": url, "at": now_,
-                        "okat": now_ if ok else pv.get("okat"), "fails": 0 if ok else int(pv.get("fails") or 0) + 1})
+                        "okat": now_ if ok else pv.get("okat"), "fails": 0 if ok else int(pv.get("fails") or 0) + 1,
+                        "blk": _STEP.get() or pv.get("blk")})  # 13 déc. 2026 : bloc d'origine, pour que le robot 2 relance le bon bloc
         # affichage immédiat : on suit la progression dans l'onglet Actions
         print("[%4.0fs] %-5s %-26s %s" % (time.time() - T0, "ok" if ok else "ÉCHEC", sid, asof if ok else fr_err(err)[:110]), flush=True)
 
@@ -8784,11 +8785,37 @@ def src_watch(data):
         DIAG["ntfy_src"] = fr_err(e)[:80]
 
 
+def apply_carnet():
+    """13 déc. 2026 : carnet des adresses de remplacement tenu par le robot 2 (data/robot2.json). Quand l'adresse d'un flux
+    ne marche plus, le robot 2 en cherche une nouvelle, la teste depuis GitHub et l'inscrit ici ; elle est essayée en premier,
+    les anciennes adresses restent en secours."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(OUT)), "robot2.json"), encoding="utf-8") as f:
+            carnet = (json.load(f) or {}).get("carnet") or {}
+    except Exception:
+        return
+    n = 0
+    for pre, lst in (("fl.", FLASH_FEEDS), ("art.", ARTICLE_FEEDS), ("an.", ANALYSIS_FEEDS)):
+        for feed in lst:
+            e = carnet.get(pre + re.sub(r"\W", "", feed[0]).lower())
+            urls = feed[-1]
+            if isinstance(e, dict) and str(e.get("url", "")).startswith("http") and e["url"] not in urls:
+                urls.insert(0, e["url"])
+                n += 1
+    if n:
+        DIAG["carnet"] = "%d adresse(s) de remplacement trouvée(s) par le robot 2" % n
+
+
 def main():
     try:
-        do_access()
+        apply_carnet()
     except Exception as e:
-        DIAG["acces"] = fr_err(e)[:120]
+        DIAG["carnet"] = fr_err(e)[:120]
+    if not os.environ.get("MF_REPAIR_OUT"):  # relance du robot 2 : le code d'accès n'est ni lu ni réécrit
+        try:
+            do_access()
+        except Exception as e:
+            DIAG["acces"] = fr_err(e)[:120]
     data = {"fred": {}, "derived": {}, "oecd": {}, "national": {}, "cot": {}, "news": []}
     steps = [("fred", do_fred), ("oecd", do_oecd), ("national", do_national), ("cot", do_cot), ("fng", do_fng),
              ("rss", do_rss), ("articles", do_articles), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("ais", do_ais), ("tradereg", do_trade_reg), ("officials", do_officials), ("goldx", do_gold_extra), ("boc", do_boc_valet), ("nbs", do_nbs), ("wgc", do_wgc), ("spgpmi", do_spg_pmi), ("ukho", do_ukho), ("keyed", do_keyed), ("navwarn", do_navwarn), ("eiawpsr", do_eia_wpsr), ("ustfiscal", do_treasury_fiscal), ("entsog", do_entsog), ("comtrade", do_comtrade), ("sdnv", do_sdn_vessels), ("usni", do_usni), ("riskthermo", do_riskthermo), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
@@ -8925,6 +8952,13 @@ def main():
     if ok == 0:
         sys.exit(1)  # rien récupéré : on ne remplace pas l'ancien fichier
     if ONLY:
+        # 13 déc. 2026 : relance ciblée demandée par le robot 2 (réparateur) : résultat partiel écrit à part, fusionné par le robot 2
+        rp = os.environ.get("MF_REPAIR_OUT")
+        if rp:
+            for k in CACHE_KEYS + ("sched", "geo_journal", "ais_file", "comtrade_file", "crosses"):  # fichiers à part, jamais dans macro.json
+                out.pop(k, None)
+            with open(rp, "w", encoding="utf-8") as f:
+                f.write(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
         return  # mode diagnostic : on n'écrase pas le fichier complet
     os.makedirs(os.path.dirname(os.path.abspath(OUT)), exist_ok=True)
     with LOCK:

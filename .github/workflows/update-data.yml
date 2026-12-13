@@ -88,6 +88,12 @@ jobs:
             sleep 5
           done
           echo "Instantané impossible aujourd'hui (non bloquant)"; exit 0
+      - name: Lancer le robot 2 (réparateur)
+        # 13 déc. 2026 : le robot 2 contrôle ce passage et répare ce qui peut l'être (.github/workflows/robot-2.yml)
+        if: always() && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run robot-2.yml -R "$GITHUB_REPOSITORY" --ref main || echo "Robot 2 non lancé (non bloquant)"
   # Relais de secours (29 nov. 2026) : le cron de GitHub saute souvent des passages (1 seul en 10 h le 29 nov.).
   # Après chaque passage, on attend 10 min (semaine) ou 40 min (week-end), puis on relance le robot si aucun passage
   # n'attend déjà. Le cron reste en place : si la chaîne casse, il la relance au passage suivant.

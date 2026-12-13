@@ -1,0 +1,487 @@
+#!/usr/bin/env python3
+"""Robot 2 : le réparateur (13 déc. 2026, demande de l'utilisateur).
+
+Il passe juste après chaque passage du robot 1 (le robot 1 le lance à la fin de son travail) et une fois par heure en secours.
+1. Contrôle la publication du robot 1 (fichier lisible, passage récent) ; relance le robot 1 s'il est arrêté.
+2. Classe chaque source en échec selon sa cause : panne passagère, adresse changée, site qui refuse GitHub,
+   programme à corriger, clé ou licence à fournir (ces deux dernières ne se réparent pas seules : elles sont seulement suivies).
+3. Contrôle les chiffres : saut anormal en une séance, date dans le futur, or à terme contre or en séance, fils vides.
+4. Répare : cherche une nouvelle adresse pour les flux en panne (carnet lu par le robot 1), puis relance SEULEMENT les blocs
+   concernés (robot 1 en mode MF_ONLY + MF_REPAIR_OUT), confirme en relisant le résultat et fusionne ce qui a été réparé.
+5. Rend compte : journal dans data/robot2.json (page « Données » du site), fiche de panne GitHub pour ce qu'un robot ne peut
+   pas corriger seul, alerte téléphone (ntfy) seulement quand une panne reste après plusieurs passages.
+Règles du projet : aucun chiffre inventé (une valeur douteuse est signalée « à vérifier », jamais remplacée par une valeur
+imaginée), chaque action est datée, une panne d'une étape n'arrête pas les autres.
+Essai local : R2_DRY=1 python scripts/robot2.py (aucune action extérieure : ni relance, ni fiche, ni alerte, ni Git)."""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timedelta, timezone
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+DATA = os.environ.get("R2_DATA") or os.path.join(ROOT, "data")
+NOW = datetime.now(timezone.utc)
+STAMP = NOW.strftime("%Y-%m-%dT%H:%MZ")
+TODAY = NOW.strftime("%Y-%m-%d")
+T0 = time.time()
+DRY = os.environ.get("R2_DRY") == "1"
+REPO = os.environ.get("GITHUB_REPOSITORY") or "philippembulu1-dot/macro-forex"
+TOKEN = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or ""
+NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "").strip() or "macroforex-geo-k7q2v9"
+SITE = "https://philippembulu1-dot.github.io/macro-forex/"
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
+WEEKEND = NOW.weekday() >= 5
+FILES_OUT = os.environ.get("R2_FILES") or os.path.join(tempfile.gettempdir(), "r2-files.txt")
+
+CAUSE = {"passagere": "panne passagère du site", "refus": "le site refuse les serveurs de GitHub",
+         "adresse": "adresse changée ou flux vide", "programme": "présentation du site changée ou erreur du programme",
+         "cle": "clé ou secret à fournir par vous", "licence": "source payante ou protégée contre les robots",
+         "chiffre": "chiffre douteux", "publication": "publication du robot 1"}
+RX_CLE = re.compile(r"secret|en attente (de la clé|des identifiants)|clé d'accès|clé API", re.I)
+RX_LIC = re.compile(r"protégé|licence|payant|abonnement", re.I)
+RX_TRANS = re.compile(r"\((429|5\d\d)\)|pas répondu à temps|connexion refusée|délai|reset|closed|IncompleteRead|temporar|SSL|EOF|"
+                      r"URLError|Errno|trop lente|site indisponible|Remote end|timed out", re.I)
+RX_DENY = re.compile(r"\((401|403|418|451)\)|refus|just a moment|forbidden|cloudflare", re.I)
+RX_ADDR = re.compile(r"\((404|410)\)|introuvable|flux vide|pas du XML|aucun titre|aucun article|not found", re.I)
+
+
+def load(name, default=None):
+    try:
+        with open(os.path.join(DATA, name), encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return default
+
+
+STATE = load("robot2.json", {}) or {}
+JOURNAL = list(STATE.get("journal") or [])
+CARNET = dict(STATE.get("carnet") or {})
+ISSUES = dict(STATE.get("issues") or {})
+STREAK = dict(STATE.get("streak") or {})      # nombre de passages d'affilée où chaque problème est vu
+ALERTED = dict(STATE.get("alerted") or {})    # dernière alerte téléphone envoyée pour chaque problème
+SEEN = {}                                     # problèmes vus à ce passage : clé -> fiche
+ACTIONS = []
+NOTES = []
+
+
+def log(key, label, pb, cause, act, res):
+    e = {"at": STAMP, "id": key, "l": str(label)[:100], "pb": str(pb)[:180], "cause": cause, "act": str(act)[:220], "res": res}
+    JOURNAL.append(e)
+    ACTIONS.append(e)
+    print("[%4.0fs] %-10s %-28s %s → %s" % (time.time() - T0, res, key[:28], pb[:70], act[:90]), flush=True)
+
+
+def api(method, path, body=None):
+    """API GitHub avec le jeton du workflow (jamais affiché)."""
+    if DRY or not TOKEN:
+        return None
+    req = urllib.request.Request("https://api.github.com" + path, method=method,
+                                 data=json.dumps(body).encode("utf-8") if body is not None else None,
+                                 headers={"Authorization": "Bearer " + TOKEN, "Accept": "application/vnd.github+json",
+                                          "User-Agent": "macro-forex-robot2", "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        t = r.read().decode("utf-8") or "null"
+    return json.loads(t)
+
+
+def robot1_busy():
+    """Un passage du robot 1 est-il en cours ou en attente ?"""
+    if DRY or not TOKEN:
+        return False
+    n = 0
+    for st in ("in_progress", "queued"):
+        try:
+            j = api("GET", "/repos/%s/actions/workflows/update-data.yml/runs?status=%s&per_page=5" % (REPO, st)) or {}
+            n += int(j.get("total_count") or 0)
+        except Exception:
+            pass
+    return n > 0
+
+
+def relaunch_robot1(why):
+    if DRY:
+        return "relance du robot 1 (essai local : non envoyée)"
+    if robot1_busy():
+        return "un passage du robot 1 est déjà en cours ou en attente : pas de relance"
+    try:
+        api("POST", "/repos/%s/actions/workflows/update-data.yml/dispatches" % REPO, {"ref": "main"})
+        return "robot 1 relancé (" + why + ")"
+    except Exception as e:
+        return "relance du robot 1 impossible : %s" % str(e)[:80]
+
+
+def ntfy(title, body, key):
+    """Alerte téléphone, au plus une fois par 24 h pour un même problème."""
+    last = ALERTED.get(key)
+    if last and last > (NOW - timedelta(hours=24)).strftime("%Y-%m-%dT%H:%MZ"):
+        return
+    ALERTED[key] = STAMP
+    if DRY:
+        print("  (alerte non envoyée en essai local) " + title)
+        return
+    try:
+        req = urllib.request.Request("https://ntfy.sh/" + NTFY_TOPIC, data=body[:1500].encode("utf-8"), method="POST",
+                                     headers={"Title": title.encode("ascii", "ignore").decode(), "Priority": "3", "Tags": "robot,wrench",
+                                              "Click": SITE + "#/donnees"})
+        urllib.request.urlopen(req, timeout=15).read()
+    except Exception as e:
+        NOTES.append("alerte non envoyée : %s" % str(e)[:60])
+
+
+def classify(x):
+    st, err, lab = x.get("state") or "", x.get("err") or "", x.get("label") or ""
+    if st == "attente_cle" or RX_CLE.search(err + " " + lab):
+        return "cle"
+    if st in ("licence", "indisponible") or RX_LIC.search(lab):
+        return "licence"
+    if RX_TRANS.search(err):
+        return "passagere"
+    if RX_DENY.search(err):
+        return "refus"
+    if RX_ADDR.search(err):
+        return "adresse"
+    return "programme"
+
+
+# ---------------------------------------------------------------- 1. publication du robot 1
+def check_publication(m):
+    if not isinstance(m, dict) or not m.get("sources"):
+        SEEN["robot1"] = {"l": "Fichier du robot 1 (macro.json)", "cause": "publication", "pb": "fichier absent ou illisible"}
+        log("robot1", "Fichier du robot 1", "macro.json absent ou illisible", "publication", relaunch_robot1("fichier illisible"), "relancé")
+        return False
+    try:
+        age = (NOW - datetime.strptime(m["generated"][:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc)).total_seconds() / 60
+    except Exception:
+        age = 9999
+    lim = 100 if WEEKEND else 45
+    STATE["robot1_age"] = round(age)
+    if age > lim:
+        pb = "dernier passage publié il y a %d min (normal : moins de %d min)" % (age, lim)
+        SEEN["robot1"] = {"l": "Passages du robot 1", "cause": "publication", "pb": pb}
+        log("robot1", "Passages du robot 1", pb, "publication", relaunch_robot1("en retard"), "relancé")
+    return True
+
+
+# ---------------------------------------------------------------- 3. contrôle des chiffres
+def check_numbers(m):
+    sus = []
+    D = m.get("daily") or {}
+    tomorrow = (NOW + timedelta(days=1)).strftime("%Y-%m-%d")
+    for k, s in D.items():
+        if not isinstance(s, dict):
+            continue
+        c = [p for p in (s.get("c") or []) if isinstance(p, list) and len(p) >= 2 and isinstance(p[1], (int, float))]
+        if len(c) < 3:
+            continue
+        name, sym = str(s.get("n") or k), str(s.get("sym") or "")
+        (d0, v0), (d1, v1) = c[-2][:2], c[-1][:2]
+        txt = name + " " + sym
+        if str(d1)[:10] > tomorrow:
+            sus.append(("daily", k, name, "date dans le futur (%s)" % d1))
+            continue
+        if re.search(r"VIX|MOVE|GVZ|OVX|VXN|volatilit", txt, re.I):
+            continue  # indices de volatilité : de grands sauts sont normaux
+        if re.search(r"\^(TNX|IRX|FVX|TYX)|taux|rendement|yield|spread|écart|%", txt, re.I) or (abs(v0) < 20 and abs(v1) < 20 and not re.search(r"=X|USD|EUR|JPY|GBP|CHF|AUD|CAD|NZD", sym)):
+            if abs(v1 - v0) > 1.5:
+                sus.append(("daily", k, name, "variation de %+.2f point en une séance (%s : %s → %s : %s)" % (v1 - v0, d0, v0, d1, v1)))
+            continue
+        if v0 <= 0 or v1 <= 0:
+            sus.append(("daily", k, name, "valeur nulle ou négative (%s : %s)" % (d1, v1)))
+            continue
+        lim = 0.30 if re.search(r"BTC|ETH|bitcoin|crypto|NG=F|gaz naturel|natural gas", txt, re.I) else \
+            0.15 if re.search(r"CL=F|BZ=F|pétrole|brent|WTI|argent|silver|SI=F|platine|palladium", txt, re.I) else \
+            0.06 if re.search(r"=X\b|DX-Y|dollar|EUR|JPY|GBP|CHF|AUD|CAD|NZD", sym) else 0.10
+        ch = v1 / v0 - 1
+        if abs(ch) > lim:
+            sus.append(("daily", k, name, "saut de %+.1f %% en une séance (%s : %s → %s : %s), seuil %d %%" % (ch * 100, d0, v0, d1, v1, lim * 100)))
+    # or : contrat à terme quotidien contre dernière bougie horaire (même symbole)
+    try:
+        g, gi = (D.get("gold") or {}).get("c") or [], ((m.get("intraday") or {}).get("gold") or {}).get("c") or []
+        if g and gi and str(gi[-1][0])[:10] == str(g[-1][0])[:10]:
+            r = gi[-1][1] / g[-1][1] - 1
+            if abs(r) > 0.04:
+                sus.append(("intraday", "gold-x", "Or : séance contre horaire", "écart de %+.1f %% entre la clôture du jour (%s) et la dernière bougie horaire (%s)" % (r * 100, g[-1][1], gi[-1][1])))
+    except Exception:
+        pass
+    # fils vides
+    if len(m.get("flash") or []) < 30:
+        sus.append(("flash", "flash", "Fil de news", "seulement %d titres dans le fil" % len(m.get("flash") or [])))
+    if not WEEKEND and len(m.get("articles") or []) < 15:
+        sus.append(("articles", "articles", "Articles du jour", "seulement %d articles" % len(m.get("articles") or [])))
+    return sus
+
+
+# ---------------------------------------------------------------- 4a. nouvelles adresses de flux (carnet)
+RX_ALT = re.compile(r"<link[^>]+type=[\"']application/(?:rss|atom)\+xml[\"'][^>]*>", re.I)
+
+
+def fetch(url, timeout=15, limit=600000):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*", "Accept-Language": "en-US,en;q=0.8"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read(limit).decode("utf-8", "replace")
+
+
+def feed_ok(url, host):
+    """Un flux est valable s'il donne au moins 3 titres, dont un de moins de 10 jours, sur le bon site."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import update_data as ud  # même lecteur de flux que le robot 1
+    items = ud.parse_feed(fetch(url))
+    if "bing.com/news" in url:
+        for g in items:
+            um = re.search(r"[?&]url=([^&]+)", g.get("l") or "")
+            if um:
+                g["l"] = urllib.parse.unquote(um.group(1))
+        items = [g for g in items if host in (g.get("l") or "")]
+    recent = (NOW - timedelta(days=10)).strftime("%Y-%m-%d")
+    newest = max((str(g.get("ts") or g.get("d") or "") for g in items), default="")
+    if len(items) >= 3 and newest[:10] >= recent:
+        return "%d titres, le plus récent le %s" % (len(items), newest[:10])
+    return None
+
+
+def discover(sid, x, cause):
+    url = x.get("url") or ""
+    host = urllib.parse.urlparse(url).netloc.lower()
+    bare = host[4:] if host.startswith("www.") else host
+    if not host:
+        return None
+    cands = []
+    if cause == "adresse":
+        try:
+            home = fetch("https://%s/" % host, 12, 300000)
+            for tag in RX_ALT.findall(home):
+                h = re.search(r"href=[\"']([^\"']+)", tag)
+                if h:
+                    cands.append(urllib.parse.urljoin("https://%s/" % host, h.group(1).replace("&amp;", "&")))
+        except Exception:
+            pass
+        cands += ["https://%s/%s" % (host, p) for p in ("feed/", "feed", "rss", "rss.xml", "feed.xml", "index.xml", "atom.xml", "news/rss", "rss/news")]
+    cands.append("https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3A" + urllib.parse.quote(bare))  # titres via Bing Actualités
+    old = (CARNET.get(sid) or {}).get("url")
+    seen = set()
+    for c in cands:
+        if c in seen or c == url or c == old:
+            continue
+        seen.add(c)
+        if time.time() - T0 > 200:
+            break
+        try:
+            t = feed_ok(c, bare)
+        except Exception:
+            t = None
+        if t:
+            return c, t
+    return None
+
+
+# ---------------------------------------------------------------- 4b. relance ciblée des blocs du robot 1
+def rerun(blocks):
+    tmp = tempfile.mkdtemp(prefix="r2-")
+    for f in os.listdir(DATA):
+        if f.endswith(".json"):
+            try:
+                shutil.copy(os.path.join(DATA, f), tmp)
+            except Exception:
+                pass
+    with open(os.path.join(tmp, "robot2.json"), "w", encoding="utf-8") as f:
+        json.dump({"carnet": CARNET}, f)  # le robot 1 essaie tout de suite les nouvelles adresses du carnet
+    out = os.path.join(tmp, "repair.json")
+    env = dict(os.environ, MF_ONLY=",".join(sorted(blocks)), MF_OUT=os.path.join(tmp, "macro.json"), MF_OUT_CACHE=os.path.join(tmp, "robot-cache.json"),
+               MF_REPAIR_OUT=out, MF_BUDGET="240", PYTHONUNBUFFERED="1")
+    for k, f in (("MF_OUT_SEAS", "seasonal.json"), ("MF_OUT_HIST", "macro-history.json"), ("MF_OUT_SURP", "surprises.json"), ("MF_OUT_TA", "macro-ta.json"),
+                 ("MF_OUT_ETF", "gold-etf.json"), ("MF_OUT_REACT", "reactions.json"), ("MF_OUT_GEO", "geo-history.json")):
+        env[k] = os.path.join(tmp, f)  # le mode réparation n'écrit jamais dans les vrais fichiers du site
+    env.pop("ACCESS_CODE", None)
+    try:
+        p = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "update_data.py")], env=env, cwd=tmp, capture_output=True, text=True, timeout=330)
+        tail = (p.stdout or "")[-1500:] + (p.stderr or "")[-600:]
+    except subprocess.TimeoutExpired:
+        return None, "relance trop longue (plus de 5 min 30)"
+    try:
+        with open(out, encoding="utf-8") as f:
+            return json.load(f), tail
+    except Exception:
+        return None, tail
+
+
+SKIP_KEYS = ("generated", "sources", "diag", "sched", "geo_journal", "ais_file", "comtrade_file", "crosses",
+             "gn_urls", "alt_cache", "sdn_vessels", "alert_sent", "og_img", "src_alert")  # clés gérées par le robot 1 seul
+
+
+def deep_merge(a, b):
+    for k, v in b.items():
+        if isinstance(v, dict) and isinstance(a.get(k), dict):
+            deep_merge(a[k], v)
+        elif v not in (None, {}, [], ""):
+            a[k] = v
+
+
+# ---------------------------------------------------------------- 5. fiches de panne GitHub
+def open_issue(key, p):
+    if key in ISSUES or DRY or not TOKEN:
+        return None
+    body = ("**Robot 2 (réparateur)** : panne qu'il ne peut pas corriger seul.\n\n"
+            "- Source : %s (`%s`)\n- Problème : %s\n- Cause probable : %s\n- Adresse : %s\n- Vu pour la première fois il y a %d passages du robot 2 (dernier contrôle %s UTC)\n"
+            "- Déjà essayé : relance du bloc %s%s\n\n"
+            "À faire : corriger le programme du robot 1 (`scripts/update_data.py`) ou remplacer la source. "
+            "La fiche se ferme toute seule quand la source remarche.") % (
+        p.get("l"), key, p.get("pb"), CAUSE.get(p.get("cause"), p.get("cause")), p.get("url") or "–", STREAK.get(key, 0), STAMP.replace("T", " "),
+        p.get("blk") or "–", ", recherche d'une nouvelle adresse" if p.get("cause") in ("adresse", "refus") else "")
+    try:
+        j = api("POST", "/repos/%s/issues" % REPO, {"title": "Robot 2 · panne : %s" % str(p.get("l"))[:90], "body": body, "labels": ["robot-2"]})
+        if j and j.get("number"):
+            ISSUES[key] = j["number"]
+            return j["number"]
+    except Exception as e:
+        NOTES.append("fiche GitHub non créée : %s" % str(e)[:80])
+    return None
+
+
+def close_issue(key, label):
+    n = ISSUES.pop(key, None)
+    if not n or DRY or not TOKEN:
+        return
+    try:
+        api("POST", "/repos/%s/issues/%d/comments" % (REPO, n), {"body": "Réparé : la source « %s » remarche (contrôle du robot 2 du %s UTC)." % (label, STAMP.replace("T", " "))})
+        api("PATCH", "/repos/%s/issues/%d" % (REPO, n), {"state": "closed"})
+    except Exception as e:
+        NOTES.append("fiche %d non fermée : %s" % (n, str(e)[:60]))
+
+
+def main():
+    macro = load("macro.json")
+    ok_pub = check_publication(macro)
+    merged = False
+    rerun_blocks, fixed = [], []
+    if ok_pub:
+        src = {x["id"]: x for x in macro.get("sources") or [] if isinstance(x, dict) and x.get("id")}
+        bad = {sid: x for sid, x in src.items() if not x.get("ok") and not sid.startswith("robot.")}
+        cls = {sid: classify(x) for sid, x in bad.items()}
+        sus = check_numbers(macro)
+        # 4a. adresses de remplacement pour les flux en panne (adresse changée ou site qui refuse GitHub)
+        for sid, x in bad.items():
+            if cls[sid] in ("adresse", "refus") and sid.startswith(("fl.", "art.", "an.")) and (STREAK.get(sid, 0) % 6 == 0):
+                if (CARNET.get(sid) or {}).get("url") == x.get("url"):
+                    CARNET.pop(sid, None)  # l'adresse du carnet ne marche plus elle non plus
+                r = discover(sid, x, cls[sid])
+                if r:
+                    CARNET[sid] = {"url": r[0], "at": STAMP, "why": CAUSE[cls[sid]], "test": r[1], "old": x.get("url")}
+                    log(sid, x.get("label") or sid, x.get("err") or "en échec", cls[sid], "nouvelle adresse trouvée et testée : %s (%s)" % (r[0][:90], r[1]), "adresse")
+        # 4b. relance ciblée : blocs des sources réparables + blocs des chiffres douteux
+        # panne passagère : relancée à chaque passage ; panne qui dure : aux 3 premiers passages puis 1 passage sur 6
+        retry = lambda key: STREAK.get(key, 0) < 3 or STREAK.get(key, 0) % 6 == 0
+        blocks = set()
+        for sid, x in bad.items():
+            if x.get("blk") and (cls[sid] == "passagere" or (cls[sid] in ("adresse", "refus", "programme") and retry(sid))):
+                blocks.add(x["blk"])
+        for b, k, n, why in sus:
+            if retry("num:" + k):
+                blocks.add(b)
+        blocks.discard("")
+        rerun_blocks = sorted(blocks)[:10]
+        R = None
+        if rerun_blocks:
+            R, tail = rerun(rerun_blocks)
+            if R is None:
+                NOTES.append("relance sans résultat : " + re.sub(r"\s+", " ", tail or "")[-200:])
+        if R:
+            new = {x["id"]: x for x in R.get("sources") or [] if isinstance(x, dict) and x.get("id")}
+            fixed = [sid for sid in bad if new.get(sid, {}).get("ok")]
+            part = json.loads(json.dumps({k: macro.get(k) for k in ("daily", "intraday", "flash", "articles")}))
+            deep_merge(part, {k: R[k] for k in part if R.get(k)})
+            sus_after = check_numbers(part)
+            gone = [s for s in sus if s[1] not in [t[1] for t in sus_after]]
+            if fixed or gone:
+                for sid in fixed:
+                    new[sid]["r2"] = STAMP  # « réparé par le robot 2 »
+                # une source qui marchait n'est jamais remplacée par un échec de la relance (panne passagère du robot 2 lui-même)
+                srcs = [new[x["id"]] if x.get("id") in new and (new[x["id"]].get("ok") or not x.get("ok")) else x for x in macro.get("sources") or []]
+                have = set(x.get("id") for x in srcs)
+                srcs += [x for i, x in new.items() if i not in have]
+                deep_merge(macro, {k: v for k, v in R.items() if k not in SKIP_KEYS})
+                macro["sources"] = srcs
+                (macro.setdefault("diag", {}))["robot2"] = "%s : %d source(s) réparée(s) par relance ciblée (%s)" % (STAMP, len(fixed), ", ".join(rerun_blocks))
+                merged = True
+            for sid in fixed:
+                x = bad[sid]
+                log(sid, x.get("label") or sid, x.get("err") or "en échec", cls[sid], "relance ciblée du bloc « %s »" % x.get("blk"), "réparé")
+            for s in gone:
+                log(s[1], s[2], s[3], "chiffre", "relance ciblée du bloc « %s » : chiffre corrigé par la source" % s[0], "réparé")
+            sus = [s for s in sus if s not in gone]
+            for sid in list(bad):
+                if sid in new and not new[sid].get("ok"):
+                    bad[sid] = new[sid]
+                    cls[sid] = classify(new[sid])
+        # bilan des problèmes restants
+        for sid, x in bad.items():
+            if sid in fixed:
+                continue
+            SEEN[sid] = {"l": x.get("label") or sid, "cause": cls[sid], "pb": x.get("err") or ("état : " + str(x.get("state") or "en échec")), "url": x.get("url"), "blk": x.get("blk")}
+        for b, k, n, why in sus:
+            SEEN["num:" + k] = {"l": n, "cause": "chiffre", "pb": why + " : affiché « à vérifier »", "blk": b}
+        STATE["last"] = {"checked": len(src), "fail": len(bad), "fixed": len(fixed), "suspects": len(sus), "rerun": rerun_blocks,
+                         "classes": {c: sum(1 for v in cls.values() if v == c) for c in set(cls.values())}}
+        STATE["suspects"] = [{"k": k, "n": n, "why": why, "blk": b} for b, k, n, why in sus]
+    # suivi d'un passage à l'autre : nouveau problème, problème qui dure, problème disparu
+    for key, p in SEEN.items():
+        STREAK[key] = STREAK.get(key, 0) + 1
+        if STREAK[key] == 1 and key != "robot1":
+            act = {"cle": "rien à réparer par un robot : à fournir par vous", "licence": "rien à réparer : source fermée, dernier chiffre gardé",
+                   "chiffre": "relancé ; le chiffre reste affiché « à vérifier »"}.get(p["cause"], "relance ciblée sans succès ; nouvel essai au prochain passage")
+            log(key, p["l"], p["pb"], p["cause"], act, "suivi" if p["cause"] in ("cle", "licence") else "en attente")
+        if p["cause"] in ("cle", "licence"):
+            continue
+        if STREAK[key] >= 3:
+            n = open_issue(key, p) if p["cause"] in ("programme", "adresse", "refus", "chiffre") else None
+            if n:
+                log(key, p["l"], p["pb"], p["cause"], "fiche de panne GitHub n° %d ouverte (à corriger dans le programme)" % n, "fiche")
+            ntfy("Robot 2 : panne non reparee", "%s\nProbleme : %s\nCause : %s\nLe robot 2 a essaye %d fois. %s" % (
+                p["l"][:90], str(p["pb"])[:160], CAUSE.get(p["cause"], p["cause"]), STREAK[key],
+                ("Fiche : https://github.com/%s/issues/%d" % (REPO, ISSUES[key])) if key in ISSUES else "Les derniers chiffres valables restent affiches."), key)
+    for key in list(STREAK):
+        if key not in SEEN:
+            if key in ISSUES:
+                close_issue(key, key)
+                log(key, key, "panne terminée", "", "fiche de panne GitHub fermée", "réparé")
+            STREAK.pop(key, None)
+    STATE.update({"generated": STAMP, "dur": round(time.time() - T0), "dry": DRY, "carnet": CARNET, "issues": ISSUES, "streak": STREAK,
+                  "alerted": {k: v for k, v in ALERTED.items() if v > (NOW - timedelta(days=3)).strftime("%Y-%m-%dT%H:%MZ")},
+                  "problems": [dict(p, id=k, n=STREAK.get(k, 0), issue=ISSUES.get(k)) for k, p in SEEN.items()],
+                  "journal": JOURNAL[-300:], "notes": NOTES[-10:]})
+    STATE.pop("pass_actions", None)
+    files = ["robot2.json"]
+    if merged:
+        # on ne publie la fusion que si le robot 1 n'a rien publié entre-temps et ne tourne pas : sinon il garde la main
+        same = True
+        if not DRY:
+            try:
+                subprocess.run(["git", "fetch", "-q", "origin", "data"], cwd=ROOT, timeout=60, check=True)
+                cur = json.loads(subprocess.run(["git", "show", "FETCH_HEAD:data/macro.json"], cwd=ROOT, capture_output=True, text=True, timeout=60).stdout)
+                same = cur.get("generated") == macro.get("generated")
+            except Exception:
+                same = False
+        if same and not robot1_busy():
+            with open(os.path.join(DATA, "macro.json"), "w", encoding="utf-8") as f:
+                f.write(json.dumps(macro, ensure_ascii=False, separators=(",", ":")))
+            files.append("macro.json")
+        else:
+            NOTES.append("réparation non publiée : le robot 1 a publié ou tourne en ce moment ; il reprend la main")
+            STATE["notes"] = NOTES[-10:]
+    with open(os.path.join(DATA, "robot2.json"), "w", encoding="utf-8") as f:
+        f.write(json.dumps(STATE, ensure_ascii=False, separators=(",", ":")))
+    with open(FILES_OUT, "w", encoding="utf-8") as f:
+        f.write(" ".join(files))
+    print("BILAN robot 2 : %d problème(s) suivi(s), %d réparé(s), blocs relancés : %s, fichiers à publier : %s (%.0f s)" % (
+        len(SEEN), len(fixed), ", ".join(rerun_blocks) or "aucun", " ".join(files), time.time() - T0), flush=True)
+
+
+if __name__ == "__main__":
+    main()

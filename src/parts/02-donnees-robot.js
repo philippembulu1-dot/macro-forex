@@ -759,11 +759,13 @@
         "<span>Rythme normal : toutes les 20 min environ en semaine, toutes les heures le week-end. Alerte si plus de " + lim + " h sans passage.</span>" +
         (dg.seconde_chance ? "<span>Dernière seconde chance : " + esc(dg.seconde_chance) + "</span>" : "") +
         "<span>" + (sa.length ? "Pannes durables (alerte envoyée) : " + sa.map(function (k) { return esc(lab(k)); }).join(" ; ") : "Aucune panne durable en ce moment.") + "</span></div></div>";
+      h += '<div id="r2box" class="r2box">' + r2Html() + "</div>"; /* 13 déc. 2026 : robot 2 (réparateur) */
+      setTimeout(loadR2, 0);
       h += '<div class="pad">' + badge(st, st === "ok" ? "robot actif" : st === "old" ? "robot en retard" : "robot arrêté?") + " &nbsp;" + cnt.tot + " sources : " + tallyTxt(cnt) + (cnt.nf ? " · " + cnt.nf + " non disponibles gratuitement" : "") + "</div>" +
         '<p class="note" style="margin:0 12px 8px">« À jour » = la dernière valeur correspond au rythme de publication de la source. « En retard » = une publication attendue n\'a pas encore été relevée. « Périmé » = source arrêtée ou figée depuis longtemps : le chiffre est affiché avec sa date, à ne pas utiliser comme une donnée récente.</p>';
       if (st === "ko") h += '<p class="warn" style="margin:0 12px 8px">Le robot n\'a pas écrit de données depuis plus de 6 h : les chiffres automatiques ci-dessus peuvent être périmés. Vérifiez l\'onglet Actions du dépôt.</p>';
       h += '<details class="srcs"><summary>Détail des ' + AUTO.sources.length + ' sources</summary><ul class="src-list">' + AUTO.sources.map(function (s) {
-        var q = srcState(s); return "<li><span>" + (/^https?:/.test(s.url || "") ? '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.label) + "</a>" : esc(s.label)) + (s.ok ? "" : ' <small title="' + esc(s.err) + '">· ' + esc((s.err || "").slice(0, 40)) + "</small>") + "</span><span>" + (s.asof ? srcDateTxt(s.asof) + " " : "") + badge(q) + "</span></li>";
+        var q = srcState(s); return "<li><span>" + (/^https?:/.test(s.url || "") ? '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.label) + "</a>" : esc(s.label)) + (s.ok ? "" : ' <small title="' + esc(s.err) + '">· ' + esc((s.err || "").slice(0, 40)) + "</small>") + (s.r2 ? ' <small class="r2tag" title="relance ciblée du robot 2 le ' + esc(String(s.r2).replace("T", " ")) + ' UTC">réparé par le robot 2</small>' : "") + "</span><span>" + (s.asof ? srcDateTxt(s.asof) + " " : "") + badge(q) + "</span></li>";
       }).join("") + "</ul></details>";
     }
     syncMeetings();
@@ -779,6 +781,41 @@
       return "<tr><td>" + m[0] + "<br><small>" + esc(m[1]) + "</small></td><td><small>" + m[2] + '</small></td><td class="r num">' + (m[3] ? shortD(m[3]) : "–") + "</td><td>" + badge(q, q === "ok" ? "automatique" : q === "old" ? "à surveiller" : "en panne") + "</td></tr>";
     }).join("") + '</tbody></table></div><p class="note" style="display:none">Ces blocs ne viennent pas du robot (probabilités CME FedWatch, prévisions des économistes, agenda détaillé : pas de source gratuite automatisable). Au-delà de 14 jours ils sont marqués périmés : ne tradez pas dessus sans vérifier. Les petits ✓ / ⚠ du tableau des banques centrales comparent la saisie manuelle au chiffre automatique.</p>';
     $("robotBody").innerHTML = h; $("robotMeta").textContent = meta;
+  }
+  /* 13 déc. 2026 : robot 2 (réparateur), journal publié dans data/robot2.json par .github/workflows/robot-2.yml */
+  var R2J = null, R2_AT = 0;
+  var R2_CAUSE = { passagere: "panne passagère du site", refus: "le site refuse les serveurs de GitHub", adresse: "adresse changée ou flux vide",
+    programme: "présentation du site changée ou erreur du programme", cle: "clé ou secret à fournir par vous", licence: "source payante ou protégée",
+    chiffre: "chiffre douteux", publication: "publication du robot 1" };
+  function loadR2() {
+    if (R2_AT === 1 || (R2_AT && Date.now() - R2_AT < 5 * 6e4)) return; R2_AT = 1;
+    var p = Promise.reject(new Error("start")), t = Math.floor(Date.now() / 3e5);
+    (typeof AUTO_URLS !== "undefined" ? AUTO_URLS : ["data/macro.json"]).forEach(function (u) { p = p.catch(function () { return fetch(u.replace("macro.json", "robot2.json") + "?t=" + t, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); }); }); });
+    p.then(function (j) { R2J = j; }).catch(function () { /* pas encore de contrôle publié */ }).then(function () { R2_AT = Date.now(); var b = $("r2box"); if (b) b.innerHTML = r2Html(); });
+  }
+  function r2Ago(s) { var t = Date.parse(s); if (isNaN(t)) return "–"; var m = Math.max(0, (Date.now() - t) / 6e4); return m < 1 ? "à l'instant" : m < 60 ? "il y a " + Math.round(m) + " min" : m < 2880 ? "il y a " + Math.floor(m / 60) + " h " + String(Math.round(m % 60)).padStart(2, "0") : "il y a " + Math.round(m / 1440) + " j"; }
+  function r2Html() {
+    var J = R2J;
+    var head = '<div class="r2head"><h3>Robot 2 · le réparateur</h3><span class="r2when">' + (J ? "dernier contrôle " + r2Ago(J.generated) : R2_AT === 1 ? "lecture…" : "pas encore de contrôle publié") + "</span></div>";
+    var intro = '<p class="r2intro">Il passe après chaque passage du robot 1 : il classe chaque panne, relance seulement le bloc concerné, cherche une nouvelle adresse quand un flux a changé, contrôle les chiffres (sauts anormaux, dates impossibles) et ouvre une fiche de panne quand il faut corriger le programme. Il n’invente jamais un chiffre : une valeur douteuse est signalée « à vérifier ».</p>';
+    if (!J) return head + intro;
+    var L = J.last || {}, P = J.problems || [], day = Date.now() - 864e5, JR = (J.journal || []).slice().reverse();
+    var fixedDay = JR.filter(function (e) { return e.res === "réparé" && Date.parse(e.at) >= day; }).length;
+    var nUser = P.filter(function (p) { return p.cause === "cle" || p.cause === "licence"; }).length, nWait = P.length - nUser;
+    var k = function (v, l, cls) { return '<div class="r2k"><b class="num ' + (cls || "") + '">' + v + "</b><span>" + l + "</span></div>"; };
+    var kp = '<div class="r2kpis">' + k(L.checked || 0, "sources contrôlées") + k(fixedDay, "réparations en 24 h", fixedDay ? "up" : "") + k(nWait, "pannes en cours", nWait ? "down" : "") +
+      k(nUser, "à configurer ou fermées") + k(Object.keys(J.issues || {}).length, "fiches de panne ouvertes") + "</div>";
+    var rb = J.robot1_age != null ? '<p class="r2line">Robot 1 : dernier passage publié ' + (J.robot1_age < 1 ? "à l’instant" : "il y a " + J.robot1_age + " min") + " (au moment du contrôle)" + (L.rerun && L.rerun.length ? " · blocs relancés : " + L.rerun.map(esc).join(", ") : "") + "</p>" : "";
+    var ord = function (p) { return p.cause === "cle" || p.cause === "licence" ? 1 : 0; };
+    var pr = P.length ? '<h4 class="r2h4">pannes suivies</h4><div class="tbl"><table class="gxt r2t"><thead><tr><th>Source</th><th>Cause</th><th>Problème</th><th class="r">Vue depuis</th></tr></thead><tbody>' +
+      P.slice().sort(function (a, b) { return ord(a) - ord(b) || (b.n || 0) - (a.n || 0); }).map(function (p) {
+        return "<tr><td>" + esc(p.l || p.id) + (p.issue ? ' · <a href="https://github.com/philippembulu1-dot/macro-forex/issues/' + p.issue + '" target="_blank" rel="noopener">fiche n° ' + p.issue + "</a>" : "") +
+          '</td><td><span class="r2c r2c-' + esc(p.cause) + '">' + esc(R2_CAUSE[p.cause] || p.cause) + "</span></td><td><small>" + esc(p.pb || "") + '</small></td><td class="r num">' + (p.n || 1) + " contrôle" + ((p.n || 1) > 1 ? "s" : "") + "</td></tr>"; }).join("") + "</tbody></table></div>" : '<p class="r2line">Aucune panne en cours.</p>';
+    var cn = Object.keys(J.carnet || {}), ca = cn.length ? '<h4 class="r2h4">carnet des nouvelles adresses</h4><ul class="r2list">' + cn.map(function (id) { var c = J.carnet[id] || {}; return "<li><b>" + esc(id) + "</b> → <small>" + esc(String(c.url || "").slice(0, 90)) + " · " + esc(c.test || "") + " · trouvée " + r2Ago(c.at) + "</small></li>"; }).join("") + "</ul>" : "";
+    var jr = JR.length ? '<h4 class="r2h4">journal</h4><div class="tbl"><table class="gxt r2t"><thead><tr><th>Quand</th><th>Source</th><th>Problème</th><th>Action du robot 2</th><th>Résultat</th></tr></thead><tbody>' + JR.slice(0, 15).map(function (e) {
+        var cl = e.res === "réparé" || e.res === "adresse" ? "ok" : e.res === "suivi" ? "nf" : e.res === "fiche" ? "ko" : "old";
+        return '<tr><td class="num">' + esc(new Date(Date.parse(e.at)).toLocaleString("fr-FR", { timeZone: "Africa/Kinshasa", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) + "</td><td>" + esc(e.l || e.id) + "</td><td><small>" + esc(e.pb || "") + "</small></td><td><small>" + esc(e.act || "") + "</small></td><td>" + badge(cl, esc(e.res)) + "</td></tr>"; }).join("") + "</tbody></table></div>" : "";
+    return head + kp + rb + intro + pr + ca + jr;
   }
 
 
