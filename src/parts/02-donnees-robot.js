@@ -121,7 +121,8 @@
   function renderCot() { if (curBr === "cot") cqRender(); }
   /* ---------- COT (réécrit le 30 nov. 2026) : qui achète et qui vend sur les contrats à terme, en clair ---------- */
   var CQ = { tab: "vue", a: "XAU" };
-  try { CQ.tab = localStorage.getItem("mf-cq-tab") || "vue"; CQ.a = localStorage.getItem("mf-cq-a") || "XAU"; } catch (x) { /* facultatif */ }
+  try { CQ.tab = localStorage.getItem("mf-cq-tab") || "tableau"; CQ.a = localStorage.getItem("mf-cq-a") || "XAU";
+    if (!localStorage.getItem("mf-cqt-vu")) { CQ.tab = "tableau"; localStorage.setItem("mf-cqt-vu", "1"); } } catch (x) { /* facultatif */ }   // 13 déc. 2026 : nouvelle vue « Tableau » montrée une première fois
   /* marché COT → [nom, série de prix quotidienne du robot, sens (+1 : acheter le contrat = le prix affiché monte), nom du prix] */
   var CQ_M = { XAU: ["Or", "gold", 1, "Or (XAU/USD)"], XAG: ["Argent", "silver", 1, "Argent"], WTI: ["Pétrole WTI", "oil", 1, "Pétrole WTI"], EUR: ["Euro", "eur", 1, "EUR/USD"], GBP: ["Livre sterling", "gbp", 1, "GBP/USD"],
     JPY: ["Yen", "jpy", -1, "USD/JPY"], CHF: ["Franc suisse", "chf", -1, "USD/CHF"], AUD: ["Dollar australien", "aud", 1, "AUD/USD"], CAD: ["Dollar canadien", "cad", -1, "USD/CAD"], NZD: ["Dollar néo-zélandais", "nzd", 1, "NZD/USD"],
@@ -145,12 +146,12 @@
     var box = $("cqx"); if (!box) return;
     var L = cqAll(); if (!L.length) { box.innerHTML = '<section class="gxsec"><p class="hint">Rapport COT en attente du robot.</p></section>'; return; }
     var dt = L.map(function (r) { return r.x.date; }).sort().pop(), pub = iso(new Date(parseD(dt).getTime() + 3 * 864e5));
-    var tabs = [["vue", "Résumé"], ["marche", "Un marché en détail"], ["banques", "Banques"], ["comprendre", "Comprendre"]];
+    var tabs = [["tableau", "Tableau"], ["vue", "Résumé"], ["marche", "Un marché en détail"], ["banques", "Banques"], ["comprendre", "Comprendre"]];
     var head = '<div class="gxhead"><div class="seg gxtabs" role="group" aria-label="Vue">' + tabs.map(function (t) { return '<button type="button" data-cqtab="' + t[0] + '" aria-pressed="' + (CQ.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + '</div><div class="gxfresh"><span>Positions du <b>' + shortD(dt) + "</b> " + badge(fresh(dt, "weekly")) + ' <small>CFTC, publiées le ' + shortD(pub) + '</small></span><span>' + cqNext(dt) + "</span></div></div>" +
       '<p class="cxclair"><b>En clair :</b> chaque vendredi, le régulateur américain (CFTC) publie qui achète et qui vend sur les contrats à terme (or, devises, indices…) au mardi précédent. On suit surtout les <b>spéculateurs</b> (fonds) : quand ils sont massivement acheteurs, beaucoup ont déjà acheté, et il reste peu d\'acheteurs pour pousser le prix ; au record, le risque de retournement augmente.</p>';
-    var T = CQ.tab, body = T === "marche" ? cqTabMkt() : T === "banques" ? cqTabBank() : T === "comprendre" ? cqTabLearn() : cqTabAll(L);
+    var T = CQ.tab, body = T === "tableau" ? cqtTab() : T === "marche" ? cqTabMkt() : T === "banques" ? cqTabBank() : T === "comprendre" ? cqTabLearn() : cqTabAll(L);
     box.innerHTML = head + body + '<p class="gxfoot">Source : CFTC (rapports « Legacy », « Disaggregated » pour les métaux et le pétrole, « Traders in Financial Futures » pour les devises et les indices, « Bank Participation » mensuel), relevés par le robot. Contrats à terme américains seulement. Ce n\'est pas un conseil d\'investissement.</p>';
-    setTimeout(cqCharts, 60);
+    setTimeout(T === "tableau" ? cqtDraw : cqCharts, 60);
   }
   /* verdict en une phrase, pour un débutant : que font les fonds et qu'est-ce que ça veut dire pour le prix */
   var CQ_INV = { JPY: "USD/JPY", CHF: "USD/CHF", CAD: "USD/CAD", US10: "le taux à 10 ans" };
@@ -493,6 +494,141 @@
     cqRender(); if (t.dataset.cqa) { var b = $("cqx"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); }
   });
   document.addEventListener("change", function (e) { var t = e.target; if (t.dataset && t.dataset.cqsel) { CQ.a = t.value; try { localStorage.setItem("mf-cq-a", CQ.a); } catch (x) { /* facultatif */ } cqRender(); } });
+  /* ---------- COT « Tableau » (13 déc. 2026) : vue simple en un écran, par famille de marchés ----------
+     Résumé : prix + intérêt ouvert, achats/ventes chaque semaine (100 %), anneau achats/ventes.
+     Détail : position nette de chaque catégorie (rapport historique et rapport détaillé), tableau, anneaux, niveau sur la période, lecture en clair.
+     Historique 3 ans : data/cot-history.json (robot), chargé seulement sur cette vue. */
+  var CQT = { h: null, ld: 0, px: {} };
+  try { CQ.fam = localStorage.getItem("mf-cqt-fam") || "dev"; CQ.per = +(localStorage.getItem("mf-cqt-per") || 52); CQ.cat = localStorage.getItem("mf-cqt-cat") || ""; } catch (x) { CQ.fam = "dev"; CQ.per = 52; CQ.cat = ""; }
+  var CQT_FAM = [["dev", "Devises", ["DXY", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD"]], ["mp", "Matières premières", ["XAU", "XAG", "WTI"]], ["ind", "Indices et autres", ["SPX", "NAS", "DOW", "US10", "BTC"]]];
+  var CQT_SHORT = { DXY: "USD", EUR: "EUR", GBP: "GBP", JPY: "JPY", CHF: "CHF", CAD: "CAD", AUD: "AUD", NZD: "NZD", XAU: "Or", XAG: "Argent", WTI: "Pétrole WTI", SPX: "S&P 500", NAS: "Nasdaq", DOW: "Dow Jones", US10: "US 10 ans", BTC: "Bitcoin" };
+  var CQT_SD = { XAU: "GOLD", XAG: "SILVER", WTI: "OIL", EUR: "EURUSD", GBP: "GBPUSD", JPY: "USDJPY", CHF: "USDCHF", AUD: "AUDUSD", CAD: "USDCAD", NZD: "NZDUSD", DXY: "DXY", SPX: "SPX", NAS: "NDX", DOW: "DJI", BTC: "BTC" };
+  var CQT_LEG = [["spec", "Spéculateurs", "#5aa9e6", 1], ["comm", "Commerciaux", "#fb923c", 3], ["small", "Petits porteurs", "#c084fc", 5]];
+  var CQT_DET = { tff: { n: "Rapport détaillé (TFF)", g: { am: ["Gérants d'actifs", "#5aa9e6"], lev: ["Fonds à levier", "#fb923c"], dealer: ["Banques dealers", "#c084fc"], other: ["Autres déclarants", "#94a3b8"], nonrept: ["Petits porteurs", "#e0607e"] } },
+    disagg: { n: "Rapport détaillé (disaggregated)", g: { mm: ["Fonds gérés", "#5aa9e6"], prod: ["Producteurs et négociants", "#fb923c"], swap: ["Banques swap", "#c084fc"], other: ["Autres déclarants", "#94a3b8"], nonrept: ["Petits porteurs", "#e0607e"] } } };
+  function cqtLoad() {
+    if (CQT.h || CQT.ld === 1 || (CQT.ld && Date.now() - CQT.ld < 6e4)) return; CQT.ld = 1;
+    var p = Promise.reject(new Error("start"));
+    AUTO_URLS.forEach(function (u) { p = p.catch(function () { return fetch(u.replace("macro.json", "cot-history.json") + "?t=" + Math.floor(Date.now() / 6e5), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); }).then(function (j) { if (!j || !j.legacy) throw new Error("format"); return j; }); }); });
+    p.then(function (j) { CQT.h = j; CQT.ld = Date.now(); if (CQ.tab === "tableau") cqRender(); }).catch(function () { CQT.ld = Date.now(); if (CQ.tab === "tableau") cqRender(); });
+  }
+  function cqtPrice(k) {
+    var s = CQT_SD[k]; if (CQT.px[k]) return; if (!s) { CQT.px[k] = cqPx((CQ_M[k] || [])[1]); return; } CQT.px[k] = "…";   // US 10 ans : taux quotidien du robot (1 an)
+    sdGet("sd-" + s + ".json").then(function (j) { var t = Date.parse(j.t0 + "T00:00:00Z"), P = []; for (var i = 0; i < j.o.length; i++) { t += j.o[i] * 864e5; P.push([new Date(t).toISOString().slice(0, 10), j.c[i]]); } CQT.px[k] = P; if (CQ.tab === "tableau") cqtDraw(); })
+      .catch(function () { CQT.px[k] = cqPx((CQ_M[k] || [])[1]); if (CQ.tab === "tableau") cqtDraw(); });
+  }
+  /* lignes de l'historique sur la période choisie : { d, oi, c: { clé: [achats, ventes] } } */
+  function cqtRows(k) {
+    var H = CQT.h, out = { leg: [], det: [], dk: null, dg: [] }; if (!H) return out;
+    var L = (H.legacy || {})[k] || [];
+    out.leg = L.map(function (r) { return { d: r[0], oi: r[7], c: { spec: [r[1], r[2]], comm: [r[3], r[4]], small: [r[5], r[6]] } }; });
+    var dk = k === "XAU" || k === "XAG" ? "disagg" : "tff", D = (H.detail || {})[dk], m = D && D.m && D.m[k === "DXY" ? "USD" : k];
+    if (m) { out.dk = dk; out.dg = D.g; out.det = m.map(function (r) { var c = {}; D.g.forEach(function (g, i) { c[g] = [r[2 + 2 * i], r[3 + 2 * i]]; }); return { d: r[0], oi: r[1], c: c }; }); }
+    var n = CQ.per || 52; out.leg = out.leg.slice(-n); out.det = out.det.slice(-n);
+    return out;
+  }
+  function cqtDonut(l, s, sz, big) {
+    var t = Math.max(1, l + s), pl = l / t, R = sz / 2 - 4, r = R * 0.62, c = sz / 2, a = pl * 2 * Math.PI;
+    var arc = function (a0, a1, col) { if (a1 - a0 >= 2 * Math.PI - 1e-6) return '<circle cx="' + c + '" cy="' + c + '" r="' + ((R + r) / 2) + '" fill="none" stroke="' + col + '" stroke-width="' + (R - r) + '"/>';
+      var p = function (ang, rad) { return [c + rad * Math.sin(ang), c - rad * Math.cos(ang)]; }, lg = a1 - a0 > Math.PI ? 1 : 0, A = p(a0, R), B = p(a1, R), C = p(a1, r), Dd = p(a0, r);
+      return '<path d="M' + A[0].toFixed(1) + " " + A[1].toFixed(1) + " A" + R + " " + R + " 0 " + lg + " 1 " + B[0].toFixed(1) + " " + B[1].toFixed(1) + " L" + C[0].toFixed(1) + " " + C[1].toFixed(1) + " A" + r + " " + r + " 0 " + lg + " 0 " + Dd[0].toFixed(1) + " " + Dd[1].toFixed(1) + 'Z" fill="' + col + '"/>'; };
+    var main = pl >= 0.5 ? [Math.round(pl * 100), "achats", "#3fbf86"] : [Math.round((1 - pl) * 100), "ventes", "#e5586c"];
+    return '<svg class="cqtdn" viewBox="0 0 ' + sz + " " + sz + '" width="' + sz + '" height="' + sz + '" role="img" aria-label="' + Math.round(pl * 100) + ' % achats">' + (pl > 0 ? arc(0, a, "#3fbf86") : "") + (pl < 1 ? arc(a, 2 * Math.PI, "#e5586c") : "") +
+      (big ? '<text x="' + c + '" y="' + (c + 2) + '" text-anchor="middle" class="cqtdv" fill="' + main[2] + '">' + main[0] + ' %</text><text x="' + c + '" y="' + (c + 20) + '" text-anchor="middle" class="cqtds">' + main[1] + "</text>" : "") + "</svg>";
+  }
+  function cqtSplit(R, g) {
+    if (R.length < 2) return '<p class="hint">Pas assez de semaines.</p>';
+    var W = 600, Hh = 210, n = R.length, bw = W / n, bars = R.map(function (r, i) { var v = r.c[g] || [0, 0], t = Math.max(1, v[0] + v[1]), hl = v[0] / t * Hh, x = (i * bw).toFixed(1), w = Math.max(1, bw - (n > 80 ? 0.6 : 1.5)).toFixed(1);
+      return '<rect x="' + x + '" y="' + (Hh - hl).toFixed(1) + '" width="' + w + '" height="' + hl.toFixed(1) + '" fill="#3fbf86"><title>' + shortD(r.d) + " : " + Math.round(v[0] / t * 100) + ' % achats</title></rect><rect x="' + x + '" y="0" width="' + w + '" height="' + (Hh - hl).toFixed(1) + '" fill="#e5586c" opacity=".85"/>'; }).join("");
+    return '<svg class="cqtsp" viewBox="0 0 ' + W + " " + Hh + '" preserveAspectRatio="none" role="img">' + bars + '<line x1="0" x2="' + W + '" y1="' + Hh / 2 + '" y2="' + Hh / 2 + '" stroke="#f6f1e6" stroke-dasharray="4 4" opacity=".5"/></svg><div class="cqtax"><span>' + shortD(R[0].d) + "</span><span>50 %</span><span>" + shortD(R[n - 1].d) + "</span></div>";
+  }
+  /* intérêt ouvert : barres simples (SVG), plus bas et plus haut de la période indiqués */
+  function cqtOI(R) {
+    if (R.length < 2) return "";
+    var V = R.map(function (r) { return r.oi; }), mx = Math.max.apply(null, V), mn = Math.min.apply(null, V), lo = mn - (mx - mn) * 0.15, W = 600, Hh = 70, bw = W / R.length;
+    var bars = R.map(function (r, i) { var h = Math.max(2, (r.oi - lo) / Math.max(1, mx - lo) * Hh); return '<rect x="' + (i * bw).toFixed(1) + '" y="' + (Hh - h).toFixed(1) + '" width="' + Math.max(1, bw - 1.2).toFixed(1) + '" height="' + h.toFixed(1) + '" fill="' + (i === R.length - 1 ? "#f2b01e" : "#5f594d") + '"><title>' + shortD(r.d) + " : " + r.oi.toLocaleString("fr-FR") + "</title></rect>"; }).join("");
+    return '<svg class="cqtoi" viewBox="0 0 ' + W + " " + Hh + '" preserveAspectRatio="none" role="img">' + bars + '</svg><div class="cqtax"><span>' + shortD(R[0].d) + "</span><span>plus bas " + mn.toLocaleString("fr-FR") + " · plus haut " + mx.toLocaleString("fr-FR") + "</span><span>" + shortD(R[R.length - 1].d) + "</span></div>";
+  }
+  function cqtLvl(R, g) { var N = R.map(function (r) { var v = r.c[g] || [0, 0]; return v[0] - v[1]; }), lo = Math.min.apply(null, N), hi = Math.max.apply(null, N); return hi > lo ? Math.round((N[N.length - 1] - lo) / (hi - lo) * 100) : null; }
+  function cqtTable(R, cats, oiNow) {
+    if (!R.length) return "";
+    var a = R[R.length - 1], b = R.length > 1 ? R[R.length - 2] : null, f = function (v) { return v === null ? "–" : Math.round(v).toLocaleString("fr-FR"); };
+    var row = function (c) { var v = a.c[c[0]], w = b && b.c[c[0]]; if (!v) return ""; var n = v[0] - v[1], dn = w ? n - (w[0] - w[1]) : null;
+      return '<tr><td><i class="cqtk" style="background:' + c[2] + '"></i>' + esc(c[1]) + '</td><td class="r num">' + f(v[0]) + '</td><td class="r num">' + f(v[1]) + '</td><td class="r num ' + (n >= 0 ? "up" : "down") + '">' + cqN(n) + '</td><td class="r num ' + (dn > 0 ? "up" : dn < 0 ? "down" : "") + '">' + cqN(dn) + '</td><td class="r num">' + (oiNow ? fmt((v[0] + v[1]) / 2 / oiNow * 100, 1) + " %" : "–") + "</td></tr>"; };
+    return '<div class="tbl"><table class="gxt cqtt"><thead><tr><th>Catégorie</th><th class="r">Achats</th><th class="r">Ventes</th><th class="r">Net</th><th class="r">Net sur 1 sem.</th><th class="r">Part</th></tr></thead><tbody>' + cats.map(row).join("") + "</tbody></table></div>";
+  }
+  function cqtSide(R, cats) {
+    if (!R.length) return "";
+    var a = R[R.length - 1];
+    var dn = cats.map(function (c) { var v = a.c[c[0]]; if (!v) return ""; var p = v[0] / Math.max(1, v[0] + v[1]) * 100; return '<div class="cqtdi">' + cqtDonut(v[0], v[1], 74) + '<b><span class="up">' + Math.round(p) + ' %</span> · <span class="down">' + Math.round(100 - p) + " %</span></b><small>" + esc(c[1]) + "</small></div>"; }).join("");
+    var lv = cats.map(function (c) { var x = cqtLvl(R, c[0]); if (x === null) return ""; var col = x >= 80 ? "#3fbf86" : x <= 20 ? "#e5586c" : "#8d877a";
+      return '<div class="cqtlv"><span>' + esc(c[1]) + '</span><span class="cqtlb"><i style="left:' + x + "%;background:" + col + '"></i></span><b class="num" style="color:' + col + '">' + x + "</b></div>"; }).join("");
+    return '<div class="cqtdns">' + dn + '</div><h4>Niveau sur la période <small class="muted">(0 = le plus vendeur, 100 = le plus acheteur)</small></h4>' + lv;
+  }
+  function cqtRead(k, P) {
+    var m = CQ_M[k], nm = CQT_SHORT[k], L = P.leg; if (L.length < 5) return "";
+    var a = L[L.length - 1], net = function (r, g) { var v = r.c[g]; return v[0] - v[1]; }, per = CQ.per >= 104 ? (CQ.per / 52) + " ans" : CQ.per === 52 ? "1 an" : "6 mois";
+    var sp = net(a, "spec"), sp4 = sp - net(L[L.length - 5], "spec"), lvS = cqtLvl(L, "spec"), lvC = cqtLvl(L, "comm"), pS = a.c.spec[0] / Math.max(1, a.c.spec[0] + a.c.spec[1]) * 100;
+    var t = [], ttl;
+    t.push("Les <b>spéculateurs</b> (fonds) sont " + (sp >= 0 ? '<b class="up">acheteurs</b>' : '<b class="down">vendeurs</b>') + " sur " + esc(nm) + " (" + Math.round(pS) + " % de leurs paris sont à la hausse). Sur 4 semaines, ils ont " + (sp4 >= 0 ? '<span class="up">acheté</span>' : '<span class="down">vendu</span>') + " " + Math.abs(sp4).toLocaleString("fr-FR") + " contrats.");
+    if (lvS !== null) t.push(lvS >= 90 ? (sp >= 0 ? "Leurs achats sont <b>au plus haut depuis " + per + "</b> : beaucoup ont déjà acheté, il reste peu d'acheteurs ; le risque de repli augmente." : "Leurs ventes sont <b>au plus faible depuis " + per + "</b> : la pression vendeuse a presque disparu.")
+      : lvS <= 10 ? (sp >= 0 ? "Leurs achats sont <b>au plus bas depuis " + per + "</b> : ils ont beaucoup allégé ; s'ils recommencent à acheter, le prix peut remonter." : "Leurs ventes sont <b>au plus haut depuis " + per + "</b> : beaucoup ont déjà vendu ; un rachat peut faire remonter le prix.")
+      : "Leur position est dans la moyenne de la période (" + lvS + "/100) : pas d'excès.");
+    if (lvC !== null && (lvC >= 85 || lvC <= 15)) t.push("Les <b>commerciaux</b> (entreprises qui se couvrent) sont " + (lvC >= 85 ? "au plus acheteur" : "au plus vendeur") + " de la période : ils sont souvent à contre-courant des fonds et achètent quand le prix est bas, vendent quand il est haut.");
+    if (P.det.length > 4) { var dg = P.dk === "disagg" ? "mm" : "lev", nmG = CQT_DET[P.dk].g[dg][0], lvD = cqtLvl(P.det, dg), d1 = P.det[P.det.length - 1], nd = d1.c[dg][0] - d1.c[dg][1];
+      t.push("Dans le rapport détaillé, les <b>" + esc(nmG.toLowerCase()) + "</b> sont " + (nd >= 0 ? "acheteurs" : "vendeurs") + (lvD === null ? "" : " (niveau " + lvD + "/100 sur la période)") + "."); }
+    if (m && m[2] < 0) t.push('<small class="muted">Sens inverse : les contrats portent sur ' + esc(m[0].toLowerCase()) + " ; quand " + esc(m[0].toLowerCase()) + " monte, " + esc(m[3]) + " baisse.</small>");
+    ttl = lvS >= 90 ? (sp >= 0 ? "Fonds au plus acheteur : prudence" : "Fonds presque plus vendeurs") : lvS <= 10 ? (sp >= 0 ? "Fonds au plus faible de leurs achats" : "Fonds au plus vendeur : rebond possible") : sp >= 0 ? (sp4 >= 0 ? "Fonds acheteurs et qui renforcent" : "Fonds acheteurs mais qui allègent") : (sp4 <= 0 ? "Fonds vendeurs et qui renforcent" : "Fonds vendeurs mais qui rachètent");
+    return '<section class="gxsec cqtread"><h3>Lecture en clair · ' + esc(ttl.toLowerCase()) + "</h3><p>" + t.join(" ") + '</p><p class="hint">Lecture calculée à partir des positions CFTC du ' + shortD(a.d).replace(/\.$/, "") + ". Ce n'est pas un conseil d'investissement.</p></section>";
+  }
+  function cqtTab() {
+    var C = (AUTO && AUTO.cot) || {}, inF = CQT_FAM.filter(function (f) { return f[2].indexOf(CQ.a) >= 0; })[0]; if (inF) CQ.fam = inF[0];
+    var fam = CQT_FAM.filter(function (f) { return f[0] === CQ.fam; })[0] || CQT_FAM[0];
+    var list = fam[2].filter(function (k) { return C[k]; }), k = list.indexOf(CQ.a) >= 0 ? CQ.a : list[0];
+    cqtLoad(); cqtPrice(k);
+    var head = '<div class="cqthd"><div class="seg" role="group" aria-label="Famille">' + CQT_FAM.map(function (f) { return '<button type="button" data-cqtf="' + f[0] + '" aria-pressed="' + (f[0] === fam[0]) + '">' + f[1] + "</button>"; }).join("") + "</div>" +
+      '<div class="seg" role="group" aria-label="Période">' + [[26, "6 mois"], [52, "1 an"], [104, "2 ans"], [156, "3 ans"]].map(function (p) { return '<button type="button" data-cqtp="' + p[0] + '" aria-pressed="' + (CQ.per === p[0]) + '">' + p[1] + "</button>"; }).join("") + "</div></div>" +
+      '<div class="seg cqtmk" role="group" aria-label="Marché">' + list.map(function (x) { return '<button type="button" data-cqv="' + x + '" aria-pressed="' + (x === k) + '">' + esc(CQT_SHORT[x]) + "</button>"; }).join("") + "</div>";
+    if (!CQT.h) return head + '<section class="gxsec"><p class="hint">' + (CQT.ld === 1 ? "Chargement de l'historique COT…" : "Historique COT pas encore publié par le robot : il apparaîtra après son prochain passage.") + "</p></section>";
+    var P = cqtRows(k), L = P.leg; if (!L.length) return head + '<section class="gxsec"><p class="hint">Pas d\'historique pour ce marché.</p></section>';
+    var a = L[L.length - 1], cats = CQT_LEG.map(function (c) { return [c[0], c[1], c[2]]; });
+    var splitCats = cats.concat(P.det.length ? P.dg.filter(function (g) { return g !== "nonrept"; }).map(function (g) { return ["d:" + g, CQT_DET[P.dk].g[g][0], CQT_DET[P.dk].g[g][1]]; }) : []);
+    var cat = splitCats.some(function (c) { return c[0] === CQ.cat; }) ? CQ.cat : "spec", isD = cat.indexOf("d:") === 0, RS = isD ? P.det : L, g = isD ? cat.slice(2) : cat, last = RS[RS.length - 1].c[g] || [0, 0], catN = splitCats.filter(function (c) { return c[0] === cat; })[0][1];
+    var m = CQ_M[k] || [k, "", 1, k], oiD = L.length > 1 ? a.oi - L[L.length - 2].oi : null;
+    var sum = '<h3 class="cqtsec">résumé</h3><div class="cqtg3">' +
+      '<section class="gxsec"><h3>prix · ' + esc(m[3]) + '</h3><p class="hint">Cours de clôture quotidien sur la période ; dessous, l\'intérêt ouvert (nombre total de contrats en cours, chaque mardi).</p><div class="uchart" id="cqtPx"></div>' +
+      '<h4>intérêt ouvert <span class="num">' + a.oi.toLocaleString("fr-FR") + '</span> <small class="num ' + (oiD >= 0 ? "up" : "down") + '">' + cqN(oiD) + "</small></h4>" + cqtOI(L) + "</section>" +
+      '<section class="gxsec"><h3>achats et ventes, chaque semaine</h3><p class="hint">Part des contrats à l\'achat (vert) et à la vente (rouge) de la catégorie choisie.</p><div class="seg cqtcat" role="group" aria-label="Catégorie">' + splitCats.map(function (c) { return '<button type="button" data-cqtc="' + c[0] + '" aria-pressed="' + (c[0] === cat) + '">' + esc(c[1]) + "</button>"; }).join("") + "</div>" + cqtSplit(RS, g) + "</section>" +
+      '<section class="gxsec cqtbig"><h3>achats / ventes</h3><p class="hint">' + esc(catN) + " · positions du " + shortD(RS[RS.length - 1].d) + "</p>" + cqtDonut(last[0], last[1], 190, 1) +
+      '<div class="cqtlg"><span><i style="background:#3fbf86"></i>Achats <b class="num">' + last[0].toLocaleString("fr-FR") + '</b></span><span><i style="background:#e5586c"></i>Ventes <b class="num">' + last[1].toLocaleString("fr-FR") + "</b></span></div></section></div>";
+    var det = '<h3 class="cqtsec">détail par catégorie</h3><div class="cqtg2"><section class="gxsec"><h3>position nette · rapport historique</h3><p class="hint">Achats moins ventes de chaque catégorie, chaque mardi. Au-dessus de 0 : elle parie sur la hausse.</p><div class="uchart" id="cqtLeg"></div><div class="cqtlg cqtll" id="cqtLegL"></div></section>' +
+      '<section class="gxsec"><h3>rapport historique · ' + shortD(a.d) + "</h3>" + cqtTable(L, cats, a.oi) + cqtSide(L, cats) + "</section></div>";
+    if (P.det.length) { var dc = P.dg.map(function (g2) { return [g2, CQT_DET[P.dk].g[g2][0], CQT_DET[P.dk].g[g2][1]]; }), dl = P.det[P.det.length - 1];
+      det += '<div class="cqtg2"><section class="gxsec"><h3>position nette · ' + esc(CQT_DET[P.dk].n.toLowerCase()) + '</h3><p class="hint">Les mêmes contrats, découpés plus finement par type d\'investisseur.</p><div class="uchart" id="cqtDet"></div><div class="cqtlg cqtll" id="cqtDetL"></div></section>' +
+        '<section class="gxsec"><h3>' + esc(CQT_DET[P.dk].n.toLowerCase()) + " · " + shortD(dl.d) + "</h3>" + cqtTable(P.det, dc, dl.oi) + cqtSide(P.det, dc) + "</section></div>"; }
+    return head + sum + cqtRead(k, P) + det;
+  }
+  function cqtDraw() {
+    if (CQ.tab !== "tableau" || !CQT.h) return;
+    var C = (AUTO && AUTO.cot) || {}, fam = CQT_FAM.filter(function (f) { return f[0] === CQ.fam; })[0] || CQT_FAM[0], list = fam[2].filter(function (k) { return C[k]; }), k = list.indexOf(CQ.a) >= 0 ? CQ.a : list[0];
+    var P = cqtRows(k), L = P.leg; if (!L.length) return; var d0 = L[0].d, m = CQ_M[k] || [k, "", 1, k], PX = CQT.px[k];
+    if ($("cqtPx")) { if (PX && PX !== "…" && PX.length) { var pp = PX.filter(function (p) { return p[0] >= d0; }); anaChart($("cqtPx"), [{ main: true, label: m[3], color: "#f6f1e6", width: 1.8, pts: pp }], { h: 200, dec: pp.length && pp[pp.length - 1][1] > 100 ? 1 : 4, tags: true, price: true, zoom: true, tagW: [120, 150] }); }
+      else $("cqtPx").innerHTML = '<p class="anaempty">' + (PX === "…" ? "Chargement du prix…" : "Prix non disponible pour ce marché.") + "</p>"; }
+    /* petit écran : étiquettes de fin de courbe remplacées par une légende sous le graphique (sinon coupées) */
+    var lines = function (id, S) { var b = $(id); if (!b) return; var nar = b.clientWidth < 520, lg = $(id + "L");
+      anaChart(b, S, { h: 240, dec: 0, tags: !nar, tagW: [160, 200] });
+      if (lg) lg.innerHTML = nar ? S.map(function (x) { var v = x.pts.length ? x.pts[x.pts.length - 1][1] : null; return '<span><i style="background:' + x.color + '"></i>' + esc(x.label) + ' <b class="num ' + (v >= 0 ? "up" : "down") + '">' + cqN(v) + "</b></span>"; }).join("") : ""; };
+    lines("cqtLeg", CQT_LEG.map(function (c, i) { return { main: i === 0, label: c[1], color: c[2], width: i === 0 ? 2.2 : 1.6, pts: L.map(function (r) { return [r.d, r.c[c[0]][0] - r.c[c[0]][1]]; }) }; }));
+    if (P.det.length) lines("cqtDet", P.dg.map(function (g, i) { var G = CQT_DET[P.dk].g[g]; return { main: i === 0, label: G[0], color: G[1], width: i < 2 ? 2 : 1.4, pts: P.det.map(function (r) { return [r.d, r.c[g][0] - r.c[g][1]]; }) }; }));
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-cqtf],[data-cqtp],[data-cqtc]"); if (!t) return; e.preventDefault();
+    if (t.dataset.cqtf) { CQ.fam = t.dataset.cqtf; var f = CQT_FAM.filter(function (x) { return x[0] === CQ.fam; })[0]; if (f && f[2].indexOf(CQ.a) < 0) CQ.a = f[2][0]; CQ.cat = ""; }
+    if (t.dataset.cqtp) CQ.per = +t.dataset.cqtp;
+    if (t.dataset.cqtc) CQ.cat = t.dataset.cqtc;
+    try { localStorage.setItem("mf-cqt-fam", CQ.fam); localStorage.setItem("mf-cqt-per", String(CQ.per)); localStorage.setItem("mf-cqt-cat", CQ.cat); localStorage.setItem("mf-cq-a", CQ.a); } catch (x) { /* facultatif */ }
+    cqRender();
+  });
   function renderNews() {
     var b = $("newsBody"), n = AUTO && AUTO.news;
     if (!n || !n.length) { b.innerHTML = '<p class="note pad">Pas encore de communiqués. Voir « Fraîcheur des données ».</p>'; return; }

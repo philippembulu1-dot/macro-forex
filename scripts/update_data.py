@@ -1297,6 +1297,10 @@ COT_CODES = {"088691": "XAU", "099741": "EUR", "096742": "GBP", "097741": "JPY",
 COT_CODES.update({"098662": "DXY", "209742": "NAS", "124603": "DOW", "13874A": "SPX", "084691": "XAG", "067651": "WTI", "043602": "US10", "133741": "BTC"})
 
 
+COT_HIST_DETAIL = {}   # 13 déc. 2026 : écrit dans data/cot-history.json (page COT, chargé à la demande)
+COT_HIST_LEGACY = {}
+
+
 def cot_detail(dataset, codes, groups, key):
     """Rapports COT détaillés : « Disaggregated » (or : gestionnaires de fonds, producteurs, banques de swap)
     et « Traders in Financial Futures » (devises : gestionnaires d'actifs, fonds à levier, intermédiaires)."""
@@ -1311,9 +1315,11 @@ def cot_detail(dataset, codes, groups, key):
         raise ValueError("aucune ligne")
     keys = list(rows[0].keys())
     def find(part, side):
-        cand = [k for k in keys if part in k and ("_" + side) in k and k.endswith("_all") and "pct" not in k and "change" not in k and "spread" not in k]
+        # 13 déc. 2026 : « traders_swap_long_all » (nombre de traders, 16) était pris pour les positions (« swap_positions_long_all »)
+        ok_ = lambda k: part in k and ("_" + side) in k and not any(w in k for w in ("pct", "change", "spread", "trader", "conc"))
+        cand = [k for k in keys if ok_(k) and k.endswith("_all")]
         if not cand:
-            cand = [k for k in keys if part in k and ("_" + side) in k and "pct" not in k and "change" not in k and "spread" not in k]
+            cand = [k for k in keys if ok_(k)]
         return sorted(cand, key=len)[0] if cand else None
     cols = {g: (find(part, "long"), find(part, "short")) for g, part in groups}
     if not any(a and b for a, b in cols.values()):
@@ -1326,8 +1332,13 @@ def cot_detail(dataset, codes, groups, key):
             by.setdefault(c, []).append(r)
     out = {}
     I = lambda r, f: int(float(r.get(f) or 0)) if f else 0
+    # 13 déc. 2026 : historique complet (3 ans) pour la page COT « tableau » : chaque catégorie, plus autres déclarants et petits porteurs
+    hcols = [(g, lk, sk) for g, (lk, sk) in cols.items() if lk and sk] + [(g, find(part, "long"), find(part, "short")) for g, part in (("other", "other_rept"), ("nonrept", "nonrept"))]
+    hcols = [h for h in hcols if h[1] and h[2]]
+    COT_HIST_DETAIL[key] = {"g": [h[0] for h in hcols], "m": {}}
     for c, lst in by.items():
         lst.sort(key=lambda r: r.get("report_date_as_yyyy_mm_dd", ""), reverse=True)
+        COT_HIST_DETAIL[key]["m"][c] = [[r["report_date_as_yyyy_mm_dd"][:10], I(r, "open_interest_all")] + [v for h in hcols for v in (I(r, h[1]), I(r, h[2]))] for r in lst][::-1]
         o = {"date": lst[0]["report_date_as_yyyy_mm_dd"][:10], "oi": I(lst[0], "open_interest_all"), "g": {}}
         for g, (lk, sk) in cols.items():
             if lk and sk:
@@ -2731,6 +2742,7 @@ def do_cot(data):
             cnet = lambda r: I(r, "comm_positions_long_all") - I(r, "comm_positions_short_all")
             nets = [net(r) for r in lst]
             cur = lst[0]
+            COT_HIST_LEGACY[k] = [[r["report_date_as_yyyy_mm_dd"][:10]] + [I(r, f) for f in ("noncomm_positions_long_all", "noncomm_positions_short_all", "comm_positions_long_all", "comm_positions_short_all", "nonrept_positions_long_all", "nonrept_positions_short_all", "open_interest_all")] for r in lst][::-1]
             lo, hi = min(nets), max(nets)
             data["cot"][k] = {"date": cur["report_date_as_yyyy_mm_dd"][:10], "long": I(cur, "noncomm_positions_long_all"),
                               "short": I(cur, "noncomm_positions_short_all"), "net": nets[0], "prev_net": nets[1] if len(nets) > 1 else None,
@@ -8742,6 +8754,19 @@ def main():
     if ctf:  # partenaires commerciaux : fichier à part, chargé par la fiche pays
         with open(os.path.join(os.path.dirname(os.path.abspath(OUT)), "comtrade.json"), "w", encoding="utf-8") as f:
             f.write(json.dumps(ctf, ensure_ascii=False, separators=(",", ":")))
+    if COT_HIST_LEGACY or COT_HIST_DETAIL:
+        p_ = os.path.join(os.path.dirname(os.path.abspath(OUT)), "cot-history.json")
+        try:
+            with open(p_, encoding="utf-8") as f:
+                ch = json.load(f)
+        except Exception:
+            ch = {}
+        ch.setdefault("legacy", {}).update(COT_HIST_LEGACY)
+        ch.setdefault("detail", {}).update(COT_HIST_DETAIL)
+        ch["generated"] = out["generated"]
+        ch["cols"] = {"legacy": ["date", "spec_l", "spec_s", "comm_l", "comm_s", "small_l", "small_s", "oi"], "detail": "date, oi, puis achats et ventes de chaque catégorie de g"}
+        with open(p_, "w", encoding="utf-8") as f:
+            f.write(json.dumps(ch, ensure_ascii=False, separators=(",", ":")))
     if aisf:  # navires en direct : fichier à part, chargé seulement par la page Géopolitique
         with open(os.path.join(os.path.dirname(os.path.abspath(OUT)), "ais.json"), "w", encoding="utf-8") as f:
             f.write(json.dumps(aisf, ensure_ascii=False, separators=(",", ":")))
