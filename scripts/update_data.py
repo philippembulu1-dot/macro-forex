@@ -8511,7 +8511,7 @@ def do_access():
 #    ou rafraîchir des chiffres : il n'efface jamais ce que le premier essai a obtenu.
 # 2. Surveillance : une source qui marchait et échoue depuis 12 passages d'affilée déclenche une alerte téléphone
 #    (une seule fois), puis une autre quand elle revient. Les clés, licences et secrets manquants ne sont pas signalés.
-TRANSIENT_RX = re.compile(r"\((429|5\d\d)\)|pas répondu à temps|connexion refusée|délai|reset|closed|IncompleteRead|temporar|SSL|EOF|indisponible|URLError|Errno", re.I)
+TRANSIENT_RX = re.compile(r"\((429|5\d\d)\)|pas répondu à temps|connexion refusée|délai|reset|closed|IncompleteRead|temporar|SSL|EOF|indisponible|URLError|Errno|illisible|format du fichier", re.I)
 PERM_RX = re.compile(r"en attente|licence|protégé|secret|clé|identifiant", re.I)
 
 
