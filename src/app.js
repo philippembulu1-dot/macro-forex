@@ -1240,6 +1240,7 @@
           if (s.bars) { o.paths = uPlot.paths.bars({ size: [0.55, 22] }); o.fill = s.color; o.fillTo = 0; o.points = { show: false }; o.width = 0; }
           return o; })),
         axes: opt.spark ? [{ show: false }, { show: false }] : [Object.assign({}, ax, opt.hourly ? { values: function (u, v) { return v.map(function (t) { var d = new Date(t * 1e3 + 36e5), h = d.getUTCHours(); return h === 0 ? d.getUTCDate() + "/" + (d.getUTCMonth() + 1) : String(h).padStart(2, "0") + "h"; }); } } : {}), Object.assign({ size: 54, values: function (u, v) { return v.map(function (x) { return x == null ? "" : anaNum(x, dec) + unit; }); } }, ax)] }, [X].concat(cols), box);
+      anaTouch(u);
       if (window.ResizeObserver) { var ro = new ResizeObserver(function () { var w = box.clientWidth; if (w && Math.abs(w - u.width) > 2) u.setSize({ width: w, height: opt.h || 300 }); }); ro.observe(box); anaRO.push(ro); }
       if (!fx) { if (box.__bar && box.__bar.parentNode) box.__bar.remove(); return; }
       box.classList.add("anafx");
@@ -1251,6 +1252,45 @@
       render();
     }).catch(function () { box.innerHTML = '<p class="anaempty">Graphique indisponible : la bibliothèque uPlot n\'a pas pu être chargée.</p>'; });
   }
+  /* 13 déc. 2026 : courbes uPlot au doigt. On touche la courbe ou on glisse le doigt de gauche à droite : le curseur suit
+     et la bulle donne la date et les valeurs exactes (glisser vers le haut ou le bas fait toujours défiler la page). */
+  function anaTouch(u) {
+    if (!u || !u.over) return u; var o = u.over; o.style.touchAction = "pan-y";
+    var mv = function (e) { if (e.pointerType !== "touch") return; var r = o.getBoundingClientRect(); u.setCursor({ left: Math.max(0, Math.min(r.width, e.clientX - r.left)), top: Math.max(0, Math.min(r.height, e.clientY - r.top)) }); };
+    o.addEventListener("pointerdown", mv); o.addEventListener("pointermove", mv);
+    return u;
+  }
+  /* 13 déc. 2026 : bulle au toucher et au survol pour tous les graphiques dessinés en SVG (barres, anneaux, aires, jauges) et les
+     éléments qui portent une explication (data-tip ou title) : on touche, ou on glisse le doigt sur les barres, pour lire les chiffres exacts.
+     Les <title> deviennent des data-tip : une seule bulle, la même sur ordinateur et sur téléphone. */
+  (function () {
+    var tipEl = null, on = null;
+    function find(el) {
+      for (var n = el, d = 0; n && n.nodeType === 1 && n !== document.body && d < 7; n = n.parentNode, d++) {
+        if (n.hasAttribute("data-tip")) return n;
+        var t = n.querySelector && n.querySelector(":scope > title");
+        if (t && n.closest("svg")) { n.setAttribute("data-tip", t.textContent); if (!n.hasAttribute("aria-label")) n.setAttribute("aria-label", t.textContent); t.remove(); return n; }
+        if (n.hasAttribute("title") && !n.closest("button,a,input,select,textarea,label,iframe") && n.getAttribute("title")) { n.setAttribute("data-tip", n.getAttribute("title")); n.removeAttribute("title"); return n; }
+        if (n.tagName === "BUTTON" || n.tagName === "A" || n.classList.contains("gxsec")) return null;
+      }
+      return null;
+    }
+    function show(n, x, y) {
+      if (!tipEl) { tipEl = document.createElement("div"); tipEl.id = "mftip"; tipEl.setAttribute("role", "tooltip"); document.body.appendChild(tipEl); }
+      if (on !== n) { if (on) on.classList.remove("mftipon"); on = n; n.classList.add("mftipon");
+        var L = String(n.getAttribute("data-tip")).split("\n"); tipEl.innerHTML = "<b>" + esc(L[0]) + "</b>" + L.slice(1).map(function (l) { return "<span>" + esc(l) + "</span>"; }).join(""); }
+      tipEl.style.display = "block"; var w = tipEl.offsetWidth, h = tipEl.offsetHeight, X = x + 14, Y = y - h - 14;
+      if (X + w > window.innerWidth - 6) X = Math.max(6, x - w - 14); if (Y < 6) Y = y + 22;
+      tipEl.style.left = X + "px"; tipEl.style.top = Y + "px";
+    }
+    function hide() { if (on) on.classList.remove("mftipon"); on = null; if (tipEl) tipEl.style.display = "none"; }
+    document.addEventListener("pointermove", function (e) {
+      var el = e.pointerType === "touch" ? document.elementFromPoint(e.clientX, e.clientY) : e.target, n = el && find(el);
+      if (n) show(n, e.clientX, e.clientY); else if (e.pointerType !== "touch") hide();
+    }, { passive: true });
+    document.addEventListener("pointerdown", function (e) { var n = find(e.target); if (n) show(n, e.clientX, e.clientY); else hide(); }, { passive: true });
+    window.addEventListener("scroll", function () { if (on) hide(); }, { passive: true, capture: true });
+  })();
   /* Bandeau sous une courbe d'analyse : variations de la série principale (1 j à 1 an) jusqu'au dernier point ou à la date épinglée */
   var ANA_CHG = [["1 j", 1], ["1 sem.", 7], ["1 mois", 30], ["3 mois", 91], ["1 an", 365]];
   function anaBarHtml(X, cols, series, mi, pin, opt) {
@@ -2204,9 +2244,11 @@
     gv.forEach(function (v) { g += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="' + (v === 50 ? "#f2b01e" : "rgba(255,255,255,.12)") + '"' + (v % 50 ? ' stroke-dasharray="2 5"' : v === 50 ? ' stroke-dasharray="6 5"' : "") + '/><text x="' + (pl - 5) + '" y="' + (Y(v) + 3) + '" text-anchor="end" class="ksvt">' + v + "%</text>"; });
     var last = V[n - 1], lab = (n === 1 ? [0] : [0, Math.floor((n - 1) / 2), n - 1]).map(function (i) { return '<text x="' + X(i).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="' + (n > 1 && i === 0 ? "start" : n > 1 && i === n - 1 ? "end" : "middle") + '" class="ksvt">' + T[i] + "</text>"; }).join("");
     var vl = n <= 14 ? V.map(function (v, i) { return i === n - 1 ? "" : '<rect x="' + (X(i) - 22).toFixed(1) + '" y="' + (Y(v) - 27).toFixed(1) + '" width="44" height="18" rx="5" fill="#0d0c0b" stroke="#3a352b"/><text x="' + X(i).toFixed(1) + '" y="' + (Y(v) - 14).toFixed(1) + '" text-anchor="middle" class="kgt2">' + Math.round(v) + " %</text>"; }).join("") : "";
-    var dots = n <= 40 ? vl + V.map(function (v, i) { return '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="' + (n <= 14 ? 5 : 2.5) + '" fill="#f6f1e6" stroke="#0d0c0b" stroke-width="2"><title>' + T[i] + " : " + Math.round(v) + " % " + (opt.lu || "achètent") + ", " + Math.round(100 - v) + " % " + (opt.ld || "vendent") + "</title></circle>"; }).join("") : "";
+    var dots = n <= 40 ? vl + V.map(function (v, i) { return '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="' + (n <= 14 ? 5 : 2.5) + '" fill="#f6f1e6" stroke="#0d0c0b" stroke-width="2"/>'; }).join("") : "";
+    var hit = V.map(function (v, i) { var x0 = n === 1 ? pl : i === 0 ? X(0) : (X(i - 1) + X(i)) / 2, x1 = n === 1 ? W - pr : i === n - 1 ? X(n - 1) : (X(i) + X(i + 1)) / 2;
+      return '<rect x="' + x0.toFixed(1) + '" y="' + pt + '" width="' + Math.max(1, x1 - x0).toFixed(1) + '" height="' + (H - pt - pb) + '" fill="transparent" class="khit"><title>' + T[i] + "\n" + Math.round(v) + " % " + (opt.lu || "achètent") + "\n" + Math.round(100 - v) + " % " + (opt.ld || "vendent") + "</title></rect>"; }).join("");
     return '<svg class="ksvg kstack" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" role="img"><defs><linearGradient id="' + id + 'g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ddc97" stop-opacity=".75"/><stop offset="1" stop-color="#3ddc97" stop-opacity=".25"/></linearGradient><linearGradient id="' + id + 'r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5c4f" stop-opacity=".25"/><stop offset="1" stop-color="#ff5c4f" stop-opacity=".7"/></linearGradient></defs>' +
-      '<path d="' + red + '" fill="url(#' + id + 'r)"/><path d="' + green + '" fill="url(#' + id + 'g)"/>' + g + '<path d="' + line + '" fill="none" stroke="#f6f1e6" stroke-width="' + (n <= 14 ? 3 : 2) + '" stroke-linejoin="round"/>' + dots +
+      '<path d="' + red + '" fill="url(#' + id + 'r)"/><path d="' + green + '" fill="url(#' + id + 'g)"/>' + g + '<path d="' + line + '" fill="none" stroke="#f6f1e6" stroke-width="' + (n <= 14 ? 3 : 2) + '" stroke-linejoin="round"/>' + dots + hit +
       '<circle cx="' + X(n - 1).toFixed(1) + '" cy="' + Y(last).toFixed(1) + '" r="4.5" fill="#f2b01e"/><rect x="' + (W - pr + 4) + '" y="' + (Y(last) - 10).toFixed(1) + '" width="50" height="20" rx="6" fill="#f2b01e"/><text x="' + (W - pr + 29) + '" y="' + (Y(last) + 4).toFixed(1) + '" text-anchor="middle" class="kgt">' + Math.round(last) + " %</text>" + lab + "</svg>" +
       '<p class="klegend"><span><i style="background:#3ddc97"></i>' + (opt.lu || "part qui achète") + ' (sous la ligne)</span><span><i style="background:#ff5c4f"></i>' + (opt.ld || "part qui vend") + ' (au-dessus)</span><span><i style="background:#f2b01e"></i>50 % : autant d\'acheteurs que de vendeurs</span>' + (opt.zoomY && (lo > 0 || hi < 100) ? '<span class="muted">échelle resserrée de ' + lo + ' à ' + hi + ' % pour mieux voir les variations</span>' : '') + '</p>';
   }
@@ -2312,22 +2354,23 @@
       var p = function (ang, rad) { return [c + rad * Math.sin(ang), c - rad * Math.cos(ang)]; }, lg = a1 - a0 > Math.PI ? 1 : 0, A = p(a0, R), B = p(a1, R), C = p(a1, r), Dd = p(a0, r);
       return '<path d="M' + A[0].toFixed(1) + " " + A[1].toFixed(1) + " A" + R + " " + R + " 0 " + lg + " 1 " + B[0].toFixed(1) + " " + B[1].toFixed(1) + " L" + C[0].toFixed(1) + " " + C[1].toFixed(1) + " A" + r + " " + r + " 0 " + lg + " 0 " + Dd[0].toFixed(1) + " " + Dd[1].toFixed(1) + 'Z" fill="' + col + '"/>'; };
     var main = pl >= 0.5 ? [Math.round(pl * 100), "achats", "#3fbf86"] : [Math.round((1 - pl) * 100), "ventes", "#e5586c"];
-    return '<svg class="cqtdn" viewBox="0 0 ' + sz + " " + sz + '" width="' + sz + '" height="' + sz + '" role="img" aria-label="' + Math.round(pl * 100) + ' % achats">' + (pl > 0 ? arc(0, a, "#3fbf86") : "") + (pl < 1 ? arc(a, 2 * Math.PI, "#e5586c") : "") +
+    return '<svg class="cqtdn" viewBox="0 0 ' + sz + " " + sz + '" width="' + sz + '" height="' + sz + '" role="img"><title>Achats ' + Math.round(l).toLocaleString("fr-FR") + " (" + Math.round(pl * 100) + " %)\nVentes " + Math.round(s).toLocaleString("fr-FR") + " (" + (100 - Math.round(pl * 100)) + " %)\nNet " + cqN(l - s) + "</title>" + (pl > 0 ? arc(0, a, "#3fbf86") : "") + (pl < 1 ? arc(a, 2 * Math.PI, "#e5586c") : "") +
       (big ? '<text x="' + c + '" y="' + (c + 2) + '" text-anchor="middle" class="cqtdv" fill="' + main[2] + '">' + main[0] + ' %</text><text x="' + c + '" y="' + (c + 20) + '" text-anchor="middle" class="cqtds">' + main[1] + "</text>" : "") + "</svg>";
   }
   function cqtSplit(R, g) {
     if (R.length < 2) return '<p class="hint">Pas assez de semaines.</p>';
     var W = 600, Hh = 210, n = R.length, bw = W / n, bars = R.map(function (r, i) { var v = r.c[g] || [0, 0], t = Math.max(1, v[0] + v[1]), hl = v[0] / t * Hh, x = (i * bw).toFixed(1), w = Math.max(1, bw - (n > 80 ? 0.6 : 1.5)).toFixed(1);
-      return '<rect x="' + x + '" y="' + (Hh - hl).toFixed(1) + '" width="' + w + '" height="' + hl.toFixed(1) + '" fill="#3fbf86"><title>' + shortD(r.d) + " : " + Math.round(v[0] / t * 100) + ' % achats</title></rect><rect x="' + x + '" y="0" width="' + w + '" height="' + (Hh - hl).toFixed(1) + '" fill="#e5586c" opacity=".85"/>'; }).join("");
+      return '<g><title>Semaine du ' + cqtDY(r.d) + "\nAchats " + v[0].toLocaleString("fr-FR") + " contrats (" + Math.round(v[0] / t * 100) + " %)\nVentes " + v[1].toLocaleString("fr-FR") + " contrats (" + Math.round(v[1] / t * 100) + " %)\nNet " + cqN(v[0] - v[1]) + '</title><rect x="' + x + '" y="' + (Hh - hl).toFixed(1) + '" width="' + w + '" height="' + hl.toFixed(1) + '" fill="#3fbf86"/><rect x="' + x + '" y="0" width="' + w + '" height="' + (Hh - hl).toFixed(1) + '" fill="#e5586c" opacity=".85"/></g>'; }).join("");
     return '<svg class="cqtsp" viewBox="0 0 ' + W + " " + Hh + '" preserveAspectRatio="none" role="img">' + bars + '<line x1="0" x2="' + W + '" y1="' + Hh / 2 + '" y2="' + Hh / 2 + '" stroke="#f6f1e6" stroke-dasharray="4 4" opacity=".5"/></svg><div class="cqtax"><span>' + shortD(R[0].d) + "</span><span>50 %</span><span>" + shortD(R[n - 1].d) + "</span></div>";
   }
   /* intérêt ouvert : barres simples (SVG), plus bas et plus haut de la période indiqués */
   function cqtOI(R) {
     if (R.length < 2) return "";
     var V = R.map(function (r) { return r.oi; }), mx = Math.max.apply(null, V), mn = Math.min.apply(null, V), lo = mn - (mx - mn) * 0.15, W = 600, Hh = 70, bw = W / R.length;
-    var bars = R.map(function (r, i) { var h = Math.max(2, (r.oi - lo) / Math.max(1, mx - lo) * Hh); return '<rect x="' + (i * bw).toFixed(1) + '" y="' + (Hh - h).toFixed(1) + '" width="' + Math.max(1, bw - 1.2).toFixed(1) + '" height="' + h.toFixed(1) + '" fill="' + (i === R.length - 1 ? "#f2b01e" : "#5f594d") + '"><title>' + shortD(r.d) + " : " + r.oi.toLocaleString("fr-FR") + "</title></rect>"; }).join("");
+    var bars = R.map(function (r, i) { var h = Math.max(2, (r.oi - lo) / Math.max(1, mx - lo) * Hh); return '<rect x="' + (i * bw).toFixed(1) + '" y="' + (Hh - h).toFixed(1) + '" width="' + Math.max(1, bw - 1.2).toFixed(1) + '" height="' + h.toFixed(1) + '" fill="' + (i === R.length - 1 ? "#f2b01e" : "#5f594d") + '"><title>Semaine du ' + cqtDY(r.d) + "\nIntérêt ouvert " + r.oi.toLocaleString("fr-FR") + " contrats" + (i ? "\nSur 1 semaine " + cqN(r.oi - R[i - 1].oi) : "") + "</title></rect>"; }).join("");
     return '<svg class="cqtoi" viewBox="0 0 ' + W + " " + Hh + '" preserveAspectRatio="none" role="img">' + bars + '</svg><div class="cqtax"><span>' + shortD(R[0].d) + "</span><span>plus bas " + mn.toLocaleString("fr-FR") + " · plus haut " + mx.toLocaleString("fr-FR") + "</span><span>" + shortD(R[R.length - 1].d) + "</span></div>";
   }
+  function cqtDY(d) { return parseD(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }); }
   function cqtLvl(R, g) { var N = R.map(function (r) { var v = r.c[g] || [0, 0]; return v[0] - v[1]; }), lo = Math.min.apply(null, N), hi = Math.max.apply(null, N); return hi > lo ? Math.round((N[N.length - 1] - lo) / (hi - lo) * 100) : null; }
   function cqtTable(R, cats, oiNow) {
     if (!R.length) return "";
@@ -2341,7 +2384,7 @@
     var a = R[R.length - 1];
     var dn = cats.map(function (c) { var v = a.c[c[0]]; if (!v) return ""; var p = v[0] / Math.max(1, v[0] + v[1]) * 100; return '<div class="cqtdi">' + cqtDonut(v[0], v[1], 74) + '<b><span class="up">' + Math.round(p) + ' %</span> · <span class="down">' + Math.round(100 - p) + " %</span></b><small>" + esc(c[1]) + "</small></div>"; }).join("");
     var lv = cats.map(function (c) { var x = cqtLvl(R, c[0]); if (x === null) return ""; var col = x >= 80 ? "#3fbf86" : x <= 20 ? "#e5586c" : "#8d877a";
-      return '<div class="cqtlv"><span>' + esc(c[1]) + '</span><span class="cqtlb"><i style="left:' + x + "%;background:" + col + '"></i></span><b class="num" style="color:' + col + '">' + x + "</b></div>"; }).join("");
+      return '<div class="cqtlv" data-tip="' + esc(c[1]) + "\nNiveau " + x + "/100 sur la période\n" + (x >= 80 ? "proche de sa position la plus acheteuse" : x <= 20 ? "proche de sa position la plus vendeuse" : "dans la moyenne") + '"><span>' + esc(c[1]) + '</span><span class="cqtlb"><i style="left:' + x + "%;background:" + col + '"></i></span><b class="num" style="color:' + col + '">' + x + "</b></div>"; }).join("");
     return '<div class="cqtdns">' + dn + '</div><h4>Niveau sur la période <small class="muted">(0 = le plus vendeur, 100 = le plus acheteur)</small></h4>' + lv;
   }
   function cqtRead(k, P) {
@@ -4324,7 +4367,8 @@
     if (B.length < 2) return '<p class="hint">Pas encore assez de relevés pour cette période.</p>';
     var W = 600, Hh = 210, n = B.length, bw = W / n, w = Math.max(0.8, bw - (n > 80 ? 0.4 : 1.5)).toFixed(2), y = function (pc) { return (Hh - pc / 100 * Hh).toFixed(1); };
     var bars = B.map(function (b, i) { var hl = b.p[1] / 100 * Hh, x = (i * bw).toFixed(2);
-      return '<rect x="' + x + '" y="' + (Hh - hl).toFixed(1) + '" width="' + w + '" height="' + hl.toFixed(1) + '" fill="#3fbf86"><title>' + b.lab + " : " + Math.round(b.p[1]) + ' % acheteurs</title></rect><rect x="' + x + '" y="0" width="' + w + '" height="' + (Hh - hl).toFixed(1) + '" fill="#e5586c" opacity=".85"/>'; }).join("");
+      var ps = b.p.length >= 4 && b.p[2] !== null ? "\n" + b.p[2].toLocaleString("fr-FR") + " positions à l'achat · " + b.p[3].toLocaleString("fr-FR") + " à la vente" : "";
+      return '<g><title>' + b.lab + "\n" + Math.round(b.p[1]) + " % acheteurs\n" + Math.round(100 - b.p[1]) + " % vendeurs" + ps + (b.p[1] >= 75 ? "\nfoule très acheteuse : signal plutôt baissier" : b.p[1] <= 25 ? "\nfoule très vendeuse : signal plutôt haussier" : "") + '</title><rect x="' + x + '" y="' + (Hh - hl).toFixed(1) + '" width="' + w + '" height="' + hl.toFixed(1) + '" fill="#3fbf86"/><rect x="' + x + '" y="0" width="' + w + '" height="' + (Hh - hl).toFixed(1) + '" fill="#e5586c" opacity=".85"/></g>'; }).join("");
     var ln = function (pc, o) { return '<line x1="0" x2="' + W + '" y1="' + y(pc) + '" y2="' + y(pc) + '" stroke="#f6f1e6" stroke-dasharray="4 4" opacity="' + o + '"/>'; };
     return '<svg class="cqtsp" viewBox="0 0 ' + W + " " + Hh + '" preserveAspectRatio="none" role="img">' + bars + ln(50, 0.55) + ln(75, 0.3) + ln(25, 0.3) + '</svg><div class="cqtax"><span>' + B[0].lab + "</span><span>traits : 25 · 50 · 75 %</span><span>" + B[n - 1].lab + "</span></div>";
   }
@@ -4332,7 +4376,7 @@
   function pqtPos(B) {
     var Q = B.filter(function (b) { return b.p.length >= 4 && b.p[2] !== null && b.p[3] !== null; }); if (Q.length < 2) return "";
     var V = Q.map(function (b) { return b.p[2] + b.p[3]; }), mx = Math.max.apply(null, V), mn = Math.min.apply(null, V), lo = mn - (mx - mn) * 0.15, W = 600, Hh = 70, bw = W / Q.length;
-    var bars = Q.map(function (b, i) { var h = Math.max(2, (V[i] - lo) / Math.max(1, mx - lo) * Hh); return '<rect x="' + (i * bw).toFixed(2) + '" y="' + (Hh - h).toFixed(1) + '" width="' + Math.max(0.8, bw - (Q.length > 80 ? 0.3 : 1.2)).toFixed(2) + '" height="' + h.toFixed(1) + '" fill="' + (i === Q.length - 1 ? "#f2b01e" : "#5f594d") + '"><title>' + b.lab + " : " + V[i].toLocaleString("fr-FR") + " positions</title></rect>"; }).join("");
+    var bars = Q.map(function (b, i) { var h = Math.max(2, (V[i] - lo) / Math.max(1, mx - lo) * Hh); return '<rect x="' + (i * bw).toFixed(2) + '" y="' + (Hh - h).toFixed(1) + '" width="' + Math.max(0.8, bw - (Q.length > 80 ? 0.3 : 1.2)).toFixed(2) + '" height="' + h.toFixed(1) + '" fill="' + (i === Q.length - 1 ? "#f2b01e" : "#5f594d") + '"><title>' + b.lab + "\n" + V[i].toLocaleString("fr-FR") + " positions ouvertes\nachats " + b.p[2].toLocaleString("fr-FR") + " · ventes " + b.p[3].toLocaleString("fr-FR") + (i ? "\ndepuis le relevé précédent " + cqN(V[i] - V[i - 1]) : "") + "</title></rect>"; }).join("");
     return '<svg class="cqtoi" viewBox="0 0 ' + W + " " + Hh + '" preserveAspectRatio="none" role="img">' + bars + '</svg><div class="cqtax"><span>' + Q[0].lab + "</span><span>plus bas " + mn.toLocaleString("fr-FR") + " · plus haut " + mx.toLocaleString("fr-FR") + "</span><span>" + Q[Q.length - 1].lab + "</span></div>";
   }
   /* 0 = la foule la plus vendeuse de la période, 100 = la plus acheteuse */
@@ -4365,7 +4409,7 @@
       return '<tr' + (q === k ? ' class="sel"' : "") + '><td><button type="button" class="gxlink" data-pqv="' + q + '">' + pqName(q) + '</button></td><td class="r num up">' + Math.round(y.long) + ' %</td><td class="r num down">' + Math.round(y.short) + " %</td><td class=\"r\">" + pqCh(dq) + '</td><td><small style="color:' + rd.c + '">' + rd.t + "</small></td></tr>"; }).join("") + "</tbody></table></div>";
     var dns = '<div class="cqtdns">' + all.map(function (q) { var y = S[q]; return '<div class="cqtdi">' + cqtDonut(y.lpos || y.long, y.spos || y.short, 64) + '<b><span class="up">' + Math.round(y.long) + ' %</span> · <span class="down">' + Math.round(y.short) + " %</span></b><small>" + pqName(q) + "</small></div>"; }).join("") + "</div>";
     var lvs = all.map(function (q) { var v = pqtLvl(pqtRows(q)); if (v === null) return ""; var col = v >= 80 ? "#3fbf86" : v <= 20 ? "#e5586c" : "#8d877a";
-      return '<div class="cqtlv"><span>' + pqName(q) + '</span><span class="cqtlb"><i style="left:' + v + "%;background:" + col + '"></i></span><b class="num" style="color:' + col + '">' + v + "</b></div>"; }).join("");
+      return '<div class="cqtlv" data-tip="' + pqName(q) + "\nNiveau " + v + "/100 sur " + pqtPerN() + "\n" + (v >= 80 ? "foule proche de son plus acheteur de la période" : v <= 20 ? "foule proche de son plus vendeur de la période" : "dans la moyenne") + '"><span>' + pqName(q) + '</span><span class="cqtlb"><i style="left:' + v + "%;background:" + col + '"></i></span><b class="num" style="color:' + col + '">' + v + "</b></div>"; }).join("");
     var det = '<h3 class="cqtsec">détail</h3><div class="cqtg2"><section class="gxsec"><h3>part d\'acheteurs · ' + pqName(k) + '</h3><p class="hint">Pourcentage des particuliers à l\'achat, à chaque relevé (environ toutes les heures). Au-dessus de 75 % : signal de baisse ; sous 25 % : signal de hausse.</p><div class="uchart" id="pqtL"></div></section>' +
       '<section class="gxsec"><h3>positions acheteuses et vendeuses</h3><p class="hint">Nombre de positions ouvertes de chaque côté : quand les achats montent pendant que le prix baisse, la foule se renforce contre la tendance.</p><div class="uchart" id="pqtP"></div><div class="cqtlg cqtll" id="pqtPL"></div></section></div>' +
       '<div class="cqtg2"><section class="gxsec"><h3>toutes les paires · maintenant</h3>' + tbl + "</section>" +
@@ -9290,7 +9334,7 @@
       box.innerHTML = "";
       var ax = { stroke: "#9a9486", grid: { stroke: "rgba(255,255,255,.06)" }, ticks: { stroke: "rgba(255,255,255,.12)" }, font: "11px IBM Plex Mono, monospace" };
       var dec = opt.dec === undefined ? 2 : opt.dec, unit = opt.unit || "";
-      new uPlot({ width: Math.max(260, box.clientWidth || 600), height: opt.h || 260, fmtDate: function (tpl) { return uPlot.fmtDate(tpl, UFR); }, tzDate: function (ts) { return uPlot.tzDate(new Date(ts * 1e3), "UTC"); },
+      anaTouch(new uPlot({ width: Math.max(260, box.clientWidth || 600), height: opt.h || 260, fmtDate: function (tpl) { return uPlot.fmtDate(tpl, UFR); }, tzDate: function (ts) { return uPlot.tzDate(new Date(ts * 1e3), "UTC"); },
         cursor: { drag: { x: true, y: false } }, scales: { x: { time: true } },
         series: [{ label: "Date", value: function (u, v) { return v == null ? "–" : new Date(v * 1e3).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }); } }].concat(series.map(function (s) {
           var o = { label: s.label, stroke: s.color, width: s.width || 1.8, spanGaps: true, points: { show: !!s.dots, size: 5, fill: s.color }, value: function (u, v) { return v == null ? "–" : fmtN(v, dec) + unit; } };
@@ -9298,7 +9342,7 @@
           if (s.fill) o.fill = s.fill;
           if (s.bars) { o.paths = uPlot.paths.bars({ size: [0.6, 18] }); o.fill = s.color; o.fillTo = 0; o.points = { show: false }; }
           return o;
-        })), axes: [Object.assign({}, ax), Object.assign({ size: 56, values: function (u, v) { return v.map(function (x) { return x == null ? "" : fmtN(x, dec) + unit; }); } }, ax)] }, cols.length ? [X].concat(cols) : [X], box);
+        })), axes: [Object.assign({}, ax), Object.assign({ size: 56, values: function (u, v) { return v.map(function (x) { return x == null ? "" : fmtN(x, dec) + unit; }); } }, ax)] }, cols.length ? [X].concat(cols) : [X], box));
     }).catch(function () { box.innerHTML = '<p class="note">Graphique indisponible (bibliothèque uPlot injoignable).</p>'; });
   }
   function openDetail(o) {
@@ -13388,7 +13432,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-13T10:07:32"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-13T10:19:21"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

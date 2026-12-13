@@ -2742,3 +2742,13 @@ html.theme-clair img,html.theme-clair video,html.theme-clair iframe,html.theme-c
 @media (max-width: 700px) { .cqtg3 { grid-template-columns: minmax(0, 1fr); } .cqthd { justify-content: flex-start; } }
 /* Particuliers · vue « Tableau » : ligne de la paire choisie */
 .cqtt tr.sel td { background: rgba(242, 176, 30, .08); }
+/* 13 déc. 2026 : bulle au toucher et au survol (tous les graphiques SVG et les éléments data-tip) */
+#mftip { position: fixed; z-index: 100000; display: none; pointer-events: none; max-width: min(320px, calc(100vw - 12px)); padding: 8px 11px; border-radius: 8px; background: rgba(18, 17, 15, .97); border: 1px solid #3a372f; box-shadow: 0 8px 24px rgba(0, 0, 0, .5); font: 12.5px/1.55 var(--font-mono, "IBM Plex Mono", monospace); color: #cfc8b9; }
+#mftip b { display: block; color: #fff; font: 600 12.5px var(--font-body, "IBM Plex Sans", sans-serif); margin-bottom: 2px; }
+#mftip span { display: block; }
+.mftipon { filter: brightness(1.35); }
+svg g.mftipon rect { stroke: #f6f1e6; stroke-width: 1; }
+rect.khit.mftipon { fill: rgba(246, 241, 230, .08); filter: none; }
+.cqtsp, .cqtoi, .kstack, .cqtdn, [data-tip] { touch-action: pan-y; }
+.cqtsp, .cqtoi, .kstack { cursor: crosshair; }
+.cqtlv[data-tip], .cqtdn { cursor: help; }

@@ -1240,6 +1240,7 @@
           if (s.bars) { o.paths = uPlot.paths.bars({ size: [0.55, 22] }); o.fill = s.color; o.fillTo = 0; o.points = { show: false }; o.width = 0; }
           return o; })),
         axes: opt.spark ? [{ show: false }, { show: false }] : [Object.assign({}, ax, opt.hourly ? { values: function (u, v) { return v.map(function (t) { var d = new Date(t * 1e3 + 36e5), h = d.getUTCHours(); return h === 0 ? d.getUTCDate() + "/" + (d.getUTCMonth() + 1) : String(h).padStart(2, "0") + "h"; }); } } : {}), Object.assign({ size: 54, values: function (u, v) { return v.map(function (x) { return x == null ? "" : anaNum(x, dec) + unit; }); } }, ax)] }, [X].concat(cols), box);
+      anaTouch(u);
       if (window.ResizeObserver) { var ro = new ResizeObserver(function () { var w = box.clientWidth; if (w && Math.abs(w - u.width) > 2) u.setSize({ width: w, height: opt.h || 300 }); }); ro.observe(box); anaRO.push(ro); }
       if (!fx) { if (box.__bar && box.__bar.parentNode) box.__bar.remove(); return; }
       box.classList.add("anafx");
@@ -1251,6 +1252,45 @@
       render();
     }).catch(function () { box.innerHTML = '<p class="anaempty">Graphique indisponible : la bibliothèque uPlot n\'a pas pu être chargée.</p>'; });
   }
+  /* 13 déc. 2026 : courbes uPlot au doigt. On touche la courbe ou on glisse le doigt de gauche à droite : le curseur suit
+     et la bulle donne la date et les valeurs exactes (glisser vers le haut ou le bas fait toujours défiler la page). */
+  function anaTouch(u) {
+    if (!u || !u.over) return u; var o = u.over; o.style.touchAction = "pan-y";
+    var mv = function (e) { if (e.pointerType !== "touch") return; var r = o.getBoundingClientRect(); u.setCursor({ left: Math.max(0, Math.min(r.width, e.clientX - r.left)), top: Math.max(0, Math.min(r.height, e.clientY - r.top)) }); };
+    o.addEventListener("pointerdown", mv); o.addEventListener("pointermove", mv);
+    return u;
+  }
+  /* 13 déc. 2026 : bulle au toucher et au survol pour tous les graphiques dessinés en SVG (barres, anneaux, aires, jauges) et les
+     éléments qui portent une explication (data-tip ou title) : on touche, ou on glisse le doigt sur les barres, pour lire les chiffres exacts.
+     Les <title> deviennent des data-tip : une seule bulle, la même sur ordinateur et sur téléphone. */
+  (function () {
+    var tipEl = null, on = null;
+    function find(el) {
+      for (var n = el, d = 0; n && n.nodeType === 1 && n !== document.body && d < 7; n = n.parentNode, d++) {
+        if (n.hasAttribute("data-tip")) return n;
+        var t = n.querySelector && n.querySelector(":scope > title");
+        if (t && n.closest("svg")) { n.setAttribute("data-tip", t.textContent); if (!n.hasAttribute("aria-label")) n.setAttribute("aria-label", t.textContent); t.remove(); return n; }
+        if (n.hasAttribute("title") && !n.closest("button,a,input,select,textarea,label,iframe") && n.getAttribute("title")) { n.setAttribute("data-tip", n.getAttribute("title")); n.removeAttribute("title"); return n; }
+        if (n.tagName === "BUTTON" || n.tagName === "A" || n.classList.contains("gxsec")) return null;
+      }
+      return null;
+    }
+    function show(n, x, y) {
+      if (!tipEl) { tipEl = document.createElement("div"); tipEl.id = "mftip"; tipEl.setAttribute("role", "tooltip"); document.body.appendChild(tipEl); }
+      if (on !== n) { if (on) on.classList.remove("mftipon"); on = n; n.classList.add("mftipon");
+        var L = String(n.getAttribute("data-tip")).split("\n"); tipEl.innerHTML = "<b>" + esc(L[0]) + "</b>" + L.slice(1).map(function (l) { return "<span>" + esc(l) + "</span>"; }).join(""); }
+      tipEl.style.display = "block"; var w = tipEl.offsetWidth, h = tipEl.offsetHeight, X = x + 14, Y = y - h - 14;
+      if (X + w > window.innerWidth - 6) X = Math.max(6, x - w - 14); if (Y < 6) Y = y + 22;
+      tipEl.style.left = X + "px"; tipEl.style.top = Y + "px";
+    }
+    function hide() { if (on) on.classList.remove("mftipon"); on = null; if (tipEl) tipEl.style.display = "none"; }
+    document.addEventListener("pointermove", function (e) {
+      var el = e.pointerType === "touch" ? document.elementFromPoint(e.clientX, e.clientY) : e.target, n = el && find(el);
+      if (n) show(n, e.clientX, e.clientY); else if (e.pointerType !== "touch") hide();
+    }, { passive: true });
+    document.addEventListener("pointerdown", function (e) { var n = find(e.target); if (n) show(n, e.clientX, e.clientY); else hide(); }, { passive: true });
+    window.addEventListener("scroll", function () { if (on) hide(); }, { passive: true, capture: true });
+  })();
   /* Bandeau sous une courbe d'analyse : variations de la série principale (1 j à 1 an) jusqu'au dernier point ou à la date épinglée */
   var ANA_CHG = [["1 j", 1], ["1 sem.", 7], ["1 mois", 30], ["3 mois", 91], ["1 an", 365]];
   function anaBarHtml(X, cols, series, mi, pin, opt) {

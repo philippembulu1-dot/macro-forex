@@ -494,7 +494,7 @@
       box.innerHTML = "";
       var ax = { stroke: "#9a9486", grid: { stroke: "rgba(255,255,255,.06)" }, ticks: { stroke: "rgba(255,255,255,.12)" }, font: "11px IBM Plex Mono, monospace" };
       var dec = opt.dec === undefined ? 2 : opt.dec, unit = opt.unit || "";
-      new uPlot({ width: Math.max(260, box.clientWidth || 600), height: opt.h || 260, fmtDate: function (tpl) { return uPlot.fmtDate(tpl, UFR); }, tzDate: function (ts) { return uPlot.tzDate(new Date(ts * 1e3), "UTC"); },
+      anaTouch(new uPlot({ width: Math.max(260, box.clientWidth || 600), height: opt.h || 260, fmtDate: function (tpl) { return uPlot.fmtDate(tpl, UFR); }, tzDate: function (ts) { return uPlot.tzDate(new Date(ts * 1e3), "UTC"); },
         cursor: { drag: { x: true, y: false } }, scales: { x: { time: true } },
         series: [{ label: "Date", value: function (u, v) { return v == null ? "–" : new Date(v * 1e3).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }); } }].concat(series.map(function (s) {
           var o = { label: s.label, stroke: s.color, width: s.width || 1.8, spanGaps: true, points: { show: !!s.dots, size: 5, fill: s.color }, value: function (u, v) { return v == null ? "–" : fmtN(v, dec) + unit; } };
@@ -502,7 +502,7 @@
           if (s.fill) o.fill = s.fill;
           if (s.bars) { o.paths = uPlot.paths.bars({ size: [0.6, 18] }); o.fill = s.color; o.fillTo = 0; o.points = { show: false }; }
           return o;
-        })), axes: [Object.assign({}, ax), Object.assign({ size: 56, values: function (u, v) { return v.map(function (x) { return x == null ? "" : fmtN(x, dec) + unit; }); } }, ax)] }, cols.length ? [X].concat(cols) : [X], box);
+        })), axes: [Object.assign({}, ax), Object.assign({ size: 56, values: function (u, v) { return v.map(function (x) { return x == null ? "" : fmtN(x, dec) + unit; }); } }, ax)] }, cols.length ? [X].concat(cols) : [X], box));
     }).catch(function () { box.innerHTML = '<p class="note">Graphique indisponible (bibliothèque uPlot injoignable).</p>'; });
   }
   function openDetail(o) {
