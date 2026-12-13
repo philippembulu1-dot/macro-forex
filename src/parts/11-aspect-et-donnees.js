@@ -54,6 +54,14 @@
     var top = document.querySelector("header.top");
     var tb = top && top.querySelector(".brand"); if (tb) tb.innerHTML = '<span class="mflogo" aria-hidden="true"><svg viewBox="0 0 32 32"><rect x="5" y="14" width="5" height="11" rx="1.5"/><rect x="13.5" y="7" width="5" height="18" rx="1.5"/><rect x="22" y="11" width="5" height="10" rx="1.5"/><path d="M7.5 9v5M16 3v4M24.5 6v5M7.5 25v3M16 25v3M24.5 21v4"/></svg></span>Macro Forex';
     if (top && !$("mfChip")) { var c = document.createElement("button"); c.type = "button"; c.id = "mfChip"; c.className = "mfchip"; c.setAttribute("data-mfnow", "1"); top.insertBefore(c, $("status")); }
+    /* 13 déc. 2026 : en-tête sur une ligne, façon terminal : heure · recherche · état des données · FR · thème
+       (les boutons FR et thème flottaient en bas à gauche et cachaient l'horloge du menu) */
+    if (top) {
+      top.classList.add("mftop");
+      var cb = document.querySelector(".main > .cmdbar"); if (cb) top.insertBefore(cb, $("clocks") ? $("clocks").nextSibling : null);
+      var tools = $("mfTools"); if (!tools) { tools = document.createElement("div"); tools.id = "mfTools"; tools.className = "mftools"; top.appendChild(tools); }
+      ["trBtn", "thBtn"].forEach(function (id) { var b = $(id); if (b && b.parentNode !== tools) tools.appendChild(b); });
+    }
     if (!$("mfProg")) { var p = document.createElement("div"); p.id = "mfProg"; p.setAttribute("aria-hidden", "true"); document.body.appendChild(p); }
     var tn = document.querySelector(".tapenote"); if (tn) { tn.title = "Toucher pour lire l'explication en entier"; tn.addEventListener("click", function () { tn.classList.toggle("open"); }); }
     try { var cur = (/^#\/([\w-]*)/.exec(location.hash || "") || [])[1] || ""; renderSecNav(cur); } catch (e) { /* navigation pas encore prête */ }
@@ -122,7 +130,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-13T11:04:12"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-13T11:14:42"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

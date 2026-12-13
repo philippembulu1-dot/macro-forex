@@ -1236,12 +1236,14 @@
   /* Étape 3c (29 nov. 2026) : une seule navigation en 8 sections (docs/ARCHITECTURE.md §1). Les 22 pages restent des
      sous-pages avec leur adresse d'origine (#/or, #/banques…) : les favoris continuent de marcher. « » = tableau de bord. */
   var SECT = [
+    /* 13 déc. 2026 : rubriques rangées dans l'ordre d'usage d'un trader (prix → agenda → banques centrales → macro → géopolitique),
+       pages de Marchés rangées par famille : prix (direct, or, devises, technique) → positions (COT, particuliers) → statistiques */
     { id: "tableau", t: "Tableau de bord", ic: "▣", p: ["", "matin", "conf", "alertes"] },
-    { id: "macro", t: "Macro", ic: "▤", p: ["macro", "courbes"] },
-    { id: "bc", t: "Banques centrales et taux", ic: "⌂", p: ["banques", "taux"] },
-    { id: "marches", t: "Marchés", ic: "◆", p: ["direct", "or", "drivers", "analyse", "correl", "saison", "cot", "dmx"] },
-    { id: "geo", t: "Géopolitique", ic: "⚑", p: ["geo"] },
+    { id: "marches", t: "Marchés", ic: "◆", p: ["direct", "or", "drivers", "analyse", "cot", "dmx", "correl", "saison"] },
     { id: "news", t: "Actualités et calendrier", ic: "▦", p: ["calendrier", "actus"] },
+    { id: "bc", t: "Banques centrales et taux", ic: "⌂", p: ["banques", "taux"] },
+    { id: "macro", t: "Macro", ic: "▤", p: ["macro", "courbes"] },
+    { id: "geo", t: "Géopolitique", ic: "⚑", p: ["geo"] },
     { id: "analyses", t: "Analyses et outils", ic: "◎", p: ["guide", "outils"] },
     { id: "sources", t: "Sources et qualité", ic: "✓", p: ["donnees"] }
   ];

@@ -371,7 +371,7 @@
       '" fill="none" stroke="#8d8878" stroke-width="1.3" stroke-linejoin="round"/><circle cx="' + e[0].toFixed(1) + '" cy="' + e[1].toFixed(1) + '" r="2.2" fill="#f2b01e"/></svg>';
   }
   function renderPairs() {
-    var h = '<div class="row head"><span>Paire</span><span class="r">Cours</span><span class="r">7 j</span><span></span></div>', tape = '<div class="t lbl">7 J</div>';
+    var h = '<div class="row head"><span>Paire</span><span class="r">Cours</span><span class="r">7 j</span><span></span></div>', tape = '<div class="t lbl">sur 7 jours</div>';
     PAIRS.forEach(function (p) {
       var s = series(p), last = s[s.length - 1].v, c7 = change7(s);
       h += '<button class="row" type="button" data-id="' + p.id + '" aria-pressed="' + (p.id === state.sel) + '"><span class="pn">' + p.n + '</span><span class="r">' + fmt(last, p.dec) +
@@ -1592,10 +1592,10 @@
   }
   function tItem(n, p, c) { return '<div class="t"><b>' + n + "</b><span>" + p + '</span><small class="' + cls(c) + '">' + pct(c) + "</small></div>"; }
   function renderTape() {
-    var h = '<div class="t lbl"><span class="ld' + (state.goldLive ? " on" : "") + '"></span>JOUR</div>';
+    var h = '<div class="t lbl"><span class="ld' + (state.goldLive ? " on" : "") + '"></span>sur 1 jour</div>';
     if (state.gold) { var g = goldStats(state.gold); h += tItem("XAUUSD*", fmtN(g.px, 2), g.day); }
-    if (state.btc) h += tItem("BTCUSD", fmtN(state.btc.p, 0), state.btc.c);
     var dx = dxySeries(); if (dx) h += tItem("DXY*", fmtN(dx.v, 2), dx.chg);
+    if (state.btc) h += tItem("BTCUSD", fmtN(state.btc.p, 0), state.btc.c);
     $("tape").innerHTML = h + tapePairs;
   }
   function tzDate(t) { return new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" }); }
@@ -4979,12 +4979,14 @@
   /* Étape 3c (29 nov. 2026) : une seule navigation en 8 sections (docs/ARCHITECTURE.md §1). Les 22 pages restent des
      sous-pages avec leur adresse d'origine (#/or, #/banques…) : les favoris continuent de marcher. « » = tableau de bord. */
   var SECT = [
+    /* 13 déc. 2026 : rubriques rangées dans l'ordre d'usage d'un trader (prix → agenda → banques centrales → macro → géopolitique),
+       pages de Marchés rangées par famille : prix (direct, or, devises, technique) → positions (COT, particuliers) → statistiques */
     { id: "tableau", t: "Tableau de bord", ic: "▣", p: ["", "matin", "conf", "alertes"] },
-    { id: "macro", t: "Macro", ic: "▤", p: ["macro", "courbes"] },
-    { id: "bc", t: "Banques centrales et taux", ic: "⌂", p: ["banques", "taux"] },
-    { id: "marches", t: "Marchés", ic: "◆", p: ["direct", "or", "drivers", "analyse", "correl", "saison", "cot", "dmx"] },
-    { id: "geo", t: "Géopolitique", ic: "⚑", p: ["geo"] },
+    { id: "marches", t: "Marchés", ic: "◆", p: ["direct", "or", "drivers", "analyse", "cot", "dmx", "correl", "saison"] },
     { id: "news", t: "Actualités et calendrier", ic: "▦", p: ["calendrier", "actus"] },
+    { id: "bc", t: "Banques centrales et taux", ic: "⌂", p: ["banques", "taux"] },
+    { id: "macro", t: "Macro", ic: "▤", p: ["macro", "courbes"] },
+    { id: "geo", t: "Géopolitique", ic: "⚑", p: ["geo"] },
     { id: "analyses", t: "Analyses et outils", ic: "◎", p: ["guide", "outils"] },
     { id: "sources", t: "Sources et qualité", ic: "✓", p: ["donnees"] }
   ];
@@ -11956,7 +11958,7 @@
     [".GDAXI", "DAX", 0, ""], [".FTSE", "FTSE 100", 0, ""], [".N225", "Nikkei 225", 0, ""], [".SSMI", "SMI", 0, ""], [".AXJO", "ASX 200", 0, ""], [".GSPTSE", "TSX", 0, ""], [".NZ50", "NZX 50", 0, ""],
     ["JP10Y-JP", "Japon 10 ans", 3, "%"], ["CH10Y-CH", "Suisse 10 ans", 3, "%"], ["AU10Y-AU", "Australie 10 ans", 3, "%"], ["CA10Y-CA", "Canada 10 ans", 3, "%"], ["NZ10Y-NZ", "N.-Zélande 10 ans", 3, "%"]
   ];
-  var LIVE_BAR = ["XAU=", "US10Y", "US2Y", ".DXY", "EUR=", ".VIX", ".MOVE", "~FRDE", "@LCO.1", "@ND.1"];
+  var LIVE_BAR = ["|métaux", "XAU=", "@SI.1", "|dollar", ".DXY", "EUR=", "JPY=", "|taux", "US2Y", "US10Y", "~FRDE", "|risque", ".VIX", ".MOVE", "|énergie", "@LCO.1", "|indices", "@SP.1", "@ND.1"];
   function liveNum(s) { if (s === undefined || s === null || s === "UNCH") return s === "UNCH" ? 0 : null; var v = parseFloat(String(s).replace(/[%,\s]/g, "")); return isNaN(v) ? null : v; }
   function liveTime(s) { if (!s) return null; var t = String(s).replace(/([+-]\d{2})(\d{2})$/, "$1:$2"); var d = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(t) ? t + "T21:00:00Z" : t); return isNaN(d) ? null : d; }
   var LIVE_RELAY = "https://macro-agent.philippembulu1.workers.dev/q";
@@ -13310,13 +13312,16 @@
     var any = Object.keys(LIVE.q).length, fresh = liveOpen();
     var st = !any ? (LIVE.err ? '<span class="lst ko">● DIRECT indisponible</span>' : '<span class="lst">● DIRECT : chargement…</span>') : fresh ? '<span class="lst on">● DIRECT</span>' : '<span class="lst off">● MARCHÉS FERMÉS</span>';
     var h = '<div class="li lhead" data-det="live:info">' + st + "<small>" + (LIVE.at ? "relu il y a " + ago(Date.now() - LIVE.at) : "") + "</small></div>";
+    var grp = "";
     LIVE_BAR.forEach(function (s) {
+      if (s.charAt(0) === "|") { grp = '<div class="lgrp" aria-hidden="true">' + s.slice(1) + "</div>"; return; }
+      h += grp; grp = "";
       if (s === "~FRDE") { var sp = liveSpread("FR"); if (sp) h += '<div class="li" data-det="ez:FR"><b>OAT−Bund</b><span>' + Math.round(sp.v) + " pb</span>" + (sp.c !== null ? '<small class="' + (sp.c > 0 ? "down" : sp.c < 0 ? "up" : "") + '">' + (sp.c >= 0 ? "+" : "−") + Math.abs(Math.round(sp.c)) + " pb</small>" : "") + "</div>"; return; }
       var q = LIVE.q[s], d = liveDef(s); if (!q || !d) return;
       var ch = q.p ? (d[3] === "%" ? (q.v - q.p) * 100 : (q.v / q.p - 1) * 100) : null;
       h += '<div class="li' + (liveFresh(q) ? "" : " stale") + '" data-det="live:' + s + '"><b>' + esc(d[1]) + "</b><span>" + fmt(q.v, d[2]) + (d[3] === "%" ? " %" : "") + "</span>" + (ch !== null ? '<small class="' + (ch > 0 ? "up" : ch < 0 ? "down" : "") + '">' + (d[3] === "%" ? (ch >= 0 ? "+" : "−") + Math.abs(Math.round(ch)) + " pb" : pct(ch)) + "</small>" : "") + "</div>";
     });
-    el.innerHTML = h;
+    el.innerHTML = h.replace(/(<div class="lgrp"[^>]*>[^<]*<\/div>)+(?=<div class="lgrp"|$)/g, "");
     liveOverlay(); if (typeof refreshMinis === "function") refreshMinis();
     renderBrStatus();
   }
@@ -13531,6 +13536,14 @@
     var top = document.querySelector("header.top");
     var tb = top && top.querySelector(".brand"); if (tb) tb.innerHTML = '<span class="mflogo" aria-hidden="true"><svg viewBox="0 0 32 32"><rect x="5" y="14" width="5" height="11" rx="1.5"/><rect x="13.5" y="7" width="5" height="18" rx="1.5"/><rect x="22" y="11" width="5" height="10" rx="1.5"/><path d="M7.5 9v5M16 3v4M24.5 6v5M7.5 25v3M16 25v3M24.5 21v4"/></svg></span>Macro Forex';
     if (top && !$("mfChip")) { var c = document.createElement("button"); c.type = "button"; c.id = "mfChip"; c.className = "mfchip"; c.setAttribute("data-mfnow", "1"); top.insertBefore(c, $("status")); }
+    /* 13 déc. 2026 : en-tête sur une ligne, façon terminal : heure · recherche · état des données · FR · thème
+       (les boutons FR et thème flottaient en bas à gauche et cachaient l'horloge du menu) */
+    if (top) {
+      top.classList.add("mftop");
+      var cb = document.querySelector(".main > .cmdbar"); if (cb) top.insertBefore(cb, $("clocks") ? $("clocks").nextSibling : null);
+      var tools = $("mfTools"); if (!tools) { tools = document.createElement("div"); tools.id = "mfTools"; tools.className = "mftools"; top.appendChild(tools); }
+      ["trBtn", "thBtn"].forEach(function (id) { var b = $(id); if (b && b.parentNode !== tools) tools.appendChild(b); });
+    }
     if (!$("mfProg")) { var p = document.createElement("div"); p.id = "mfProg"; p.setAttribute("aria-hidden", "true"); document.body.appendChild(p); }
     var tn = document.querySelector(".tapenote"); if (tn) { tn.title = "Toucher pour lire l'explication en entier"; tn.addEventListener("click", function () { tn.classList.toggle("open"); }); }
     try { var cur = (/^#\/([\w-]*)/.exec(location.hash || "") || [])[1] || ""; renderSecNav(cur); } catch (e) { /* navigation pas encore prête */ }
@@ -13599,7 +13612,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-13T11:04:12"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-13T11:14:42"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

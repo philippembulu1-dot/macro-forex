@@ -371,7 +371,7 @@
       '" fill="none" stroke="#8d8878" stroke-width="1.3" stroke-linejoin="round"/><circle cx="' + e[0].toFixed(1) + '" cy="' + e[1].toFixed(1) + '" r="2.2" fill="#f2b01e"/></svg>';
   }
   function renderPairs() {
-    var h = '<div class="row head"><span>Paire</span><span class="r">Cours</span><span class="r">7 j</span><span></span></div>', tape = '<div class="t lbl">7 J</div>';
+    var h = '<div class="row head"><span>Paire</span><span class="r">Cours</span><span class="r">7 j</span><span></span></div>', tape = '<div class="t lbl">sur 7 jours</div>';
     PAIRS.forEach(function (p) {
       var s = series(p), last = s[s.length - 1].v, c7 = change7(s);
       h += '<button class="row" type="button" data-id="' + p.id + '" aria-pressed="' + (p.id === state.sel) + '"><span class="pn">' + p.n + '</span><span class="r">' + fmt(last, p.dec) +
@@ -1592,10 +1592,10 @@
   }
   function tItem(n, p, c) { return '<div class="t"><b>' + n + "</b><span>" + p + '</span><small class="' + cls(c) + '">' + pct(c) + "</small></div>"; }
   function renderTape() {
-    var h = '<div class="t lbl"><span class="ld' + (state.goldLive ? " on" : "") + '"></span>JOUR</div>';
+    var h = '<div class="t lbl"><span class="ld' + (state.goldLive ? " on" : "") + '"></span>sur 1 jour</div>';
     if (state.gold) { var g = goldStats(state.gold); h += tItem("XAUUSD*", fmtN(g.px, 2), g.day); }
-    if (state.btc) h += tItem("BTCUSD", fmtN(state.btc.p, 0), state.btc.c);
     var dx = dxySeries(); if (dx) h += tItem("DXY*", fmtN(dx.v, 2), dx.chg);
+    if (state.btc) h += tItem("BTCUSD", fmtN(state.btc.p, 0), state.btc.c);
     $("tape").innerHTML = h + tapePairs;
   }
   function tzDate(t) { return new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" }); }

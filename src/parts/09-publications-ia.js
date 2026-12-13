@@ -1890,7 +1890,7 @@
     [".GDAXI", "DAX", 0, ""], [".FTSE", "FTSE 100", 0, ""], [".N225", "Nikkei 225", 0, ""], [".SSMI", "SMI", 0, ""], [".AXJO", "ASX 200", 0, ""], [".GSPTSE", "TSX", 0, ""], [".NZ50", "NZX 50", 0, ""],
     ["JP10Y-JP", "Japon 10 ans", 3, "%"], ["CH10Y-CH", "Suisse 10 ans", 3, "%"], ["AU10Y-AU", "Australie 10 ans", 3, "%"], ["CA10Y-CA", "Canada 10 ans", 3, "%"], ["NZ10Y-NZ", "N.-Zélande 10 ans", 3, "%"]
   ];
-  var LIVE_BAR = ["XAU=", "US10Y", "US2Y", ".DXY", "EUR=", ".VIX", ".MOVE", "~FRDE", "@LCO.1", "@ND.1"];
+  var LIVE_BAR = ["|métaux", "XAU=", "@SI.1", "|dollar", ".DXY", "EUR=", "JPY=", "|taux", "US2Y", "US10Y", "~FRDE", "|risque", ".VIX", ".MOVE", "|énergie", "@LCO.1", "|indices", "@SP.1", "@ND.1"];
   function liveNum(s) { if (s === undefined || s === null || s === "UNCH") return s === "UNCH" ? 0 : null; var v = parseFloat(String(s).replace(/[%,\s]/g, "")); return isNaN(v) ? null : v; }
   function liveTime(s) { if (!s) return null; var t = String(s).replace(/([+-]\d{2})(\d{2})$/, "$1:$2"); var d = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(t) ? t + "T21:00:00Z" : t); return isNaN(d) ? null : d; }
   var LIVE_RELAY = "https://macro-agent.philippembulu1.workers.dev/q";

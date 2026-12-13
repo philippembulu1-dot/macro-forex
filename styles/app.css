@@ -2819,3 +2819,30 @@ rect.khit.mftipon { fill: rgba(246, 241, 230, .08); filter: none; }
 .uplot .u-cursor-x { border-right: 1px dashed rgba(246, 241, 230, .42) !important; }
 .uplot .u-cursor-y { border-bottom: 1px dashed rgba(246, 241, 230, .32) !important; }
 .anayl { position: absolute; right: 0; z-index: 4; display: none; pointer-events: none; transform: translateY(-50%); padding: 2px 6px; border-radius: 4px; background: #f6f1e6; color: #0b0a09; font: 600 11px "IBM Plex Mono", monospace; }
+
+/* ---------- En-tête et bandeaux refaits (13 déc. 2026) ----------
+   Une ligne : heure UTC · recherche · état des données · FR · thème. Bandeau en direct rangé par famille
+   (métaux, dollar, taux, risque, énergie, indices). Bandeau des fixings sans barre de défilement visible. */
+header.top.mftop { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; padding: 0; margin: 0 0 10px; }
+header.top.mftop .clocks { flex: none; }
+header.top.mftop .cmdbar { flex: 1 1 auto; min-width: 0; margin: 0; padding: 4px 8px 4px 10px; border-radius: 12px; border: 1px solid #26231e; }
+header.top.mftop .cmdbar #cmdIn { height: 28px; font-size: 13px; }
+header.top.mftop .cmdbar .cmdmsg:empty { display: none; }
+header.top.mftop .sres { z-index: 9000; }
+header.top.mftop .mfchip, header.top.mftop .status { flex: none; }
+.mftools { display: flex; gap: 6px; flex: none; }
+header.top .mftools .trbtn { position: static; left: auto; bottom: auto; min-width: 36px; min-height: 36px; width: 36px; height: 36px; padding: 0; font-size: 12px; box-shadow: none; }
+header.top .mftools .thbtn { font-size: 15px; }
+.live .lgrp { flex: none; display: flex; align-items: center; padding: 0 8px 0 12px; background: #0b0a09; font: 500 10.5px var(--font-body); color: #8d877a; letter-spacing: .01em; writing-mode: horizontal-tb; border-left: 2px solid #26231e; }
+.live .lhead + .lgrp { border-left: 0; }
+.live .li { min-width: 84px; }
+.tape { scrollbar-width: none; } .tape::-webkit-scrollbar, .live::-webkit-scrollbar { display: none; } .live { scrollbar-width: none; }
+.tape .t.lbl { font: 500 11px var(--font-body); letter-spacing: .01em; text-transform: none; }
+@media (max-width: 1099px) {
+  header.top.mftop { flex-wrap: wrap; row-gap: 8px; }
+  header.top.mftop .cmdbar { order: 10; flex-basis: 100%; }
+}
+@media (max-width: 520px) {
+  header.top.mftop .status { display: none; }
+  header.top .mftools .trbtn { min-width: 34px; min-height: 34px; width: 34px; height: 34px; }
+}

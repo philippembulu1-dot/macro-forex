@@ -1311,13 +1311,16 @@
     var any = Object.keys(LIVE.q).length, fresh = liveOpen();
     var st = !any ? (LIVE.err ? '<span class="lst ko">● DIRECT indisponible</span>' : '<span class="lst">● DIRECT : chargement…</span>') : fresh ? '<span class="lst on">● DIRECT</span>' : '<span class="lst off">● MARCHÉS FERMÉS</span>';
     var h = '<div class="li lhead" data-det="live:info">' + st + "<small>" + (LIVE.at ? "relu il y a " + ago(Date.now() - LIVE.at) : "") + "</small></div>";
+    var grp = "";
     LIVE_BAR.forEach(function (s) {
+      if (s.charAt(0) === "|") { grp = '<div class="lgrp" aria-hidden="true">' + s.slice(1) + "</div>"; return; }
+      h += grp; grp = "";
       if (s === "~FRDE") { var sp = liveSpread("FR"); if (sp) h += '<div class="li" data-det="ez:FR"><b>OAT−Bund</b><span>' + Math.round(sp.v) + " pb</span>" + (sp.c !== null ? '<small class="' + (sp.c > 0 ? "down" : sp.c < 0 ? "up" : "") + '">' + (sp.c >= 0 ? "+" : "−") + Math.abs(Math.round(sp.c)) + " pb</small>" : "") + "</div>"; return; }
       var q = LIVE.q[s], d = liveDef(s); if (!q || !d) return;
       var ch = q.p ? (d[3] === "%" ? (q.v - q.p) * 100 : (q.v / q.p - 1) * 100) : null;
       h += '<div class="li' + (liveFresh(q) ? "" : " stale") + '" data-det="live:' + s + '"><b>' + esc(d[1]) + "</b><span>" + fmt(q.v, d[2]) + (d[3] === "%" ? " %" : "") + "</span>" + (ch !== null ? '<small class="' + (ch > 0 ? "up" : ch < 0 ? "down" : "") + '">' + (d[3] === "%" ? (ch >= 0 ? "+" : "−") + Math.abs(Math.round(ch)) + " pb" : pct(ch)) + "</small>" : "") + "</div>";
     });
-    el.innerHTML = h;
+    el.innerHTML = h.replace(/(<div class="lgrp"[^>]*>[^<]*<\/div>)+(?=<div class="lgrp"|$)/g, "");
     liveOverlay(); if (typeof refreshMinis === "function") refreshMinis();
     renderBrStatus();
   }
