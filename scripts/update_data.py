@@ -2834,8 +2834,59 @@ def parse_feed(txt):
         item = {"t": title, "l": link or "", "d": parse_date(raw), "ts": parse_ts(raw)}
         if summ and summ != title and not summ.startswith("FinancialJuice"):
             item["x"] = summ  # résumé publié dans le flux (affiché par le lecteur intégré du site)
+        try:
+            im = feed_img(it, de)
+            if im:
+                item["img"] = im  # photo publiée par le média dans son propre flux (13 déc. 2026)
+        except Exception:
+            pass
         out.append(item)
     return out
+
+
+# Photo d'un article (13 déc. 2026) : uniquement celle que le média met lui-même dans son flux RSS
+# (media:content, media:thumbnail, enclosure image, News:Image de Bing, ou première image du résumé).
+# Jamais d'image inventée ni cherchée ailleurs : sans photo dans le flux, le site affiche une vignette sans photo.
+MRSS = "{http://search.yahoo.com/mrss/}"
+RX_IMG_EXT = re.compile(r"\.(jpe?g|png|webp)(\?|$)", re.I)
+RX_IMG_BAD = re.compile(r"pixel|feedburner|/emoji/|gravatar|1x1|spacer|blank\.|logo|icon|bio_ph|author|avatar|headshot", re.I)
+RX_IMG_HUGE = re.compile(r"(?<!\d)([2-9]\d{3}|\d{5})x\d{3,5}(?!\d)")  # image d'origine de plusieurs milliers de pixels : trop lourde pour un téléphone
+
+
+def feed_img(it, de):
+    cands = []
+    for e in it.iter():
+        tag = e.tag if isinstance(e.tag, str) else ""
+        if tag in (MRSS + "content", MRSS + "thumbnail"):
+            u, ty, md = e.get("url") or "", e.get("type") or "", e.get("medium") or ""
+            if u and (ty.startswith("image") or md == "image" or tag.endswith("thumbnail") or RX_IMG_EXT.search(u)):
+                try:
+                    w = int(e.get("width") or 0)
+                except ValueError:
+                    w = 0
+                cands.append((w, u))
+        elif tag == "enclosure" and (e.get("type") or "").startswith("image") and e.get("url"):
+            cands.append((0, e.get("url")))
+        elif tag.endswith("}Image") and (e.text or "").strip():
+            cands.append((0, e.text.strip()))
+    if not cands:
+        html = " ".join(x.text or "" for x in it.iter() if isinstance(x.tag, str) and (x.tag.endswith("}encoded") or x is de))
+        for m in re.finditer(r"<img[^>]+?src=[\"']([^\"']+)[\"'][^>]*>", html):
+            w = re.search(r"width=[\"']?(\d+)", m.group(0))
+            if w and int(w.group(1)) < 120:
+                continue
+            cands.append((int(w.group(1)) if w else 0, _html.unescape(m.group(1))))
+            break
+    good = []
+    for w, u in cands:
+        u = u.strip().replace("http://", "https://", 1) if u.strip().startswith("http://") else u.strip()
+        if u.startswith("https://") and len(u) < 600 and not RX_IMG_BAD.search(u) and not RX_IMG_HUGE.search(u.split("?")[0]):
+            good.append((w, u))
+    if not good:
+        return None
+    # largeur la plus proche de 480 px (assez nette, pas trop lourde pour un téléphone) ; sinon la première
+    sized = [g for g in good if g[0]]
+    return (min(sized, key=lambda g: abs(g[0] - 480)) if sized else good[0])[1]
 
 
 def parse_ts(s):

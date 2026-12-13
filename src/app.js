@@ -6242,7 +6242,7 @@
   function artSave() { try { var k = Object.keys(ART.read); if (k.length > 3000) k.slice(0, k.length - 2500).forEach(function (x) { delete ART.read[x]; }); localStorage.setItem("mf-read", JSON.stringify(ART.read)); localStorage.setItem("mf-star", JSON.stringify(ART.star)); } catch (e) { /* stockage indisponible */ } }
   function artList() {
     var seen = {}, out = [];
-    var add = function (x, kind) { if (!x || !x.l || seen[x.l]) return; seen[x.l] = 1; out.push({ t: x.t, l: x.l, x: x.x || "", src: x.src || x.bank || "", ts: x.ts || (x.d ? x.d + "T12:00Z" : null), a: x.a || [], u: x.u, kind: kind }); };
+    var add = function (x, kind) { if (!x || !x.l || seen[x.l]) return; seen[x.l] = 1; out.push({ t: x.t, l: x.l, x: x.x || "", src: x.src || x.bank || "", ts: x.ts || (x.d ? x.d + "T12:00Z" : null), a: x.a || [], u: x.u, img: x.img || "", kind: kind }); };
     ((AUTO && AUTO.analyses) || []).forEach(function (x) { add(x, "bank"); });
     ((AUTO && AUTO.news) || []).forEach(function (x) { add(x, "bank"); });
     allNews().forEach(function (x) { add(x, x.k === "trader" ? "trader" : "media"); });
@@ -12818,7 +12818,7 @@
     if (t.dataset.tctab) TC.tab = t.dataset.tctab; if (t.dataset.tccmp) TC.cmp = t.dataset.tccmp; if (t.dataset.tcper) TC.per = +t.dataset.tcper; if (t.dataset.tcrper) TC.rper = +t.dataset.tcrper;
     tcSave(); var y = window.scrollY; tcRender(); if (!t.dataset.tctab) window.scrollTo(0, y); });
   /* ---------- Actualités (refait le 3 déc. 2026) : l'essentiel, le fil, banques et analyses, à lire, vidéos, d'où viennent les articles ---------- */
-  var NW = { tab: "ess", k: "all", a: "all", urg: false, vid: null };
+  var NW = { tab: "ess", k: "all", a: "all", urg: false, vid: null, chip: "all" };
   try { var nwq = JSON.parse(localStorage.getItem("mf-nw") || "{}"); ["tab", "k", "a", "urg"].forEach(function (k) { if (nwq[k] !== undefined) NW[k] = nwq[k]; }); } catch (x) { /* facultatif */ }
   function nwSave() { try { localStorage.setItem("mf-nw", JSON.stringify({ tab: NW.tab, k: NW.k, a: NW.a, urg: NW.urg })); } catch (x) { /* facultatif */ } }
   var NW_K = { "marchés": "Marchés", trader: "Traders", monde: "Monde" };
@@ -12984,8 +12984,8 @@
   });
   function nwItem(x, big) {
     var t = flashTime(x), rd = ART.read[x.l], tm = isNaN(t) ? "" : new Date(t).toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-    return '<li class="nwit' + (x.u ? " urg" : "") + (rd ? " rd" : "") + '"><div class="nwm"><span class="num">' + tm + "</span><span>" + esc(x.src || "") + "</span>" + relBadge(x) + (function () { var e = evBuild().byL[x.l]; return e && e.n > 1 ? '<span class="evn" title="' + esc(evStatus(e)[0]) + '">' + e.n + " titres · " + e.ind + " origine" + (e.ind > 1 ? "s" : "") + "</span>" : ""; })() + (x.u ? '<b class="nwu">urgent</b>' : "") + (x.a && x.a.length ? x.a.map(function (a) { return '<span class="nwa">' + esc(nwAn(a)) + "</span>"; }).join("") : "") + (rd ? "" : '<span class="nwnew">non lu</span>') + "</div>" +
-      '<a href="' + esc(x.l) + '" data-nwl="' + esc(x.l) + '">' + esc(String(x.t).replace(/^FinancialJuice:\s*/i, "")) + "</a>" + (big && x.x ? '<p class="nwx">' + esc(x.x.length > 220 ? x.x.slice(0, 217).replace(/\s+\S*$/, "") + "…" : x.x) + "</p>" : "") + "</li>";
+    return '<li class="nwit nwit-ph' + (x.u ? " urg" : "") + (rd ? " rd" : "") + '">' + nwPh(x, "nwit-th") + '<div class="nwit-b"><div class="nwm"><span class="num">' + tm + "</span><span>" + esc(x.src || "") + "</span>" + relBadge(x) + (function () { var e = evBuild().byL[x.l]; return e && e.n > 1 ? '<span class="evn" title="' + esc(evStatus(e)[0]) + '">' + e.n + " titres · " + e.ind + " origine" + (e.ind > 1 ? "s" : "") + "</span>" : ""; })() + (x.u ? '<b class="nwu">urgent</b>' : "") + (x.a && x.a.length ? x.a.map(function (a) { return '<span class="nwa">' + esc(nwAn(a)) + "</span>"; }).join("") : "") + (rd ? "" : '<span class="nwnew">non lu</span>') + "</div>" +
+      '<a href="' + esc(x.l) + '" data-nwl="' + esc(x.l) + '">' + esc(String(x.t).replace(/^FinancialJuice:\s*/i, "")) + "</a>" + (big && x.x ? '<p class="nwx">' + esc(x.x.length > 220 ? x.x.slice(0, 217).replace(/\s+\S*$/, "") + "…" : x.x) + "</p>" : "") + "</div></li>";
   }
   function nwRender() {
     var box = $("nwx"); if (!box) return;
@@ -13004,7 +13004,7 @@
     var TG = Object.keys(tag).sort(function (a, b) { return tag[b] - tag[a]; }).slice(0, 10), mx = TG.length ? tag[TG[0]] : 1;
     var used = {}, groups = ESS_CAT.map(function (c) { var g = A.filter(function (x) { return Date.parse(x.ts) >= day && !used[x.l] && c[1].test(x.t + " " + x.x); }).sort(function (a, b) { return artScore(b) - artScore(a) || Date.parse(b.ts) - Date.parse(a.ts); }).slice(0, 6).sort(function (a, b) { return Date.parse(b.ts) - Date.parse(a.ts); }); g.forEach(function (x) { used[x.l] = 1; }); return [c[0], g]; });
     var top = TG[0], sent = L.length ? "<b>" + L.length + " nouvelles</b> ces dernières 24 heures, dont <b class=\"down\">" + U.length + " urgente" + (U.length > 1 ? "s" : "") + "</b>, venant de " + Object.keys(srcs).length + " sources. " + (top ? "Le marché dont on parle le plus : <b>" + esc(nwAn(top)) + "</b> (" + tag[top] + " titres)" + (TG[1] ? ", puis " + esc(nwAn(TG[1])) + " (" + tag[TG[1]] + ")" : "") + "." : "") : "Pas encore de nouvelles sur les dernières 24 heures.";
-    return '<section class="gxsec"><h3>L\'essentiel des dernières 24 heures</h3><p>' + sent + '</p><div class="ksts">' + kTile("Nouvelles (24 h)", String(L.length), Object.keys(srcs).length + " sources") + kTile("Urgentes", String(U.length), "titres marqués urgents", U.length ? "down" : "") + kTile("Notes de banques (48 h)", String(B.length), "recherche, discours, communiqués") + kTile("Non lus", String(A.filter(function (x) { return !ART.read[x.l]; }).length), "sur " + A.length + " articles") + "</div>" +
+    return nwLead() + '<section class="gxsec"><h3>L\'essentiel des dernières 24 heures</h3><p>' + sent + '</p><div class="ksts">' + kTile("Nouvelles (24 h)", String(L.length), Object.keys(srcs).length + " sources") + kTile("Urgentes", String(U.length), "titres marqués urgents", U.length ? "down" : "") + kTile("Notes de banques (48 h)", String(B.length), "recherche, discours, communiqués") + kTile("Non lus", String(A.filter(function (x) { return !ART.read[x.l]; }).length), "sur " + A.length + " articles") + "</div>" +
       (TG.length ? '<h4>De quoi parle-t-on ? (nombre de titres par marché, 24 h)</h4><div class="nwbars">' + TG.map(function (a) { return '<button type="button" class="nwbar" data-nwgo="' + esc(a) + '"><span>' + esc(nwAn(a)) + '</span><i style="width:' + Math.round(tag[a] / mx * 100) + '%"></i><b class="num">' + tag[a] + "</b></button>"; }).join("") + '</div><p class="hint">Touchez un marché pour voir ses nouvelles dans le fil.</p>' : "") + "</section>" +
       (function () { var E = evBuild().list.filter(function (e) { return e.n >= 2 && e.t1 >= Date.now() - 24 * 36e5; }).sort(function (a, b) { return (b.ind + (b.off ? 2 : 0)) - (a.ind + (a.off ? 2 : 0)) || b.n - a.n || b.t1 - a.t1; }).slice(0, 8).sort(function (a, b) { return b.t1 - a.t1; });
         return E.length ? '<section class="gxsec"><h3>Les événements du jour, regroupés</h3><p class="hint">Chaque carte = un même fait raconté par plusieurs titres. Seules les origines <b>indépendantes</b> comptent comme confirmations (plusieurs reprises d\'une même dépêche = une seule origine).</p><div class="evlist">' + E.map(evCard).join("") + "</div></section>" : ""; })() +
@@ -13102,10 +13102,58 @@
   }
   /* ---------- Actualités, nouveau découpage (7 déc. 2026) : cartes en grille, sections pleine largeur, tout se met à jour seul ---------- */
   function nwAuto() { var rdr = $("reader"); if (curBr !== "actus" || document.hidden || (rdr && !rdr.hidden) || (NW.tab === "videos" && NW.vid)) return; var y = window.scrollY; nwRender(); window.scrollTo(0, y); }
+  /* ---------- News en photos, façon journal (13 déc. 2026) ----------
+     Photo = celle que le média publie lui-même dans son flux (relevée par le robot) ; sans photo, une vignette
+     avec le nom de la source (jamais d'image inventée). Images chargées seulement quand elles arrivent à l'écran. */
+  var NWC_CAT = [["all", "Tout", null], ["urg", "Urgent", null],
+    ["bc", "Banques centrales", /\b(Fed|FOMC|Powell|ECB|Lagarde|BoE|Bailey|BoJ|Ueda|SNB|RBA|BoC|RBNZ|central bank|rate (hike|cut)s?|interest rates?)\b/i],
+    ["infl", "Inflation", /\b(inflation|CPI|PCE|prices? (index|rise|fall)|HICP)\b/i],
+    ["emploi", "Emploi", /\b(jobs?|payrolls?|unemployment|jobless|labou?r market|hiring|wages?)\b/i],
+    ["crois", "Croissance", /\b(GDP|PMI|growth|recession|retail sales|economy|manufacturing)\b/i],
+    ["or", "Or et métaux", /\b(gold|silver|bullion|precious metals?|copper)\b/i],
+    ["petrole", "Pétrole et énergie", /\b(oil|crude|OPEC|Brent|WTI|gas|LNG|energy)\b/i],
+    ["fx", "Devises", /\b(dollar|euro|yen|sterling|pound|franc|forex|FX|currenc\w+|EUR\/USD|USD\/JPY|GBP\/USD)\b/i],
+    ["geo", "Géopolitique", /\b(war|missile|attack|strike|military|Iran|Israel|Russia|Ukraine|Houthi|China|Taiwan|sanction\w*|tariff\w*|ceasefire|nuclear)\b/i]];
+  function nwInit(src) { return String(src || "?").replace(/[^A-Za-zÀ-ÿ0-9 ]/g, " ").split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w.charAt(0); }).join("").toUpperCase() || "?"; }
+  function nwPh(x, cls) {
+    return '<a class="nwph ' + (cls || "") + (x.img ? "" : " noimg") + '" href="' + esc(x.l) + '" data-nwl="' + esc(x.l) + '" tabindex="-1" aria-hidden="true">' +
+      '<span class="nwph-ph"><b>' + esc(nwInit(x.src)) + "</b><small>" + esc(x.src || "") + "</small></span>" +
+      (x.img ? '<img src="' + esc(x.img) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' : "") + "</a>";
+  }
+  /* une photo qui ne se charge pas (lien expiré, site qui refuse) laisse place à la vignette */
+  document.addEventListener("error", function (e) { var t = e.target; if (t && t.tagName === "IMG" && t.parentNode && t.parentNode.classList && t.parentNode.classList.contains("nwph")) { t.parentNode.classList.add("noimg"); t.parentNode.removeChild(t); } }, true);
+  function nwImpact(x) { return x.u ? '<span class="nwimp hi">urgent</span>' : (x.a && x.a.length >= 2) ? '<span class="nwimp md">important</span>' : ""; }
+  function nwAgo(x) { var t = flashTime(x); return isNaN(t) ? "" : "il y a " + ago(Math.max(0, Date.now() - t)); }
+  /* pertinence pour un trader or / devises : urgence, marchés cités, thème (banques centrales, inflation…), fraîcheur */
+  function nwTheme(x) { var s = x.t + " " + (x.x || ""), n = 0; for (var i = 2; i < NWC_CAT.length; i++) if (NWC_CAT[i][0] !== "geo" && NWC_CAT[i][2].test(s)) n++; return n; }
+  function nwRank(x) { var age = (Date.now() - flashTime(x)) / 36e5, th = nwTheme(x), na = x.a ? x.a.length : 0; return (x.u ? 3 : 0) + Math.min(3, na) * 1.2 + Math.min(2, th) * 0.9 + (na || th ? 0 : -4) + (x.x ? 0.4 : 0) + Math.max(0, 3 * (1 - age / 8)); }
+  function nwTitle(x) { return esc(String(x.t).replace(/^FinancialJuice:\s*/i, "")); }
+  function nwLead() {
+    var now = Date.now(), N = allNews().filter(function (x) { var t = flashTime(x); return !isNaN(t) && now - t < 24 * 36e5 && x.l; });
+    if (!N.length) return "";
+    var withPh = N.filter(function (x) { return x.img; }), mk = withPh.filter(function (x) { return (x.a && x.a.length) || nwTheme(x); });
+    var lead = (mk.length ? mk : withPh.length ? withPh : N).slice().sort(function (a, b) { return nwRank(b) - nwRank(a); })[0];
+    var side = N.filter(function (x) { return x !== lead; }).slice(0, 7);
+    var c = NWC_CAT.filter(function (z) { return z[0] === NW.chip; })[0] || NWC_CAT[0];
+    var F = N.filter(function (x) { return x !== lead && (c[0] === "all" || (c[0] === "urg" ? x.u : c[2].test(x.t + " " + (x.x || "")))); });
+    var cnt = function (z) { return z[0] === "all" ? N.length : N.filter(function (x) { return z[0] === "urg" ? x.u : z[2].test(x.t + " " + (x.x || "")); }).length; };
+    var ex = lead.x ? String(lead.x).replace(/\s+/g, " ").trim() : "";
+    return '<section class="nwlead"><article class="nwlead-main' + (lead.img ? "" : " noph") + '"><span class="nwlab"><i></i>à la une</span>' + nwPh(lead, "nwlead-ph") +
+      '<div class="nwlead-tx"><a class="nwlead-h" href="' + esc(lead.l) + '" data-nwl="' + esc(lead.l) + '">' + nwTitle(lead) + "</a>" +
+      (ex ? '<p class="nwlead-x">' + esc(ex.length > 240 ? ex.slice(0, 237).replace(/\s+\S*$/, "") + "…" : ex) + "</p>" : "") +
+      '<div class="nwlead-m"><b>' + esc(lead.src || "") + '</b><span class="num">' + nwAgo(lead) + "</span>" + nwImpact(lead) + (lead.a || []).slice(0, 3).map(function (a) { return '<span class="nwa">' + esc(nwAn(a)) + "</span>"; }).join("") + "</div></div></article>" +
+      '<aside class="nwlead-side"><span class="nwlab"><i></i>derniers titres</span><ul>' + side.map(function (x) {
+        return '<li>' + '<div class="nwls-m">' + nwImpact(x) + "<b>" + esc(x.src || "") + '</b><span class="num">' + nwAgo(x) + '</span></div><a href="' + esc(x.l) + '" data-nwl="' + esc(x.l) + '">' + nwTitle(x) + "</a></li>";
+      }).join("") + "</ul></aside></section>" +
+      '<section class="gxsec nwphoto"><div class="nwchips" role="group" aria-label="Thème">' + NWC_CAT.map(function (z) { var n = cnt(z); return n || z[0] === "all" ? '<button type="button" class="nwchip" data-nwchip="' + z[0] + '" aria-pressed="' + (z[0] === c[0]) + '">' + z[1] + ' <small class="num">' + n + "</small></button>" : ""; }).join("") + "</div>" +
+      (F.length ? '<ul class="nwrows">' + F.slice(0, 24).map(function (x) {
+        return '<li class="' + (x.u ? "urg" : "") + (ART.read[x.l] ? " rd" : "") + '">' + nwPh(x, "nwrow-th") + '<div class="nwrow-b"><a href="' + esc(x.l) + '" data-nwl="' + esc(x.l) + '">' + nwTitle(x) + '</a><div class="nwrow-m"><b>' + esc(x.src || "") + '</b><span class="num">' + nwAgo(x) + "</span>" + nwImpact(x) + "</div></div></li>";
+      }).join("") + "</ul>" + (F.length > 24 ? '<p class="hint">' + (F.length - 24) + ' autres titres dans « 2. Le fil en direct ».</p>' : "") : '<p class="hint">Aucun titre sur ce thème ces dernières 24 heures.</p>') + "</section>";
+  }
   function nwCard(x, opt) {
     opt = opt || {}; var t = flashTime(x), rd = ART.read[x.l], e = evBuild().byL[x.l], tm = isNaN(t) ? "" : new Date(t).toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
     var ex = x.x ? String(x.x).replace(/\s+/g, " ").trim() : "";
-    return '<article class="nwc' + (x.u ? " urg" : "") + (rd ? " rd" : "") + '"><div class="nwc-top"><span class="nwc-src">' + esc(x.src || "") + '</span><span class="num nwc-t">' + tm + "</span></div>" +
+    return '<article class="nwc' + (x.u ? " urg" : "") + (rd ? " rd" : "") + (x.img ? " hasph" : "") + '">' + (x.img && !opt.short ? nwPh(x, "nwc-ph") : "") + '<div class="nwc-top"><span class="nwc-src">' + esc(x.src || "") + '</span><span class="num nwc-t">' + tm + "</span></div>" +
       '<a class="nwc-h" href="' + esc(x.l) + '" data-nwl="' + esc(x.l) + '">' + esc(String(x.t).replace(/^FinancialJuice:\s*/i, "")) + "</a>" + (ex && !opt.short ? '<p class="nwc-x">' + esc(ex.length > 260 ? ex.slice(0, 257).replace(/\s+\S*$/, "") + "…" : ex) + "</p>" : "") +
       '<div class="nwc-b">' + relBadge(x) + (e && e.n > 1 ? '<span class="evn">' + e.n + " titres · " + e.ind + " origine" + (e.ind > 1 ? "s" : "") + "</span>" : "") + (x.u ? '<b class="nwu">urgent</b>' : "") + (x.a && x.a.length ? x.a.map(function (a) { return '<span class="nwa">' + esc(nwAn(a)) + "</span>"; }).join("") : "") + (rd ? "" : '<span class="nwnew">non lu</span>') + "</div></article>";
   }
@@ -13217,6 +13265,7 @@
   document.addEventListener("click", function (e) {
     var a = e.target.closest && e.target.closest("[data-nwl]"); if (a) { ART.read[a.dataset.nwl] = 1; artSave(); var li = a.closest(".nwit"); if (li) { li.classList.add("rd"); var nn = li.querySelector(".nwnew"); if (nn) nn.remove(); } return; }
     if (e.target.closest && e.target.closest("[data-artf],[data-artu],[data-artall],[data-artst]") && curBr === "actus") { setTimeout(nwRender, 0); return; }
+    var ch = e.target.closest && e.target.closest("[data-nwchip]"); if (ch) { e.preventDefault(); NW.chip = ch.dataset.nwchip; var yy = window.scrollY; nwRender(); window.scrollTo(0, yy); return; }
     var t = e.target.closest && e.target.closest("[data-nwtab],[data-nwk],[data-nwa],[data-nwurg],[data-nwvid],[data-nwgo]"); if (!t) return; e.preventDefault();
     if (t.dataset.nwtab) NW.tab = t.dataset.nwtab; if (t.dataset.nwk) NW.k = t.dataset.nwk; if (t.dataset.nwa) NW.a = t.dataset.nwa; if (t.dataset.nwurg) NW.urg = !NW.urg; if (t.dataset.nwvid) NW.vid = t.dataset.nwvid; if (t.dataset.nwgo) { NW.tab = "fil"; NW.a = t.dataset.nwgo; NW.k = "all"; }
     nwSave(); var y = window.scrollY; nwRender(); if (t.dataset.nwk || t.dataset.nwa || t.dataset.nwurg) window.scrollTo(0, y); else if (t.dataset.nwvid) { var p = document.querySelector(".nwplay"); if (p) p.scrollIntoView({ behavior: "smooth", block: "center" }); }
@@ -13625,7 +13674,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-13T11:27:05"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-13T11:38:47"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

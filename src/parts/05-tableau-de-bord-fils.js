@@ -948,7 +948,7 @@
   function artSave() { try { var k = Object.keys(ART.read); if (k.length > 3000) k.slice(0, k.length - 2500).forEach(function (x) { delete ART.read[x]; }); localStorage.setItem("mf-read", JSON.stringify(ART.read)); localStorage.setItem("mf-star", JSON.stringify(ART.star)); } catch (e) { /* stockage indisponible */ } }
   function artList() {
     var seen = {}, out = [];
-    var add = function (x, kind) { if (!x || !x.l || seen[x.l]) return; seen[x.l] = 1; out.push({ t: x.t, l: x.l, x: x.x || "", src: x.src || x.bank || "", ts: x.ts || (x.d ? x.d + "T12:00Z" : null), a: x.a || [], u: x.u, kind: kind }); };
+    var add = function (x, kind) { if (!x || !x.l || seen[x.l]) return; seen[x.l] = 1; out.push({ t: x.t, l: x.l, x: x.x || "", src: x.src || x.bank || "", ts: x.ts || (x.d ? x.d + "T12:00Z" : null), a: x.a || [], u: x.u, img: x.img || "", kind: kind }); };
     ((AUTO && AUTO.analyses) || []).forEach(function (x) { add(x, "bank"); });
     ((AUTO && AUTO.news) || []).forEach(function (x) { add(x, "bank"); });
     allNews().forEach(function (x) { add(x, x.k === "trader" ? "trader" : "media"); });
