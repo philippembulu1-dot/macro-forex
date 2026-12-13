@@ -459,7 +459,9 @@ def main():
     STATE.pop("pass_actions", None)
     files = ["robot2.json"]
     if merged:
-        # on ne publie la fusion que si le robot 1 n'a rien publié entre-temps et ne tourne pas : sinon il garde la main
+        # on ne publie la fusion que si le robot 1 n'a rien publié entre-temps (sinon ses données, plus récentes, gardent la main).
+        # Pas de test « robot 1 en cours » : son job « relais » reste ouvert presque tout le temps (vu le 13 déc. 2026) ; s'il publie
+        # après nous, il repart de notre fichier ou le remplace par plus récent, sans dégât.
         same = True
         if not DRY:
             try:
@@ -468,12 +470,12 @@ def main():
                 same = cur.get("generated") == macro.get("generated")
             except Exception:
                 same = False
-        if same and not robot1_busy():
+        if same:
             with open(os.path.join(DATA, "macro.json"), "w", encoding="utf-8") as f:
                 f.write(json.dumps(macro, ensure_ascii=False, separators=(",", ":")))
             files.append("macro.json")
         else:
-            NOTES.append("réparation non publiée : le robot 1 a publié ou tourne en ce moment ; il reprend la main")
+            NOTES.append("réparation non publiée : le robot 1 a publié des données plus récentes pendant le contrôle ; il reprend la main")
             STATE["notes"] = NOTES[-10:]
     with open(os.path.join(DATA, "robot2.json"), "w", encoding="utf-8") as f:
         f.write(json.dumps(STATE, ensure_ascii=False, separators=(",", ":")))
