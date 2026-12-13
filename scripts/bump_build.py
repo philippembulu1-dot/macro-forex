@@ -17,5 +17,11 @@ h2 = re.sub(r'href="styles/app\.css(\?b=[^"]*)?"', 'href="styles/app.css?b=%s"' 
 h2 = re.sub(r'src="src/app\.js(\?b=[^"]*)?"', 'src="src/app.js?b=%s"' % new, h2, count=1)
 assert h2.count("?b=" + new) == 2, "index.html : adresses du programme ou du style introuvables"
 open("index.html", "w", encoding="utf-8", newline="").write(h2)
-subprocess.run([sys.executable, "scripts/build_app.py"], check=True)
+import time
+for essai in range(3):   # 13 déc. 2026 : src/app.js peut être bloqué un instant sous Windows (serveur local, antivirus) : on réessaie
+    if subprocess.run([sys.executable, "scripts/build_app.py"]).returncode == 0 and ('var APP_BUILD = "%s"' % new) in open("src/app.js", encoding="utf-8").read():
+        break
+    time.sleep(3)
+else:
+    sys.exit("ÉCHEC : src/app.js n'a pas pu être réassemblé avec le numéro %s. Ne rien envoyer ; relancer python scripts/bump_build.py." % new)
 print(m.group(1), "->", new)
