@@ -1,2 +1,2 @@
-# Sonde du 13 déc. 2026 : nouveau flux Calculated Risk (Substack). Format : nom | adresse
-Calculated Risk Substack | https://calculatedrisk.substack.com/feed
+# Sonde du 13 déc. 2026 : Calculated Risk via Google Actualités. Format : nom | adresse
+Calculated Risk Google News | https://news.google.com/rss/search?q=site:calculatedrisk.substack.com+when:30d&hl=en-US&gl=US&ceid=US:en

@@ -5967,7 +5967,7 @@ ARTICLE_FEEDS = [
     ("Investing.com", "marchés", ["https://www.investing.com/rss/news.rss"]),
     ("ZeroHedge", "marchés", ["https://feeds.feedburner.com/zerohedge/feed"]),
     ("Wolf Street", "macro", ["https://wolfstreet.com/feed/"]),
-    ("Calculated Risk", "macro", ["https://calculatedrisk.substack.com/feed", "https://feeds.feedburner.com/CalculatedRisk", "https://www.calculatedriskblog.com/feeds/posts/default?alt=rss"]),   # 13 déc. 2026 : le blog publie désormais sur Substack (l'ancien flux s'arrête en janv. 2026)
+    ("Calculated Risk", "macro", ["https://calculatedrisk.substack.com/feed", "https://news.google.com/rss/search?q=site:calculatedrisk.substack.com+when:30d&hl=en-US&gl=US&ceid=US:en", "https://feeds.feedburner.com/CalculatedRisk", "https://www.calculatedriskblog.com/feeds/posts/default?alt=rss"]),   # 13 déc. 2026 : le blog publie sur Substack, qui refuse GitHub (403, sonde) : relais par Google Actualités
     ("Econbrowser", "macro", ["https://econbrowser.com/feed"]),
 ]
 
