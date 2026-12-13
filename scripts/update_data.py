@@ -6122,7 +6122,24 @@ ARTICLE_FEEDS = [
     ("Wolf Street", "macro", ["https://wolfstreet.com/feed/"]),
     ("Calculated Risk", "macro", ["https://calculatedrisk.substack.com/feed", "https://news.google.com/rss/search?q=site:calculatedrisk.substack.com+when:30d&hl=en-US&gl=US&ceid=US:en", "https://feeds.feedburner.com/CalculatedRisk", "https://www.calculatedriskblog.com/feeds/posts/default?alt=rss"]),   # 13 déc. 2026 : le blog publie sur Substack, qui refuse GitHub (403, sonde) : relais par Google Actualités
     ("Econbrowser", "macro", ["https://econbrowser.com/feed"]),
+    # 13 déc. 2026 (demande : plus de sites pro) : testés en local puis depuis GitHub (sonde.yml, 13 déc. : tous en 200 ;
+    # MishTalk et MacroMicro écartés car ils refusent les serveurs de GitHub, 403)
+    ("FXStreet analyses", "forex", ["https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Afxstreet.com%2Fanalysis"]),  # site direct : refusé depuis GitHub (403), sonde du 13 déc. 2026
+    ("FXEmpire", "forex", ["https://www.fxempire.com/api/v1/en/articles/rss/forecasts"]),
+    ("Marc to Market", "forex", ["https://www.marctomarket.com/feeds/posts/default?alt=rss"]),
+    ("Mining.com (or)", "matières", ["https://www.mining.com/commodity/gold/feed/"]),
+    ("Nasdaq matières", "matières", ["https://www.nasdaq.com/feed/rssoutbound?category=Commodities"]),
+    ("Investing.com matières", "matières", ["https://www.investing.com/rss/news_11.rss"]),
+    ("OilPrice", "matières", ["https://oilprice.com/rss/main"]),
+    ("Investing.com économie", "macro", ["https://www.investing.com/rss/news_14.rss"]),
+    ("Investing.com indicateurs", "macro", ["https://www.investing.com/rss/news_95.rss"]),
+    ("Fed de New York (Liberty Street)", "macro", ["https://libertystreeteconomics.newyorkfed.org/feed/"]),
+    ("Employ America", "macro", ["https://www.employamerica.org/feed/"]),
+    ("SCMP économie (Chine)", "macro", ["https://www.scmp.com/rss/92/feed"]),
+    ("Real Investment Advice", "marchés", ["https://realinvestmentadvice.com/feed/"]),
 ]
+# sources qui publient moins d'une fois par jour : suivies comme des sources hebdomadaires (pas « en retard » après 2 jours)
+ART_SLOW = ("Marc to Market", "Fed de New York (Liberty Street)", "Employ America", "Real Investment Advice", "Econbrowser", "Wolf Street", "Calculated Risk")
 
 
 # rubriques sans rapport avec les marchés (politique intérieure, société, annonces d'entreprises)
@@ -6131,8 +6148,19 @@ ART_SKIP = {"ZeroHedge": r"zerohedge\.com/(?:political|personal-finance|medical|
             "Investing.com forex": r"/news/(?:sec-filings|company-news|insider-trading-news)/"}
 
 
+def work_since(hours):
+    """Début d'une fenêtre de « hours » heures ouvrées : le samedi et le dimanche ne comptent pas (13 déc. 2026 : le
+    dimanche, les sites forex qui ne publient pas le week-end, comme investingLive, disparaissaient des articles du jour)."""
+    t, left = NOW, hours
+    while left > 0:
+        t -= timedelta(hours=1)
+        if t.weekday() < 5:
+            left -= 1
+    return t
+
+
 def do_articles(data):
-    lim = (NOW - timedelta(hours=36)).strftime("%Y-%m-%dT%H:%MZ")
+    lim = work_since(36).strftime("%Y-%m-%dT%H:%MZ")
     got_all, prev = [], [x for x in (PREVIOUS.get("articles") or []) if (x.get("ts") or "") >= lim]
 
     def one(feed):
@@ -6159,12 +6187,12 @@ def do_articles(data):
                 keep = keep[:25]
                 with LOCK:
                     got_all.extend(keep)
-                note("art." + re.sub(r"\W", "", name).lower(), "Articles du jour : " + name + " (%d en 36 h)" % len(keep), "news", True,
+                note("art." + re.sub(r"\W", "", name).lower(), "Articles du jour : " + name + " (%d en 36 h ouvrées)" % len(keep), "weekly" if name in ART_SLOW else "news", True,
                      max((g["d"] for g in got if g.get("d")), default=TODAY), url=url)
                 return
             except Exception as e:
                 err = "%s (%s)" % (fr_err(e), url)
-        note("art." + re.sub(r"\W", "", name).lower(), "Articles du jour : " + name, "news", False, err=err, url=urls[0])
+        note("art." + re.sub(r"\W", "", name).lower(), "Articles du jour : " + name, "weekly" if name in ART_SLOW else "news", False, err=err, url=urls[0])
     with ThreadPoolExecutor(4) as ex:
         list(ex.map(one, ARTICLE_FEEDS))
     live = set(x["src"] for x in got_all)

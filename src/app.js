@@ -12837,7 +12837,7 @@
   var REL_OFF = /^(Fed|BCE|BoE|BoJ|BNS|RBA|BoC|RBNZ|EIA|AIE|OPEP|AIEA|OCHA|OMC|CNUCED|BRI|Trésor|Maison Blanche|Département d'État|Conseil de l'UE|Commission européenne|ONU|Affaires étrangères|World Gold Council)/i;
   var REL_HOSTOFF = /(^|\.)(federalreserve\.gov|ecb\.europa\.eu|bankofengland\.co\.uk|boj\.or\.jp|snb\.ch|rba\.gov\.au|bankofcanada\.ca|rbnz\.govt\.nz|eia\.gov|iea\.org|opec\.org|iaea\.org|reliefweb\.int|wto\.org|unctad\.org|un\.org|bis\.org|treasury\.gov|treasurydirect\.gov|whitehouse\.gov|state\.gov|consilium\.europa\.eu|ec\.europa\.eu|imf\.org|worldbank\.org|oecd\.org|bls\.gov|bea\.gov|gold\.org)$/;
   var REL_AG = /^(Reuters|AP |AP$|AFP|Bloomberg|BNN Bloomberg|CNBC|BBC|The Guardian|France 24|DW|NPR|Al Jazeera|MarketWatch|Investing\.com|Nikkei|Financial Times|Wall Street Journal)/i;
-  var REL_AN = /^(FXStreet|FXEmpire|Action Forex|MarketPulse|ING|UBS|Saxo|Rabobank|Goldman|JPMorgan|Morgan Stanley|Wells Fargo|BlackRock|Deutsche Bank|HSBC|Kitco)/i;
+  var REL_AN = /^(FXStreet|FXEmpire|Action ?Forex|MarketPulse|ZeroHedge|Wolf Street|MishTalk|Real Investment|Marc to Market|MacroMicro|Employ America|BabyPips|Econbrowser|Calculated Risk|Fed de New York|ING|UBS|Saxo|Rabobank|Goldman|JPMorgan|Morgan Stanley|Wells Fargo|BlackRock|Deutsche Bank|HSBC|Kitco)/i;
   var REL_RUM = /\b(reportedly|sources? (say|said|tell|told|familiar)|people familiar|according to (a )?(person|people|sources?)|rumou?rs?|unconfirmed|said to be|is said to|mulls?|weighs?|considering|per sources|citing (sources|people)|- (report|sources)$|\breport:)/i;
   var REL_OPIN = /\b(opinion|column|analysis|outlook|forecast|preview|review|technical|chart|levels?|what to watch|trade idea|could|why|how)\b/i;
   var REL_REG = [["États-Unis", /\b(US|U\.S\.|United States|America\w*|Fed|FOMC|Powell|Warsh|Treasur\w*|Wall Street|Trump|Washington|White House|Congress|Senat\w*|NFP|payrolls?)\b/i], ["Zone euro", /\b(ECB|eurozone|euro area|Lagarde|German\w*|France|French|Ital\w*|Spain|EU\b|Brussels)\b/i],
@@ -13236,7 +13236,7 @@
   }
   /* 5. Vidéos des chaînes financières */
   /* 11 déc. 2026 : articles du jour (36 dernières heures) des grandes sources forex et macro, récoltés par le robot (ARTICLE_FEEDS) */
-  var ART_K = [["all", "Tout"], ["forex", "Forex"], ["macro", "Macro"], ["marchés", "Marchés"], ["banque", "Banque (ING)"]];
+  var ART_K = [["all", "Tout"], ["forex", "Forex"], ["macro", "Macro"], ["matières", "Or et matières"], ["marchés", "Marchés"], ["banque", "Banque (ING)"]];
   function nwTabArt() {
     var A = ((AUTO && AUTO.articles) || []).filter(function (x) { return !nwOff(x.t); }), k = NW.ak || "all", src = NW.as || "";
     var L = A.filter(function (x) { return (k === "all" || x.k === k) && (!src || x.src === src); });
@@ -13245,7 +13245,7 @@
     var chips = '<div class="seg" role="group" aria-label="Source" style="margin-top:8px;flex-wrap:wrap"><button type="button" data-nwas="" aria-pressed="' + !src + '">Toutes les sources</button>' +
       Object.keys(by).sort().map(function (n) { return '<button type="button" data-nwas="' + esc(n) + '" aria-pressed="' + (src === n) + '">' + esc(n) + " <small>" + by[n] + "</small></button>"; }).join("") + "</div>";
     var M = L.map(function (x) { return { t: x.t, l: x.l, x: x.x || "", src: x.src, ts: x.ts, img: x.img || "", a: x.a, kind: "" }; });
-    return nwSec("Articles du jour", L.length, "Les articles des 36 dernières heures : ING, investingLive, ActionForex, FXStreet (titres), MarketPulse, BabyPips, Investing.com, ZeroHedge, Wolf Street, Calculated Risk, Econbrowser. Touchez un titre : l’article s’ouvre traduit. ZeroHedge et Wolf Street sont des blogs d’opinion (niveau 3).", seg + chips) +
+    return nwSec("Articles du jour", L.length, "Les articles des 36 dernières heures ouvrées (le week-end ne compte pas) : forex (investingLive, FXStreet, FXEmpire, ActionForex, MarketPulse, BabyPips, Marc to Market), or et matières (Mining.com, Nasdaq, Investing.com, OilPrice), macro (ING, Fed de New York, SCMP, Employ America, Calculated Risk, Econbrowser) et marchés. Touchez un titre : l’article s’ouvre traduit. ZeroHedge, Wolf Street et Real Investment Advice sont des blogs d’opinion (niveau 3).", seg + chips) +
       (A.length ? nwGrid(M, null, "Aucun article pour ce choix.") : '<p class="hint">Donnée non disponible : les articles arrivent au prochain passage du robot.</p>');
   }
   document.addEventListener("click", function (e) {
@@ -13698,7 +13698,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-13T19:31:05"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-13T20:10:51"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
