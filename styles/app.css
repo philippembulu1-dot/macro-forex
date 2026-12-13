@@ -2846,3 +2846,32 @@ header.top .mftools .thbtn { font-size: 15px; }
   header.top.mftop .status { display: none; }
   header.top .mftools .trbtn { min-width: 34px; min-height: 34px; width: 34px; height: 34px; }
 }
+
+/* ---------- Entrée d'une page en dessin animé (13 déc. 2026) ----------
+   Icône de la rubrique dessinée trait par trait, onde dorée avec un point qui la parcourt, courbes tracées de gauche à droite. */
+.bhead .mfsk { display: inline-grid; place-items: center; width: 34px; height: 34px; margin: 0 8px 0 2px; vertical-align: middle; border-radius: 10px; background: rgba(242,176,30,.08); border: 1px solid rgba(242,176,30,.22); }
+.bhead .mfsk svg { width: 20px; height: 20px; fill: none; stroke: #f2b01e; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.bhead .mfwave { position: absolute; left: 0; right: 0; bottom: -9px; height: 20px; pointer-events: none; opacity: 0; }
+.bhead .mfwave svg { width: 100%; height: 100%; overflow: visible; }
+.bhead .mfwave path { fill: none; stroke: #f2b01e; stroke-width: 1.4; vector-effect: non-scaling-stroke; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.bhead .mfwave circle { fill: #ffd479; filter: drop-shadow(0 0 4px rgba(242,176,30,.9)); }
+@media (prefers-reduced-motion: no-preference) {
+  .mf-enter .bhead .mfsk path, .mf-enter .bhead .mfsk rect, .mf-enter .bhead .mfsk circle, .mf-enter .bhead .mfsk line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: mfDraw .7s cubic-bezier(.4,.1,.2,1) forwards; }
+  .mf-enter .bhead .mfsk { animation: mfPop .6s cubic-bezier(.2,.8,.2,1) both; }
+  .bhead .mfwave.go { animation: mfWave 2.1s ease-out forwards; }
+  .bhead .mfwave.go path { animation: mfDraw 1.5s .15s cubic-bezier(.3,.7,.2,1) forwards; }
+  .mf-enter .uplot canvas { animation: mfReveal 1.1s .15s cubic-bezier(.3,.7,.2,1) both; }
+  .mfdraw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: mfDraw 1.2s .1s cubic-bezier(.3,.7,.2,1) forwards; }
+}
+@keyframes mfDraw { to { stroke-dashoffset: 0; } }
+@keyframes mfWave { 0% { opacity: 0; } 12% { opacity: .95; } 70% { opacity: .9; } 100% { opacity: 0; } }
+@keyframes mfReveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.mff-ord span { color: #ddd7c9; }
+@media (max-width: 600px) { .bhead .mfsk { width: 28px; height: 28px; margin-right: 6px; } .bhead .mfsk svg { width: 17px; height: 17px; } }
+/* téléphone : marque, état des données, FR et thème sur une seule ligne (l'heure UTC reste sur ordinateur) */
+@media (max-width: 520px) {
+  header.top.mftop .clocks { display: none; }
+  header.top.mftop { justify-content: flex-start; }
+  header.top.mftop .mfchip { margin-left: auto; }
+}
+@media (max-width: 400px) { header.top.mftop .mfchip > span { display: none; } }

@@ -55,12 +55,24 @@
   function srcState(s) {
     if (!s.ok && s.kind === "nofree") return "nf";
     if (!s.ok && s.kind === "config") return "cf";
+    /* 13 déc. 2026 : une clé ou un secret pas encore créé n'est pas une panne (« à configurer ») ; un site protégé ou sous licence
+       non plus (« non gratuit ») : seules les vraies pannes comptent « en échec » */
+    if (!s.ok && (s.state === "attente_cle" || /secret[^.;]{0,60}absent|en attente (de la clé|des identifiants)/i.test((s.err || "") + " " + (s.label || "")))) return "cf";
+    if (!s.ok && (s.state === "licence" || s.state === "indisponible" && /protégé|licence/i.test(s.label || ""))) return "nf";
     if (!s.ok) return "ko";
     if (!s.asof) return "old";
     var d = srcDate(s.asof);
     if (d > new Date().toISOString().slice(0, 10)) return "ok"; /* date future = horizon d'une projection : seul l'appel compte */
     var a = ageDays(d), k = srcKind(s);
+    /* 13 déc. 2026 : pour les sources quotidiennes et les fils d'actualité, les samedis et dimanches ne comptent pas
+       (rien n'est publié le week-end : un article du mercredi n'est pas « en retard » le dimanche) */
+    if (k === "news" || k === "daily" || k === "calendar") a = workDays(d);
     return a <= (MAXAGE[k] || 30) ? "ok" : a <= (STALE[k] || 90) ? "old" : "st";
+  }
+  function workDays(d) {
+    var t = Date.parse(String(d).slice(0, 10) + "T00:00:00Z"); if (isNaN(t)) return Infinity;
+    var n = 0, now = Date.now(); for (t += 864e5; t <= now && n < 400; t += 864e5) { var w = new Date(t).getUTCDay(); if (w !== 0 && w !== 6) n++; }
+    return n;
   }
   var BL = { ok: "à jour", old: "en retard", st: "périmé", ko: "échec", nf: "non gratuit", cf: "à configurer" };
   /* Bilan des sources du robot : compte par état (utilisé par la barre d'état, la tuile « Données » et le panneau Fraîcheur) */

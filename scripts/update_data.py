@@ -3797,9 +3797,9 @@ def do_trade_reg(data):
         if not L:
             raise ValueError("aucun régime")
         reg["eu"] = sorted(L, key=lambda x: x["d"], reverse=True)
-        note("reg.eu", "Sanctions de l'UE : %d régimes (carte officielle des sanctions)" % len(L), "daily", True, reg["eu"][0]["d"], url="https://www.sanctionsmap.eu/")
+        note("reg.eu", "Sanctions de l'UE : %d régimes (carte officielle des sanctions)" % len(L), "monthly", True, reg["eu"][0]["d"], url="https://www.sanctionsmap.eu/")
     except Exception as e:
-        note("reg.eu", "Sanctions de l'UE (carte officielle des sanctions)", "daily", False, err=e, url="https://www.sanctionsmap.eu/")
+        note("reg.eu", "Sanctions de l'UE (carte officielle des sanctions)", "monthly", False, err=e, url="https://www.sanctionsmap.eu/")
     try:  # Royaume-Uni : avis de l'OFSI (Trésor britannique)
         its = parse_feed(http("uk_ofsi.xml", "https://www.gov.uk/search/all.atom?organisations%5B%5D=office-of-financial-sanctions-implementation&order=updated-newest", timeout=30, tries=2))
         reg["uk"] = [{"t": it.get("t"), "l": it.get("l"), "d": (it.get("ts") or "")[:10]} for it in its[:30] if it.get("t")]
@@ -4550,9 +4550,9 @@ def do_wgc(data):
         if not res.get("weekly"):
             raise ValueError("flux hebdomadaires absents")
         out["etf"] = {"asof": j.get("asOfDate"), "flows": res, "got": NOW.strftime("%Y-%m-%dT%H:%MZ"), "src": "World Gold Council, Goldhub (ETF or physiques, flux hebdomadaires et mensuels par région)"}
-        note("wgc.etf", "Or : flux des ETF physiques par région (World Gold Council, hebdomadaire)", "weekly", True, j.get("asOfDate"), url="https://www.gold.org/goldhub/data/gold-etfs-holdings-and-flows")
+        note("wgc.etf", "Or : flux des ETF physiques par région (World Gold Council, hebdomadaire)", "weeklylag", True, j.get("asOfDate"), url="https://www.gold.org/goldhub/data/gold-etfs-holdings-and-flows")
     except Exception as e:
-        note("wgc.etf", "Or : flux des ETF physiques par région (World Gold Council)", "weekly", False, err=e, url="https://www.gold.org/goldhub/data/gold-etfs-holdings-and-flows")
+        note("wgc.etf", "Or : flux des ETF physiques par région (World Gold Council)", "weeklylag", False, err=e, url="https://www.gold.org/goldhub/data/gold-etfs-holdings-and-flows")
     if out:
         data["wgc"] = out
 
@@ -5544,10 +5544,10 @@ def do_seasonal(force=False):
         e = res["series"].get("EURUSD")
         if e and not (0.7 < daily["EURUSD"][-1][1] < 1.8):  # garde-fou sur le sens de cotation
             raise ValueError("EUR/USD hors plage, sens de cotation à revoir")
-        note("seas.fx", "Saisonnalité 20 ans des paires (Fed H.10)", "weekly", True, max(s["asof"] for s in res["series"].values()), url=FX_CSV)
+        note("seas.fx", "Saisonnalité 20 ans des paires (Fed H.10)", "monthly", True, max(s["asof"] for s in res["series"].values()), url=FX_CSV)
     except Exception as e:
         errs.append(e)
-        note("seas.fx", "Saisonnalité 20 ans des paires (Fed H.10)", "weekly", False, err=e, url=FX_CSV)
+        note("seas.fx", "Saisonnalité 20 ans des paires (Fed H.10)", "monthly", False, err=e, url=FX_CSV)
     # Or : moyennes mensuelles Banque mondiale
     try:
         mavg = {}

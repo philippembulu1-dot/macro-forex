@@ -1918,12 +1918,24 @@
   function srcState(s) {
     if (!s.ok && s.kind === "nofree") return "nf";
     if (!s.ok && s.kind === "config") return "cf";
+    /* 13 déc. 2026 : une clé ou un secret pas encore créé n'est pas une panne (« à configurer ») ; un site protégé ou sous licence
+       non plus (« non gratuit ») : seules les vraies pannes comptent « en échec » */
+    if (!s.ok && (s.state === "attente_cle" || /secret[^.;]{0,60}absent|en attente (de la clé|des identifiants)/i.test((s.err || "") + " " + (s.label || "")))) return "cf";
+    if (!s.ok && (s.state === "licence" || s.state === "indisponible" && /protégé|licence/i.test(s.label || ""))) return "nf";
     if (!s.ok) return "ko";
     if (!s.asof) return "old";
     var d = srcDate(s.asof);
     if (d > new Date().toISOString().slice(0, 10)) return "ok"; /* date future = horizon d'une projection : seul l'appel compte */
     var a = ageDays(d), k = srcKind(s);
+    /* 13 déc. 2026 : pour les sources quotidiennes et les fils d'actualité, les samedis et dimanches ne comptent pas
+       (rien n'est publié le week-end : un article du mercredi n'est pas « en retard » le dimanche) */
+    if (k === "news" || k === "daily" || k === "calendar") a = workDays(d);
     return a <= (MAXAGE[k] || 30) ? "ok" : a <= (STALE[k] || 90) ? "old" : "st";
+  }
+  function workDays(d) {
+    var t = Date.parse(String(d).slice(0, 10) + "T00:00:00Z"); if (isNaN(t)) return Infinity;
+    var n = 0, now = Date.now(); for (t += 864e5; t <= now && n < 400; t += 864e5) { var w = new Date(t).getUTCDay(); if (w !== 0 && w !== 6) n++; }
+    return n;
   }
   var BL = { ok: "à jour", old: "en retard", st: "périmé", ko: "échec", nf: "non gratuit", cf: "à configurer" };
   /* Bilan des sources du robot : compte par état (utilisé par la barre d'état, la tuile « Données » et le panneau Fraîcheur) */
@@ -13517,12 +13529,13 @@
       '<div class="mff-row"><i class="mfd ' + (x.s && x.s.length ? "ok" : "off") + '"></i><span>' + (x.s === null ? "Forex fermé (week-end)" : x.s.length ? "Ouvert : " + x.s.join(", ") : "Entre deux séances") + "</span></div>" +
       '<div class="mff-row"><i class="mfd ' + x.st + '"></i><span>' + lab + " · robot " + mfAgo(x.age) + "</span></div>" +
       '<div class="mff-row"><i class="mfd ' + (x.lv < 180e3 ? "ok" : "off") + '"></i><span>Cours relus ' + (isNaN(x.lv) ? "–" : mfAgo(x.lv).replace("à l'instant", "à l'instant")) + "</span></div>" +
+      (typeof MFO !== "undefined" && MFO && MFO.msg ? '<div class="mff-row mff-ord"><i class="mfd ' + MFO.cls + '"></i><span>' + MFO.msg + "</span></div>" : "") +
       '<div class="mff-next"><span>Relecture automatique dans <b class="num">' + mm + '</b></span><button type="button" data-mfnow="1" title="Relire toutes les données maintenant">↻</button></div><div class="mff-bar"><i style="width:' + (100 - x.next / 3000).toFixed(1) + '%"></i></div>';
     if (ch) { ch.className = "mfchip " + x.st; ch.innerHTML = '<i class="mfd ' + x.st + '"></i><span>' + lab + '</span><b class="num">' + mm + "</b>"; ch.title = lab + " (robot " + mfAgo(x.age) + "). Relecture automatique dans " + mm + " ; toucher pour relire maintenant."; }
   }
   function mfRefreshNow() {
     MFR.t = Date.now(); var f = $("mfFoot"); if (f) { f.classList.remove("mf-pulse"); void f.offsetWidth; f.classList.add("mf-pulse"); }
-    try { loadAuto(); } catch (e) { /* relecture impossible */ } try { loadCalF(); } catch (e) { /* idem */ } try { pollLive(); } catch (e) { /* idem */ } try { refreshGold(); } catch (e) { /* idem */ }
+    mfOrdered("bouton"); /* 13 déc. 2026 : relecture dans l'ordre, avec reprise automatique (plus bas) */
     mfFoot();
   }
   function mfShell() {
@@ -13587,7 +13600,7 @@
     var go = function () {
       var en = want ? $("br-" + want) : $("hub");
       if (!en || (want ? !en.classList.contains("on") : en.style.display === "none")) { if (tries++ < 40) setTimeout(go, 25); return; } /* la page est affichée après la transition */
-      en.classList.remove("mf-enter"); void en.offsetWidth; en.classList.add("mf-enter");
+      en.classList.remove("mf-enter"); void en.offsetWidth; en.classList.add("mf-enter"); try { mfDrawIn(en, want); } catch (e) { /* décor seulement */ }
       clearTimeout(en.__mfT); en.__mfT = setTimeout(function () { en.classList.remove("mf-enter"); }, 1400);
     };
     setTimeout(go, 20);
@@ -13612,7 +13625,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-13T11:14:42"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-13T11:27:05"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
@@ -13683,5 +13696,91 @@
     var fixD = function (x) { x = String(x); return /^\d{4}-\d{2}$/.test(x) ? x + "-15" : x; };
     anaChart(d, series.map(function (z) { var o = {}; for (var k in z) o[k] = z[k]; o.pts = z.pts.filter(function (p) { return p[1] !== null && p[1] !== undefined && !isNaN(p[1]); }).map(function (p) { return [fixD(p[0]), p[1]]; }); return o; }), opt || {});
     return true;
+  }
+  /* ---------- Actualisation en ordre et reprise automatique (13 déc. 2026) ----------
+     1. Toujours le même ordre : cours en direct → données du robot → calendrier → or → fil de news. Chaque étape attend
+        la précédente (au plus 12 à 25 s) : l'écran se met à jour dans cet ordre.
+     2. Une étape en échec ou bloquée est relancée seule après 20 s, puis 1 min, puis 3 min (affiché dans le menu).
+     3. Surveillant toutes les 60 s (page visible) : données du robot relues il y a plus de 7 min, ou cours figés depuis
+        plus de 3 min pendant les heures de marché → relecture en ordre. Retour du réseau : relecture en ordre. */
+  var MFO = { busy: false, msg: "", cls: "ok", tries: {}, okAt: {}, pend: {} };
+  var MFO_STEPS = [
+    { id: "cours", t: "cours en direct", max: 12000, run: function () { return pollLive(); }, ok: function (t0) { return LIVE.at >= t0; } },
+    { id: "robot", t: "données du robot", max: 25000, run: function () { return loadAuto(); }, done: function () { return !autoErr && !!AUTO; } },
+    { id: "calendrier", t: "calendrier", max: 15000, run: function () { return loadCalF(); } },
+    { id: "or", t: "cours de l'or", max: 15000, run: function () { return refreshGold(); } },
+    { id: "news", t: "fil de news", max: 8000, run: function () { return pollNews(); } }
+  ];
+  function mfStep(st) {
+    var t0 = Date.now();
+    return new Promise(function (res) {
+      var end = false, iv = 0, to = 0, fin = function (ok) { if (end) return; end = true; clearInterval(iv); clearTimeout(to); res(ok); };
+      var v; try { v = st.run(); } catch (e) { fin(false); return; }
+      to = setTimeout(function () { fin(st.ok ? st.ok(t0) : false); }, st.max);
+      if (v && typeof v.then === "function") v.then(function () { fin(st.done ? st.done() : true); }, function () { fin(false); });
+      else if (st.ok) iv = setInterval(function () { if (st.ok(t0)) fin(true); }, 400);
+      else fin(true);
+    }).then(function (ok) { mfAfter(st, ok); return ok; });
+  }
+  function mfHm() { return new Date().toLocaleTimeString("fr-FR", { timeZone: KIN, hour: "2-digit", minute: "2-digit" }); }
+  function mfAfter(st, ok) {
+    if (ok) {
+      MFO.okAt[st.id] = Date.now();
+      if (MFO.tries[st.id]) { MFO.msg = "Reprise réussie : " + st.t + " (" + mfHm() + ")"; MFO.cls = "ok"; }
+      MFO.tries[st.id] = 0; return;
+    }
+    var n = (MFO.tries[st.id] || 0) + 1, wait = [20e3, 60e3, 180e3][n - 1];
+    MFO.tries[st.id] = n;
+    if (!wait || MFO.pend[st.id]) { if (!wait) { MFO.msg = st.t + " : nouvel essai au prochain cycle"; MFO.cls = "old"; } return; }
+    MFO.msg = "Reprise automatique : " + st.t + " relu" + (st.id === "robot" ? "es" : "") + " dans " + (wait < 6e4 ? wait / 1e3 + " s" : wait / 6e4 + " min"); MFO.cls = "old";
+    MFO.pend[st.id] = setTimeout(function () { MFO.pend[st.id] = 0; if (document.hidden) { MFO.tries[st.id] = 0; return; } if (navigator.onLine === false) return mfAfter(st, false); mfStep(st); }, wait);
+  }
+  function mfOrdered(why) {
+    if (MFO.busy) return Promise.resolve(false); MFO.busy = true; MFR.t = Date.now();
+    var i = 0, next = function () {
+      if (i >= MFO_STEPS.length) { MFO.busy = false; return Promise.resolve(true); }
+      var st = MFO_STEPS[i++]; return mfStep(st).then(next, next);
+    };
+    return next().catch(function () { MFO.busy = false; return false; });
+  }
+  setInterval(function () {
+    if (document.hidden || MFO.busy || navigator.onLine === false) return;
+    var now = Date.now(), rb = MFO.okAt.robot || 0, lv = typeof LIVE !== "undefined" && LIVE.at ? LIVE.at : 0;
+    if (!rb || now - rb > 7 * 6e4) { if (!rb) MFO.okAt.robot = now - 6 * 6e4; else return void mfOrdered("surveillant"); }
+    if (mfSessions() && lv && now - lv > 3 * 6e4 && !MFO.pend.cours) mfStep(MFO_STEPS[0]);
+  }, 6e4);
+  window.addEventListener("online", function () { MFO.msg = "Réseau revenu : relecture en cours (" + mfHm() + ")"; MFO.cls = "ok"; setTimeout(function () { mfOrdered("réseau"); }, 1500); });
+  window.addEventListener("offline", function () { MFO.msg = "Pas de réseau : les derniers chiffres restent affichés"; MFO.cls = "ko"; });
+  /* toute relecture réussie des données du robot (cycle de 5 min compris) remet le surveillant à zéro */
+  var mfLoadAuto1 = loadAuto;
+  loadAuto = function () { var r = mfLoadAuto1.apply(this, arguments); if (r && typeof r.then === "function") r.then(function () { if (!autoErr && AUTO) MFO.okAt.robot = Date.now(); }); return r; };
+
+  /* ---------- Entrée d'une page en dessin animé (13 déc. 2026) ----------
+     L'icône de la rubrique se dessine trait par trait à côté du titre, une onde dorée parcourt l'en-tête,
+     les courbes de la page se tracent de gauche à droite. Décor seulement : aucun chiffre. Coupé si l'appareil demande moins d'animations. */
+  function mfDrawIn(en, id) {
+    if (CALM) return;
+    var hd = en.querySelector(".bhead"), h1 = hd && hd.querySelector("h1");
+    if (h1) {
+      var sk = hd.querySelector(".mfsk");
+      if (!sk) { sk = document.createElement("span"); sk.className = "mfsk"; sk.setAttribute("aria-hidden", "true"); h1.parentNode.insertBefore(sk, h1); }
+      var sec = secOf(id || "");
+      sk.innerHTML = mfIcon(sec.id);
+      Array.prototype.forEach.call(sk.querySelectorAll("path,rect,circle,line,polyline"), function (g, k) { g.setAttribute("pathLength", "1"); g.style.animationDelay = (0.08 + k * 0.11).toFixed(2) + "s"; });
+      var wv = hd.querySelector(".mfwave");
+      if (!wv) { wv = document.createElement("div"); wv.className = "mfwave"; wv.setAttribute("aria-hidden", "true"); hd.appendChild(wv); }
+      wv.innerHTML = '<svg viewBox="0 0 600 28" preserveAspectRatio="none"><path pathLength="1" d="M0 20 C40 20 60 6 100 8 S160 24 200 18 S270 4 310 9 S380 26 420 17 S500 5 540 10 S590 16 600 14"/><circle r="3.2"><animateMotion dur="1.5s" begin="0.15s" fill="freeze" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines=".3 .7 .2 1" path="M0 20 C40 20 60 6 100 8 S160 24 200 18 S270 4 310 9 S380 26 420 17 S500 5 540 10 S590 16 600 14"/></circle></svg>';
+      wv.classList.remove("go"); void wv.offsetWidth; wv.classList.add("go");
+    }
+    /* courbes en SVG de la page : tracé progressif (les lignes en pointillés ne sont pas touchées) */
+    var n = 0;
+    Array.prototype.forEach.call(en.querySelectorAll("svg path, svg polyline"), function (g) {
+      if (n > 160 || g.closest(".mfsk,.mfwave") || g.getAttribute("stroke-dasharray") || g.hasAttribute("pathLength")) return;
+      var f = g.getAttribute("fill"); if (f && f !== "none") return;
+      if (!g.getBoundingClientRect().width) return;
+      var cs = getComputedStyle(g); if (cs.stroke === "none" || cs.strokeDasharray !== "none") return;
+      n++; g.setAttribute("pathLength", "1"); g.classList.add("mfdraw");
+      setTimeout(function () { g.classList.remove("mfdraw"); g.removeAttribute("pathLength"); }, 1700);
+    });
   }
 })();
