@@ -584,6 +584,39 @@
     ttl = lvS >= 90 ? (sp >= 0 ? "Fonds au plus acheteur : prudence" : "Fonds presque plus vendeurs") : lvS <= 10 ? (sp >= 0 ? "Fonds au plus faible de leurs achats" : "Fonds au plus vendeur : rebond possible") : sp >= 0 ? (sp4 >= 0 ? "Fonds acheteurs et qui renforcent" : "Fonds acheteurs mais qui allègent") : (sp4 <= 0 ? "Fonds vendeurs et qui renforcent" : "Fonds vendeurs mais qui rachètent");
     return '<section class="gxsec cqtread"><h3>Lecture en clair · ' + esc(ttl.toLowerCase()) + "</h3><p>" + t.join(" ") + '</p><p class="hint">Lecture calculée à partir des positions CFTC du ' + shortD(a.d).replace(/\.$/, "") + ". Ce n'est pas un conseil d'investissement.</p></section>";
   }
+  /* ---------- Analyse IA des positions (13 déc. 2026) : en haut des vues « Tableau » du COT et des particuliers ----------
+     Données : data/ai-analyst.json (clés « cot » et « particuliers »), écrit par scripts/ai_analyst.py (workflow « Analyste IA »).
+     L'IA explique seulement les chiffres calculés par le robot ; les chiffres qu'elle cite sans les trouver sont signalés « à vérifier ». */
+  var AIP = { j: null, t: 0, ld: 0 };
+  var AIP_B = { haussier: ["plutôt haussier", "#3fbf86"], baissier: ["plutôt baissier", "#e5586c"], neutre: ["neutre", "#8d877a"], incertain: ["incertain", "#8d877a"] };
+  function aipLoad() {
+    if (AIP.ld === 1 || (AIP.t && Date.now() - AIP.t < 300000)) return;
+    AIP.ld = 1; AIP.t = Date.now();
+    var urls = AUTO_URLS.map(function (u) { return u.replace("macro.json", "ai-analyst.json"); }), p = Promise.reject(new Error("start"));
+    urls.forEach(function (u) { p = p.catch(function () { return getJson(u).then(function (j) { if (!j || typeof j !== "object") throw new Error("format"); return j; }); }); });
+    p.then(function (j) { AIP.j = j; }).catch(function () { /* fichier absent : message « en préparation » */ }).then(function () { AIP.ld = 2; aipFill(); });
+  }
+  function aipPill(b) { var x = AIP_B[String(b || "").toLowerCase()] || AIP_B.incertain; return '<span class="vpill" style="color:' + x[1] + ";border-color:" + x[1] + '">' + x[0] + "</span>"; }
+  function aipName(kind, c, fb) { return kind === "cot" ? ((CQ_M[c] && CQ_M[c][3]) || CQT_SHORT[c] || fb || c) : (/^[A-Z]{6}$/.test(c) ? pqName(c) : fb || c); }
+  function aipHtml(kind, code) {
+    var j = AIP.j, a = j && j[kind], all = kind === "cot" ? "tous les marchés" : "toutes les paires";
+    var hd = '<div class="aiphd"><h3>analyse IA · ' + all + "</h3>";
+    if (!a) return hd + "</div>" + '<p class="hint">' + (AIP.ld !== 2 ? "Chargement de l'analyse IA…" : j && j.status && j.status !== "ok" ? "Analyse IA momentanément indisponible (" + esc(j.status_msg || j.status) + "). Elle reviendra au prochain passage de l'analyste IA." : "Analyse IA en préparation : elle apparaîtra après le prochain passage de l'analyste IA (environ toutes les heures).") + "</p>";
+    var L = a.marches || a.paires || [], me = L.filter(function (m) { return m.code === code; })[0], att = kind === "cot" ? "data-cqv" : "data-pqv";
+    var src = kind === "cot" ? (a.rapport ? "rapport CFTC du " + shortD(a.rapport).replace(/\.$/, "") : "") : (a.releve ? "relevé Myfxbook du " + gxWhen(Date.parse(String(a.releve).replace(/Z$/, ":00Z"))) : "");
+    var list = function (t, arr) { return arr && arr.length ? '<div><h4>' + t + '</h4><ul class="aipl">' + arr.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>" : ""; };
+    var x2 = kind === "cot" ? [["Les extrêmes", a.extremes], ["Les divergences", a.divergences]] : [["Signaux forts (plus de 75 %)", a.signaux_forts], ["Fonds contre foule", a.fonds_contre_foule]];
+    var bad = (a.a_verifier || []).filter(Boolean);
+    return hd + '<span class="aipm">' + esc(src) + " · rédigé " + (a.gen ? gxWhen(Date.parse(a.gen)) : "–") + "</span></div>" +
+      (a.titre ? '<p class="aipt">' + esc(a.titre) + "</p>" : "") + (a.synthese ? "<p>" + esc(a.synthese) + "</p>" : "") +
+      (me ? '<div class="aipme"><div class="aipmh"><b>' + esc(aipName(kind, me.code, me.nom)) + "</b>" + aipPill(me.biais) + "</div><p>" + esc(me.lecture || "") + "</p>" + (me.risque ? '<p class="hint"><b>À surveiller :</b> ' + esc(me.risque) + "</p>" : "") + "</div>" : "") +
+      '<div class="aipg">' + list("Points clés", a.points_cles) + list(x2[0][0], x2[0][1]) + list(x2[1][0], x2[1][1]) + list("À surveiller", a.a_surveiller) + "</div>" +
+      (L.length ? '<details class="aipd"><summary>' + (kind === "cot" ? "Lecture marché par marché" : "Lecture paire par paire") + " (" + L.length + ')</summary><div class="aipall">' + L.map(function (m) {
+        return '<button type="button" class="aipi" ' + att + '="' + esc(m.code) + '" aria-pressed="' + (m.code === code) + '"><span class="aipmh"><b>' + esc(aipName(kind, m.code, m.nom)) + "</b>" + aipPill(m.biais) + "</span><span>" + esc(m.lecture || "") + "</span>" + (m.risque ? "<small>" + esc(m.risque) + "</small>" : "") + "</button>"; }).join("") + "</div></details>" : "") +
+      '<p class="hint">' + (a.limites ? esc(a.limites) + " " : "") + "Analyse rédigée par IA à partir des chiffres calculés par le robot ; elle peut se tromper." + (bad.length ? " <b>Chiffres à vérifier</b> (absents des données du robot) : " + bad.map(esc).join(", ") + "." : "") + " Ce n'est pas un conseil d'investissement.</p>";
+  }
+  function aipSec(kind, code) { aipLoad(); return '<section class="gxsec aip" id="aip-' + kind + '" data-aipk="' + esc(code || "") + '">' + aipHtml(kind, code) + "</section>"; }
+  function aipFill() { ["cot", "particuliers"].forEach(function (k) { var e = $("aip-" + k); if (e) e.innerHTML = aipHtml(k, e.getAttribute("data-aipk")); }); }
   function cqtTab() {
     var C = (AUTO && AUTO.cot) || {}, inF = CQT_FAM.filter(function (f) { return f[2].indexOf(CQ.a) >= 0; })[0]; if (inF) CQ.fam = inF[0];
     var fam = CQT_FAM.filter(function (f) { return f[0] === CQ.fam; })[0] || CQT_FAM[0];
@@ -609,7 +642,7 @@
     if (P.det.length) { var dc = P.dg.map(function (g2) { return [g2, CQT_DET[P.dk].g[g2][0], CQT_DET[P.dk].g[g2][1]]; }), dl = P.det[P.det.length - 1];
       det += '<div class="cqtg2"><section class="gxsec"><h3>position nette · ' + esc(CQT_DET[P.dk].n.toLowerCase()) + '</h3><p class="hint">Les mêmes contrats, découpés plus finement par type d\'investisseur.</p><div class="uchart" id="cqtDet"></div><div class="cqtlg cqtll" id="cqtDetL"></div></section>' +
         '<section class="gxsec"><h3>' + esc(CQT_DET[P.dk].n.toLowerCase()) + " · " + shortD(dl.d) + "</h3>" + cqtTable(P.det, dc, dl.oi) + cqtSide(P.det, dc) + "</section></div>"; }
-    return head + sum + cqtRead(k, P) + det;
+    return head + aipSec("cot", k) + sum + cqtRead(k, P) + det;
   }
   function cqtDraw() {
     if (CQ.tab !== "tableau" || !CQT.h) return;

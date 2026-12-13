@@ -702,6 +702,15 @@ def reaction_text(e, react):
 # ----------------------------------------------------------------------------------------------------------------
 def mock_reply(kind, prompt):
     ids = re.findall(r"^ID: (.+)$", prompt, re.M)
+    if kind in ("cot", "particuliers"):
+        codes = re.findall(r"^CODE: (\w+)$", prompt, re.M)
+        it = [{"code": c, "nom": c, "lecture": "[TEST] Lecture de %s." % c, "biais": ("haussier", "baissier", "neutre", "incertain")[i % 4], "risque": "[TEST] Risque."} for i, c in enumerate(codes)]
+        o = {"titre": "[TEST] Titre de l'analyse", "synthese": "[TEST] Synthèse de toutes les données.", "points_cles": ["[TEST] Point 1", "[TEST] Point 2"], "a_surveiller": ["[TEST] À surveiller"], "limites": "[TEST] Limites."}
+        if kind == "cot":
+            o.update({"marches": it, "extremes": ["[TEST] Extrême"], "divergences": ["[TEST] Divergence"]})
+        else:
+            o.update({"paires": it, "signaux_forts": ["[TEST] Signal fort"], "fonds_contre_foule": ["[TEST] Fonds contre foule"]})
+        return o
     if kind == "debrief":
         return {"titre": "[TEST] Séance dominée par la peur et les anticipations de hausse de taux", "lignes": ["[TEST] Ligne %d du briefing." % i for i in range(1, 6)],
                 "analyse": {"situation": "[TEST] Synthèse de la situation.", "chaine_causale": ["[TEST] énergie → inflation", "[TEST] inflation → taux"],
@@ -1273,6 +1282,183 @@ def veille_due(d, nar, state):
 
 
 
+# ----------------------------------------------------------------------------------------------------------------
+#  13 déc. 2026 : analyse IA des positions (pages COT et Particuliers, vue « Tableau »)
+#  Le script prépare tous les chiffres (positions, variations, niveaux, prix) ; l'IA ne fait que les expliquer.
+# ----------------------------------------------------------------------------------------------------------------
+COT_HIST_PATH = os.environ.get("AI_COTH", os.path.join(ROOT, "data", "cot-history.json"))
+# code COT, nom, clé des clôtures du robot, sens (1 : le contrat monte avec la paire affichée), paire affichée
+COT_MK = [("XAU", "Or", "gold", 1, "XAU/USD"), ("XAG", "Argent", "silver", 1, "XAG/USD"), ("WTI", "Pétrole WTI", "oil", 1, "pétrole WTI"),
+          ("DXY", "Dollar (DXY)", "dxy", 1, "indice dollar DXY"), ("EUR", "Euro", "eur", 1, "EUR/USD"), ("GBP", "Livre sterling", "gbp", 1, "GBP/USD"),
+          ("JPY", "Yen", "jpy", -1, "USD/JPY"), ("CHF", "Franc suisse", "chf", -1, "USD/CHF"), ("AUD", "Dollar australien", "aud", 1, "AUD/USD"),
+          ("CAD", "Dollar canadien", "cad", -1, "USD/CAD"), ("NZD", "Dollar néo-zélandais", "nzd", 1, "NZD/USD"), ("SPX", "S&P 500", "es", 1, "S&P 500"),
+          ("NAS", "Nasdaq 100", "nq", 1, "Nasdaq 100"), ("DOW", "Dow Jones", "dow", 1, "Dow Jones"), ("US10", "Obligation US 10 ans", "us10", -1, "taux US 10 ans"),
+          ("BTC", "Bitcoin", "btc", 1, "Bitcoin")]
+DET_NAMES = {"disagg": {"mm": "fonds gérés", "prod": "producteurs et négociants", "swap": "banques swap", "other": "autres déclarants", "nonrept": "petits porteurs"},
+             "tff": {"am": "gérants d'actifs", "lev": "fonds à levier", "dealer": "banques dealers", "other": "autres déclarants", "nonrept": "petits porteurs"}}
+RET_PAIRS = [("XAUUSD", "XAU/USD"), ("XAGUSD", "XAG/USD"), ("EURUSD", "EUR/USD"), ("GBPUSD", "GBP/USD"), ("USDJPY", "USD/JPY"), ("USDCHF", "USD/CHF"),
+             ("AUDUSD", "AUD/USD"), ("USDCAD", "USD/CAD"), ("NZDUSD", "NZD/USD"), ("EURJPY", "EUR/JPY"), ("GBPJPY", "GBP/JPY"), ("AUDJPY", "AUD/JPY"), ("EURGBP", "EUR/GBP")]
+RET_PX = {"XAUUSD": ("gold",), "XAGUSD": ("silver",), "EURUSD": ("eur",), "GBPUSD": ("gbp",), "USDJPY": ("jpy",), "USDCHF": ("chf",), "AUDUSD": ("aud",),
+          "USDCAD": ("cad",), "NZDUSD": ("nzd",), "EURJPY": ("eur", "*", "jpy"), "GBPJPY": ("gbp", "*", "jpy"), "AUDJPY": ("aud", "*", "jpy"), "EURGBP": ("eur", "/", "gbp")}
+RET_COT = {"XAUUSD": ("XAU", 1), "XAGUSD": ("XAG", 1), "EURUSD": ("EUR", 1), "GBPUSD": ("GBP", 1), "USDJPY": ("JPY", -1), "USDCHF": ("CHF", -1), "AUDUSD": ("AUD", 1), "USDCAD": ("CAD", -1), "NZDUSD": ("NZD", 1)}
+
+
+def nfr(v, dec=0, sign=False):
+    """Nombre à la française (espaces entre les milliers), comme sur le site."""
+    if not isinstance(v, (int, float)):
+        return "n.d."
+    s = ("%+.*f" if sign else "%.*f") % (dec, v)
+    neg = s.startswith("-")
+    s = s.lstrip("+-")
+    ent, _, fr = s.partition(".")
+    ent = "{:,}".format(int(ent)).replace(",", " ")
+    return ("−" if neg else ("+" if sign else "")) + ent + ("," + fr if fr else "")
+
+
+def lvl(vals):
+    v = [x for x in vals if isinstance(x, (int, float))]
+    if len(v) < 2 or max(v) == min(v):
+        return None
+    return round((v[-1] - min(v)) / (max(v) - min(v)) * 100)
+
+
+def cot_context(d):
+    C = d.get("cot") or {}
+    H = load_json(COT_HIST_PATH, {}) or {}
+    det = H.get("detail") or {}
+    out, date = [], None
+    for code, nom, pk, sens, paire in COT_MK:
+        v = C.get(code)
+        if not isinstance(v, dict):
+            continue
+        date = max(date or "", v.get("date") or "")
+        g = v.get("g") or {}
+        h52 = [x for x in (v.get("h52") or []) if isinstance(x, list) and len(x) >= 3]
+        nets = [x[1] - x[2] for x in h52]
+        sp = g.get("spec") or {}
+        L, S = sp.get("long"), sp.get("short")
+        pc = L / (L + S) * 100 if isinstance(L, (int, float)) and isinstance(S, (int, float)) and L + S else None
+        n4 = nets[-1] - nets[-5] if len(nets) >= 5 else None
+        c = closes(d, pk)
+        m4, m13 = move(c, 20), move(c, 65)
+        cm = g.get("comm") or {}
+        sm = g.get("small") or {}
+        lines = ["CODE: %s" % code,
+                 "- %s (%s), rapport CFTC du %s :" % (nom, paire, v.get("date")),
+                 "  spéculateurs (fonds) : position nette %s contrats (semaine précédente %s ; sur 4 semaines %s) ; %s %% de leurs contrats à l'achat ; achats %s, ventes %s"
+                 % (nfr(v.get("net"), 0, True), nfr(v.get("prev_net"), 0, True), nfr(n4, 0, True), nfr(pc, 0), nfr(L), nfr(S)),
+                 "  niveau des fonds sur 3 ans : %s/100 (0 = jamais aussi peu acheteurs, 100 = jamais aussi acheteurs ; semaine précédente %s/100) ; niveau sur 1 an : %s/100"
+                 % (v.get("idx3y"), v.get("idx_prev"), lvl(nets)),
+                 "  commerciaux (entreprises qui se couvrent) : net %s (semaine précédente %s) ; petits porteurs : net %s"
+                 % (nfr(v.get("comm_net"), 0, True), nfr(v.get("comm_prev"), 0, True), nfr((sm.get("long") or 0) - (sm.get("short") or 0), 0, True) if sm else "n.d."),
+                 "  intérêt ouvert (contrats en cours) : %s" % nfr(v.get("oi")),
+                 "  prix (%s) : %s sur 4 semaines, %s sur 13 semaines%s" % (paire, (nfr(m4, 1, True) + " %") if m4 is not None else "n.d.", (nfr(m13, 1, True) + " %") if m13 is not None else "n.d.",
+                                                                          " ; sens inverse : quand les fonds achètent ce contrat, %s baisse" % paire if sens < 0 else "")]
+        for key, D in det.items():
+            rows = ((D or {}).get("m") or {}).get(code) or []
+            grp = (D or {}).get("g") or []
+            if len(rows) < 2 or not grp:
+                continue
+            a, b = rows[-1], rows[-5] if len(rows) >= 5 else rows[0]
+            parts = []
+            for i, gk in enumerate(grp):
+                if gk not in DET_NAMES.get(key, {}) or gk == "nonrept":
+                    continue
+                na = a[2 + 2 * i] - a[3 + 2 * i]
+                nb = b[2 + 2 * i] - b[3 + 2 * i]
+                serie = [r[2 + 2 * i] - r[3 + 2 * i] for r in rows[-52:]]
+                parts.append("%s net %s (sur 4 semaines %s, niveau sur 1 an %s/100)" % (DET_NAMES[key][gk], nfr(na, 0, True), nfr(na - nb, 0, True), lvl(serie)))
+            if parts:
+                lines.append("  rapport détaillé (%s) : %s" % ("producteurs/fonds gérés" if key == "disagg" else "financiers", " ; ".join(parts)))
+        out.append("\n".join(lines))
+    return "\n".join(out), date
+
+
+def ret_price(d, k):
+    spec = RET_PX.get(k)
+    if not spec:
+        return None
+    a = closes(d, spec[0])
+    if not a:
+        return None
+    if len(spec) == 1:
+        return a[-1]
+    b = closes(d, spec[2])
+    if not b:
+        return None
+    return (a[-1][0], a[-1][1] * b[-1][1] if spec[1] == "*" else a[-1][1] / b[-1][1])
+
+
+def ret_context(d):
+    R = d.get("retail") or {}
+    S, Hh = R.get("s") or {}, R.get("h") or {}
+    C = d.get("cot") or {}
+    out = []
+    for k, nom in RET_PAIRS:
+        x = S.get(k)
+        if not isinstance(x, dict) or x.get("long") is None:
+            continue
+        H = [p for p in (Hh.get(k) or []) if isinstance(p, list) and len(p) >= 2]
+
+        def chg(hours):
+            if len(H) < 2:
+                return None
+            lim = (parse_ts(H[-1][0] + ":00Z") - timedelta(hours=hours)).strftime("%Y-%m-%dT%H")
+            ref = [p for p in H if p[0] <= lim]
+            return H[-1][1] - ref[-1][1] if ref else None
+        c24, c7 = chg(24), chg(168)
+        lv7 = lvl([p[1] for p in H if p[0] >= (parse_ts(H[-1][0] + ":00Z") - timedelta(days=7)).strftime("%Y-%m-%dT%H")]) if H else None
+        lines = ["CODE: %s" % k,
+                 "- %s : %s %% des particuliers acheteurs, %s %% vendeurs (%s positions à l'achat, %s à la vente)" % (nom, nfr(x.get("long")), nfr(x.get("short")), nfr(x.get("lpos")), nfr(x.get("spos"))),
+                 "  évolution de la part d'acheteurs : %s points sur 24 h, %s points sur 7 jours ; niveau sur 7 jours %s/100 (0 = foule la plus vendeuse de la semaine)"
+                 % (nfr(c24, 0, True) if c24 is not None else "n.d.", nfr(c7, 0, True) if c7 is not None else "n.d.", lv7 if lv7 is not None else "n.d.")]
+        px = ret_price(d, k)
+        dec = 2 if k.startswith("XA") else 3 if "JPY" in k else 5
+        if px and x.get("alp") and x.get("asp"):
+            pl = (px[1] / x["alp"] - 1) * 100
+            ps = (x["asp"] / px[1] - 1) * 100
+            lines.append("  prix moyen d'entrée des acheteurs %s, des vendeurs %s ; dernier cours %s (clôture du %s) : acheteurs %s en moyenne (%s %%), vendeurs %s (%s %%)"
+                         % (nfr(x["alp"], dec), nfr(x["asp"], dec), nfr(px[1], dec), px[0], "en gain" if pl >= 0 else "en perte", nfr(pl, 1, True), "en gain" if ps >= 0 else "en perte", nfr(ps, 1, True)))
+        m = RET_COT.get(k)
+        cv = C.get(m[0]) if m else None
+        if isinstance(cv, dict) and isinstance(cv.get("net"), (int, float)):
+            up = cv["net"] * m[1] > 0
+            lines.append("  fonds (COT du %s) sur la même paire : ils parient sur la %s de %s (niveau sur 3 ans %s/100)" % (cv.get("date"), "hausse" if up else "baisse", nom, cv.get("idx3y")))
+        out.append("\n".join(lines))
+    return "\n".join(out), R.get("asof")
+
+
+POS_RULES = """RÈGLES DE LECTURE DU POSITIONNEMENT (à appliquer, sans les recopier) :
+- COT : les spéculateurs (fonds) suivent la tendance ; quand leur niveau sur 3 ans est proche de 100 (ou de 0), presque tous sont déjà placés : le risque de retournement augmente. Les commerciaux sont souvent à contre-courant. Un écart entre ce que font les fonds et le prix (fonds qui vendent pendant que le prix monte, ou l'inverse) est une divergence à signaler. Pour le yen, le franc suisse, le dollar canadien et l'obligation US, le sens est inversé par rapport à la paire affichée (indiqué dans le contexte).
+- Particuliers : on les lit À L'ENVERS. Plus de 75 % d'un côté = signal à contre-courant ; entre 65 et 75 % = simple indice ; sous 65 % = pas de signal. Une foule de plus en plus acheteuse pendant que le prix baisse confirme la baisse (et inversement). Des particuliers en perte qui abandonnent peuvent accélérer le mouvement. Quand les fonds (COT) et la foule sont opposés, on donne plutôt raison aux fonds."""
+
+COT_SCHEMA = """Schéma JSON exact à produire :
+{
+ "titre": "une phrase d'accroche (140 caractères max) : ce que disent les positions des gros investisseurs cette semaine",
+ "synthese": "5 à 7 phrases simples pour un débutant : vue d'ensemble de TOUS les marchés (devises, matières premières, indices), ce qui domine, les extrêmes, ce qui a changé sur la semaine et sur 4 semaines",
+ "points_cles": ["4 à 6 points ; chacun = un fait chiffré du contexte + ce qu'il veut dire"],
+ "marches": [{"code": "code exact du contexte (ex. XAU)", "nom": "nom du marché", "lecture": "2 à 3 phrases : ce que font les fonds, comment cela évolue, leur niveau sur 3 ans, ce que font les commerciaux, le lien avec le prix", "biais": "haussier|baissier|neutre|incertain", "risque": "1 phrase : le principal risque ou le signal à surveiller"}],
+ "extremes": ["0 à 5 marchés où les fonds sont à un extrême (niveau sur 3 ans ≤ 10 ou ≥ 90) et ce que cela implique"],
+ "divergences": ["0 à 5 cas où les fonds et le prix vont en sens contraire, ou les fonds et les commerciaux"],
+ "a_surveiller": ["3 à 4 points pour le prochain rapport"],
+ "limites": "1 à 2 phrases sur ce que le COT ne dit pas"
+}
+Contraintes : un élément dans « marches » pour CHAQUE marché du contexte (avec son code exact), dans l'ordre du contexte. Le biais est indicatif, jamais une consigne."""
+
+RET_SCHEMA = """Schéma JSON exact à produire :
+{
+ "titre": "une phrase d'accroche (140 caractères max) : ce que fait la foule des petits traders en ce moment",
+ "synthese": "5 à 7 phrases simples pour un débutant : vue d'ensemble de TOUTES les paires, où la foule est presque toute d'un côté, comment elle évolue, qui gagne et qui perd, et l'accord ou le désaccord avec les fonds (COT)",
+ "points_cles": ["4 à 6 points ; chacun = un fait chiffré du contexte + ce qu'il veut dire, lu à contre-courant"],
+ "paires": [{"code": "code exact du contexte (ex. XAUUSD)", "nom": "paire (ex. XAU/USD)", "lecture": "2 à 3 phrases : ce que fait la foule, son évolution, gains ou pertes, accord avec les fonds", "biais": "haussier|baissier|neutre|incertain", "risque": "1 phrase : le risque ou le signal à surveiller"}],
+ "signaux_forts": ["0 à 5 paires où la foule dépasse 75 % d'un côté, avec la lecture à contre-courant"],
+ "fonds_contre_foule": ["0 à 5 paires où les fonds (COT) et la foule sont opposés, et ce que cela suggère"],
+ "a_surveiller": ["3 à 4 points pour les prochaines heures ou jours"],
+ "limites": "1 à 2 phrases sur ce que ces données ne disent pas (échantillon Myfxbook)"
+}
+Contraintes : un élément dans « paires » pour CHAQUE paire du contexte (avec son code exact), dans l'ordre du contexte. Le biais est la lecture à contre-courant, indicative, jamais une consigne."""
+
+
 def main():
     cfg = load_json(CFG_PATH, None)
     if not cfg:
@@ -1363,6 +1549,22 @@ def main():
     sc.sort(key=lambda e: (utc_min(e.get("d"))[:13], prio.get(e.get("c"), 99)))
     if sc:
         tasks.append(("scenarios", "scenarios", sc[:lim["max_events_per_call"]], None))
+
+    # --- 4 bis. Analyse IA des positions (13 déc. 2026) : COT à chaque nouveau rapport, particuliers toutes les 6 h ----------
+    try:
+        cot_ctx, cot_date = cot_context(d)
+        if cot_ctx and cot_date and ("cot:" + cot_date not in done or "cot" in FORCE or not out.get("cot")):
+            tasks.append(("cot", "cot:" + cot_date, cot_ctx, cot_date))
+    except Exception as e:
+        print("Contexte COT non préparé : %s" % e)
+    try:
+        ret_ctx, ret_asof = ret_context(d)
+        ra = parse_ts((ret_asof or "").replace("Z", ":00Z") if ret_asof and len(ret_asof) == 17 else ret_asof)
+        rkey = "ret:%s-%s" % (TODAY, "we" if NOW.weekday() >= 5 else NOW.hour // 6)
+        if ret_ctx and ra and NOW - ra < timedelta(hours=3) and (rkey not in done or "particuliers" in FORCE or not out.get("particuliers")):
+            tasks.append(("particuliers", rkey, ret_ctx, ret_asof))
+    except Exception as e:
+        print("Contexte des particuliers non préparé : %s" % e)
 
     nar = load_json(NARR_PATH, {})
     vdue = veille_due(d, nar, state)
@@ -1497,6 +1699,21 @@ def main():
                     cut = (NOW - timedelta(hours=12)).strftime("%Y-%m-%dT%H:%M")
                     out["scenarios"] = sorted([x for x in keep.values() if x.get("date", "") >= cut], key=lambda x: x.get("date", ""))[:lim["keep_scenarios"]]
                     changed = True
+
+        elif kind in ("cot", "particuliers"):
+            if kind == "cot":
+                prompt = ("Rédige l'ANALYSE COMPLÈTE DU RAPPORT COT (positions des gros investisseurs sur les contrats à terme) pour la page COT du terminal. "
+                          "Couvre tous les marchés du contexte, en français simple.\n\n%s\n\n%s\n\n# CONTEXTE (chiffres calculés par le script)\n%s" % (POS_RULES, COT_SCHEMA, payload))
+            else:
+                prompt = ("Rédige l'ANALYSE COMPLÈTE DU SENTIMENT DES PARTICULIERS (comptes Myfxbook) pour la page Particuliers du terminal. "
+                          "Couvre toutes les paires du contexte, en français simple, lu à contre-courant.\n\n%s\n\n%s\n\n# CONTEXTE (chiffres calculés par le script)\n%s" % (POS_RULES, RET_SCHEMA, payload))
+            r = run.generate(kind, "strong", SYSTEM, prompt, payload)
+            if r:
+                obj, model, bad = r
+                obj.update({"gen": stamp, "model": model, "a_verifier": bad, ("rapport" if kind == "cot" else "releve"): extra})
+                out[kind] = obj
+                done[key] = stamp
+                changed = True
 
     # --- 5. Veille fondamentale (hebdomadaire, puis mises à jour) : mémoire du narratif ---------------------------------
     if vdue and not run.stop:

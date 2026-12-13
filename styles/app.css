@@ -2752,3 +2752,23 @@ rect.khit.mftipon { fill: rgba(246, 241, 230, .08); filter: none; }
 .cqtsp, .cqtoi, .kstack, .cqtdn, [data-tip] { touch-action: pan-y; }
 .cqtsp, .cqtoi, .kstack { cursor: crosshair; }
 .cqtlv[data-tip], .cqtdn { cursor: help; }
+/* 13 déc. 2026 : analyse IA en haut des vues « Tableau » (COT, particuliers) */
+.aip { border-color: rgba(242, 176, 30, .38); }
+.aiphd { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 14px; }
+.aiphd h3 { margin: 0; }
+.aipm { font: 11.5px var(--font-mono); color: #8d877a; }
+.aipt { font-size: 17px; font-weight: 600; line-height: 1.4; margin: 10px 0 6px; }
+.aipme { margin: 12px 0; padding: 12px 14px; border-radius: 12px; background: rgba(255, 255, 255, .035); border: 1px solid rgba(255, 255, 255, .07); }
+.aipme p { margin: 6px 0 0; }
+.aipmh { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.aipg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 24px; }
+.aipg h4 { margin: 10px 0 4px; }
+.aipl { margin: 0; padding-left: 18px; }
+.aipl li { margin: 3px 0; line-height: 1.5; }
+.aipd { margin: 10px 0 4px; }
+.aipd summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.aipall { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 8px; }
+.aipi { display: grid; gap: 6px; text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .08); background: rgba(255, 255, 255, .025); color: inherit; font: inherit; font-size: 13px; line-height: 1.45; cursor: pointer; }
+.aipi[aria-pressed="true"] { border-color: rgba(242, 176, 30, .6); }
+.aipi small { color: #8d877a; }
+@media (max-width: 700px) { .aipg { grid-template-columns: minmax(0, 1fr); } }

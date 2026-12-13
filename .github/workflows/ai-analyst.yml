@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       force:
-        description: "Forcer des tâches (facultatif) : debrief, asia, europe, us, releases, scenarios (séparées par des virgules)"
+        description: "Forcer des tâches (facultatif) : debrief, asia, europe, us, releases, scenarios, cot, particuliers (séparées par des virgules)"
         required: false
         default: ""
   push:

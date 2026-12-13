@@ -801,7 +801,7 @@
       '<section class="gxsec"><h3>positions acheteuses et vendeuses</h3><p class="hint">Nombre de positions ouvertes de chaque côté : quand les achats montent pendant que le prix baisse, la foule se renforce contre la tendance.</p><div class="uchart" id="pqtP"></div><div class="cqtlg cqtll" id="pqtPL"></div></section></div>' +
       '<div class="cqtg2"><section class="gxsec"><h3>toutes les paires · maintenant</h3>' + tbl + "</section>" +
       '<section class="gxsec"><h3>achats / ventes par paire</h3>' + dns + '<h4>Niveau sur ' + pqtPerN() + ' <small class="muted">(0 = la foule la plus vendeuse de la période, 100 = la plus acheteuse)</small></h4>' + (lvs || '<p class="hint">Pas encore assez de relevés.</p>') + "</section></div>";
-    return head + sum + pqtRead(k, x, R) + det;
+    return head + aipSec("particuliers", k) + sum + pqtRead(k, x, R) + det;
   }
   function pqtDraw() {
     var r = pqR(); if (PQ.tab !== "tableau" || !r || !r.s) return;
