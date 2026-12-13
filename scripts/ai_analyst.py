@@ -607,7 +607,7 @@ def _toks(text):
     return out
 
 
-def unverified_numbers(obj, ctx):
+def unverified_numbers(obj, ctx, loose=False):
     """Chiffres à vérifier : absents du contexte, OU présents mais rattachés à autre chose
     (ex. 3,57 % présenté comme une inflation alors que c'est la variation de l'or sur 5 séances)."""
     lines = (ctx or "").split("\n")
@@ -651,7 +651,7 @@ def unverified_numbers(obj, ctx):
                 ok = False
             else:
                 win = _toks(t[max(0, m.start() - 70):m.end() + 50])
-                ok = not win or any(win & tk for tk in hits)
+                ok = loose or not win or any(win & tk for tk in hits)   # loose : contexte fait uniquement de chiffres de positions (COT, particuliers)
             if not ok and raw not in bad:
                 bad.append(raw)
     return bad[:8]
@@ -782,7 +782,7 @@ class Runner:
                     raise ModelError("JSON inattendu")
                 self.made += 1
                 self.model_used[kind] = m
-                return obj, m, unverified_numbers(obj, ctx)
+                return obj, m, unverified_numbers(obj, ctx, kind in ("cot", "particuliers"))
             except QuotaError as e:
                 self.state["calls"] += 1
                 self.stop = str(e)
@@ -1345,12 +1345,13 @@ def cot_context(d):
         sm = g.get("small") or {}
         lines = ["CODE: %s" % code,
                  "- %s (%s), rapport CFTC du %s :" % (nom, paire, v.get("date")),
-                 "  spéculateurs (fonds) : position nette %s contrats (semaine précédente %s ; sur 4 semaines %s) ; %s %% de leurs contrats à l'achat ; achats %s, ventes %s"
-                 % (nfr(v.get("net"), 0, True), nfr(v.get("prev_net"), 0, True), nfr(n4, 0, True), nfr(pc, 0), nfr(L), nfr(S)),
+                 "  spéculateurs (fonds) : position nette %s contrats (semaine précédente %s, soit %s sur 1 semaine ; %s sur 4 semaines) ; %s %% de leurs contrats à l'achat ; achats %s (%s sur 1 semaine), ventes %s (%s sur 1 semaine)"
+                 % (nfr(v.get("net"), 0, True), nfr(v.get("prev_net"), 0, True), nfr(v["net"] - v["prev_net"], 0, True) if isinstance(v.get("net"), (int, float)) and isinstance(v.get("prev_net"), (int, float)) else "n.d.",
+                    nfr(n4, 0, True), nfr(pc, 0), nfr(L), nfr(sp.get("dl"), 0, True), nfr(S), nfr(sp.get("ds"), 0, True)),
                  "  niveau des fonds sur 3 ans : %s/100 (0 = jamais aussi peu acheteurs, 100 = jamais aussi acheteurs ; semaine précédente %s/100) ; niveau sur 1 an : %s/100"
                  % (v.get("idx3y"), v.get("idx_prev"), lvl(nets)),
-                 "  commerciaux (entreprises qui se couvrent) : net %s (semaine précédente %s) ; petits porteurs : net %s"
-                 % (nfr(v.get("comm_net"), 0, True), nfr(v.get("comm_prev"), 0, True), nfr((sm.get("long") or 0) - (sm.get("short") or 0), 0, True) if sm else "n.d."),
+                 "  commerciaux (entreprises qui se couvrent) : net %s (semaine précédente %s, soit %s sur 1 semaine) ; petits porteurs : net %s"
+                 % (nfr(v.get("comm_net"), 0, True), nfr(v.get("comm_prev"), 0, True), nfr(v["comm_net"] - v["comm_prev"], 0, True) if isinstance(v.get("comm_net"), (int, float)) and isinstance(v.get("comm_prev"), (int, float)) else "n.d.", nfr((sm.get("long") or 0) - (sm.get("short") or 0), 0, True) if sm else "n.d."),
                  "  intérêt ouvert (contrats en cours) : %s" % nfr(v.get("oi")),
                  "  prix (%s) : %s sur 4 semaines, %s sur 13 semaines%s" % (paire, (nfr(m4, 1, True) + " %") if m4 is not None else "n.d.", (nfr(m13, 1, True) + " %") if m13 is not None else "n.d.",
                                                                           " ; sens inverse : quand les fonds achètent ce contrat, %s baisse" % paire if sens < 0 else "")]
@@ -1553,14 +1554,14 @@ def main():
     # --- 4 bis. Analyse IA des positions (13 déc. 2026) : COT à chaque nouveau rapport, particuliers toutes les 6 h ----------
     try:
         cot_ctx, cot_date = cot_context(d)
-        if cot_ctx and cot_date and ("cot:" + cot_date not in done or "cot" in FORCE or not out.get("cot")):
-            tasks.append(("cot", "cot:" + cot_date, cot_ctx, cot_date))
+        if cot_ctx and cot_date and ("cot2:" + cot_date not in done or "cot" in FORCE or not out.get("cot")):
+            tasks.append(("cot", "cot2:" + cot_date, cot_ctx, cot_date))
     except Exception as e:
         print("Contexte COT non préparé : %s" % e)
     try:
         ret_ctx, ret_asof = ret_context(d)
         ra = parse_ts((ret_asof or "").replace("Z", ":00Z") if ret_asof and len(ret_asof) == 17 else ret_asof)
-        rkey = "ret:%s-%s" % (TODAY, "we" if NOW.weekday() >= 5 else NOW.hour // 6)
+        rkey = "ret2:%s-%s" % (TODAY, "we" if NOW.weekday() >= 5 else NOW.hour // 6)
         if ret_ctx and ra and NOW - ra < timedelta(hours=3) and (rkey not in done or "particuliers" in FORCE or not out.get("particuliers")):
             tasks.append(("particuliers", rkey, ret_ctx, ret_asof))
     except Exception as e:
@@ -1707,7 +1708,7 @@ def main():
             else:
                 prompt = ("Rédige l'ANALYSE COMPLÈTE DU SENTIMENT DES PARTICULIERS (comptes Myfxbook) pour la page Particuliers du terminal. "
                           "Couvre toutes les paires du contexte, en français simple, lu à contre-courant.\n\n%s\n\n%s\n\n# CONTEXTE (chiffres calculés par le script)\n%s" % (POS_RULES, RET_SCHEMA, payload))
-            r = run.generate(kind, "strong", SYSTEM, prompt, payload)
+            r = run.generate(kind, "strong", SYSTEM, prompt, payload + chr(10) + POS_RULES + chr(10) + (COT_SCHEMA if kind == "cot" else RET_SCHEMA))
             if r:
                 obj, model, bad = r
                 obj.update({"gen": stamp, "model": model, "a_verifier": bad, ("rapport" if kind == "cot" else "releve"): extra})
