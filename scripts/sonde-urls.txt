@@ -1,17 +1,10 @@
-# Sonde du 13 déc. 2026 : nouveaux sites pro pour les « Articles du jour ». Format : nom | adresse
-FXStreet analyses Bing | https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Afxstreet.com%2Fanalysis
-FXStreet analyses | https://www.fxstreet.com/rss/analysis
-FXEmpire previsions | https://www.fxempire.com/api/v1/en/articles/rss/forecasts
-Marc to Market | https://www.marctomarket.com/feeds/posts/default?alt=rss
-Mining.com or | https://www.mining.com/commodity/gold/feed/
-Nasdaq matieres | https://www.nasdaq.com/feed/rssoutbound?category=Commodities
-Investing matieres | https://www.investing.com/rss/news_11.rss
-Investing economie | https://www.investing.com/rss/news_14.rss
-Investing indicateurs | https://www.investing.com/rss/news_95.rss
-Liberty Street | https://libertystreeteconomics.newyorkfed.org/feed/
-Employ America | https://www.employamerica.org/feed/
-SCMP economie | https://www.scmp.com/rss/92/feed
-OilPrice | https://oilprice.com/rss/main
-Real Investment Advice | https://realinvestmentadvice.com/feed/
-MishTalk | https://mishtalk.com/feed
-MacroMicro | https://en.macromicro.me/rss
+# Sonde du 14 déc. 2026 : 2e source des clôtures pour le robot 2 (contrôle d'un chiffre douteux). Format : nom | adresse
+Stooq or | https://stooq.com/q/d/l/?s=xauusd&i=d
+Stooq S&P 500 | https://stooq.com/q/d/l/?s=^spx&i=d
+Stooq Nasdaq 100 | https://stooq.com/q/d/l/?s=^ndx&i=d
+Stooq petrole | https://stooq.com/q/d/l/?s=cl.f&i=d
+Stooq DAX | https://stooq.com/q/d/l/?s=^dax&i=d
+Stooq argent | https://stooq.com/q/d/l/?s=xagusd&i=d
+BCE AUD NZD | https://data-api.ecb.europa.eu/service/data/EXR/D.USD+JPY+GBP+CAD+SEK+CHF+AUD+NZD.EUR.SP00.A?format=csvdata&lastNObservations=10
+Binance PAXG jour | https://data-api.binance.vision/api/v3/klines?symbol=PAXGUSDT&interval=1d&limit=10
+Coinbase BTC jour | https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=86400
