@@ -2104,6 +2104,16 @@ svg path.dr { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.3s cu
 .mcxpairs b { margin-left: 4px; }
 .mcxread { margin: 0; color: #ddd7c9; line-height: 1.55; }
 .mcx .uchart { min-height: 120px; }
+/* 14 déc. 2026 : onglets « Réserves et or », « QE / QT », « Budgets et dettes » de la page Données macro */
+#br-macro.mcxon.mcxbud > #deficits { display: block !important; }
+.mcx:empty { display: none !important; }
+.dost td, .dost th { white-space: nowrap; }
+.dost tr.dostot td { border-top: 1px solid var(--line); }
+.dosia .dosmeta { color: var(--muted); font-size: 12px; margin: 0 0 6px; }
+.dosart .nwlist { margin: 6px 0 0; padding: 0; }
+.mcx .gxsec .ksts { margin-top: 10px; }
+.mcx .gxsec > p { margin: 6px 0; }
+.mcx .gxsec .hint { max-width: none; }
 @media (max-width: 700px) { .mcxform .mcxsel { flex: 1 1 150px; } .mcxform .mcxadd { flex: 1 1 100%; } }
 @media (max-width: 700px) { .cvk-grid { grid-template-columns: 1fr; } .cvk-c { border-radius: 16px; } }
 

@@ -779,29 +779,36 @@
     var br = $("br-macro"); if (!br) return null;
     if (!$("mcx")) {
       var bar = document.createElement("div"); bar.className = "mcxbar wide"; bar.id = "mcxbar";
-      bar.innerHTML = '<div class="seg gxtabs" role="group" aria-label="Onglets des données macro">' + [["vue", "Vue d'ensemble"], ["cmp", "Comparateur"]].map(function (t) { return '<button type="button" data-mcxtab="' + t[0] + '" aria-pressed="false">' + t[1] + "</button>"; }).join("") + "</div>";
+      bar.innerHTML = '<div class="seg gxtabs" role="group" aria-label="Onglets des données macro">' + [["vue", "Vue d'ensemble"], ["cmp", "Comparateur"], ["res", "Réserves et or"], ["qe", "QE / QT"], ["bud", "Budgets et dettes"]].map(function (t) { return '<button type="button" data-mcxtab="' + t[0] + '" aria-pressed="false">' + t[1] + "</button>"; }).join("") + "</div>";
       var head = br.querySelector(":scope > .bhead"); br.insertBefore(bar, head ? head.nextSibling : br.firstChild);
       var sec = document.createElement("section"); sec.className = "mcx wide"; sec.id = "mcx"; sec.setAttribute("aria-label", "Comparateur d'indicateurs");
       br.insertBefore(sec, bar.nextSibling);
       bar.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-mcxtab]"); if (!b) return; MCX.tab = b.getAttribute("data-mcxtab"); mcxSave(); mcxRender(true); });
       sec.addEventListener("click", mcxClick); sec.addEventListener("change", mcxChange);
+      var sec2 = document.createElement("section"); sec2.className = "mcx wide"; sec2.id = "mcx2"; sec2.setAttribute("aria-label", "Articles du dossier"); br.appendChild(sec2); sec2.addEventListener("click", mcxClick);
     }
-    br.classList.toggle("mcxon", MCX.tab === "cmp");
+    if (["vue", "cmp", "res", "qe", "bud"].indexOf(MCX.tab) < 0) MCX.tab = "vue";
+    br.classList.toggle("mcxon", MCX.tab !== "vue"); br.classList.toggle("mcxbud", MCX.tab === "bud"); /* Budgets : le panneau détaillé « déficits » reste affiché */
     Array.prototype.forEach.call(document.querySelectorAll("#mcxbar [data-mcxtab]"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-mcxtab") === MCX.tab)); });
     return br;
   }
   function mcxRender(force) {
-    if (!mcxEnsure() || MCX.tab !== "cmp") return;
-    var box = $("mcx");
+    if (!mcxEnsure() || MCX.tab === "vue") return;
+    var box = $("mcx"), box2 = $("mcx2");
     if (!AUTO) { box.innerHTML = '<section class="gxsec"><p class="hint">Données du robot en attente.</p></section>'; return; }
-    var key = AUTO.generated + "|" + JSON.stringify(MCX) + "|" + mcxAddK;
+    var key = AUTO.generated + "|" + JSON.stringify(MCX) + "|" + mcxAddK + "|" + JSON.stringify([DOS.bud, DOS.moreres, DOS.moreqe, DOS.morebud, !!DOS.ia]) + (typeof IAD !== "undefined" && IAD ? IAD.generated : "");
     if (!force && key === mcxKey && box.firstChild) return; mcxKey = key;
     var y = window.scrollY;
-    try { box.innerHTML = mcxHtml(); mcxDraw(); } catch (e) { box.innerHTML = '<section class="gxsec"><p class="hint">Comparateur indisponible (' + esc(e && e.message) + ").</p></section>"; if (window.console) console.error("mcx", e); }
+    try {
+      if (MCX.tab === "cmp") { box.innerHTML = mcxHtml(); if (box2) box2.innerHTML = ""; mcxDraw(); }
+      else { box.innerHTML = dosHtml(MCX.tab); if (box2) box2.innerHTML = dosArtHtml(MCX.tab); dosDraw(MCX.tab); }
+    } catch (e) { box.innerHTML = '<section class="gxsec"><p class="hint">Onglet indisponible (' + esc(e && e.message) + ").</p></section>"; if (window.console) console.error("mcx", e); }
     if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y);
   }
   function mcxClick(e) {
     var t = e.target.closest && e.target.closest("button"); if (!t || t.disabled) return;
+    if (t.hasAttribute("data-dosbud")) { DOS.bud = t.getAttribute("data-dosbud"); mcxRender(true); return; }
+    if (t.hasAttribute("data-dosmore")) { var dk = t.getAttribute("data-dosmore"); DOS["more" + dk] = !DOS["more" + dk]; mcxRender(true); return; }
     if (t.hasAttribute("data-mcxdel")) { MCX.s.splice(+t.getAttribute("data-mcxdel"), 1); }
     else if (t.hasAttribute("data-mcxadd")) { var sc = document.querySelector("#mcx [data-mcxc]"); if (!sc || !sc.value || MCX.s.length >= 4) return; MCX.s.push([mcxAddK, sc.value]); }
     else if (t.hasAttribute("data-mcxpre")) {
@@ -814,4 +821,207 @@
     mcxSave(); mcxRender(true);
   }
   function mcxChange(e) { var t = e.target; if (t && t.hasAttribute && t.hasAttribute("data-mcxk")) { mcxAddK = t.value; mcxRender(true); } }
+
+  /* =====================================================================
+     14 déc. 2026 (demande de l'utilisateur) : onglets « Réserves et or », « QE / QT » et « Budgets et dettes » de la page Données macro.
+     Uniquement les chiffres du robot (FMI, Trésor américain, Banque mondiale, FRED, OCDE, Trésor US, ONS, Eurostat), chacun avec sa date
+     et son état ; petite analyse IA (débriefing du matin : parties « reserves », « bilans », « budget ») ; articles dédiés (recherche du
+     robot sur Bing Actualités + titres des fils du terminal qui parlent du sujet).
+     ===================================================================== */
+  var DOS = { ia: null, iaT: 0, bud: "debt" };
+  var DOS_COL = ["#f2b01e", "#5aa9e6", "#ff5c4f", "#3ddc97", "#c77dff", "#ff9f43"];
+  var DOS_TIC = { "Japan": "Japon", "United Kingdom": "Royaume-Uni", "China, Mainland": "Chine", "Belgium": "Belgique", "Cayman Islands": "Îles Caïmans", "Canada": "Canada", "Luxembourg": "Luxembourg",
+    "Ireland": "Irlande", "France": "France", "Taiwan": "Taïwan", "Switzerland": "Suisse", "Singapore": "Singapour", "Hong Kong": "Hong Kong", "India": "Inde", "Norway": "Norvège", "Brazil": "Brésil",
+    "Korea, South": "Corée du Sud", "Saudi Arabia": "Arabie saoudite", "Bermuda": "Bermudes", "United Arab Emirates": "Émirats arabes unis", "Germany": "Allemagne", "Israel": "Israël", "Mexico": "Mexique",
+    "Thailand": "Thaïlande", "Philippines": "Philippines", "Australia": "Australie", "Netherlands": "Pays-Bas", "Sweden": "Suède", "Kuwait": "Koweït", "Poland": "Pologne", "Spain": "Espagne", "Italy": "Italie" };
+  var DOS_CUST = { "Belgium": 1, "Luxembourg": 1, "Cayman Islands": 1, "Ireland": 1, "Bermuda": 1 };
+  var DOS_ISO = { CHN: "Chine", JPN: "Japon", CHE: "Suisse", IND: "Inde", RUS: "Russie", SAU: "Arabie saoudite", HKG: "Hong Kong", KOR: "Corée du Sud", USA: "États-Unis", DEU: "Allemagne",
+    SGP: "Singapour", BRA: "Brésil", ITA: "Italie", FRA: "France", THA: "Thaïlande", MEX: "Mexique", GBR: "Royaume-Uni", ISR: "Israël", CZE: "Tchéquie", POL: "Pologne", IDN: "Indonésie", TUR: "Turquie",
+    CAN: "Canada", AUS: "Australie", NOR: "Norvège", EMU: "Zone euro", MYS: "Malaisie", PHL: "Philippines", VNM: "Viêt Nam", ARE: "Émirats arabes unis", KAZ: "Kazakhstan", DZA: "Algérie", ESP: "Espagne", NLD: "Pays-Bas" };
+  var DOS_RX = {
+    res: /gold reserve|foreign[- ]exchange reserve|\bfx reserve|forex reserve|foreign reserve|reserve currenc|de-?dollari|treasury holdings|holdings of (u\.?s\.? )?treasur|(central bank|pboc|people's bank|bank of \w+|\brbi\b|reserve bank|national bank).{0,80}\bgold\b|\bgold\b.{0,80}(central banks?|reserves)|réserves? (d'or|de change)/i,
+    qe: /balance[- ]sheet|quantitative (tightening|easing)|\bQT\b|\bQE\b|bond[- ](buying|purchas\w*)|asset purchas\w*|bill purchas\w*|treasur\w* purchas\w*|JGB (buying|purchas\w*)|gilt sales|run-?off|reserve management|standing repo|reverse repo|bilan de la (Fed|BCE)|rachats? d'(actifs|obligations)/i,
+    bud: /budget|deficit|fiscal|public debt|government debt|national debt|sovereign debt|debt ceiling|shutdown|treasury auction|bond auction|refunding|\bgilts?\b|\bOATs?\b|\bJGBs?\b|spending bill|funding bill|déficit|dette publique|loi de finances/i
+  };
+  var DOS_CTX = { qe: /\b(Fed|Federal Reserve|FOMC|ECB|BCE|BOJ|BoJ|Bank of Japan|BoE|Bank of England|SNB|BNS|RBA|RBNZ|Bank of Canada|PBOC|central banks?|banques? centrales?)\b/i };
+  var DOS_NOT = { bud: /trade deficit|current account|déficit commercial|balance commerciale|price prediction|crypto|bitcoin/i, res: /price prediction|crypto|bitcoin/i, qe: /price prediction|crypto|bitcoin|altcoin/i };
+  function dosSg(v, dec, unit, inv) { if (v === null || v === undefined || isNaN(v)) return "–"; var c = Math.abs(v) < Math.pow(10, -(dec || 0)) / 2 ? "" : (v > 0) !== !!inv ? "up" : "down"; return '<span class="num ' + c + '">' + (v > 0 ? "+" : v < 0 ? "−" : "") + fmtN(Math.abs(v), dec) + (unit || "") + "</span>"; }
+  function dosSrc(id) { var s = srcOf(id); return s ? badge(s.ok ? "ok" : "old", s.ok ? "à jour" : "dernier relevé raté") : ""; }
+  function dosMon(m) { return mcxDate(m + "-01").replace(/^1er /, "").replace(/^\d+ /, ""); }
+  function dosT(m) { return m && /^\d{4}-\d{2}$/.test(m) ? new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).toISOString().slice(0, 10) : m; } /* fin du mois : avoirs « en fin de mois » */
+  function dosTv(v, dec, unit) { return v === null || v === undefined || isNaN(v) ? "–" : (v > 0 ? "+" : v < 0 ? "−" : "") + fmtN(Math.abs(v), dec) + (unit || ""); }
+  function dosCl(v) { return v === null || v === undefined || isNaN(v) || Math.abs(v) < 0.05 ? "" : v > 0 ? "up" : "down"; }
+  /* ---------- petite analyse IA : parties du débriefing du matin (scripts/ai_analyst.py) ---------- */
+  function dosIA() {
+    var j = (typeof IAD !== "undefined" && IAD && IAD.debrief) ? IAD : DOS.ia; if (j) return j;
+    if (Date.now() - DOS.iaT < 120000) return null; DOS.iaT = Date.now();
+    var urls = AUTO_URLS.map(function (u) { return u.replace("macro.json", "ai-analyst.json"); }), p = Promise.reject(new Error("start"));
+    urls.forEach(function (u) { p = p.catch(function () { return getJson(u).then(function (x) { if (!x || !x.debrief) throw new Error("format"); return x; }); }); });
+    p.then(function (x) { DOS.ia = x; if (curBr === "macro") mcxRender(true); }).catch(function () { DOS.ia = { none: 1 }; if (curBr === "macro") mcxRender(true); });
+    return null;
+  }
+  function dosAI(id) {
+    var j = dosIA(), D = j && j.debrief, s = D && (D.sections || []).filter(function (x) { return x.id === id; })[0], h = '<section class="gxsec dosia"><h3>Petite analyse IA</h3>';
+    if (!j) return h + '<p class="hint">Chargement de l\'analyse IA…</p></section>';
+    if (!s) return h + '<p class="hint">' + (j.none ? "Analyse IA indisponible pour le moment." : "L'analyste IA écrira cette partie à son prochain débriefing du matin (vers 6 h, heure de Kinshasa).") + " En attendant, la lecture ci-dessus est calculée directement à partir des chiffres.</p></section>";
+    var txt = (s.resume || "") + " " + (s.points || []).join(" "), av = (D.a_verifier || []).filter(function (n) { return txt.indexOf(n) >= 0; }), age = ageDays(D.gen);
+    return h + '<p class="dosmeta">Débriefing du ' + esc(kinTimeStr(D.gen)) + " " + badge(age <= 1 ? "ok" : "old", age <= 1 ? "du jour" : "ancien") + "</p><p>" + esc(s.resume || "") + "</p>" + iaUl(s.points) +
+      (av.length ? '<div class="iawarn">Chiffres de l\'IA à vérifier (introuvables dans les données du terminal) : ' + av.map(esc).join(", ") + ".</div>" : "") + '<p class="hint">' + esc(j.disclaimer || "Analyse indicative générée par IA, pas un conseil financier.") + "</p></section>";
+  }
+  /* ---------- articles dédiés ---------- */
+  function dosArts(k) {
+    var lim = new Date(Date.now() - (k === "qe" ? 30 : 10) * 864e5).toISOString().slice(0, 16), seen = {}, L = [];
+    var push = function (x) { if (!x || !x.l || !x.t || (x.ts || x.d || "") < lim.slice(0, (x.ts ? 16 : 10))) return; var n = String(x.t).toLowerCase().replace(/\W+/g, " ").trim().slice(0, 70); if (seen[x.l] || seen[n]) return; seen[x.l] = seen[n] = 1; L.push(x); };
+    ((AUTO.dossiers || {})[k] || []).forEach(push);
+    ["articles", "analyses", "flash"].forEach(function (f) { (AUTO[f] || []).forEach(function (x) { var t = (x.t || "") + " " + (x.x || ""); if (DOS_RX[k].test(x.t || "") && !DOS_NOT[k].test(x.t || "") && (!DOS_CTX[k] || DOS_CTX[k].test(t))) push(x); }); });
+    L.sort(function (a, b) { return (flashTime(b) || 0) - (flashTime(a) || 0); });
+    return L;
+  }
+  function dosArtHtml(k) {
+    var L = dosArts(k), more = DOS["more" + k], N = more ? 40 : 12;
+    var h = '<section class="gxsec dosart"><h3>Articles pour savoir ce qui se passe</h3><p class="hint">' + L.length + " titre" + (L.length > 1 ? "s" : "") + " des " + (k === "qe" ? 30 : 10) + " derniers jours : recherche dédiée du robot (Bing Actualités) " + dosSrc("dossier." + k) + " et fils d'actualité du terminal. Un clic ouvre l'article dans le lecteur.</p>";
+    if (!L.length) return h + '<p class="hint">Aucun titre sur ce sujet pour l\'instant : le robot cherche toutes les heures.</p></section>';
+    return h + '<ul class="nwlist">' + L.slice(0, N).map(function (x) { return nwItem(x, true); }).join("") + "</ul>" + (L.length > 12 ? '<button type="button" class="cvk-more" data-dosmore="' + k + '">' + (more ? "Moins d'articles" : "Voir les " + (Math.min(40, L.length) - 12) + " autres") + "</button>" : "") + "</section>";
+  }
+  /* ---------- onglet Réserves et or ---------- */
+  function dosTic() {
+    var T = AUTO.tic; if (!T || !T.c || !T.m) return null;
+    var rows = Object.keys(T.c).filter(function (k) { return !/^(All Other|Grand Total|Of Which)/.test(k); }).map(function (k) { var v = T.c[k], n = v.length; return { k: k, n: DOS_TIC[k] || k, v: v[n - 1], d1: v[n - 2] !== null && v[n - 1] !== null ? v[n - 1] - v[n - 2] : null, d12: v[0] !== null && v[n - 1] !== null ? v[n - 1] - v[0] : null, h: v }; }).filter(function (r) { return r.v !== null; });
+    rows.sort(function (a, b) { return b.v - a.v; });
+    var ag = function (k) { var v = T.c[k]; if (!v) return null; var n = v.length; return { v: v[n - 1], d1: v[n - 1] - v[n - 2], d12: v[n - 1] - v[0] }; };
+    return { rows: rows, m: T.m, off: ag("Of Which: Foreign Official"), tot: ag("Grand Total"), asof: T.asof };
+  }
+  function dosResHtml() {
+    var G = typeof cbGold === "function" ? cbGold() : null, T = dosTic(), R = AUTO.reserves, h = "", rd = [];
+    if (G) {
+      var buy = G.rows.filter(function (r) { return r.d12 !== null && r.d12 > 0.5 && ageDays(r.m + "-01") <= 150; }).slice(0, 3), sell = G.rows.filter(function (r) { return r.d12 !== null && r.d12 < -0.5 && ageDays(r.m + "-01") <= 150; }).reverse().slice(0, 2);
+      rd.push("<b>Or :</b> les " + G.n + " banques centrales qui déclarent au FMI ont " + (G.m12 >= 0 ? "acheté" : "vendu") + " au total <b>" + fmtN(Math.abs(G.m12), 0) + " t</b> net sur 12 mois (" + dosSg(G.m3, 0, " t") + " sur 3 mois, dernier mois connu : " + esc(dosMon(G.asof)) + ")." +
+        (buy.length ? " Plus gros acheteurs : " + buy.map(function (r) { return esc(r.n) + " (" + dosSg(r.d12, 0, " t") + ")"; }).join(", ") + "." : "") + (sell.length ? " Vendeurs : " + sell.map(function (r) { return esc(r.n) + " (" + dosSg(r.d12, 0, " t") + ")"; }).join(", ") + "." : ""));
+    }
+    if (T && T.off) {
+      var c3 = T.rows.slice(0, 3), up = T.rows.filter(function (r) { return r.d12 !== null && !DOS_CUST[r.k]; }).sort(function (a, b) { return b.d12 - a.d12; });
+      rd.push("<b>Dollars :</b> fin " + esc(dosMon(T.asof)) + ", les banques centrales et États étrangers détenaient <b>" + fmtN(T.off.v, 0) + " Md$</b> de bons du Trésor américain (" + dosSg(T.off.d1, 0, " Md$") + " en un mois, " + dosSg(T.off.d12, 0, " Md$") + " en un an)." +
+        " Plus gros détenteurs : " + c3.map(function (r) { return esc(r.n) + " " + fmtN(r.v, 0) + " Md$ (" + dosSg(r.d12, 0, "") + " sur un an)"; }).join(", ") + "." +
+        (up.length > 1 ? " Hausse la plus forte sur un an : " + esc(up[0].n) + " (" + dosSg(up[0].d12, 0, " Md$") + ") ; baisse la plus forte : " + esc(up[up.length - 1].n) + " (" + dosSg(up[up.length - 1].d12, 0, " Md$") + ")." : ""));
+    }
+    h += '<section class="gxsec"><h3>Réserves des banques centrales : or et dollars</h3>' + (rd.length ? rd.map(function (x) { return "<p>" + x + "</p>"; }).join("") : '<p class="hint">Données du robot en attente.</p>') +
+      '<p class="hint"><b>En clair :</b> quand les banques centrales achètent de l\'or et réduisent leurs bons du Trésor américain, elles diversifient leurs réserves hors du dollar : c\'est un soutien de fond pour l\'or. Ces chiffres arrivent avec 1 à 2 mois de retard : ils montrent une tendance, pas le mouvement du jour. Lecture calculée à partir des chiffres ci-dessous.</p>';
+    var tl = "";
+    if (G) tl += kTile("Or acheté net · 3 mois", dosTv(G.m3, 0, " t"), G.n + " pays (FMI)", dosCl(G.m3)) + kTile("Or acheté net · 12 mois", dosTv(G.m12, 0, " t"), "fin " + esc(dosMon(G.asof)), dosCl(G.m12));
+    if (T && T.off) tl += kTile("Bons du Trésor US · officiels étrangers", fmtN(T.off.v, 0) + " Md$", "fin " + esc(dosMon(T.asof)), "") + kTile("Variation sur 1 an", dosTv(T.off.d12, 0, " Md$"), "depuis fin " + esc(dosMon(T.m[0])), dosCl(T.off.d12));
+    h += (tl ? '<div class="ksts">' + tl + "</div>" : "") + "</section>";
+    h += dosAI("reserves");
+    if (G) {
+      h += '<section class="gxsec"><h3>Or : qui achète, qui vend ?</h3><p class="hint">Variation de l\'or détenu depuis le début de la période (tonnes), pour les pays qui ont le plus bougé sur 12 mois. Source : FMI (chaque banque centrale déclare avec environ 2 mois de retard) ' + dosSrc("imf.cbgold") + '</p><div class="uchart" id="dosGold"></div>' +
+        '<div class="tbl"><table class="gxt dost"><thead><tr><th>Pays</th><th class="r">Or détenu</th><th class="r">1 mois</th><th class="r">3 mois</th><th class="r">12 mois</th><th>Ce qu\'il fait</th><th>Dernier mois</th></tr></thead><tbody>' +
+        G.rows.map(function (r) {
+          var old = ageDays(r.m + "-01") > 150, act = old ? '<span class="muted">chiffre ancien</span>' : r.d3 !== null && r.d3 > 0.5 ? '<b class="up">achète</b>' : r.d3 !== null && r.d3 < -0.5 ? '<b class="down">vend</b>' : '<span class="muted">stable</span>';
+          return "<tr><td><b>" + esc(r.n) + '</b></td><td class="r num">' + fmtN(r.t, 0) + ' t</td><td class="r">' + dosSg(r.d1, 1, "") + '</td><td class="r">' + dosSg(r.d3, 1, "") + '</td><td class="r">' + dosSg(r.d12, 1, "") + "</td><td>" + act + "</td><td>" + esc(dosMon(r.m)) + " " + badge(old ? "st" : ageDays(r.m + "-01") > 100 ? "old" : "ok") + "</td></tr>";
+        }).join("") + "</tbody></table></div></section>";
+    }
+    if (T) {
+      h += '<section class="gxsec"><h3>Dollars : les bons du Trésor américain détenus par chaque pays</h3><p class="hint">Avoirs en fin de mois (milliards de dollars). Source : Trésor américain, système TIC (publié vers le 15 de chaque mois, environ 6 semaines de retard) ' + dosSrc("ust.tic") + '</p><div class="uchart" id="dosTic"></div>' +
+        '<div class="tbl"><table class="gxt dost"><thead><tr><th>Pays</th><th class="r">Détenu</th><th class="r">1 mois</th><th class="r">12 mois</th><th>Ce qu\'il fait</th></tr></thead><tbody>' +
+        T.rows.map(function (r) {
+          var act = r.d12 === null ? "" : r.d12 > 0.03 * r.v ? '<b class="up">augmente</b>' : r.d12 < -0.03 * r.v ? '<b class="down">réduit</b>' : '<span class="muted">stable</span>';
+          return "<tr><td><b>" + esc(r.n) + "</b>" + (DOS_CUST[r.k] ? ' <small class="muted">place de garde</small>' : "") + '</td><td class="r num">' + fmtN(r.v, 0) + ' Md$</td><td class="r">' + dosSg(r.d1, 1, "") + '</td><td class="r">' + dosSg(r.d12, 1, "") + "</td><td>" + act + "</td></tr>";
+        }).join("") +
+        (T.off ? '<tr class="dostot"><td><b>Banques centrales et États étrangers</b></td><td class="r num">' + fmtN(T.off.v, 0) + ' Md$</td><td class="r">' + dosSg(T.off.d1, 1, "") + '</td><td class="r">' + dosSg(T.off.d12, 1, "") + "</td><td></td></tr>" : "") +
+        (T.tot ? '<tr class="dostot"><td><b>Tous les étrangers</b></td><td class="r num">' + fmtN(T.tot.v, 0) + ' Md$</td><td class="r">' + dosSg(T.tot.d1, 1, "") + '</td><td class="r">' + dosSg(T.tot.d12, 1, "") + "</td><td></td></tr>" : "") +
+        '</tbody></table></div><p class="hint">Fin ' + esc(dosMon(T.asof)) + ", variation sur 12 mois depuis fin " + esc(dosMon(T.m[0])) + ". « Place de garde » : titres conservés par des banques de ce pays pour le compte d'autres investisseurs ; le Trésor américain prévient lui-même que le vrai propriétaire n'est pas toujours connu.</p></section>";
+    }
+    if (R) {
+      var rows = Object.keys(R).filter(function (k) { return !AGG.test(k); }).map(function (k) { var o = resOf(R[k]); return o ? { k: k, o: o } : null; }).filter(Boolean).sort(function (a, b) { return b.o.tot - a.o.tot; }).slice(0, 15);
+      var nm = function (iso) { var c = WMAP && WMAP.c && WMAP.c.filter(function (k) { return k[0] === iso; })[0]; return c ? c[1] : DOS_ISO[iso] || (R[iso] && R[iso].n) || iso; };
+      var ss = (AUTO.sources || []).filter(function (s) { return /^wb\.res/.test(s.id); }), yr = rows.length ? rows[0].o.y : "";
+      h += '<section class="gxsec"><h3>Réserves totales par pays (or compris)</h3><p class="hint">Banque mondiale, chiffres annuels, fin ' + esc(String(yr)) + " " + (ss.length ? badge(ss.every(function (s) { return s.ok; }) ? "ok" : "old", "dernière année publiée") : "") + " : publiés une fois par an, donc en retard sur les tableaux ci-dessus.</p>" +
+        '<div class="tbl"><table class="gxt dost"><thead><tr><th>Pays</th><th class="r">Réserves totales</th><th class="r">Devises (hors or)</th><th class="r">Or</th><th class="r">Part de l\'or</th><th class="r">Var. 1 an</th></tr></thead><tbody>' +
+        rows.map(function (r, i) { return "<tr><td>" + (i + 1) + ". <b>" + esc(nm(r.k)) + "</b> <small class=\"muted\">" + r.o.y + '</small></td><td class="r num">' + fmtN(r.o.tot, 0) + ' Md$</td><td class="r num">' + (r.o.gold === null ? "–" : fmtN(r.o.tot - r.o.gold, 0) + " Md$") + '</td><td class="r num">' + (r.o.gold === null ? "–" : fmtN(r.o.gold, 0) + " Md$") + '</td><td class="r num">' + (r.o.gp === null ? "–" : fmt(r.o.gp, 1) + " %") + '</td><td class="r">' + dosSg(r.o.ch, 1, " %") + "</td></tr>"; }).join("") +
+        '</tbody></table></div><p class="hint">Or valorisé au prix du marché : sa part monte quand les banques centrales en achètent ou quand le prix de l\'or grimpe.</p></section>';
+    }
+    return h;
+  }
+  function dosResDraw() {
+    var G = typeof cbGold === "function" ? cbGold() : null, T = dosTic();
+    if (G && $("dosGold")) {
+      var pick = G.rows.filter(function (r) { return r.d12 !== null && ageDays(r.m + "-01") <= 150; }).sort(function (a, b) { return Math.abs(b.d12) - Math.abs(a.d12); }).slice(0, 6);
+      anaChart($("dosGold"), pick.map(function (r, i) { var h = AUTO.cbgold.c[r.c].h, b = h[0][1]; return { label: r.n, color: DOS_COL[i], width: i ? 1.8 : 2.4, main: i === 0, pts: h.map(function (p) { return [dosT(p[0]), Math.round((p[1] - b) * 10) / 10]; }) }; }), { dec: 0, unit: " t", tags: true, h: 300 });
+    }
+    if (T && $("dosTic")) {
+      var top = T.rows.filter(function (r) { return !DOS_CUST[r.k]; }).slice(0, 5);
+      anaChart($("dosTic"), top.map(function (r, i) { return { label: r.n, color: DOS_COL[i], width: i ? 1.8 : 2.4, main: i === 0, pts: T.m.map(function (m, j) { return [dosT(m), r.h[j]]; }).filter(function (p) { return p[1] !== null; }) }; }), { dec: 0, unit: " Md$", tags: true, h: 300 });
+    }
+  }
+  /* ---------- onglet QE / QT ---------- */
+  var DOS_BS = [["WALCL", "Fed", "Réserve fédérale (Fed)", 1e-3, " Md$", 4, 13, 52], ["ECBASSETSW", "BCE", "Banque centrale européenne", 1, " Md€", 4, 13, 52], ["JPNASSETS", "BoJ", "Banque du Japon", 1, " billions ¥", 1, 3, 12]];
+  function dosBs(b) {
+    var f = fred(b[0]); if (!f || !f.hist || f.hist.length < 3) return null;
+    var h = f.hist.filter(function (p) { return typeof p[1] === "number"; }).map(function (p) { return [p[0], p[1] * b[3]]; }), n = h.length, ch = function (k) { return n > k ? h[n - 1][1] - h[n - 1 - k][1] : null; };
+    var mid = n > b[6] ? (h[n - 1][1] / h[n - 1 - b[6]][1] - 1) * 100 : null;
+    var yr = n > b[7] ? (h[n - 1][1] / h[n - 1 - b[7]][1] - 1) * 100 : null;
+    return { b: b, h: h, v: h[n - 1][1], asof: h[n - 1][0], c1: ch(b[5]), c2: ch(b[7]), mid: mid, st: mid === null ? "" : mid > 1 ? "up" : mid < -1 ? "down" : "flat", sty: yr === null ? "" : yr > 2 ? "up" : yr < -2 ? "down" : "flat" };
+  }
+  function dosBd(x) { return x.b[0] === "JPNASSETS" ? dosMon(x.asof.slice(0, 7)) : mcxDate(x.asof); } /* série mensuelle : le mois, pas le 1er du mois */
+  function dosQeHtml() {
+    var S = DOS_BS.map(dosBs).filter(Boolean), h = "", per = function (b, k) { return b[0] === "JPNASSETS" ? (k === 1 ? "1 mois" : "12 mois") : (k === 1 ? "4 semaines" : "52 semaines"); };
+    var lab = { up: ['<b class="up">bilan en hausse</b>, la banque a ajouté de l\'argent dans le système (côté QE)', "côté QE"], down: ['<b class="down">bilan en baisse</b>, la banque a retiré de l\'argent du système (côté QT)', "côté QT"], flat: ["bilan à peu près stable", "stable"] },
+      rec = { up: "en hausse", down: "en baisse", flat: "stable" };
+    var rd = S.map(function (x) { var b = x.b; return "<b>" + b[1] + " :</b> " + fmtN(x.v, b[0] === "JPNASSETS" ? 1 : 0) + b[4] + (b[0] === "JPNASSETS" ? " en " : " au ") + esc(dosBd(x)) + " (" + dosSg(x.c1, b[0] === "JPNASSETS" ? 1 : 0, b[4]) + " sur " + per(b, 1) + ", " + dosSg(x.c2, b[0] === "JPNASSETS" ? 1 : 0, b[4]) + " sur " + per(b, 2) + ")." + (x.sty ? " Sur un an : " + lab[x.sty][0] : "") + (x.st ? (x.sty ? " ; " : " ") + (b[0] === "JPNASSETS" ? "ces 3 derniers mois" : "ces 13 dernières semaines") + " : " + rec[x.st] : "") + "."; });
+    var tl = S.map(function (x) { var b = x.b; return kTile("Bilan " + b[1], fmtN(x.v, b[0] === "JPNASSETS" ? 1 : 0) + b[4], esc(dosBd(x)) + (x.sty ? " · sur 1 an : " + lab[x.sty][1] : ""), x.sty === "up" ? "up" : x.sty === "down" ? "down" : ""); }).join("");
+    h += '<section class="gxsec"><h3>QE ou QT : que font les banques centrales de leur bilan ?</h3>' + (rd.length ? rd.map(function (x) { return "<p>" + x + "</p>"; }).join("") : '<p class="hint">Données du robot en attente.</p>') + (tl ? '<div class="ksts">' + tl + "</div>" : "") +
+      '<p class="hint"><b>En clair :</b> QE (assouplissement quantitatif) = la banque centrale achète des obligations avec de la monnaie qu\'elle crée ; son bilan grossit et il y a plus de liquidités, ce qui aide en général les actions et l\'or et pèse sur sa devise. QT (resserrement quantitatif) = elle laisse ses obligations arriver à échéance sans les remplacer, ou les vend ; son bilan baisse : c\'est l\'inverse. Un bilan peut aussi bouger à cause des prêts aux banques : la lecture « côté QE / côté QT » ci-dessus ne regarde que la direction. Sources : FRED (Fed H.4.1, BCE, Banque du Japon) ' + dosSrc("fed.h41") + "</p></section>";
+    h += dosAI("bilans");
+    h += '<section class="gxsec"><h3>Taille des bilans (base 100 au début)</h3><p class="hint">Pour comparer des monnaies différentes : chaque bilan vaut 100 à la première date affichée. Au-dessus de 100 : le bilan a grossi.</p><div class="uchart" id="dosBs"></div></section>';
+    h += '<section class="gxsec"><h3>Fed : l\'argent qui circule vraiment (liquidité)</h3><p class="hint">Liquidité nette = bilan de la Fed − compte du Trésor (TGA) − prises en pension inversées (RRP). Quand elle monte, plus d\'argent circule dans le système financier. Milliards de dollars, chaque semaine (FRED).</p><div class="uchart" id="dosLiq"></div>' +
+      '<p class="hint">Banque d\'Angleterre, BNS, Banque du Canada, RBA et RBNZ : leur bilan n\'est pas encore suivi par le terminal. Détail de la Fed (réserves des banques, TGA, RRP) aussi dans Banques centrales, onglet « 8. Liquidité ».</p></section>';
+    return h;
+  }
+  function dosQeDraw() {
+    var S = DOS_BS.map(dosBs).filter(Boolean);
+    if (S.length && $("dosBs")) {
+      var d0 = S.map(function (x) { return x.h[0][0]; }).sort().pop();
+      anaChart($("dosBs"), S.map(function (x, i) { var p = x.h.filter(function (q) { return q[0] >= d0; }), b = p.length ? p[0][1] : 1; return { label: x.b[1], color: DOS_COL[i], width: i ? 1.8 : 2.4, main: i === 0, pts: p.map(function (q) { return [q[0], Math.round(q[1] / b * 1000) / 10]; }) }; }), { dec: 1, unit: "", tags: true, h: 300 });
+    }
+    if ($("dosLiq")) {
+      var A = (fred("WALCL") || {}).hist || [], N = (fred("NETLIQ") || {}).hist || [], RS = (fred("WRESBAL") || {}).hist || [], TG = (fred("WTREGEN") || {}).hist || [], L = [];
+      if (A.length) L.push({ label: "Bilan de la Fed", color: DOS_COL[1], width: 1.8, pts: A.map(function (p) { return [p[0], p[1] / 1000]; }) });
+      if (N.length) L.unshift({ label: "Liquidité nette", color: DOS_COL[3], width: 2.4, main: true, pts: N });
+      if (RS.length) L.push({ label: "Réserves des banques", color: DOS_COL[0], width: 1.6, pts: RS });
+      if (TG.length) L.push({ label: "Compte du Trésor (TGA)", color: DOS_COL[2], width: 1.4, pts: TG });
+      if (L.length) { if (!L[0].main) L[0].main = true; anaChart($("dosLiq"), L, { dec: 0, unit: " Md$", tags: true, h: 300 }); }
+    }
+  }
+  /* ---------- onglet Budgets et dettes ---------- */
+  var DOS_OECD = { US: "États-Unis", JP: "Japon", GB: "Royaume-Uni", EA: "Zone euro", CA: "Canada", AU: "Australie", NZ: "Nouvelle-Zélande", CH: "Suisse" };
+  function dosBudHtml() {
+    var D = AUTO.deficits || {}, U = D.us, K = D.uk, O = D.oecd, h = "", rd = [], tl = "";
+    if (U) {
+      var g = U.pytd ? (U.ytd / U.pytd - 1) * 100 : null;
+      rd.push("<b>États-Unis :</b> déficit de <b>" + fmtN(U.r12, 0) + " Md$</b> sur les 12 derniers mois (fin " + esc(dosMon(U.d.slice(0, 7))) + "). Depuis le début de l'exercice " + esc(U.fy || "") + " (1er octobre) : " + fmtN(U.ytd, 1) + " Md$, contre " + fmtN(U.pytd, 1) + " Md$ un an plus tôt" + (g === null ? "." : " (" + dosSg(g, 0, " %", true) + ") : le déficit " + (g > 3 ? "se creuse" : g < -3 ? "se réduit" : "est stable") + "."));
+      tl += kTile("Déficit US · 12 mois", fmtN(U.r12, 0) + " Md$", "fin " + esc(dosMon(U.d.slice(0, 7))), "down") + kTile("Déficit US · exercice " + esc(U.fy || ""), fmtN(U.ytd, 1) + " Md$", "an dernier : " + fmtN(U.pytd, 1), U.ytd > U.pytd ? "down" : "up");
+    }
+    if (K) {
+      var g2 = K.pytd ? (K.ytd / K.pytd - 1) * 100 : null;
+      rd.push("<b>Royaume-Uni :</b> l'État a emprunté " + fmtN(K.r12, 1) + " Md£ sur 12 mois (fin " + esc(dosMon(String(K.d).slice(0, 7))) + ") ; depuis avril : " + fmtN(K.ytd, 1) + " Md£ contre " + fmtN(K.pytd, 1) + " Md£ un an plus tôt" + (g2 === null ? "." : " (" + dosSg(g2, 0, " %", true) + ")."));
+      tl += kTile("Emprunt R.-U. · 12 mois", fmtN(K.r12, 1) + " Md£", "fin " + esc(dosMon(String(K.d).slice(0, 7))), "down");
+    }
+    if (O && O.cc) {
+      var Y = String(O.yr || new Date().getFullYear()), ks = Object.keys(DOS_OECD).filter(function (k) { return O.cc[k] && O.cc[k].debt && typeof O.cc[k].debt[Y] === "number"; });
+      var bd = ks.slice().sort(function (a, b) { return O.cc[b].debt[Y] - O.cc[a].debt[Y]; }), bb = ks.filter(function (k) { return O.cc[k].bal && typeof O.cc[k].bal[Y] === "number"; }).sort(function (a, b) { return O.cc[a].bal[Y] - O.cc[b].bal[Y]; });
+      if (bd.length) rd.push("<b>Les 8 économies (OCDE, " + esc(O.ed || "Perspectives économiques") + ", année " + Y + ") :</b> dette publique la plus lourde : " + bd.slice(0, 3).map(function (k) { return DOS_OECD[k] + " (" + fmt(O.cc[k].debt[Y], 0) + " % du PIB)"; }).join(", ") + (bb.length ? " ; plus gros déficits : " + bb.slice(0, 3).map(function (k) { return DOS_OECD[k] + " (" + fmt(O.cc[k].bal[Y], 1) + " %)"; }).join(", ") : "") + ".");
+    }
+    h += '<section class="gxsec"><h3>Budgets et dettes des États</h3>' + (rd.length ? rd.map(function (x) { return "<p>" + x + "</p>"; }).join("") : '<p class="hint">Données du robot en attente.</p>') + (tl ? '<div class="ksts">' + tl + "</div>" : "") +
+      '<p class="hint"><b>En clair :</b> un gros déficit oblige l\'État à emprunter davantage (plus d\'obligations à vendre), ce qui peut faire monter les taux longs. Si les marchés doutent de la dette, la devise peut baisser et l\'or sert de refuge. Sources : Trésor américain ' + dosSrc("ust.mts") + ", ONS " + dosSrc("ons.psnb") + ", OCDE, Eurostat. Lecture calculée à partir des chiffres.</p></section>";
+    h += dosAI("budget");
+    if (O && O.cc) h += '<section class="gxsec"><h3>Dette et déficit des 8 économies (OCDE)</h3><div class="seg gxtabs mcxpairs">' + [["debt", "Dette publique"], ["bal", "Solde budgétaire"]].map(function (t) { return '<button type="button" data-dosbud="' + t[0] + '" aria-pressed="' + (DOS.bud === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div>" +
+      '<div class="uchart" id="dosBud"></div><p class="hint">En % du PIB. ' + (DOS.bud === "bal" ? "Solde négatif = déficit. " : "Dette brute des administrations (définition OCDE). ") + "À partir de " + esc(String(O.yr || "")) + " : estimations et prévisions de l'OCDE (" + esc(O.ed || "") + "). Le détail par pays de la zone euro est juste en dessous.</p></section>";
+    return h;
+  }
+  function dosBudDraw() {
+    var O = AUTO.deficits && AUTO.deficits.oecd; if (!O || !O.cc || !$("dosBud")) return;
+    var k0 = DOS.bud, ks = Object.keys(DOS_OECD).filter(function (k) { return O.cc[k] && O.cc[k][k0]; });
+    anaChart($("dosBud"), ks.map(function (k, i) { var o = O.cc[k][k0]; return { label: DOS_OECD[k], color: (DOS_COL.concat(["#9aa4b2", "#e6e1d3"]))[i], width: i ? 1.8 : 2.4, main: i === 0, dots: true, pts: Object.keys(o).sort().filter(function (y) { return typeof o[y] === "number"; }).map(function (y) { return [y + "-12-31", o[y]]; }) }; }), { dec: 1, unit: " %", tags: true, h: 320 });
+  }
+  function dosHtml(t) { return t === "res" ? dosResHtml() : t === "qe" ? dosQeHtml() : dosBudHtml(); }
+  function dosDraw(t) { if (t === "res") dosResDraw(); else if (t === "qe") dosQeDraw(); else dosBudDraw(); }
 

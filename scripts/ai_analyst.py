@@ -193,6 +193,59 @@ def budget_lines(d):
     return out
 
 
+def reserves_lines(d):
+    """Bilans des banques centrales (QE / QT), réserves en dollars (bons du Trésor US par pays) et or des banques centrales
+    (14 déc. 2026, onglets « Réserves et or » et « QE / QT » de la page Données macro)."""
+    out, F = [], d.get("fred") or {}
+
+    def chg(h, n):
+        h = [x for x in (h or []) if isinstance(x[1], (int, float))]
+        return (h[-1][1] - h[-1 - n][1]) if len(h) > n else None
+    for sid, lab, mul, unit, per in (("WALCL", "Bilan de la Fed", 0.001, "Md$", "w"), ("WRESBAL", "Réserves des banques à la Fed", 1, "Md$", "w"),
+                                     ("WTREGEN", "Compte du Trésor à la Fed (TGA)", 1, "Md$", "w"), ("NETLIQ", "Liquidité nette de la Fed (bilan − TGA − RRP)", 1, "Md$", "w"),
+                                     ("ECBASSETSW", "Bilan de la BCE (Eurosystème)", 1, "Md€", "w"), ("JPNASSETS", "Bilan de la Banque du Japon", 1, "billions de yens", "m")):
+        x = F.get(sid) or {}
+        h = [[a, b * mul] for a, b in (x.get("hist") or []) if isinstance(b, (int, float))]
+        if not h:
+            continue
+        n1, n2, l1, l2 = (4, 52, "4 semaines", "52 semaines") if per == "w" else (3, 12, "3 mois", "12 mois")
+        a, b = chg(h, n1), chg(h, n2)
+        out.append("- %s : %s %s au %s (%s : %s ; %s : %s)" % (lab, fnum(h[-1][1], 1), unit, h[-1][0], l1, "n.d." if a is None else "%+.1f" % a, l2, "n.d." if b is None else "%+.1f" % b))
+    G = (d.get("cbgold") or {}).get("c") or {}
+    rows = []
+    for c, x in G.items():
+        h = x.get("h") or []
+        if len(h) < 2:
+            continue
+        last = h[-1][0]
+
+        def back(m):
+            y, mo = int(last[:4]), int(last[5:7]) - m
+            while mo <= 0:
+                mo += 12
+                y -= 1
+            k = "%04d-%02d" % (y, mo)
+            return next((h[-1][1] - p_[1] for p_ in h if p_[0] == k), None)
+        rows.append((x.get("n", c), h[-1][1], last, back(3), back(12)))
+    rows = [r for r in rows if r[4] is not None]
+    if rows:
+        rows.sort(key=lambda r: -r[4])
+        out.append("- Or des banques centrales (FMI, tonnes ; chaque pays déclare avec environ 2 mois de retard) :")
+        for r in rows[:5] + [r for r in rows[-3:] if r[4] < 0]:
+            out.append("  %s : %s t détenues fin %s, 3 mois %s t, 12 mois %s t" % (r[0], fnum(r[1], 1), r[2], "n.d." if r[3] is None else "%+.1f" % r[3], "%+.1f" % r[4]))
+    T = d.get("tic") or {}
+    if T.get("c") and T.get("m"):
+        m = T["m"]
+        for k, lab in (("Japan", "le Japon"), ("China, Mainland", "la Chine"), ("United Kingdom", "le Royaume-Uni"), ("Of Which: Foreign Official", "les banques centrales et États étrangers"), ("Grand Total", "l'ensemble des étrangers")):
+            v = T["c"].get(k) or []
+            if not v or v[-1] is None:
+                continue
+            a = v[-1] - v[-2] if len(v) > 1 and v[-2] is not None else None
+            b = v[-1] - v[0] if v[0] is not None else None
+            out.append("- Bons du Trésor américain détenus par %s : %s Md$ fin %s (1 mois : %s Md$ ; depuis %s : %s Md$)" % (lab, fnum(v[-1], 1), m[-1], "n.d." if a is None else "%+.1f" % a, m[0], "n.d." if b is None else "%+.1f" % b))
+    return out
+
+
 def positioning_lines(d):
     out = []
     for k, lab in (("XAU", "Or"), ("DXY", "Dollar"), ("EUR", "Euro"), ("JPY", "Yen"), ("GBP", "Livre")):
@@ -320,9 +373,9 @@ def calendar_lines(d, cfg):
 def build_context(d, cfg, parts):
     loc = NOW + timedelta(hours=1)
     blocks = [("DATE", ["Maintenant : %s UTC (%s à Kinshasa, UTC+1). Données du robot générées le %s." % (iso(NOW), loc.strftime("%Y-%m-%d %H:%M"), d.get("generated"))])]
-    fn = {"prix": price_lines, "taux": rates_lines, "fed": fed_lines, "budget": budget_lines, "positionnement": positioning_lines, "geo": geo_lines,
+    fn = {"prix": price_lines, "taux": rates_lines, "fed": fed_lines, "budget": budget_lines, "bilans_or": reserves_lines, "positionnement": positioning_lines, "geo": geo_lines,
           "titres": headline_lines, "banques_centrales": cb_lines, "avis_banques": bank_view_lines}
-    titles = {"prix": "PRIX ET MOUVEMENTS", "taux": "TAUX DIRECTEURS, INFLATION, EMPLOI", "fed": "FED : ANTICIPATIONS ET COURBE", "budget": "BUDGET, DETTE ET ZONE EURO",
+    titles = {"prix": "PRIX ET MOUVEMENTS", "taux": "TAUX DIRECTEURS, INFLATION, EMPLOI", "fed": "FED : ANTICIPATIONS ET COURBE", "budget": "BUDGET, DETTE ET ZONE EURO", "bilans_or": "BILANS DES BANQUES CENTRALES (QE / QT), RÉSERVES EN DOLLARS ET OR",
               "positionnement": "POSITIONNEMENT ET SENTIMENT", "geo": "GÉOPOLITIQUE", "titres": "TITRES DE L'ACTUALITÉ (récents)", "banques_centrales": "BANQUES CENTRALES : DÉCISIONS ET COMMUNIQUÉS",
               "avis_banques": "NOTES ET PRÉVISIONS DE BANQUES (presse)"}
     for p in parts:
@@ -335,7 +388,7 @@ def build_context(d, cfg, parts):
 
 def agent_context(d, cfg):
     """Contexte de l'agent de discussion : tout ce que le terminal sait, en texte compact (le relais Cloudflare le lit)."""
-    base = build_context(d, cfg, ["prix", "taux", "fed", "budget", "positionnement", "geo", "titres", "banques_centrales", "avis_banques"])
+    base = build_context(d, cfg, ["prix", "taux", "fed", "budget", "bilans_or", "positionnement", "geo", "titres", "banques_centrales", "avis_banques"])
     ups = ["- " + ev_line(e) for t, e in upcoming_events(d, cfg, 24 * 14)
            if e.get("i") == "High" or (e.get("i") == "Medium" and e.get("c") == "USD")][:70]
     lim = NOW - timedelta(days=3)
@@ -524,7 +577,9 @@ DEBRIEF_SCHEMA = """Schéma JSON exact à produire :
   {"id": "geopolitique", "titre": "Géopolitique", "resume": "2 à 4 phrases", "points": ["2 à 4 faits issus du contexte, avec leur effet probable sur l'or, le dollar, l'euro, le pétrole"]},
   {"id": "budget", "titre": "Budgets, dette et obligations", "resume": "...", "points": ["..."]},
   {"id": "macro", "titre": "Macro : inflation, emploi, croissance", "resume": "...", "points": ["..."]},
-  {"id": "banques_centrales", "titre": "Banques centrales et taux", "resume": "...", "points": ["..."]}
+  {"id": "banques_centrales", "titre": "Banques centrales et taux", "resume": "...", "points": ["..."]},
+  {"id": "reserves", "titre": "Réserves en dollars et or des banques centrales", "resume": "2 à 3 phrases : qui achète ou vend de l'or, qui augmente ou réduit ses bons du Trésor américain, et ce que cela dit du dollar et de l'or (uniquement les chiffres du contexte, avec leur mois)", "points": ["2 à 4 faits chiffrés du contexte"]},
+  {"id": "bilans", "titre": "Bilans des banques centrales : QE ou QT", "resume": "2 à 3 phrases : le bilan de la Fed, de la BCE et de la Banque du Japon monte-t-il (QE, argent ajouté) ou baisse-t-il (QT, argent retiré), et l'effet probable sur la liquidité, le dollar et l'or", "points": ["2 à 4 faits chiffrés du contexte"]}
  ],
  "catalyseurs": [{"quand": "date et heure UTC telles que dans le calendrier", "evenement": "nom", "pourquoi": "pourquoi cela peut faire bouger le marché (1 phrase)", "devises": ["USD"]}],
  "drivers": [{"nom": "moteur du marché (ex. anticipations de hausse de taux de la Fed)", "or": "hausse|baisse|neutre|incertain", "dollar": "hausse|baisse|neutre|incertain", "euro": "hausse|baisse|neutre|incertain", "pourquoi": "1 phrase avec les chiffres du contexte"}],
@@ -718,7 +773,7 @@ def mock_reply(kind, prompt):
                             "scenario_alternatif": {"description": "[TEST] Alternatif", "conditions": "[TEST]", "effet": {"or": "[TEST]", "dollar": "[TEST]", "euro": "[TEST]"}},
                             "ce_qui_changerait_la_vue": ["[TEST] Signal"], "conclusion": "[TEST] Conclusion."},
                 "sections": [{"id": s, "titre": t, "resume": "[TEST] Résumé de la section.", "points": ["[TEST] Point 1", "[TEST] Point 2"]} for s, t in
-                             (("geopolitique", "Géopolitique"), ("budget", "Budgets, dette et obligations"), ("macro", "Macro : inflation, emploi, croissance"), ("banques_centrales", "Banques centrales et taux"))],
+                             (("geopolitique", "Géopolitique"), ("budget", "Budgets, dette et obligations"), ("macro", "Macro : inflation, emploi, croissance"), ("banques_centrales", "Banques centrales et taux"), ("reserves", "Réserves en dollars et or des banques centrales"), ("bilans", "Bilans des banques centrales : QE ou QT"))],
                 "catalyseurs": [{"quand": "2026-11-24 15:00", "evenement": "[TEST] Événement", "pourquoi": "[TEST] Pourquoi", "devises": ["USD"]}],
                 "drivers": [{"nom": "[TEST] Driver", "or": "baisse", "dollar": "hausse", "euro": "baisse", "pourquoi": "[TEST] Pourquoi"}],
                 "actifs": {k: {"biais": "incertain", "pourquoi": "[TEST]"} for k in ("or", "dollar", "euro")}, "a_surveiller": ["[TEST] Point"], "limites": "[TEST] Réponse factice."}
@@ -1497,7 +1552,7 @@ def main():
     tasks = []   # (genre, clé d'état, fonction)
 
     # --- 1. Débriefing -------------------------------------------------------------------------------------------
-    ctx_deb = build_context(d, cfg, ["prix", "taux", "fed", "budget", "positionnement", "geo", "titres", "banques_centrales", "avis_banques", "calendrier"])
+    ctx_deb = build_context(d, cfg, ["prix", "taux", "fed", "budget", "bilans_or", "positionnement", "geo", "titres", "banques_centrales", "avis_banques", "calendrier"])
     fp = hashlib.sha1("|".join([TODAY] + [x.get("t", "") for x in (d.get("flash") or []) if x.get("u")][:10] + [str(a) for a in ((d.get("geo") or {}).get("alerts") or [])]).encode("utf-8")).hexdigest()[:12]
     last_deb = parse_ts((out.get("debrief") or {}).get("gen"))
     due_deb = NOW.hour >= lim["debrief_after_utc_hour"] and (

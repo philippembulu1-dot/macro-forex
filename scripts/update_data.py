@@ -1951,6 +1951,119 @@ def do_cb_gold(data):
         note("imf.cbgold", "Réserves d'or des banques centrales (FMI)", "monthly", False, err=e, url="https://data.imf.org/")
 
 
+TIC_URL = "https://ticdata.treasury.gov/resource-center/data-chart-center/tic/Documents/slt_table5.txt"
+
+
+def do_tic(data):
+    """Bons du Trésor américain détenus par chaque pays (14 déc. 2026, demande de l'utilisateur : « les pays et leurs réserves
+    en dollars, ce qu'ils font »). Trésor américain, système TIC, tableau 5 (avoirs en fin de mois, milliards de dollars,
+    13 derniers mois, publié vers le 15 de chaque mois avec ~6 semaines de retard). Fichier texte à tabulations, vérifié en
+    local le 14 déc. 2026 (sept. 2026 : Japon 1 063,1 Md $, Chine 563,9 Md $)."""
+    try:
+        txt = http("tic_slt5.txt", TIC_URL, tries=2, timeout=40)
+        months, rows = None, {}
+        for line in txt.splitlines():
+            cells = [c.strip() for c in line.split("\t")]
+            if not cells or not cells[0]:
+                continue
+            if cells[0] == "Country":
+                months = [c for c in cells[1:] if re.match(r"^\d{4}-\d{2}$", c)]
+                continue
+            if months and len(cells) > len(months):
+                vals = [num(c) for c in cells[1:1 + len(months)]]
+                if sum(v is not None for v in vals) >= 2:
+                    rows[cells[0]] = vals
+        if not months or len(rows) < 10:
+            raise ValueError("tableau illisible (%d lignes)" % len(rows))
+        order = list(range(len(months)))[::-1]  # du plus ancien au plus récent
+        m = [months[i] for i in order]
+        data["tic"] = {"m": m, "c": {k: [v[i] for i in order] for k, v in rows.items()}, "asof": m[-1],
+                       "src": "Trésor américain, TIC (tableau 5 : principaux détenteurs étrangers de bons du Trésor)"}
+        y, mo = int(m[-1][:4]), int(m[-1][5:7])
+        end = (datetime(y + (mo == 12), mo % 12 + 1, 1) - timedelta(days=1)).strftime("%Y-%m-%d")
+        note("ust.tic", "Bons du Trésor américain détenus par chaque pays (Trésor américain, TIC)", "monthlylag", True, end, url=TIC_URL)
+    except Exception as e:
+        note("ust.tic", "Bons du Trésor américain détenus par chaque pays (Trésor américain, TIC)", "monthlylag", False, err=e, url=TIC_URL)
+
+
+# Articles dédiés aux onglets « Réserves et or », « QE / QT » et « Budgets et dettes » de la page Données macro (14 déc. 2026,
+# demande de l'utilisateur : « des articles dédiés pour savoir ce qui se passe »). Bing Actualités en RSS (déjà lu par le robot
+# depuis GitHub pour FXStreet), plusieurs recherches par dossier ; un titre n'est gardé que s'il parle vraiment du sujet.
+DOS_CB = r"\b(Fed|Federal Reserve|FOMC|ECB|BOJ|BoJ|Bank of Japan|BoE|Bank of England|SNB|RBA|RBNZ|Bank of Canada|PBOC|People's Bank|central banks?)\b"
+DOS_GOV = (r"\b(government|Treasury|Congress|Senate|House|White House|parliament|minister|chancellor|federal|sovereign|U\.?S\.?|US|America\w*|"
+           r"France|French|Germany|German|Italy|Italian|Britain|British|UK|Japan\w*|Canad\w*|Australia\w*|New Zealand|Switzerland|Swiss|"
+           r"euro ?zone|EU|European|China|Chinese|IMF|OECD)\b")
+DOSSIERS = {
+    "res": (["central bank gold", '"gold reserves"', '"foreign exchange reserves"', '"FX reserves"', "foreign holdings of Treasuries", "dedollarization"],
+            r"gold reserve|foreign[- ]exchange reserve|\bfx reserve|forex reserve|foreign reserve|reserve currenc|de-?dollari|treasury holdings|"
+            r"holdings of (u\.?s\.? )?treasur|(central bank|pboc|people's bank|bank of \w+|\brbi\b|reserve bank|national bank).{0,80}\bgold\b|\bgold\b.{0,80}(central banks?|reserves)", None),
+    "qe": (['Fed "balance sheet"', '"quantitative tightening"', '"quantitative easing"', 'ECB "balance sheet"', '"Bank of Japan" bond purchases',
+            '"Bank of England" gilt sales', "Fed reserve management purchases",
+            "Fed Treasury bill purchases", '"Treasury purchases" Fed', "Fed liquidity repo", "ECB bond holdings", "BOJ JGB buying", "Bank of England QT"],
+           r"balance[- ]sheet|quantitative (tightening|easing)|\bQT\b|\bQE\b|bond[- ](buying|purchas\w*|sales)|asset purchas\w*|bill purchas\w*|"
+           r"JGB (buying|purchas\w*)|gilt sales|run-?off|reserve management|standing repo|reverse repo|liquidity injection|bill (buying|purchas\w*)|"
+           r"treasur\w* purchas\w*|securities purchas\w*|banking reserves|bond holdings|taper\w*|money printing|\bliquidity\b|\brepo\b|ample reserves|bank reserves|\bPEPP\b|\bAPP\b", DOS_CB),
+    "bud": (['"budget deficit"', '"fiscal deficit"', '"debt ceiling" OR "government shutdown"', '"Treasury auction" OR "bond auction"', "France budget deficit",
+             "UK budget gilts", "Japan fiscal debt", '"public debt" OR "government debt"'],
+            r"budget|deficit|fiscal|public debt|government debt|national debt|sovereign debt|debt ceiling|shutdown|treasury auction|bond auction|refunding|"
+            r"\bgilts?\b|\bOATs?\b|\bJGBs?\b|\bbunds?\b|spending bill|funding bill|credit rating|downgrad\w*|Moody's|Fitch|S&P Global Ratings", DOS_GOV),
+}
+DOS_SKIP = re.compile(r"price prediction|crypto|bitcoin|token|meme coin|smartphone|laptop|on a budget|budget[- ]friendly|budget travel|school district|county|city council|\bcity\b|municipal|Minneapolis|"
+                      r"\bstate budget|legislature|\bWA\b|school", re.I)
+
+
+def do_dossiers(data):
+    prev = PREVIOUS.get("dossiers") or {}
+    out = {}
+    for k, (queries, rx, ctx) in DOSSIERS.items():
+        lim = (NOW - timedelta(days=30 if k == "qe" else 10)).strftime("%Y-%m-%dT%H:%MZ")  # QE / QT : sujet plus rare, titres gardés 30 jours
+        RX, CX = re.compile(rx, re.I), re.compile(ctx, re.I) if ctx else None
+        got, errs, nreq = [], [], 0
+        for i, q in enumerate(queries):
+            url = "https://www.bing.com/news/search?" + urllib.parse.urlencode({"format": "rss", "mkt": "en-US", "q": q, "qft": 'interval="7"'})
+            try:
+                txt = http("dos_%s_%d.xml" % (k, i), url, tries=2, timeout=25)
+                nreq += 1
+                srcs = {}
+                for blk in re.findall(r"<item>(.*?)</item>", txt, re.S):
+                    ti, so = re.search(r"<title>(.*?)</title>", blk, re.S), re.search(r"<News:Source>(.*?)</News:Source>", blk, re.S)
+                    if ti and so:
+                        srcs[re.sub(r"\s+", " ", _html.unescape(ti.group(1))).strip()[:200]] = _html.unescape(so.group(1)).strip()
+                for g in parse_feed(txt):
+                    um = re.search(r"[?&]url=([^&]+)", g.get("l") or "")  # Bing : adresse réelle de l'article
+                    if um:
+                        g["l"] = urllib.parse.unquote(um.group(1))
+                    t_ = _html.unescape(g.get("t") or "")
+                    txt_ = t_ + " " + (g.get("x") or "")
+                    if not g.get("l") or not g.get("ts") or g["ts"] < lim or not RX.search(t_) or DOS_SKIP.search(t_) or off_topic(t_):
+                        continue
+                    if CX and not CX.search(txt_):
+                        continue
+                    so = srcs.get(g["t"]) or re.sub(r"^www\.", "", urllib.parse.urlparse(g["l"]).netloc)
+                    g["src"] = re.sub(r"\s+on MSN$", "", so)[:40]
+                    g["t"], g["k"] = t_, k
+                    if g.get("x"):
+                        g["x"] = g["x"][:300]
+                    got.append(g)
+            except Exception as e:
+                errs.append(fr_err(e)[:60])
+        seen, keep = set(), []
+        for g in sorted(got + [x for x in (prev.get(k) or []) if (x.get("ts") or "") >= lim], key=lambda x: x.get("ts") or "", reverse=True):
+            key = re.sub(r"\W+", " ", (g.get("t") or "").lower()).strip()[:70]
+            if g["l"] in seen or key in seen:
+                continue
+            seen.add(g["l"])
+            seen.add(key)
+            keep.append(g)
+        out[k] = keep[:30]
+        lab = {"res": "Réserves et or", "qe": "Bilans des banques centrales (QE / QT)", "bud": "Budgets et dettes"}[k]
+        if nreq:
+            note("dossier." + k, "Articles dédiés : " + lab + " (Bing Actualités, %d titres)" % len(out[k]), "news", True, TODAY, url="https://www.bing.com/news")
+        else:
+            note("dossier." + k, "Articles dédiés : " + lab + " (Bing Actualités)", "news", False, err="; ".join(errs[:2]) or "aucune réponse", url="https://www.bing.com/news")
+    data["dossiers"] = out
+
+
 def do_signals(data):
     """Signaux de cycle et de crédit (demande du 2 nov. 2026) : longue histoire de la courbe 2s10s, du spread haut rendement
     et des conditions financières NFCI (API FRED, clé gratuite en secret). Relue une fois par jour, résumée chaque passage."""
@@ -8322,7 +8435,7 @@ PERIOD = {"calendar": 0, "flash": 0, "markets": 0, "econoday": 0, "ais": 0, "nav
           "videos": 115, "national": 175, "cot": 175, "cot2": 175, "fredapi": 175, "fredx": 175, "consensus": 175, "cbgold": 1435, "cbwatch": 175, "fedspeak": 115, "cbtools": 355, "hicpez": 355,
           "policy": 355, "shipping": 355, "goldetf": 355, "ism": 355, "euguide": 355, "ofr": 355,
           "oecd": 715, "kei": 715, "world": 715, "blsinfl": 715, "bankcot": 715, "bea": 715, "oecdsdmx": 715,
-          "reserves": 1435, "deficits": 1435, "g8": 1435, "fomc": 1435, "wgcproj": 1435, "ecbproj": 1435}
+          "tic": 715, "dossiers": 55, "reserves": 1435, "deficits": 1435, "g8": 1435, "fomc": 1435, "wgcproj": 1435, "ecbproj": 1435}
 SCHED = dict(PREVIOUS.get("sched") or {})
 
 
@@ -8933,7 +9046,7 @@ def main():
             DIAG["acces"] = fr_err(e)[:120]
     data = {"fred": {}, "derived": {}, "oecd": {}, "national": {}, "cot": {}, "news": []}
     steps = [("fred", do_fred), ("oecd", do_oecd), ("national", do_national), ("cot", do_cot), ("fng", do_fng),
-             ("rss", do_rss), ("articles", do_articles), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("ais", do_ais), ("tradereg", do_trade_reg), ("officials", do_officials), ("goldx", do_gold_extra), ("boc", do_boc_valet), ("nbs", do_nbs), ("wgc", do_wgc), ("spgpmi", do_spg_pmi), ("ukho", do_ukho), ("keyed", do_keyed), ("navwarn", do_navwarn), ("eiawpsr", do_eia_wpsr), ("ustfiscal", do_treasury_fiscal), ("entsog", do_entsog), ("comtrade", do_comtrade), ("sdnv", do_sdn_vessels), ("usni", do_usni), ("riskthermo", do_riskthermo), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
+             ("rss", do_rss), ("articles", do_articles), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("ais", do_ais), ("tradereg", do_trade_reg), ("officials", do_officials), ("goldx", do_gold_extra), ("boc", do_boc_valet), ("nbs", do_nbs), ("wgc", do_wgc), ("spgpmi", do_spg_pmi), ("ukho", do_ukho), ("keyed", do_keyed), ("navwarn", do_navwarn), ("eiawpsr", do_eia_wpsr), ("ustfiscal", do_treasury_fiscal), ("entsog", do_entsog), ("comtrade", do_comtrade), ("sdnv", do_sdn_vessels), ("usni", do_usni), ("riskthermo", do_riskthermo), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("tic", do_tic), ("dossiers", do_dossiers), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
              ("wgcproj", lambda d: (do_wgc(d), do_wgc_figures(d))), ("ecbproj", lambda d: (do_projections(d), do_ecb_proj_table(d))), ("geo", do_geo), ("euro", do_euro), ("deficits", do_deficits), ("move", do_move), ("ism", do_ism), ("blsinfl", do_bls_infl), ("bankcot", do_bank_cot), ("euguide", do_euro_guide), ("guideauto", do_guide_auto)]
     # Widget Dukascopy : testé le 30 oct. 2026, le site refuse les serveurs de GitHub (403) ; non affiché faute de vérification.
     def run(step):
