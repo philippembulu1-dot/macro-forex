@@ -2080,6 +2080,31 @@ svg path.dr { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.3s cu
 .cvk-c .anvb { margin: 0; }
 .cvk-more { align-self: flex-start; background: transparent; border: 0; color: #f2b01e; font: 600 12px var(--font-sans, "IBM Plex Sans", sans-serif); cursor: pointer; padding: 2px 0; }
 .cvk-more:hover { text-decoration: underline; }
+
+/* ===== Données macro : onglet « Comparateur » (14 déc. 2026, charte docs/DESIGN.md) ===== */
+.mcxbar { display: flex; min-width: 0; }
+#br-macro.mcxon > :not(.bhead):not(.mcxbar):not(.mcx) { display: none !important; }
+#br-macro:not(.mcxon) > .mcx { display: none !important; }
+.mcx { display: grid; gap: 12px; min-width: 0; }
+.mcxrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+.mcxhd { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.mcxs { padding-right: 4px; }
+.mcxs small { font-size: 11px; }
+.mcxs button { border: 0; background: transparent; color: #8d877a; font-size: 16px; line-height: 1; padding: 0 6px; cursor: pointer; border-radius: 6px; }
+.mcxs button:hover { color: #f6f1e6; background: #1a1815; }
+.mcxsel { display: inline-block; width: auto; flex: 0 1 auto; background: #0d0c0b; color: #ddd7c9; border: 1px solid #26231e; border-radius: 6px; padding: 7px 10px; font: 13px var(--font-body); max-width: 100%; min-width: 0; }
+.mcxadd { border: 1px solid #f2b01e; background: transparent; color: #f2b01e; border-radius: 6px; padding: 7px 14px; font: 600 13px var(--font-body); cursor: pointer; }
+.mcxadd:hover { background: rgba(242,176,30,.1); }
+.mcxadd[disabled] { border-color: #26231e; color: #8d877a; cursor: not-allowed; background: transparent; }
+.mcxdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.mcxt td { vertical-align: top; }
+.mcxt td .badge { margin-left: 4px; }
+.mcxt td small { white-space: normal; }
+.mcxpairs { flex-wrap: wrap; width: auto; }
+.mcxpairs b { margin-left: 4px; }
+.mcxread { margin: 0; color: #ddd7c9; line-height: 1.55; }
+.mcx .uchart { min-height: 120px; }
+@media (max-width: 700px) { .mcxform .mcxsel { flex: 1 1 150px; } .mcxform .mcxadd { flex: 1 1 100%; } }
 @media (max-width: 700px) { .cvk-grid { grid-template-columns: 1fr; } .cvk-c { border-radius: 16px; } }
 
 /* ---------- Tableau de bord (refait le 7 déc. 2026, charte docs/DESIGN.md) ---------- */
