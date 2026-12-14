@@ -1217,7 +1217,7 @@
   }
   /* 5. Vidéos des chaînes financières */
   /* 11 déc. 2026 : articles du jour (36 dernières heures) des grandes sources forex et macro, récoltés par le robot (ARTICLE_FEEDS) */
-  var ART_K = [["all", "Tout"], ["forex", "Forex"], ["macro", "Macro"], ["matières", "Or et matières"], ["marchés", "Marchés"], ["banque", "Banque (ING)"]];
+  var ART_K = [["all", "Tout"], ["forex", "Forex"], ["macro", "Macro"], ["matières", "Or et matières"], ["géopolitique", "Géopolitique"], ["marchés", "Marchés"], ["banque", "Banque (ING)"]];
   function nwTabArt() {
     var A = ((AUTO && AUTO.articles) || []).filter(function (x) { return !nwOff(x.t); }), k = NW.ak || "all", src = NW.as || "";
     var L = A.filter(function (x) { return (k === "all" || x.k === k) && (!src || x.src === src); });
@@ -1226,7 +1226,7 @@
     var chips = '<div class="seg" role="group" aria-label="Source" style="margin-top:8px;flex-wrap:wrap"><button type="button" data-nwas="" aria-pressed="' + !src + '">Toutes les sources</button>' +
       Object.keys(by).sort().map(function (n) { return '<button type="button" data-nwas="' + esc(n) + '" aria-pressed="' + (src === n) + '">' + esc(n) + " <small>" + by[n] + "</small></button>"; }).join("") + "</div>";
     var M = L.map(function (x) { return { t: x.t, l: x.l, x: x.x || "", src: x.src, ts: x.ts, img: x.img || "", a: x.a, kind: "" }; });
-    return nwSec("Articles du jour", L.length, "Les articles des 36 dernières heures ouvrées (le week-end ne compte pas) : forex (investingLive, FXStreet, FXEmpire, ActionForex, MarketPulse, BabyPips, Marc to Market), or et matières (Mining.com, Nasdaq, Investing.com, OilPrice), macro (ING, Fed de New York, SCMP, Employ America, Calculated Risk, Econbrowser) et marchés. Touchez un titre : l’article s’ouvre traduit. ZeroHedge, Wolf Street et Real Investment Advice sont des blogs d’opinion (niveau 3).", seg + chips) +
+    return nwSec("Articles du jour", L.length, "Les articles des 36 dernières heures ouvrées (le week-end ne compte pas) : forex (investingLive, FXStreet, FXEmpire, ActionForex, MarketPulse, BabyPips, Marc to Market), or et matières (Mining.com, Nasdaq, Investing.com, OilPrice), macro (ING, Fed de New York, SCMP, Employ America, Calculated Risk, Econbrowser), géopolitique (Reuters, Al-Monitor) et marchés. Touchez un titre : l’article s’ouvre traduit. ZeroHedge, Wolf Street et Real Investment Advice sont des blogs d’opinion (niveau 3).", seg + chips) +
       (A.length ? nwGrid(M, null, "Aucun article pour ce choix.") : '<p class="hint">Donnée non disponible : les articles arrivent au prochain passage du robot.</p>');
   }
   document.addEventListener("click", function (e) {

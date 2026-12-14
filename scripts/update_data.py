@@ -6143,6 +6143,12 @@ ARTICLE_FEEDS = [
     ("Fed de New York (Liberty Street)", "macro", ["https://libertystreeteconomics.newyorkfed.org/feed/"]),
     ("Employ America", "macro", ["https://www.employamerica.org/feed/"]),
     ("SCMP économie (Chine)", "macro", ["https://www.scmp.com/rss/92/feed"]),
+    # 14 déc. 2026 (demande de l'utilisateur : géopolitique, Reuters ou une alternative ; sonde du 14 déc. depuis GitHub) :
+    # Reuters n'a pas de flux public : titres via Google Actualités, lien réel résolu (comme le fil flash) ; Bing ne donnait
+    # aucun titre Reuters récent. Al-Monitor : Moyen-Orient, Iran, Golfe (pétrole, or). Écartés : ISW (anti-robots),
+    # Breaking Defense (403), Middle East Eye (illisible) ; Foreign Policy trop tourné vers la politique intérieure américaine.
+    ("Reuters géopolitique", "géopolitique", ["https://news.google.com/rss/search?q=site:reuters.com+(war+OR+sanctions+OR+Iran+OR+Ukraine+OR+Russia+OR+China+OR+Taiwan+OR+Israel+OR+NATO+OR+missile)+when:1d&hl=en-US&gl=US&ceid=US:en"]),
+    ("Al-Monitor", "géopolitique", ["https://www.al-monitor.com/rss"]),
     ("Real Investment Advice", "marchés", ["https://realinvestmentadvice.com/feed/"]),
 ]
 # sources qui publient moins d'une fois par jour : suivies comme des sources hebdomadaires (pas « en retard » après 2 jours)
@@ -6178,6 +6184,18 @@ def do_articles(data):
                 got = parse_feed(http("art_%s_%d.xml" % (re.sub(r"\W", "", name), k), url, tries=2, timeout=25))
                 if not got:
                     raise ValueError("flux vide")
+                if "news.google.com" in url and name.startswith("Reuters"):  # 14 déc. 2026 : comme le fil flash
+                    got = [g for g in got if re.search(r"\s[-–]\s*Reuters\s*$", g["t"]) and (g.get("ts") or "") >= lim]
+                    end_ = time.time() + 40
+                    for g in got:
+                        g["t"] = re.sub(r"\s[-–]\s*Reuters\s*$", "", g["t"]).strip()
+                        g["x"] = ""  # le résumé Google Actualités ne fait que répéter le titre
+                        u = gnews_resolve(g.get("l"), end_)
+                        if u:
+                            g["l"] = u
+                    got = [g for g in got if "news.google.com" not in (g.get("l") or "")]  # lien réel introuvable : titre écarté
+                    if not got:
+                        raise ValueError("aucun titre Reuters")
                 keep = []
                 for g in got:
                     um = re.search(r"[?&]url=([^&]+)", g.get("l") or "")   # Bing : adresse réelle de l'article
@@ -6200,8 +6218,14 @@ def do_articles(data):
             except Exception as e:
                 err = "%s (%s)" % (fr_err(e), url)
         note("art." + re.sub(r"\W", "", name).lower(), "Articles du jour : " + name, "weekly" if name in ART_SLOW else "news", False, err=err, url=urls[0])
+    GN_CACHE.update({k: v for k, v in ((PREVIOUS.get("gn_urls") or {}).items()) if v and k not in GN_CACHE})
     with ThreadPoolExecutor(4) as ex:
         list(ex.map(one, ARTICLE_FEEDS))
+    with LOCK:  # liens Reuters résolus gardés pour le passage suivant (14 déc. 2026)
+        gu = dict(PREVIOUS.get("gn_urls") or {})
+        gu.update(data.get("gn_urls") or {})
+        gu.update({k: v for k, v in GN_CACHE.items() if v})
+        data["gn_urls"] = dict(list(gu.items())[-600:])
     live = set(x["src"] for x in got_all)
     seen, out = set(), []
     for it in sorted(got_all + [x for x in prev if x.get("src") not in live], key=lambda i: i.get("ts") or "", reverse=True):   # une source en panne garde ses articles récents
