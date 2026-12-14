@@ -572,7 +572,9 @@
   function nwOff(t) { t = String(t || ""); return NW_OFF.test(t) && !NW_KEEP.test(t); }
   function allNews() { /* fil direct + fil du robot, sans doublon, du plus récent au plus ancien */
     var seen = {}, out = [];
-    LN.items.concat((AUTO && AUTO.flash) || []).forEach(function (x) { if (/^FinancialJuice:\s*/i.test(x.t)) x.t = x.t.replace(/^FinancialJuice:\s*/i, ""); if (nwOff(x.t)) return; var key = String(x.t).toLowerCase().replace(/\W+/g, " ").trim().slice(0, 70); if (!seen[key]) { seen[key] = 1; out.push(x); } });
+    /* 14 déc. 2026 : les articles géopolitiques (Reuters géopolitique, Al-Monitor) entrent aussi dans le fil : L'essentiel, filtre Géopolitique, bandeau, page Géopolitique */
+    var GEOA = ((AUTO && AUTO.articles) || []).filter(function (x) { return x.k === "géopolitique" && x.t && x.l; }).map(function (x) { return Object.assign({}, x, { k: "monde", geo: true }); });
+    LN.items.concat((AUTO && AUTO.flash) || [], GEOA).forEach(function (x) { if (/^FinancialJuice:\s*/i.test(x.t)) x.t = x.t.replace(/^FinancialJuice:\s*/i, ""); if (nwOff(x.t)) return; var key = String(x.t).toLowerCase().replace(/\W+/g, " ").trim().slice(0, 70); if (!seen[key]) { seen[key] = 1; out.push(x); } });
     return out.sort(function (a, b) { return (flashTime(b) || 0) - (flashTime(a) || 0); });
   }
   function lnNew(x) { var t = flashTime(x); return x.live && t > LN.t0 - 10 * 6e4 && Date.now() - t < 20 * 6e4; }

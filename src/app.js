@@ -5907,7 +5907,9 @@
   function nwOff(t) { t = String(t || ""); return NW_OFF.test(t) && !NW_KEEP.test(t); }
   function allNews() { /* fil direct + fil du robot, sans doublon, du plus récent au plus ancien */
     var seen = {}, out = [];
-    LN.items.concat((AUTO && AUTO.flash) || []).forEach(function (x) { if (/^FinancialJuice:\s*/i.test(x.t)) x.t = x.t.replace(/^FinancialJuice:\s*/i, ""); if (nwOff(x.t)) return; var key = String(x.t).toLowerCase().replace(/\W+/g, " ").trim().slice(0, 70); if (!seen[key]) { seen[key] = 1; out.push(x); } });
+    /* 14 déc. 2026 : les articles géopolitiques (Reuters géopolitique, Al-Monitor) entrent aussi dans le fil : L'essentiel, filtre Géopolitique, bandeau, page Géopolitique */
+    var GEOA = ((AUTO && AUTO.articles) || []).filter(function (x) { return x.k === "géopolitique" && x.t && x.l; }).map(function (x) { return Object.assign({}, x, { k: "monde", geo: true }); });
+    LN.items.concat((AUTO && AUTO.flash) || [], GEOA).forEach(function (x) { if (/^FinancialJuice:\s*/i.test(x.t)) x.t = x.t.replace(/^FinancialJuice:\s*/i, ""); if (nwOff(x.t)) return; var key = String(x.t).toLowerCase().replace(/\W+/g, " ").trim().slice(0, 70); if (!seen[key]) { seen[key] = 1; out.push(x); } });
     return out.sort(function (a, b) { return (flashTime(b) || 0) - (flashTime(a) || 0); });
   }
   function lnNew(x) { var t = flashTime(x); return x.live && t > LN.t0 - 10 * 6e4 && Date.now() - t < 20 * 6e4; }
@@ -13177,7 +13179,7 @@
   function nwVis(x) {
     var s = x.t + " " + (x.x || ""), a = x.a || [], has = function (c) { return a.indexOf(c) >= 0; }, cat = function (id) { var c = NWC_CAT.filter(function (k) { return k[0] === id; })[0]; return c && c[2].test(s); };
     return has("XAU") || cat("or") ? "or" : has("OIL") || cat("petrole") ? "petrole" : cat("bc") || x.kind === "bank" && /Fed|BCE|ECB|BoE|BoJ|BNS|SNB|RBA|BoC|RBNZ|BRI|BIS/.test(x.src || "") ? "bc" : cat("infl") ? "infl" : cat("emploi") ? "emploi" :
-      has("USD") || has("EUR") || has("GBP") || has("JPY") || cat("fx") ? "fx" : has("NAS") || /\b(stocks?|shares|Nasdaq|S&P|Dow|equit\w+|Wall Street)\b/i.test(s) ? "ind" : cat("geo") ? "geo" : cat("crois") ? "crois" : "gen";
+      has("USD") || has("EUR") || has("GBP") || has("JPY") || cat("fx") ? "fx" : has("NAS") || /\b(stocks?|shares|Nasdaq|S&P|Dow|equit\w+|Wall Street)\b/i.test(s) ? "ind" : cat("geo") || x.geo ? "geo" : cat("crois") ? "crois" : "gen";
   }
   function nwPh(x, cls, attr) {
     var v = nwVis(x), V = NWV[v];
@@ -13200,8 +13202,8 @@
     var lead = (mk.length ? mk : withPh.length ? withPh : N).slice().sort(function (a, b) { return nwRank(b) - nwRank(a); })[0];
     var side = N.filter(function (x) { return x !== lead; }).slice(0, 7);
     var c = NWC_CAT.filter(function (z) { return z[0] === NW.chip; })[0] || NWC_CAT[0];
-    var F = N.filter(function (x) { return x !== lead && (c[0] === "all" || (c[0] === "urg" ? x.u : c[2].test(x.t + " " + (x.x || "")))); });
-    var cnt = function (z) { return z[0] === "all" ? N.length : N.filter(function (x) { return z[0] === "urg" ? x.u : z[2].test(x.t + " " + (x.x || "")); }).length; };
+    var F = N.filter(function (x) { return x !== lead && (c[0] === "all" || (c[0] === "urg" ? x.u : (c[0] === "geo" && x.geo) || c[2].test(x.t + " " + (x.x || "")))); });
+    var cnt = function (z) { return z[0] === "all" ? N.length : N.filter(function (x) { return z[0] === "urg" ? x.u : (z[0] === "geo" && x.geo) || z[2].test(x.t + " " + (x.x || "")); }).length; };
     var ex = lead.x ? String(lead.x).replace(/\s+/g, " ").trim() : "";
     return '<section class="nwlead"><article class="nwlead-main' + (lead.img ? "" : " noph") + '"><span class="nwlab"><i></i>à la une</span>' + nwPh(lead, "nwlead-ph") +
       '<div class="nwlead-tx"><a class="nwlead-h" href="' + esc(lead.l) + '" data-nwl="' + esc(lead.l) + '">' + nwTitle(lead) + "</a>" +
@@ -13739,7 +13741,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-14T09:36:53"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-14T09:54:31"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

@@ -1117,7 +1117,7 @@
   function nwVis(x) {
     var s = x.t + " " + (x.x || ""), a = x.a || [], has = function (c) { return a.indexOf(c) >= 0; }, cat = function (id) { var c = NWC_CAT.filter(function (k) { return k[0] === id; })[0]; return c && c[2].test(s); };
     return has("XAU") || cat("or") ? "or" : has("OIL") || cat("petrole") ? "petrole" : cat("bc") || x.kind === "bank" && /Fed|BCE|ECB|BoE|BoJ|BNS|SNB|RBA|BoC|RBNZ|BRI|BIS/.test(x.src || "") ? "bc" : cat("infl") ? "infl" : cat("emploi") ? "emploi" :
-      has("USD") || has("EUR") || has("GBP") || has("JPY") || cat("fx") ? "fx" : has("NAS") || /\b(stocks?|shares|Nasdaq|S&P|Dow|equit\w+|Wall Street)\b/i.test(s) ? "ind" : cat("geo") ? "geo" : cat("crois") ? "crois" : "gen";
+      has("USD") || has("EUR") || has("GBP") || has("JPY") || cat("fx") ? "fx" : has("NAS") || /\b(stocks?|shares|Nasdaq|S&P|Dow|equit\w+|Wall Street)\b/i.test(s) ? "ind" : cat("geo") || x.geo ? "geo" : cat("crois") ? "crois" : "gen";
   }
   function nwPh(x, cls, attr) {
     var v = nwVis(x), V = NWV[v];
@@ -1140,8 +1140,8 @@
     var lead = (mk.length ? mk : withPh.length ? withPh : N).slice().sort(function (a, b) { return nwRank(b) - nwRank(a); })[0];
     var side = N.filter(function (x) { return x !== lead; }).slice(0, 7);
     var c = NWC_CAT.filter(function (z) { return z[0] === NW.chip; })[0] || NWC_CAT[0];
-    var F = N.filter(function (x) { return x !== lead && (c[0] === "all" || (c[0] === "urg" ? x.u : c[2].test(x.t + " " + (x.x || "")))); });
-    var cnt = function (z) { return z[0] === "all" ? N.length : N.filter(function (x) { return z[0] === "urg" ? x.u : z[2].test(x.t + " " + (x.x || "")); }).length; };
+    var F = N.filter(function (x) { return x !== lead && (c[0] === "all" || (c[0] === "urg" ? x.u : (c[0] === "geo" && x.geo) || c[2].test(x.t + " " + (x.x || "")))); });
+    var cnt = function (z) { return z[0] === "all" ? N.length : N.filter(function (x) { return z[0] === "urg" ? x.u : (z[0] === "geo" && x.geo) || z[2].test(x.t + " " + (x.x || "")); }).length; };
     var ex = lead.x ? String(lead.x).replace(/\s+/g, " ").trim() : "";
     return '<section class="nwlead"><article class="nwlead-main' + (lead.img ? "" : " noph") + '"><span class="nwlab"><i></i>à la une</span>' + nwPh(lead, "nwlead-ph") +
       '<div class="nwlead-tx"><a class="nwlead-h" href="' + esc(lead.l) + '" data-nwl="' + esc(lead.l) + '">' + nwTitle(lead) + "</a>" +
