@@ -13288,7 +13288,7 @@
     var chips = '<div class="seg" role="group" aria-label="Source" style="margin-top:8px;flex-wrap:wrap"><button type="button" data-nwas="" aria-pressed="' + !src + '">Toutes les sources</button>' +
       Object.keys(by).sort().map(function (n) { return '<button type="button" data-nwas="' + esc(n) + '" aria-pressed="' + (src === n) + '">' + esc(n) + " <small>" + by[n] + "</small></button>"; }).join("") + "</div>";
     var M = L.map(function (x) { return { t: x.t, l: x.l, x: x.x || "", src: x.src, ts: x.ts, img: x.img || "", a: x.a, kind: "" }; });
-    return nwSec("Articles du jour", L.length, "Les articles des 36 dernières heures ouvrées (le week-end ne compte pas) : forex (investingLive, FXStreet, FXEmpire, ActionForex, MarketPulse, BabyPips, Marc to Market), or et matières (Mining.com, Nasdaq, Investing.com, OilPrice), macro (ING, Fed de New York, SCMP, Employ America, Calculated Risk, Econbrowser), géopolitique (Reuters, Al-Monitor) et marchés. Touchez un titre : l’article s’ouvre traduit. ZeroHedge, Wolf Street et Real Investment Advice sont des blogs d’opinion (niveau 3).", seg + chips) +
+    return nwSec("Articles du jour", L.length, "Les articles des 36 dernières heures ouvrées (le week-end ne compte pas) : forex (investingLive, FXStreet, FXEmpire, ActionForex, MarketPulse, BabyPips, Marc to Market), or et matières (Mining.com, Nasdaq, Investing.com, OilPrice), macro (ING, Fed de New York, SCMP, Employ America, Calculated Risk, Econbrowser), géopolitique (Reuters, Bloomberg, Al-Monitor) et marchés. Touchez un titre : l’article s’ouvre traduit. ZeroHedge, Wolf Street et Real Investment Advice sont des blogs d’opinion (niveau 3).", seg + chips) +
       (A.length ? nwGrid(M, null, "Aucun article pour ce choix.") : '<p class="hint">Donnée non disponible : les articles arrivent au prochain passage du robot.</p>');
   }
   document.addEventListener("click", function (e) {
@@ -13741,7 +13741,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-14T09:54:31"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-14T10:12:32"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

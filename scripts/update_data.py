@@ -2924,13 +2924,14 @@ def do_photos(data):
         for it in data.get(k) or []:
             if not isinstance(it, dict) or it.get("img") or not it.get("l"):
                 continue
-            url, via = it["l"], ""
+            cands = [(it["l"], "")]
             if (it.get("src") or "").startswith(("Bloomberg", "Reuters")) and isinstance(it.get("alt"), dict) and it["alt"].get("l"):
-                url, via = it["alt"]["l"], it["alt"].get("s") or ""
-            host = urllib.parse.urlparse(url).netloc.lower().replace("www.", "")
-            if not url.startswith("http") or OG_SKIP.search(host + "."):
-                continue
-            todo.append((it, url, via))
+                # 14 déc. 2026 : l'article public équivalent, puis les suivants (jusqu'à 3) si sa page refuse le robot ou n'a pas de photo
+                cands = [(a.get("l"), a.get("s") or "") for a in [it["alt"]] + list(it.get("alts") or [])[:3] if isinstance(a, dict) and a.get("l")]
+            for url, via in cands:
+                host = urllib.parse.urlparse(url).netloc.lower().replace("www.", "")
+                if url.startswith("http") and not OG_SKIP.search(host + "."):
+                    todo.append((it, url, via))
     fresh = [u for it, u, v in todo if u not in cache and not (u in seen or seen.add(u))]
     end_ = time.time() + 75
     stat = {"lu": 0, "photo": 0, "err": 0}
@@ -2957,11 +2958,23 @@ def do_photos(data):
             use[cache[u]] = use.get(cache[u], 0) + 1
     n = 0
     for it, u, via in todo:
+        if it.get("img"):
+            continue  # déjà une photo (candidat précédent)
         if cache.get(u) and use.get(cache[u], 0) < 5:
             it["img"] = cache[u]
             if via:
                 it["img_src"] = via
             n += 1
+    # 14 déc. 2026 : Reuters / Bloomberg toujours sans photo (pages équivalentes fermées au robot) : vignette de la photo publiée
+    # par le média équivalent, telle que Bing Actualités la sert ; le nom du média est affiché sous la photo
+    for k in ("flash", "articles"):
+        for it in data.get(k) or []:
+            if isinstance(it, dict) and not it.get("img") and (it.get("src") or "").startswith(("Bloomberg", "Reuters")) and isinstance(it.get("alt"), dict):
+                for a in [it["alt"]] + list(it.get("alts") or []):
+                    if isinstance(a, dict) and a.get("img"):
+                        it["img"], it["img_src"] = a["img"], (a.get("s") or "média équivalent") + " (via Bing)"
+                        n += 1
+                        break
     keep = set(u for it, u, v in todo) | set(list(cache)[-1500:])
     data["og_img"] = {k: v for k, v in cache.items() if k in keep}
     DIAG["photos"] = "%d photos ajoutées depuis la page de l'article ; %d pages lues à ce passage (%d avec photo, %d refusées)" % (n, stat["lu"], stat["photo"], stat["err"])
@@ -6149,6 +6162,10 @@ ARTICLE_FEEDS = [
     # Breaking Defense (403), Middle East Eye (illisible) ; Foreign Policy trop tourné vers la politique intérieure américaine.
     ("Reuters géopolitique", "géopolitique", ["https://news.google.com/rss/search?q=site:reuters.com+(war+OR+sanctions+OR+Iran+OR+Ukraine+OR+Russia+OR+China+OR+Taiwan+OR+Israel+OR+NATO+OR+missile)+when:1d&hl=en-US&gl=US&ceid=US:en"]),
     ("Al-Monitor", "géopolitique", ["https://www.al-monitor.com/rss"]),
+    # 14 déc. 2026 (demande de l'utilisateur : Bloomberg aussi, même forme que Reuters) : titres via Google Actualités, lien réel
+    # résolu ; secours : flux public « Politique » de Bloomberg (déjà lu par le fil flash), réduit aux sujets géopolitiques.
+    ("Bloomberg géopolitique", "géopolitique", ["https://news.google.com/rss/search?q=site:bloomberg.com+(war+OR+sanctions+OR+Iran+OR+Ukraine+OR+Russia+OR+China+OR+Taiwan+OR+Israel+OR+NATO+OR+missile)+when:1d&hl=en-US&gl=US&ceid=US:en",
+                                                "https://feeds.bloomberg.com/politics/news.rss"]),
     ("Real Investment Advice", "marchés", ["https://realinvestmentadvice.com/feed/"]),
 ]
 # sources qui publient moins d'une fois par jour : suivies comme des sources hebdomadaires (pas « en retard » après 2 jours)
@@ -6172,6 +6189,10 @@ def work_since(hours):
     return t
 
 
+GEO_ART_RX = re.compile(r"\b(war|sanction\w*|military|missile|attack|strike|troops|nuclear|ceasefire|Iran|Israel|Gaza|Russia|Ukraine|China|Taiwan|"
+                        r"NATO|Houthi|Red Sea|Hormuz|tariff\w*|G20|G7|Xi|Putin|Kremlin|Pentagon|defen[cs]e|border|coup|summit|diplomat\w*)\b", re.I)
+
+
 def do_articles(data):
     lim = work_since(36).strftime("%Y-%m-%dT%H:%MZ")
     got_all, prev = [], [x for x in (PREVIOUS.get("articles") or []) if (x.get("ts") or "") >= lim]
@@ -6184,18 +6205,21 @@ def do_articles(data):
                 got = parse_feed(http("art_%s_%d.xml" % (re.sub(r"\W", "", name), k), url, tries=2, timeout=25))
                 if not got:
                     raise ValueError("flux vide")
-                if "news.google.com" in url and name.startswith("Reuters"):  # 14 déc. 2026 : comme le fil flash
-                    got = [g for g in got if re.search(r"\s[-–]\s*Reuters\s*$", g["t"]) and (g.get("ts") or "") >= lim]
+                if "news.google.com" in url and name.startswith(("Reuters", "Bloomberg")):  # 14 déc. 2026 : comme le fil flash
+                    sfx = r"\s[-\u2013]\s*(Reuters|Bloomberg(\.com)?)\s*$"
+                    got = [g for g in got if re.search(sfx, g["t"]) and (g.get("ts") or "") >= lim]
                     end_ = time.time() + 40
                     for g in got:
-                        g["t"] = re.sub(r"\s[-–]\s*Reuters\s*$", "", g["t"]).strip()
+                        g["t"] = re.sub(sfx, "", g["t"]).strip()
                         g["x"] = ""  # le résumé Google Actualités ne fait que répéter le titre
                         u = gnews_resolve(g.get("l"), end_)
                         if u:
                             g["l"] = u
                     got = [g for g in got if "news.google.com" not in (g.get("l") or "")]  # lien réel introuvable : titre écarté
                     if not got:
-                        raise ValueError("aucun titre Reuters")
+                        raise ValueError("aucun titre " + name.split()[0])
+                if kind == "géopolitique" and "feeds.bloomberg.com" in url:  # secours : seulement les sujets géopolitiques
+                    got = [g for g in got if GEO_ART_RX.search(g["t"])]
                 keep = []
                 for g in got:
                     um = re.search(r"[?&]url=([^&]+)", g.get("l") or "")   # Bing : adresse réelle de l'article
@@ -6234,6 +6258,10 @@ def do_articles(data):
             seen.add(key)
             out.append(it)
     data["articles"] = out[:260]
+    try:  # 14 déc. 2026 : photo des articles Reuters / Bloomberg = celle de l'article public équivalent (AP, BBC…), avec son média
+        find_alternatives([x for x in data["articles"] if not x.get("img") and not x.get("alt")], data, tag="alt_articles")
+    except Exception as e:
+        DIAG["alt_articles"] = fr_err(e)[:120]
 
 
 # ---------------------------------------------------------------- Fil d'actualités « flash » (marchés + monde), avec repérage des urgences
@@ -6456,7 +6484,7 @@ def _altwords(t):
     return set(w for w in re.findall(r"[a-z0-9$%']{3,}", t.lower()) if w not in ALT_STOP)
 
 
-def find_alternatives(items, data):
+def find_alternatives(items, data, tag="alt"):
     """Bloomberg et Reuters réservent leurs articles aux abonnés (8 nov. 2026) : pour chaque titre, on cherche la même
     information chez un média dont la page est publique (AP, BBC, Al Jazeera, CNBC, Yahoo Finance…), via Google Actualités.
     Seuls l'adresse et le titre sont gardés ; le texte est lu par le navigateur de l'utilisateur, comme pour les autres articles."""
@@ -6465,8 +6493,10 @@ def find_alternatives(items, data):
     end_ = time.time() + 75
     def one(it):
         key = "b3:" + re.sub(r"\W", "", it["t"].lower())[:70]  # « b: » = recherche Bing + Google (les anciennes entrées Google seules sont refaites)
-        if key in cache:
-            return key, cache[key]
+        old = cache.get(key)
+        # 14 déc. 2026 : une entrée d'avant la vignette Bing (liste de moins de 6 éléments) est recherchée une fois de plus
+        if key in cache and not (isinstance(old, list) and len(old) < 6 and time.time() < end_ - 30):
+            return key, old
         if time.time() > end_:
             return key, None
         words = _altwords(it["t"])
@@ -6491,12 +6521,15 @@ def find_alternatives(items, data):
                     if PAYWALL.search(host) or "youtube" in host or "msn.com" in host:
                         continue
                     srcn = _html.unescape((re.search(r"(?s)<News:Source>(.*?)</News:Source>", blk) or [None, host])[1]).strip()
+                    # 14 déc. 2026 : vignette de la photo publiée par ce média (copie servie par Bing), pour les articles sans photo
+                    bim = _html.unescape((re.search(r"(?s)<News:Image>(.*?)</News:Image>", blk) or [None, ""])[1]).strip()
+                    bim = re.sub(r"^http://", "https://", bim) + "&w=640&h=360&c=7" if re.match(r"https?://www\.bing\.com/th\?id=", bim) else ""
                     w2 = _altwords(tt)
                     sim = len(words & w2) / max(1, len(words | w2))
                     if sim >= 0.45 and len(words & w2) >= 3 and not re.search(r"(?i)bloomberg|reuters", srcn):
                         # sites dont la page se lit bien en mode lecture d'abord ; Yahoo et MSN (bandeau de consentement, lecteur souvent refusé) en dernier
                         bonus = -0.3 if re.search(r"yahoo|msn|usnews", host) else 0.1 if re.search(r"bbc|aljazeera|apnews|cnbc|theguardian|france24|euronews|dw\.com|npr\.org|abcnews|cbsnews|nbcnews|sacbee|miamiherald|independent|channelnewsasia|thestar|livemint|hindustantimes|ndtv", host) else 0
-                        cands.append((sim + bonus, real, srcn, tt, host))
+                        cands.append((sim + bonus, real, srcn, tt, host, bim))
             except Exception as e:
                 DIAG["alt_bing"] = fr_err(e)[:100]
             if cands:
@@ -6506,8 +6539,8 @@ def find_alternatives(items, data):
                     if c[4] in seen_h:
                         continue
                     seen_h.add(c[4])
-                    out_c.append([c[1], c[2], c[3][:200]])
-                return key, [out_c[0][0], out_c[0][1], out_c[0][2], round(cands[0][0], 2), out_c[1:4]]
+                    out_c.append([c[1], c[2], c[3][:200], c[5]])
+                return key, [out_c[0][0], out_c[0][1], out_c[0][2], round(cands[0][0], 2), out_c[1:4], out_c[0][3]]
             # 2) Google Actualités (adresse à résoudre : limité par Google, en secours seulement)
             q = q0 + " -site:bloomberg.com -site:reuters.com when:3d"
             xml = http("alt_%s.xml" % key[3:33], "https://news.google.com/rss/search?" + urllib.parse.urlencode({"q": q, "hl": "en-US", "gl": "US", "ceid": "US:en"}), tries=1, timeout=15)
@@ -6531,7 +6564,7 @@ def find_alternatives(items, data):
             u = gnews_resolve(best[1], end_)
             if not u:
                 return key, None
-            return key, [u, best[2], best[3][:200], round(best[0], 2)]
+            return key, [u, best[2], best[3][:200], round(best[0], 2), [], ""]
         except Exception as e:
             DIAG["alt_err"] = fr_err(e)[:100]
             return key, None
@@ -6539,16 +6572,23 @@ def find_alternatives(items, data):
         res = list(ex.map(one, todo))
     found = 0
     for (key, v), it in zip(res, todo):
+        if not v and isinstance(cache.get(key), list):
+            v = cache[key]  # nouvelle recherche sans résultat : on garde l'ancien article équivalent
         if v is not None:
             cache[key] = v
         if v:
             it["alt"] = {"l": v[0], "s": v[1], "t": v[2]}
+            if len(v) > 5 and v[5]:
+                it["alt"]["img"] = v[5]
             if len(v) > 4 and v[4]:
-                it["alts"] = [{"l": c[0], "s": c[1], "t": c[2]} for c in v[4]]
+                it["alts"] = [dict({"l": c[0], "s": c[1], "t": c[2]}, **({"img": c[3]} if len(c) > 3 and c[3] else {})) for c in v[4]]
             found += 1
     keep = set("b3:" + re.sub(r"\W", "", it["t"].lower())[:70] for it in items)
-    data["alt_cache"] = {k: v for k, v in cache.items() if k in keep}
-    DIAG["alt"] = "%d titres Bloomberg / Reuters, %d avec un article public équivalent" % (len(todo), found)
+    with LOCK:  # 14 déc. 2026 : le fil flash et les articles du jour partagent cette mémoire (blocs lancés en parallèle)
+        ac = dict(data.get("alt_cache") or {})
+        ac.update({k: v for k, v in cache.items() if k in keep})
+        data["alt_cache"] = dict(list(ac.items())[-800:])
+    DIAG[tag] = "%d titres Bloomberg / Reuters, %d avec un article public équivalent" % (len(todo), found)
 
 
 # ---------------------------------------------------------------- Sentiment des particuliers : API officielle Myfxbook (compte gratuit)
