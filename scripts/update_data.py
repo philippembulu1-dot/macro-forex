@@ -4851,6 +4851,11 @@ FLASH_ALERT_ACT = re.compile(r"\b(strikes?|struck|attacks?|missiles?|drones?|war
 FLASH_ALERT_NO = re.compile(r"\b(subway|crime|football|soccer|celebrity|murder|shooting at|medal|World Cup|Olympics?|bobsled|NBA|NFL|tennis|golf)\b", re.I)
 
 
+# 14 déc. 2026 (demande de l'utilisateur) : e-mails Gmail supprimés pour l'instant (secrets non fournis). Les alertes partent
+# toujours sur le téléphone (ntfy). Pour les remettre : ajouter les secrets GMAIL_USER et GMAIL_APP_PASSWORD puis MAIL_ON = True.
+MAIL_ON = False
+
+
 def send_alert_mail(items):
     """Alertes du robot par e-mail (7 déc. 2026) : un seul message par passage, envoyé par Gmail (SMTP, mot de passe d'application)
     à l'adresse du propriétaire. Secrets GitHub GMAIL_USER, GMAIL_APP_PASSWORD, ALERT_EMAIL (facultatif). Sans secret : rien."""
@@ -4877,8 +4882,9 @@ def send_alert_mail(items):
 def do_alerts(data):
     # 11 déc. 2026 : état des réglages e-mail à chaque passage (présents ou absents ; jamais leur contenu)
     miss = [k for k in ("GMAIL_USER", "GMAIL_APP_PASSWORD") if not os.environ.get(k, "").strip()]
-    note("mail_cfg", "E-mail des alertes : " + ("réglages Gmail présents" if not miss else "secret(s) GitHub absent(s) : " + ", ".join(miss) + " (aucun e-mail ne peut partir)"),
-         "intraday", not miss, TODAY, err=None if not miss else "secret absent")
+    if MAIL_ON:
+        note("mail_cfg", "E-mail des alertes : " + ("réglages Gmail présents" if not miss else "secret(s) GitHub absent(s) : " + ", ".join(miss) + " (aucun e-mail ne peut partir)"),
+             "intraday", not miss, TODAY, err=None if not miss else "secret absent")
     sent = dict(PREVIOUS.get("alert_sent") or {})
     feed = list((PREVIOUS.get("alerts_feed") or []))
     new = []
@@ -4934,7 +4940,7 @@ def do_alerts(data):
             n += 1
         except Exception as e:
             DIAG["ntfy"] = fr_err(e)[:80]
-    if mails:
+    if mails and MAIL_ON:
         try:
             st = send_alert_mail(mails)
             if st.startswith("ok"):
@@ -8806,6 +8812,34 @@ def apply_carnet():
         DIAG["carnet"] = "%d adresse(s) de remplacement trouvée(s) par le robot 2" % n
 
 
+def apply_ecarts(data):
+    """14 déc. 2026 (demande de l'utilisateur : « que le robot 2 agisse quand c'est faux ») : chiffres jugés faux par le robot 2
+    (saut contredit par une 2e source indépendante, date dans le futur, valeur nulle). Le robot 1 retire le point faux tant que la
+    source renvoie EXACTEMENT la même valeur ; si la source la corrige, la nouvelle valeur passe (et sera de nouveau contrôlée).
+    Rien n'est inventé : on retire un point, on n'en fabrique jamais."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(OUT)), "robot2.json"), encoding="utf-8") as f:
+            ec = (json.load(f) or {}).get("ecarts") or []
+    except Exception:
+        return
+    n = 0
+    for e in ec:
+        s_ = ((data.get(e.get("s") or "") or {}).get(e.get("k") or "")) if isinstance(e, dict) else None
+        if not isinstance(s_, dict) or not isinstance(s_.get("c"), list):
+            continue
+        c, ohl, v = s_["c"], s_.get("ohl"), e.get("v")
+        keep = [i for i, pt in enumerate(c) if not (isinstance(pt, list) and len(pt) >= 2 and str(pt[0]) == str(e.get("d"))
+                                                    and isinstance(v, (int, float)) and abs(pt[1] - v) <= 1e-6 * max(1.0, abs(v)))]
+        if len(keep) < len(c):
+            if isinstance(ohl, list) and len(ohl) == len(c):
+                s_["ohl"] = [ohl[i] for i in keep]
+            s_["c"] = [c[i] for i in keep]
+            s_.setdefault("r2x", []).append({"d": e.get("d"), "v": v, "why": e.get("why")})
+            n += 1
+    if n:
+        DIAG["robot2_ecarts"] = "%d chiffre(s) faux retiré(s) (liste du robot 2)" % n
+
+
 def main():
     try:
         apply_carnet()
@@ -8857,6 +8891,10 @@ def main():
             DIAG["seconde_chance"] = fr_err(e)[:120]
     if not ONLY:
         merge_previous(data)  # avant les calculs qui combinent plusieurs blocs
+    try:
+        apply_ecarts(data)  # 14 déc. 2026 : chiffres jugés faux par le robot 2
+    except Exception as e:
+        DIAG["robot2_ecarts"] = fr_err(e)[:120]
     if want("flash") or want("articles"):
         try:
             for k in ("flash", "articles"):  # 13 déc. 2026 : aussi sur les titres gardés des passages précédents
@@ -8926,7 +8964,8 @@ def main():
             alive = set("fl." + re.sub(r"\W", "", f[0]).lower() for f in FLASH_FEEDS) | set("an." + re.sub(r"\W", "", f[0]).lower() for f in ANALYSIS_FEEDS)
             SOURCES.extend(x for x in (PREVIOUS.get("sources") or []) if x.get("id") not in have and not str(x.get("id", "")).startswith("robot.") and x.get("id") not in RETIRED
                            and not (str(x.get("id", "")).startswith(("fl.", "an.")) and x.get("id") not in alive)  # flux retirés : plus affichés
-                           and not (str(x.get("id", "")).startswith("maroff.") and not MAROFF_DIRECT))  # accès directs retirés le 2 déc. 2026
+                           and not (str(x.get("id", "")).startswith("maroff.") and not MAROFF_DIRECT)  # accès directs retirés le 2 déc. 2026
+                           and not (x.get("id") in ("mail_cfg", "alerts_mail") and not MAIL_ON))  # e-mails coupés le 14 déc. 2026  # accès directs retirés le 2 déc. 2026
         for k, v in (PREVIOUS.get("diag") or {}).items():
             DIAG.setdefault(k, v)
     # Même nettoyage après la fusion avec l'état précédent (sinon d'anciennes pannes FRED reviennent)

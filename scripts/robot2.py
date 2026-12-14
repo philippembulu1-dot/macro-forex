@@ -6,13 +6,17 @@ Il passe juste après chaque passage du robot 1 (le robot 1 le lance à la fin d
 2. Classe chaque source en échec selon sa cause : panne passagère, adresse changée, site qui refuse GitHub,
    programme à corriger, clé ou licence à fournir (ces deux dernières ne se réparent pas seules : elles sont seulement suivies).
 3. Contrôle les chiffres : saut anormal en une séance, date dans le futur, or à terme contre or en séance, fils vides.
+   14 déc. 2026 (demande de l'utilisateur : « qu'il agisse quand c'est faux ») : un saut douteux est comparé à une 2e source
+   indépendante (BCE pour les devises et le dollar, Binance pour l'or via PAXG et le bitcoin, FRED pour le taux à 10 ans, Stooq
+   pour le reste). Saut contredit → le point faux est retiré du site (liste « ecarts », appliquée aussi par le robot 1) ;
+   saut confirmé → gardé ; pas de 2e source → signalé « à vérifier » (retiré seulement si le saut dépasse 2 fois le seuil).
 4. Répare : cherche une nouvelle adresse pour les flux en panne (carnet lu par le robot 1), puis relance SEULEMENT les blocs
    concernés (robot 1 en mode MF_ONLY + MF_REPAIR_OUT), confirme en relisant le résultat et fusionne ce qui a été réparé.
-5. Rend compte : journal dans data/robot2.json (page « Données » du site), fiche de panne GitHub pour ce qu'un robot ne peut
-   pas corriger seul, alerte téléphone (ntfy) seulement quand une panne reste après plusieurs passages.
+5. Rend compte : journal dans data/robot2.json (page « Données » du site), alerte téléphone (ntfy) seulement quand une panne
+   reste après plusieurs passages (fiches de panne GitHub supprimées le 14 déc. 2026, demande de l'utilisateur).
 Règles du projet : aucun chiffre inventé (une valeur douteuse est signalée « à vérifier », jamais remplacée par une valeur
 imaginée), chaque action est datée, une panne d'une étape n'arrête pas les autres.
-Essai local : R2_DRY=1 python scripts/robot2.py (aucune action extérieure : ni relance, ni fiche, ni alerte, ni Git)."""
+Essai local : R2_DRY=1 python scripts/robot2.py (aucune action extérieure : ni relance, ni alerte, ni Git)."""
 import json
 import os
 import re
@@ -64,7 +68,8 @@ def load(name, default=None):
 STATE = load("robot2.json", {}) or {}
 JOURNAL = list(STATE.get("journal") or [])
 CARNET = dict(STATE.get("carnet") or {})
-ISSUES = dict(STATE.get("issues") or {})
+ECARTS = [e for e in (STATE.get("ecarts") or []) if isinstance(e, dict) and str(e.get("at", "")) > (NOW - timedelta(days=10)).strftime("%Y-%m-%dT%H:%MZ")]
+CONFIRMED = dict(STATE.get("confirmed") or {})  # sauts vérifiés et confirmés par une 2e source : ne sont plus re-signalés
 STREAK = dict(STATE.get("streak") or {})      # nombre de passages d'affilée où chaque problème est vu
 ALERTED = dict(STATE.get("alerted") or {})    # dernière alerte téléphone envoyée pour chaque problème
 SEEN = {}                                     # problèmes vus à ce passage : clé -> fiche
@@ -184,39 +189,185 @@ def check_numbers(m):
         name, sym = str(s.get("n") or k), str(s.get("sym") or "")
         (d0, v0), (d1, v1) = c[-2][:2], c[-1][:2]
         txt = name + " " + sym
+        info = {"s": "daily", "d0": d0, "v0": v0, "d1": d1, "v1": v1, "sym": sym}
         if str(d1)[:10] > tomorrow:
-            sus.append(("daily", k, name, "date dans le futur (%s)" % d1))
+            sus.append(("daily", k, name, "date dans le futur (%s)" % d1, dict(info, t="futur")))
             continue
         if re.search(r"VIX|MOVE|GVZ|OVX|VXN|volatilit", txt, re.I):
             continue  # indices de volatilité : de grands sauts sont normaux
         if re.search(r"\^(TNX|IRX|FVX|TYX)|taux|rendement|yield|spread|écart|%", txt, re.I) or (abs(v0) < 20 and abs(v1) < 20 and not re.search(r"=X|USD|EUR|JPY|GBP|CHF|AUD|CAD|NZD", sym)):
             if abs(v1 - v0) > 1.5:
-                sus.append(("daily", k, name, "variation de %+.2f point en une séance (%s : %s → %s : %s)" % (v1 - v0, d0, v0, d1, v1)))
+                sus.append(("daily", k, name, "variation de %+.2f point en une séance (%s : %s → %s : %s)" % (v1 - v0, d0, v0, d1, v1),
+                            dict(info, t="saut", ch=(v1 / v0 - 1) if v0 else 0, lim=1.5 / max(abs(v0), 0.1))))
             continue
         if v0 <= 0 or v1 <= 0:
-            sus.append(("daily", k, name, "valeur nulle ou négative (%s : %s)" % (d1, v1)))
+            sus.append(("daily", k, name, "valeur nulle ou négative (%s : %s)" % (d1, v1), dict(info, t="nul")))
             continue
         lim = 0.30 if re.search(r"BTC|ETH|bitcoin|crypto|NG=F|gaz naturel|natural gas", txt, re.I) else \
             0.15 if re.search(r"CL=F|BZ=F|pétrole|brent|WTI|argent|silver|SI=F|platine|palladium", txt, re.I) else \
             0.06 if re.search(r"=X\b|DX-Y|dollar|EUR|JPY|GBP|CHF|AUD|CAD|NZD", sym) else 0.10
         ch = v1 / v0 - 1
         if abs(ch) > lim:
-            sus.append(("daily", k, name, "saut de %+.1f %% en une séance (%s : %s → %s : %s), seuil %d %%" % (ch * 100, d0, v0, d1, v1, lim * 100)))
+            sus.append(("daily", k, name, "saut de %+.1f %% en une séance (%s : %s → %s : %s), seuil %d %%" % (ch * 100, d0, v0, d1, v1, lim * 100),
+                        dict(info, t="saut", ch=ch, lim=lim)))
     # or : contrat à terme quotidien contre dernière bougie horaire (même symbole)
     try:
         g, gi = (D.get("gold") or {}).get("c") or [], ((m.get("intraday") or {}).get("gold") or {}).get("c") or []
         if g and gi and str(gi[-1][0])[:10] == str(g[-1][0])[:10]:
             r = gi[-1][1] / g[-1][1] - 1
             if abs(r) > 0.04:
-                sus.append(("intraday", "gold-x", "Or : séance contre horaire", "écart de %+.1f %% entre la clôture du jour (%s) et la dernière bougie horaire (%s)" % (r * 100, g[-1][1], gi[-1][1])))
+                sus.append(("intraday", "gold-x", "Or : séance contre horaire", "écart de %+.1f %% entre la clôture du jour (%s) et la dernière bougie horaire (%s)" % (r * 100, g[-1][1], gi[-1][1]),
+                            {"t": "ecart_or", "d1": g[-1][0], "v1": g[-1][1], "ti": gi[-1][0], "vi": gi[-1][1]}))
     except Exception:
         pass
     # fils vides
     if len(m.get("flash") or []) < 30:
-        sus.append(("flash", "flash", "Fil de news", "seulement %d titres dans le fil" % len(m.get("flash") or [])))
+        sus.append(("flash", "flash", "Fil de news", "seulement %d titres dans le fil" % len(m.get("flash") or []), {"t": "fil"}))
     if not WEEKEND and len(m.get("articles") or []) < 15:
-        sus.append(("articles", "articles", "Articles du jour", "seulement %d articles" % len(m.get("articles") or [])))
-    return sus
+        sus.append(("articles", "articles", "Articles du jour", "seulement %d articles" % len(m.get("articles") or []), {"t": "fil"}))
+    # un saut déjà vérifié et confirmé par une 2e source n'est plus re-signalé (tant que les deux mêmes points sont en fin de série)
+    return [x for x in sus if CONFIRMED.get(x[1]) != "%s|%s" % (x[4].get("d1"), x[4].get("v1"))]
+
+
+# ---------------------------------------------------------------- 3b. 2e source indépendante pour un chiffre douteux
+REF_CACHE = {}
+ECB_URL = "https://data-api.ecb.europa.eu/service/data/EXR/D.USD+JPY+GBP+CAD+SEK+CHF+AUD+NZD.EUR.SP00.A?format=csvdata&lastNObservations=30"
+BINANCE = {"gold": ("PAXGUSDT", "Binance (or tokenisé PAXG)"), "btc": ("BTCUSDT", "Binance (BTC/USDT)")}
+STOOQ = {"gold": "xauusd", "silver": "xagusd", "plat": "xptusd", "copper": "hg.f", "oil": "cl.f", "brent": "cb.f", "nq": "^ndx", "es": "^spx",
+         "dow": "^dji", "dax": "^dax", "nikkei": "^nkx"}
+# clés quotidiennes calculables avec les cours officiels de la BCE (unités par euro) ; DXY : formule officielle de l'ICE
+ECB_PAIR = {"eur": lambda r: r["USD"], "gbp": lambda r: r["USD"] / r["GBP"], "aud": lambda r: r["USD"] / r["AUD"], "nzd": lambda r: r["USD"] / r["NZD"],
+            "jpy": lambda r: r["JPY"] / r["USD"], "cad": lambda r: r["CAD"] / r["USD"], "chf": lambda r: r["CHF"] / r["USD"],
+            "dxy": lambda r: 50.14348112 * r["USD"] ** -0.576 * (r["JPY"] / r["USD"]) ** 0.136 * (r["USD"] / r["GBP"]) ** -0.119
+            * (r["CAD"] / r["USD"]) ** 0.091 * (r["SEK"] / r["USD"]) ** 0.042 * (r["CHF"] / r["USD"]) ** 0.036}
+
+
+def ref_series(key, m):
+    """Série {date: valeur} d'une 2e source indépendante de Yahoo, et son nom ; None si aucune n'est joignable.
+    Elle sert seulement à juger un saut : elle n'est jamais publiée à la place du chiffre de la source principale."""
+    if key in REF_CACHE:
+        return REF_CACHE[key]
+    out = None
+    try:
+        if key in ECB_PAIR:
+            if "ecb" not in REF_CACHE:
+                rows, rates = fetch(ECB_URL, 20).splitlines(), {}
+                h = rows[0].split(",")
+                ic, it, iv = h.index("CURRENCY"), h.index("TIME_PERIOD"), h.index("OBS_VALUE")
+                for ln in rows[1:]:
+                    f = ln.split(",")
+                    if len(f) > max(ic, it, iv) and f[iv]:
+                        rates.setdefault(f[it], {})[f[ic]] = float(f[iv])
+                REF_CACHE["ecb"] = rates
+            ser = {}
+            for d, r in REF_CACHE["ecb"].items():
+                try:
+                    ser[d] = ECB_PAIR[key](r)
+                except Exception:
+                    pass
+            out = (ser, "cours officiels de la BCE") if ser else None
+        elif key == "us10":
+            h = ((m.get("fred") or {}).get("DGS10") or {}).get("hist") or []
+            out = ({d: v for d, v in h if isinstance(v, (int, float))}, "FRED (taux à 10 ans officiel)") if h else None
+        if out is None and key in BINANCE:
+            rows = json.loads(fetch("https://data-api.binance.vision/api/v3/klines?symbol=%s&interval=1d&limit=30" % BINANCE[key][0], 20))
+            ser = {datetime.fromtimestamp(int(k[0]) / 1000, timezone.utc).strftime("%Y-%m-%d"): float(k[4]) for k in rows}
+            out = (ser, BINANCE[key][1]) if ser else None
+        if out is None and key in STOOQ:
+            rows = fetch("https://stooq.com/q/d/l/?s=%s&i=d" % urllib.parse.quote(STOOQ[key]), 20).splitlines()
+            ser = {}
+            for ln in rows[-40:]:
+                f = ln.split(",")
+                if len(f) >= 5 and re.match(r"\d{4}-\d\d-\d\d$", f[0]):
+                    try:
+                        ser[f[0]] = float(f[4])
+                    except ValueError:
+                        pass
+            out = (ser, "Stooq") if ser else None
+    except Exception as e:
+        NOTES.append("2e source de %s injoignable : %s" % (key, str(e)[:60]))
+        out = None
+    REF_CACHE[key] = out
+    return out
+
+
+def second_opinion(key, info, m):
+    """Variation de la 2e source entre les deux mêmes dates : (variation, nom) ou None."""
+    r = ref_series(key, m)
+    if not r:
+        return None
+    ser, name = r
+    d0, d1 = str(info["d0"])[:10], str(info["d1"])[:10]
+    if d1 not in ser:
+        return None  # la 2e source n'a pas encore cette séance : on ne juge pas
+    before = [d for d in ser if d <= d0]
+    if not before:
+        return None
+    v0 = ser[max(before)]
+    return (ser[d1] / v0 - 1, name) if v0 else None
+
+
+def ecart(s, k, d, v, why):
+    e = {"s": s, "k": k, "d": d, "v": v, "why": why[:160], "at": STAMP}
+    if not any(x.get("s") == s and x.get("k") == k and str(x.get("d")) == str(d) and x.get("v") == v for x in ECARTS):
+        ECARTS.append(e)
+
+
+def apply_ecarts(m):
+    """Retire de macro.json les points jugés faux (même règle que apply_ecarts du robot 1). Renvoie le nombre de points retirés."""
+    n = 0
+    for e in ECARTS:
+        s_ = ((m.get(e.get("s") or "") or {}).get(e.get("k") or ""))
+        if not isinstance(s_, dict) or not isinstance(s_.get("c"), list):
+            continue
+        c, ohl, v = s_["c"], s_.get("ohl"), e.get("v")
+        keep = [i for i, pt in enumerate(c) if not (isinstance(pt, list) and len(pt) >= 2 and str(pt[0]) == str(e.get("d"))
+                                                    and isinstance(v, (int, float)) and abs(pt[1] - v) <= 1e-6 * max(1.0, abs(v)))]
+        if len(keep) < len(c):
+            if isinstance(ohl, list) and len(ohl) == len(c):
+                s_["ohl"] = [ohl[i] for i in keep]
+            s_["c"] = [c[i] for i in keep]
+            s_.setdefault("r2x", []).append({"d": e.get("d"), "v": v, "why": e.get("why")})
+            n += 1
+    return n
+
+
+def judge_numbers(sus, m):
+    """Pour chaque chiffre encore douteux après la relance : 2e source, puis décision. Renvoie les soupçons qui restent « à vérifier »."""
+    left = []
+    for b, k, name, why, info in sus:
+        t = info.get("t")
+        if t in ("futur", "nul"):
+            ecart("daily", k, info["d1"], info["v1"], why)
+            log("num:" + k, name, why, "chiffre", "point retiré du site : une date dans le futur ou une valeur nulle est forcément fausse", "corrigé")
+            continue
+        if t == "saut":
+            op = second_opinion(k, info, m)
+            lim, ch = info.get("lim") or 0.1, info.get("ch") or 0
+            if op and abs(op[0]) >= lim * 0.5 and (op[0] > 0) == (ch > 0):
+                CONFIRMED[k] = "%s|%s" % (info["d1"], info["v1"])
+                log("num:" + k, name, why, "chiffre", "vérifié auprès d'une 2e source (%s : %+.1f %%) : le mouvement est réel, chiffre gardé" % (op[1], op[0] * 100), "confirmé")
+                continue
+            if op:
+                ecart("daily", k, info["d1"], info["v1"], "%s ; %s : %+.1f %% seulement" % (why, op[1], op[0] * 100))
+                log("num:" + k, name, why, "chiffre", "contredit par une 2e source (%s : %+.1f %%) : point faux retiré du site" % (op[1], op[0] * 100), "corrigé")
+                continue
+            if abs(ch) >= 2 * lim:
+                ecart("daily", k, info["d1"], info["v1"], why + " ; aucune 2e source joignable, saut plus de 2 fois le seuil")
+                log("num:" + k, name, why, "chiffre", "aucune 2e source joignable ; saut énorme (plus de 2 fois le seuil) : point retiré par prudence", "corrigé")
+                continue
+        if t == "ecart_or":
+            op = ref_series("gold", m)
+            ref = op[0].get(str(info["d1"])[:10]) if op else None
+            if ref:
+                dd, di = abs(info["v1"] / ref - 1), abs(info["vi"] / ref - 1)
+                if max(dd, di) > 0.03:
+                    bad = ("daily", "gold", info["d1"], info["v1"]) if dd > di else ("intraday", "gold", info["ti"], info["vi"])
+                    ecart(bad[0], bad[1], bad[2], bad[3], "%s ; %s : %s" % (why, op[1], round(ref, 1)))
+                    log("num:" + k, name, why, "chiffre", "comparé à %s (%s) : %s faux retiré du site" % (op[1], round(ref, 1), "la clôture du jour" if bad[0] == "daily" else "la bougie horaire"), "corrigé")
+                    continue
+        left.append((b, k, name, why, info))
+    return left
 
 
 # ---------------------------------------------------------------- 4a. nouvelles adresses de flux (carnet)
@@ -292,7 +443,7 @@ def rerun(blocks):
             except Exception:
                 pass
     with open(os.path.join(tmp, "robot2.json"), "w", encoding="utf-8") as f:
-        json.dump({"carnet": CARNET}, f)  # le robot 1 essaie tout de suite les nouvelles adresses du carnet
+        json.dump({"carnet": CARNET, "ecarts": ECARTS}, f)  # le robot 1 essaie les nouvelles adresses et écarte les chiffres déjà jugés faux
     out = os.path.join(tmp, "repair.json")
     env = dict(os.environ, MF_ONLY=",".join(sorted(blocks)), MF_OUT=os.path.join(tmp, "macro.json"), MF_OUT_CACHE=os.path.join(tmp, "robot-cache.json"),
                MF_REPAIR_OUT=out, MF_BUDGET="240", PYTHONUNBUFFERED="1")
@@ -324,38 +475,6 @@ def deep_merge(a, b):
             a[k] = v
 
 
-# ---------------------------------------------------------------- 5. fiches de panne GitHub
-def open_issue(key, p):
-    if key in ISSUES or DRY or not TOKEN:
-        return None
-    body = ("**Robot 2 (réparateur)** : panne qu'il ne peut pas corriger seul.\n\n"
-            "- Source : %s (`%s`)\n- Problème : %s\n- Cause probable : %s\n- Adresse : %s\n- Vu pour la première fois il y a %d passages du robot 2 (dernier contrôle %s UTC)\n"
-            "- Déjà essayé : relance du bloc %s%s\n\n"
-            "À faire : corriger le programme du robot 1 (`scripts/update_data.py`) ou remplacer la source. "
-            "La fiche se ferme toute seule quand la source remarche.") % (
-        p.get("l"), key, p.get("pb"), CAUSE.get(p.get("cause"), p.get("cause")), p.get("url") or "–", STREAK.get(key, 0), STAMP.replace("T", " "),
-        p.get("blk") or "–", ", recherche d'une nouvelle adresse" if p.get("cause") in ("adresse", "refus") else "")
-    try:
-        j = api("POST", "/repos/%s/issues" % REPO, {"title": "Robot 2 · panne : %s" % str(p.get("l"))[:90], "body": body, "labels": ["robot-2"]})
-        if j and j.get("number"):
-            ISSUES[key] = j["number"]
-            return j["number"]
-    except Exception as e:
-        NOTES.append("fiche GitHub non créée : %s" % str(e)[:80])
-    return None
-
-
-def close_issue(key, label):
-    n = ISSUES.pop(key, None)
-    if not n or DRY or not TOKEN:
-        return
-    try:
-        api("POST", "/repos/%s/issues/%d/comments" % (REPO, n), {"body": "Réparé : la source « %s » remarche (contrôle du robot 2 du %s UTC)." % (label, STAMP.replace("T", " "))})
-        api("PATCH", "/repos/%s/issues/%d" % (REPO, n), {"state": "closed"})
-    except Exception as e:
-        NOTES.append("fiche %d non fermée : %s" % (n, str(e)[:60]))
-
-
 def main():
     macro = load("macro.json")
     ok_pub = check_publication(macro)
@@ -382,7 +501,7 @@ def main():
         for sid, x in bad.items():
             if x.get("blk") and (cls[sid] == "passagere" or (cls[sid] in ("adresse", "refus", "programme") and retry(sid))):
                 blocks.add(x["blk"])
-        for b, k, n, why in sus:
+        for b, k, n, why, info in sus:
             if retry("num:" + k):
                 blocks.add(b)
         blocks.discard("")
@@ -398,7 +517,7 @@ def main():
             part = json.loads(json.dumps({k: macro.get(k) for k in ("daily", "intraday", "flash", "articles")}))
             deep_merge(part, {k: R[k] for k in part if R.get(k)})
             sus_after = check_numbers(part)
-            gone = [s for s in sus if s[1] not in [t[1] for t in sus_after]]
+            gone = [x for x in sus if x[1] not in [t[1] for t in sus_after]]
             if fixed or gone:
                 for sid in fixed:
                     new[sid]["r2"] = STAMP  # « réparé par le robot 2 »
@@ -413,50 +532,52 @@ def main():
             for sid in fixed:
                 x = bad[sid]
                 log(sid, x.get("label") or sid, x.get("err") or "en échec", cls[sid], "relance ciblée du bloc « %s »" % x.get("blk"), "réparé")
-            for s in gone:
-                log(s[1], s[2], s[3], "chiffre", "relance ciblée du bloc « %s » : chiffre corrigé par la source" % s[0], "réparé")
-            sus = [s for s in sus if s not in gone]
+            for x in gone:
+                log("num:" + x[1], x[2], x[3], "chiffre", "relance ciblée du bloc « %s » : chiffre corrigé par la source" % x[0], "réparé")
+            sus = [x for x in sus if x not in gone]
             for sid in list(bad):
                 if sid in new and not new[sid].get("ok"):
                     bad[sid] = new[sid]
                     cls[sid] = classify(new[sid])
+        # 3b. chiffres encore douteux : 2e source, puis on agit (retrait du point faux) ou on garde (mouvement confirmé)
+        n_ec0 = len(ECARTS)
+        sus = judge_numbers(sus, macro)
+        if apply_ecarts(macro) or len(ECARTS) > n_ec0:
+            (macro.setdefault("diag", {}))["robot2_ecarts"] = "%s : chiffre(s) faux retiré(s) par le robot 2" % STAMP
+            merged = True
         # bilan des problèmes restants
         for sid, x in bad.items():
             if sid in fixed:
                 continue
             SEEN[sid] = {"l": x.get("label") or sid, "cause": cls[sid], "pb": x.get("err") or ("état : " + str(x.get("state") or "en échec")), "url": x.get("url"), "blk": x.get("blk")}
-        for b, k, n, why in sus:
-            SEEN["num:" + k] = {"l": n, "cause": "chiffre", "pb": why + " : affiché « à vérifier »", "blk": b}
+        for b, k, n, why, info in sus:
+            SEEN["num:" + k] = {"l": n, "cause": "chiffre", "pb": why + " : pas de 2e source pour trancher, affiché « à vérifier »", "blk": b}
         STATE["last"] = {"checked": len(src), "fail": len(bad), "fixed": len(fixed), "suspects": len(sus), "rerun": rerun_blocks,
                          "classes": {c: sum(1 for v in cls.values() if v == c) for c in set(cls.values())}}
-        STATE["suspects"] = [{"k": k, "n": n, "why": why, "blk": b} for b, k, n, why in sus]
+        STATE["suspects"] = [{"k": k, "n": n, "why": why, "blk": b} for b, k, n, why, info in sus]
     # suivi d'un passage à l'autre : nouveau problème, problème qui dure, problème disparu
     for key, p in SEEN.items():
         STREAK[key] = STREAK.get(key, 0) + 1
         if STREAK[key] == 1 and key != "robot1":
             act = {"cle": "rien à réparer par un robot : à fournir par vous", "licence": "rien à réparer : source fermée, dernier chiffre gardé",
-                   "chiffre": "relancé ; le chiffre reste affiché « à vérifier »"}.get(p["cause"], "relance ciblée sans succès ; nouvel essai au prochain passage")
+                   "chiffre": "relancé, pas de 2e source pour trancher ; le chiffre reste affiché « à vérifier »"}.get(p["cause"], "relance ciblée sans succès ; nouvel essai au prochain passage")
             log(key, p["l"], p["pb"], p["cause"], act, "suivi" if p["cause"] in ("cle", "licence") else "en attente")
         if p["cause"] in ("cle", "licence"):
             continue
         if STREAK[key] >= 3:
-            n = open_issue(key, p) if p["cause"] in ("programme", "adresse", "refus", "chiffre") else None
-            if n:
-                log(key, p["l"], p["pb"], p["cause"], "fiche de panne GitHub n° %d ouverte (à corriger dans le programme)" % n, "fiche")
             ntfy("Robot 2 : panne non reparee", "%s\nProbleme : %s\nCause : %s\nLe robot 2 a essaye %d fois. %s" % (
                 p["l"][:90], str(p["pb"])[:160], CAUSE.get(p["cause"], p["cause"]), STREAK[key],
-                ("Fiche : https://github.com/%s/issues/%d" % (REPO, ISSUES[key])) if key in ISSUES else "Les derniers chiffres valables restent affiches."), key)
+                "Les derniers chiffres valables restent affiches."), key)
     for key in list(STREAK):
         if key not in SEEN:
-            if key in ISSUES:
-                close_issue(key, key)
-                log(key, key, "panne terminée", "", "fiche de panne GitHub fermée", "réparé")
             STREAK.pop(key, None)
-    STATE.update({"generated": STAMP, "dur": round(time.time() - T0), "dry": DRY, "carnet": CARNET, "issues": ISSUES, "streak": STREAK,
+    STATE.update({"generated": STAMP, "dur": round(time.time() - T0), "dry": DRY, "carnet": CARNET, "streak": STREAK, "ecarts": ECARTS[-60:],
+                  "confirmed": {k: v for k, v in CONFIRMED.items() if v.split("|")[0] >= (NOW - timedelta(days=7)).strftime("%Y-%m-%d")},
                   "alerted": {k: v for k, v in ALERTED.items() if v > (NOW - timedelta(days=3)).strftime("%Y-%m-%dT%H:%MZ")},
-                  "problems": [dict(p, id=k, n=STREAK.get(k, 0), issue=ISSUES.get(k)) for k, p in SEEN.items()],
+                  "problems": [dict(p, id=k, n=STREAK.get(k, 0)) for k, p in SEEN.items()],
                   "journal": JOURNAL[-300:], "notes": NOTES[-10:]})
     STATE.pop("pass_actions", None)
+    STATE.pop("issues", None)
     files = ["robot2.json"]
     if merged:
         # on ne publie la fusion que si le robot 1 n'a rien publié entre-temps (sinon ses données, plus récentes, gardent la main).

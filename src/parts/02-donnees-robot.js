@@ -797,25 +797,28 @@
   function r2Html() {
     var J = R2J;
     var head = '<div class="r2head"><h3>Robot 2 · le réparateur</h3><span class="r2when">' + (J ? "dernier contrôle " + r2Ago(J.generated) : R2_AT === 1 ? "lecture…" : "pas encore de contrôle publié") + "</span></div>";
-    var intro = '<p class="r2intro">Il passe après chaque passage du robot 1 : il classe chaque panne, relance seulement le bloc concerné, cherche une nouvelle adresse quand un flux a changé, contrôle les chiffres (sauts anormaux, dates impossibles) et ouvre une fiche de panne quand il faut corriger le programme. Il n’invente jamais un chiffre : une valeur douteuse est signalée « à vérifier ».</p>';
+    var intro = '<p class="r2intro">Il passe après chaque passage du robot 1 : il classe chaque panne, relance seulement le bloc concerné et cherche une nouvelle adresse quand un flux a changé. Quand un chiffre paraît faux (saut anormal, date impossible), il le vérifie auprès d’une 2e source (BCE, Binance, FRED, Stooq) : faux → il le retire du site ; vrai → il le garde ; pas de 2e source → « à vérifier ». Il n’invente jamais un chiffre. Si une panne dure, il vous alerte sur le téléphone.</p>';
     if (!J) return head + intro;
     var L = J.last || {}, P = J.problems || [], day = Date.now() - 864e5, JR = (J.journal || []).slice().reverse();
-    var fixedDay = JR.filter(function (e) { return e.res === "réparé" && Date.parse(e.at) >= day; }).length;
+    var fixedDay = JR.filter(function (e) { return (e.res === "réparé" || e.res === "corrigé") && Date.parse(e.at) >= day; }).length;
     var nUser = P.filter(function (p) { return p.cause === "cle" || p.cause === "licence"; }).length, nWait = P.length - nUser;
     var k = function (v, l, cls) { return '<div class="r2k"><b class="num ' + (cls || "") + '">' + v + "</b><span>" + l + "</span></div>"; };
     var kp = '<div class="r2kpis">' + k(L.checked || 0, "sources contrôlées") + k(fixedDay, "réparations en 24 h", fixedDay ? "up" : "") + k(nWait, "pannes en cours", nWait ? "down" : "") +
-      k(nUser, "à configurer ou fermées") + k(Object.keys(J.issues || {}).length, "fiches de panne ouvertes") + "</div>";
+      k(nUser, "à configurer ou fermées") + k((J.ecarts || []).length, "chiffres faux retirés (10 j)", (J.ecarts || []).length ? "up" : "") + "</div>";
     var rb = J.robot1_age != null ? '<p class="r2line">Robot 1 : dernier passage publié ' + (J.robot1_age < 1 ? "à l’instant" : "il y a " + J.robot1_age + " min") + " (au moment du contrôle)" + (L.rerun && L.rerun.length ? " · blocs relancés : " + L.rerun.map(esc).join(", ") : "") + "</p>" : "";
     var ord = function (p) { return p.cause === "cle" || p.cause === "licence" ? 1 : 0; };
     var pr = P.length ? '<h4 class="r2h4">pannes suivies</h4><div class="tbl"><table class="gxt r2t"><thead><tr><th>Source</th><th>Cause</th><th>Problème</th><th class="r">Vue depuis</th></tr></thead><tbody>' +
       P.slice().sort(function (a, b) { return ord(a) - ord(b) || (b.n || 0) - (a.n || 0); }).map(function (p) {
-        return "<tr><td>" + esc(p.l || p.id) + (p.issue ? ' · <a href="https://github.com/philippembulu1-dot/macro-forex/issues/' + p.issue + '" target="_blank" rel="noopener">fiche n° ' + p.issue + "</a>" : "") +
+        return "<tr><td>" + esc(p.l || p.id) +
           '</td><td><span class="r2c r2c-' + esc(p.cause) + '">' + esc(R2_CAUSE[p.cause] || p.cause) + "</span></td><td><small>" + esc(p.pb || "") + '</small></td><td class="r num">' + (p.n || 1) + " contrôle" + ((p.n || 1) > 1 ? "s" : "") + "</td></tr>"; }).join("") + "</tbody></table></div>" : '<p class="r2line">Aucune panne en cours.</p>';
+    var dn = function (e) { var x = AUTO && AUTO.daily && AUTO.daily[e.k]; return (x && x.n) || e.k; };
+    var ec = (J.ecarts || []).length ? '<h4 class="r2h4">chiffres faux retirés du site</h4><ul class="r2list">' + J.ecarts.slice().reverse().map(function (e) {
+      return "<li><b>" + esc(dn(e)) + "</b> " + esc(String(e.d).replace("T", " ")) + ' : <span class="num">' + esc(String(e.v)) + "</span> <small>· " + esc(e.why || "") + " · " + r2Ago(e.at) + "</small></li>"; }).join("") + "</ul>" : "";
     var cn = Object.keys(J.carnet || {}), ca = cn.length ? '<h4 class="r2h4">carnet des nouvelles adresses</h4><ul class="r2list">' + cn.map(function (id) { var c = J.carnet[id] || {}; return "<li><b>" + esc(id) + "</b> → <small>" + esc(String(c.url || "").slice(0, 90)) + " · " + esc(c.test || "") + " · trouvée " + r2Ago(c.at) + "</small></li>"; }).join("") + "</ul>" : "";
     var jr = JR.length ? '<h4 class="r2h4">journal</h4><div class="tbl"><table class="gxt r2t"><thead><tr><th>Quand</th><th>Source</th><th>Problème</th><th>Action du robot 2</th><th>Résultat</th></tr></thead><tbody>' + JR.slice(0, 15).map(function (e) {
-        var cl = e.res === "réparé" || e.res === "adresse" ? "ok" : e.res === "suivi" ? "nf" : e.res === "fiche" ? "ko" : "old";
+        var cl = /^(réparé|adresse|corrigé|confirmé)$/.test(e.res) ? "ok" : e.res === "suivi" ? "nf" : "old";
         return '<tr><td class="num">' + esc(new Date(Date.parse(e.at)).toLocaleString("fr-FR", { timeZone: "Africa/Kinshasa", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) + "</td><td>" + esc(e.l || e.id) + "</td><td><small>" + esc(e.pb || "") + "</small></td><td><small>" + esc(e.act || "") + "</small></td><td>" + badge(cl, esc(e.res)) + "</td></tr>"; }).join("") + "</tbody></table></div>" : "";
-    return head + kp + rb + intro + pr + ca + jr;
+    return head + kp + rb + intro + pr + ec + ca + jr;
   }
 
 

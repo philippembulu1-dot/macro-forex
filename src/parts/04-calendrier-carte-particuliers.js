@@ -1491,8 +1491,9 @@
     try { if (window.Notification && Notification.permission === "granted") new Notification(title, { body: body }); } catch (e) { /* notifications indisponibles */ }
   }
   /* alertes envoyées aussi par e-mail (7 déc. 2026) : le relais écrit à l'adresse Gmail du propriétaire (secrets GitHub), jamais ailleurs */
-  var ALMAIL = { on: true, st: "" };
-  try { ALMAIL.on = localStorage.getItem("mf-almail") !== "0"; } catch (e) { /* facultatif */ }
+  /* 14 déc. 2026 (demande de l'utilisateur) : e-mails supprimés pour l'instant ; alertes sur le téléphone (ntfy) seulement. Pour les remettre : ALMAIL_OFF = false */
+  var ALMAIL_OFF = true, ALMAIL = { on: false, st: "" };
+  try { ALMAIL.on = !ALMAIL_OFF && localStorage.getItem("mf-almail") !== "0"; } catch (e) { /* facultatif */ }
   function alertMail(title, body, test) {
     if (!ALMAIL.on && !test) return;
     try {
@@ -1533,7 +1534,7 @@
       '<select name="s" aria-label="Actif">' + opts + '</select><select name="dir" aria-label="Sens"><option value="up">au-dessus de</option><option value="down">en dessous de</option></select>' +
       '<input name="v" inputmode="decimal" placeholder="niveau (ex. 4100)" aria-label="Niveau ou minutes" size="10"><button class="btn" type="submit">Ajouter</button></form>' + perm +
       '<ul class="allist">' + (ALERTS.length ? ALERTS.map(function (a, i) { return "<li" + (a.done ? ' class="done"' : "") + "><span>" + esc(alertDesc(a)) + (a.done ? " · déclenchée " + new Date(a.done).toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : a.k === "bias" && a.last ? " · actuel : " + a.last : "") + '</span><button type="button" class="btn" data-aldel="' + i + '" aria-label="Supprimer l\'alerte">✕</button></li>'; }).join("") : '<li class="hint">Aucune alerte. Exemple : Or spot au-dessus de 4 100.</li>') + "</ul>" +
-      '<div class="almail"><label class="chk"><input type="checkbox" data-almail="1"' + (ALMAIL.on ? " checked" : "") + '> Recevoir aussi chaque alerte par e-mail (Gmail)</label> <button type="button" class="btn" data-almailt="1">Envoyer un e-mail de test</button> <small id="almailSt" class="hint">' + esc(ALMAIL.st) + "</small></div>" +
-      '<p class="hint">Vérifiées toutes les 30 s tant que le site ou l\'application Windows est ouvert. Enregistrées sur cet appareil. Les alertes du robot (géopolitique, flashs, gazoducs, driver dominant) arrivent par e-mail même site fermé.</p>';
+      '<div class="almail"' + (ALMAIL_OFF ? " hidden" : "") + '><label class="chk"><input type="checkbox" data-almail="1"' + (ALMAIL.on ? " checked" : "") + '> Recevoir aussi chaque alerte par e-mail (Gmail)</label> <button type="button" class="btn" data-almailt="1">Envoyer un e-mail de test</button> <small id="almailSt" class="hint">' + esc(ALMAIL.st) + "</small></div>" +
+      '<p class="hint">Vérifiées toutes les 30 s tant que le site ou l\'application Windows est ouvert. Enregistrées sur cet appareil. Les alertes du robot (géopolitique, flashs, gazoducs, driver dominant) arrivent sur le téléphone (appli ntfy) même site fermé.</p>';
   }
 
