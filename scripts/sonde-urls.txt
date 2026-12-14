@@ -1,10 +1,7 @@
-# Sonde du 14 déc. 2026 : 2e source des clôtures pour le robot 2 (contrôle d'un chiffre douteux). Format : nom | adresse
-Stooq or | https://stooq.com/q/d/l/?s=xauusd&i=d
-Stooq S&P 500 | https://stooq.com/q/d/l/?s=^spx&i=d
-Stooq Nasdaq 100 | https://stooq.com/q/d/l/?s=^ndx&i=d
-Stooq petrole | https://stooq.com/q/d/l/?s=cl.f&i=d
-Stooq DAX | https://stooq.com/q/d/l/?s=^dax&i=d
-Stooq argent | https://stooq.com/q/d/l/?s=xagusd&i=d
-BCE AUD NZD | https://data-api.ecb.europa.eu/service/data/EXR/D.USD+JPY+GBP+CAD+SEK+CHF+AUD+NZD.EUR.SP00.A?format=csvdata&lastNObservations=10
-Binance PAXG jour | https://data-api.binance.vision/api/v3/klines?symbol=PAXGUSDT&interval=1d&limit=10
-Coinbase BTC jour | https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=86400
+# Sonde du 14 déc. 2026 (2) : séries FRED sans clé, 2e source des clôtures pour le robot 2 (Stooq écarté : page web au lieu des chiffres). Format : nom | adresse
+FRED S&P 500 | https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500&cosd=2026-11-01
+FRED Nasdaq 100 | https://fred.stlouisfed.org/graph/fredgraph.csv?id=NASDAQ100&cosd=2026-11-01
+FRED Dow Jones | https://fred.stlouisfed.org/graph/fredgraph.csv?id=DJIA&cosd=2026-11-01
+FRED Nikkei 225 | https://fred.stlouisfed.org/graph/fredgraph.csv?id=NIKKEI225&cosd=2026-11-01
+FRED petrole WTI | https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILWTICO&cosd=2026-11-01
+FRED Brent | https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILBRENTEU&cosd=2026-11-01
