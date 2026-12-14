@@ -8598,7 +8598,9 @@
     /* 3 déc. 2026 : abonnés -> le relais cherche la même information chez un média public et renvoie directement son texte */
     if (pw && !it.sTry) {
       it.sTry = 1; box.hidden = false; box.innerHTML = '<div class="rdload"><i></i><i></i><i></i></div><p class="hint">Article réservé aux abonnés de ' + esc(it.src || "la source") + ' : recherche de la même information chez un média public…</p>';
-      lnGet(MF_RELAY + "/s?q=" + encodeURIComponent(it.t), 15000).then(function (x) { var j = JSON.parse(x); if (!j.html) throw new Error("rien");
+      /* 14 déc. 2026 : le nom de la source (Reuters / Bloomberg) aide le relais à trouver les journaux qui reprennent la dépêche */
+      var srcN = (/^(Reuters|Bloomberg)/.exec(it.src || "") || /(reuters|bloomberg)\.com$/.exec(rdHost(url)) || [])[1] || "";
+      lnGet(MF_RELAY + "/s?q=" + encodeURIComponent(it.t) + (srcN ? "&src=" + srcN.charAt(0).toUpperCase() + srcN.slice(1).toLowerCase() : ""), 15000).then(function (x) { var j = JSON.parse(x); if (!j.html) throw new Error("rien");
         var hh = '<p class="rdalt"><b>Même information, article public de ' + esc(j.s) + "</b> : « " + esc(j.t) + " ». L" + "\'article d" + "\'origine de " + esc(it.src || "la source") + " est réservé à ses abonnés.</p>" + rdMdSafe(j.html);
         LN.art[it.l] = hh; if ($("reader")._it === it) rdReader(it, 0);
       }).catch(function () { if ($("reader")._it === it) rdReader(it, 0); });
@@ -8663,7 +8665,8 @@
     var when = it.ts ? new Date(Date.parse(it.ts)).toLocaleString("fr-FR", { timeZone: KIN, weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : it.d ? longD(it.d) : "";
     var yt = rdYt(orig);
     var body = yt ? '<div class="rdvid"><iframe src="https://www.youtube-nocookie.com/embed/' + yt + '?autoplay=1&rel=0" title="Vidéo" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>' :
-      (it.img ? '<figure class="nwph rdph"><img src="' + esc(it.img) + '" alt="" decoding="async" referrerpolicy="no-referrer"><figcaption>Photo : ' + esc(it.img_src || it.src || host) + "</figcaption></figure>" : "") +
+      /* 14 déc. 2026 : vignette Bing (640 px) montrée à sa vraie taille, entière, sur un fond flou de la même photo : ni étirée ni recadrée */
+      (it.img ? (/bing\.com\/th\?/.test(it.img) ? '<figure class="nwph rdph rdsmall"><img class="rdbg" src="' + esc(it.img.replace(/&w=\d+&h=\d+&c=\d+$/, "")) + '" alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer"><img class="rdfg" src="' + esc(it.img.replace(/&w=\d+&h=\d+&c=\d+$/, "")) + '" alt="" decoding="async" referrerpolicy="no-referrer"><figcaption>' : '<figure class="nwph rdph"><img src="' + esc(it.img) + '" alt="" decoding="async" referrerpolicy="no-referrer"><figcaption>') + 'Photo : ' + esc(it.img_src || it.src || host) + "</figcaption></figure>" : "") +
       '<div id="rdBank"></div><div class="rdsec rdfull" id="rdFull" hidden></div><div class="rdsec" id="rdSum"><h4>Résumé publié par ' + esc(it.src || host) + '</h4><p class="rdx" id="rdX">' + (it.x ? esc(it.x.length >= 390 ? it.x.replace(/\s+\S*$/, "") + "…" : it.x) : "Cette source ne publie que le titre dans son fil : le terminal complète avec les chiffres, la réaction des marchés et l'explication ci-dessous.") + "</p></div>";
     var srcl = '<p class="rdsrcl">' + (yt ? "Vidéo lue dans le terminal. " : (/financialjuice/i.test(orig) ? "FinancialJuice ne publie que des flashs d'une ligne. Page d'origine : " : "Page d'origine : ")) + '<a data-ext="1" href="' + esc(orig) + '" target="_blank" rel="noopener">' + esc(host || "lien") + " ↗</a></p>";
     var side = yt ? "" : relSheet(it) + rdFigures(it) + rdMoves(it) + rdTopic(it) + rdRelated(it);
@@ -13741,7 +13744,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-14T10:12:32"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-14T10:42:41"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

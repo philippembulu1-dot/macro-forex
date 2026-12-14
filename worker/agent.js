@@ -236,23 +236,43 @@ async function extractArticle(resp) {
 const PAYWALL = /(^|\.)(bloomberg[a-z]*|bgov|businessweek|reuters|wsj|ft|barrons|marketwatch|nytimes|washingtonpost|economist|nikkei|businessinsider|theinformation|telegraph|thetimes)\./i;
 const ALT_STOP = new Set("the a an of to in on for and or with as at by from is are be after over amid says said new its it this that will than into about more most has have was were what when how why who".split(" "));
 function altWords(t) { return (String(t).toLowerCase().match(/[a-z0-9$%.]{3,}/g) || []).filter(w => !ALT_STOP.has(w)); }
+// 14 déc. 2026 : copies gratuites publiées sur MSN (« Reuters on MSN », « The Economic Times on MSN »…). La page MSN se construit
+// en JavaScript : le texte est lu à l'adresse de contenu que la page MSN appelle elle-même, et seulement si MSN le marque gratuit.
+async function msnArticle(u) {
+  let url; try { url = new URL(u); } catch (e) { return null; }
+  if (!/(^|\.)msn\.com$/.test(url.hostname)) return null;
+  const id = (url.pathname.match(/\/ar-([A-Za-z0-9]+)/) || [])[1]; if (!id) return null;
+  const loc = ((url.pathname.match(/^\/([a-z]{2}-[a-z]{2})\//i) || [])[1] || "en-us").toLowerCase();
+  const r = await fetch("https://assets.msn.com/content/view/v2/Detail/" + loc + "/" + id, { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36", "Accept": "application/json" }, cf: { cacheTtl: 1800, cacheEverything: true } });
+  if (!r.ok) return null;
+  const j = await r.json();
+  if (!j || j.subscriptionProductType || j.renderingRestriction) return null; /* contenu réservé : jamais lu */
+  const out = [];
+  for (const m of String(j.body || "").matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)) {
+    const t = htmlDecode(m[1].replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+    if (t.length >= 40) out.push("<p>" + escH(t) + "</p>");
+  }
+  if (out.length < 3) return null;
+  return { html: out.join(""), how: "msn", t: j.title || "", s: ((j.provider && j.provider.name) || "MSN") + " (MSN)" };
+}
 async function altArticle(req) {
   const h = { "Access-Control-Allow-Origin": ORIGIN, "Vary": "Origin", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "max-age=1800" };
   const ip = req.headers.get("CF-Connecting-IP") || "?";
   if (!count("s:" + ip, 3600e3, 200)) return new Response(JSON.stringify({ error: "trop de demandes" }), { status: 429, headers: h });
   const title = (new URL(req.url).searchParams.get("q") || "").slice(0, 300), W = altWords(title);
+  const src = ((new URL(req.url).searchParams.get("src") || "").match(/^(Reuters|Bloomberg)$/) || [])[0] || "";
   if (W.length < 3) return new Response(JSON.stringify({ error: "titre trop court" }), { status: 400, headers: h });
   const seen = new Set(), cands = [];
-  for (const q of [W.slice(0, 9).join(" "), W.slice(0, 6).join(" "), W.slice().sort((a, b) => b.length - a.length).slice(0, 4).join(" ")]) {
+  for (const q of [W.slice(0, 9).join(" ")].concat(src ? [W.slice(0, 4).join(" ") + " " + src] : [], [W.slice(0, 6).join(" "), W.slice().sort((a, b) => b.length - a.length).slice(0, 4).join(" ")])) {
     try {
       const x = await (await fetch("https://www.bing.com/news/search?format=rss&mkt=en-US&q=" + encodeURIComponent(q), { headers: { "User-Agent": "Mozilla/5.0" }, cf: { cacheTtl: 900, cacheEverything: true } })).text();
       for (const it of x.match(/<item>[\s\S]*?<\/item>/g) || []) {
         const g = tag => { const m = it.match(new RegExp("<" + tag + ">([\\s\\S]*?)</" + tag + ">")); return m ? xmlText(m[1]) : ""; };
         let l = g("link"); try { const u = new URL(l); l = u.searchParams.get("url") || l; } catch (e) { continue; }
         let host; try { host = new URL(l).hostname.replace(/^www./, ""); } catch (e) { continue; }
-        if (seen.has(l) || PAYWALL.test(host) || /msn.com$/.test(host)) continue; seen.add(l);
+        if (seen.has(l) || PAYWALL.test(host) || (/msn\.com$/.test(host) && !/\/ar-[A-Za-z0-9]+/.test(l))) continue; seen.add(l);
         const tw = new Set(altWords(g("title"))), sc = W.filter(w => tw.has(w)).length / Math.max(4, Math.min(W.length, tw.size));
-        if (sc >= 0.3) cands.push({ t: g("title"), l: l, s: g("News:Source") || host, host: host, sc: sc });
+        if (sc >= 0.3) cands.push({ t: g("title"), l: l, s: g("News:Source") || host, host: host, sc: sc - (/usnews\.com$/.test(host) ? 0.5 : 0) });
       }
     } catch (e) { /* recherche suivante */ }
     if (cands.length >= 4) break;
@@ -260,6 +280,7 @@ async function altArticle(req) {
   cands.sort((a, b) => b.sc - a.sc);
   for (const c of cands.slice(0, 4)) {
     try {
+      if (/msn\.com$/.test(c.host)) { const m = await msnArticle(c.l); if (m) return new Response(JSON.stringify({ t: m.t || c.t, l: c.l, s: c.s, html: m.html }), { headers: h }); continue; }
       const r = await fetch(c.l, { redirect: "follow", headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36", "Accept": "text/html" }, cf: { cacheTtl: 1800, cacheEverything: true } });
       if (!r.ok) continue;
       const a = await extractArticle(r);
@@ -277,6 +298,10 @@ async function reader(req) {
   if (target.hostname === "news.google.com") {
     try { const real = await gnResolve(target.toString()); if (!real) throw new Error("x"); target = new URL(real); h["X-Real-Url"] = real; h["Access-Control-Expose-Headers"] = "X-Real-Url"; }
     catch (e) { return new Response("lien Google Actualités non résolu", { status: 502, headers: h }); }
+  }
+  if (/(^|\.)msn\.com$/.test(target.hostname)) {
+    try { const m = await msnArticle(target.toString()); if (m) return new Response("<article>" + m.html + "</article>", { headers: Object.assign({}, h, { "X-Extract": m.how }) }); } catch (e) { /* réponse ci-dessous */ }
+    return new Response("texte introuvable", { status: 422, headers: h });
   }
   if (!/^https?:$/.test(target.protocol) || !READ_OK.test(target.hostname)) return new Response("site non autorisé", { status: 403, headers: h });
   try {

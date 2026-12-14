@@ -2967,12 +2967,20 @@ def do_photos(data):
             n += 1
     # 14 déc. 2026 : Reuters / Bloomberg toujours sans photo (pages équivalentes fermées au robot) : vignette de la photo publiée
     # par le média équivalent, telle que Bing Actualités la sert ; le nom du média est affiché sous la photo
+    # une même vignette pour deux titres différents = image générique du site (U.S. News, Yahoo…), pas la photo de l'article
+    bing_use = {}
+    for k in ("flash", "articles"):
+        for it in data.get(k) or []:
+            if isinstance(it, dict) and isinstance(it.get("alt"), dict):
+                for a in [it["alt"]] + list(it.get("alts") or []):
+                    if isinstance(a, dict) and a.get("img"):
+                        bing_use.setdefault(re.sub(r"&.*$", "", a["img"]), set()).add(re.sub(r"\W", "", (it.get("t") or "").lower())[:60])
     for k in ("flash", "articles"):
         for it in data.get(k) or []:
             if isinstance(it, dict) and not it.get("img") and (it.get("src") or "").startswith(("Bloomberg", "Reuters")) and isinstance(it.get("alt"), dict):
                 for a in [it["alt"]] + list(it.get("alts") or []):
-                    if isinstance(a, dict) and a.get("img"):
-                        it["img"], it["img_src"] = a["img"], (a.get("s") or "média équivalent") + " (via Bing)"
+                    if isinstance(a, dict) and a.get("img") and len(bing_use.get(re.sub(r"&.*$", "", a["img"]), ())) < 2:
+                        it["img"], it["img_src"] = re.sub(r"&w=\d+&h=\d+&c=\d+$", "", a["img"]), (a.get("s") or "média équivalent") + " (via Bing)"
                         n += 1
                         break
     keep = set(u for it, u, v in todo) | set(list(cache)[-1500:])
@@ -6476,7 +6484,7 @@ def Date_ts(it):
         return 0
 
 
-PAYWALL = re.compile(r"(^|\.)(bloomberg|bgov|businessweek|reuters|wsj|ft|barrons|marketwatch|nytimes|washingtonpost|economist|nikkei|theinformation|businessinsider|telegraph|thetimes|axios|x|twitter|facebook|instagram|tiktok|linkedin|reddit|pagesix)\.(com|co\.uk|net)$")
+PAYWALL = re.compile(r"(^|\.)(bloomberg|bloomberglaw|bgov|businessweek|reuters|wsj|ft|barrons|marketwatch|nytimes|washingtonpost|economist|nikkei|theinformation|businessinsider|telegraph|thetimes|axios|x|twitter|facebook|instagram|tiktok|linkedin|reddit|pagesix)\.(com|co\.uk|net)$")
 ALT_STOP = set("a an the of to in on for and or with at by from as is are was be after over amid says said new its it that this into up down than more less vs".split())
 
 
@@ -6494,8 +6502,10 @@ def find_alternatives(items, data, tag="alt"):
     def one(it):
         key = "b3:" + re.sub(r"\W", "", it["t"].lower())[:70]  # « b: » = recherche Bing + Google (les anciennes entrées Google seules sont refaites)
         old = cache.get(key)
-        # 14 déc. 2026 : une entrée d'avant la vignette Bing (liste de moins de 6 éléments) est recherchée une fois de plus
-        if key in cache and not (isinstance(old, list) and len(old) < 6 and time.time() < end_ - 30):
+        # 14 déc. 2026 : une entrée d'avant la vignette Bing (liste de moins de 6 éléments) est recherchée une fois de plus ;
+        # de même (une seule fois, marque 2 en 7e position) une entrée faible : aucun équivalent ("") ou un seul
+        weak = old == "" or (isinstance(old, list) and len(old) < 7 and 1 + len(old[4] if len(old) > 4 and isinstance(old[4], list) else []) < 2)
+        if key in cache and not ((isinstance(old, list) and len(old) < 6 or weak) and time.time() < end_ - 30):
             return key, old
         if time.time() > end_:
             return key, None
@@ -6503,12 +6513,19 @@ def find_alternatives(items, data, tag="alt"):
         if len(words) < 3:
             return key, ""
         q0 = " ".join(sorted(words, key=lambda w: -len(w))[:7])
+        # 14 déc. 2026 : 2e recherche « mots du titre + Reuters / Bloomberg » : trouve les journaux qui reprennent la dépêche
+        # telle quelle (Miami Herald, Sacramento Bee…) quand la 1re ne donne qu'un seul média (souvent U.S. News, illisible)
+        tw = [w for w in re.findall(r"[A-Za-z0-9][A-Za-z0-9'.$%]*", it["t"]) if len(w) >= 3 and w.lower() not in ("says", "said", "the", "and", "for", "with", "from", "this", "that", "after", "over", "amid")]
+        q1 = " ".join(tw[:4]) + (" Reuters" if it.get("src", "").startswith("Reuters") else " Bloomberg")  # mots dans l'ordre du titre
         try:
             best = None
             cands = []
             # 1) Bing Actualités (RSS) : l'adresse réelle est dans le lien, sans requête supplémentaire
-            try:
-                xml = http("altb_%s.xml" % key[3:33], "https://www.bing.com/news/search?" + urllib.parse.urlencode({"q": q0, "format": "rss", "mkt": "en-US"}), tries=1, timeout=15)
+            for qi, qq in enumerate((q0, q1)):
+              if qi and len(set(c[4] for c in cands)) >= 2:
+                  break
+              try:
+                xml = http(("altb_%s.xml" if not qi else "altc_%s.xml") % key[3:33], "https://www.bing.com/news/search?" + urllib.parse.urlencode({"q": qq, "format": "rss", "mkt": "en-US"}), tries=1, timeout=15)
                 for m in re.finditer(r"(?s)<item>(.*?)</item>", xml):
                     blk = m.group(1)
                     tt = _html.unescape(re.sub(r"<[^>]+>", "", (re.search(r"(?s)<title>(.*?)</title>", blk) or [None, ""])[1])).strip()
@@ -6518,19 +6535,19 @@ def find_alternatives(items, data, tag="alt"):
                     if not real.startswith("http"):
                         continue
                     host = re.sub(r"^www\.", "", urllib.parse.urlparse(real).netloc.lower())
-                    if PAYWALL.search(host) or "youtube" in host or "msn.com" in host:
-                        continue
+                    if PAYWALL.search(host) or "youtube" in host or ("msn.com" in host and not re.search(r"/ar-[A-Za-z0-9]+", real)):
+                        continue  # 14 déc. 2026 : copie MSN acceptée (le relais la lit par l'adresse de contenu de MSN)
                     srcn = _html.unescape((re.search(r"(?s)<News:Source>(.*?)</News:Source>", blk) or [None, host])[1]).strip()
                     # 14 déc. 2026 : vignette de la photo publiée par ce média (copie servie par Bing), pour les articles sans photo
                     bim = _html.unescape((re.search(r"(?s)<News:Image>(.*?)</News:Image>", blk) or [None, ""])[1]).strip()
-                    bim = re.sub(r"^http://", "https://", bim) + "&w=640&h=360&c=7" if re.match(r"https?://www\.bing\.com/th\?id=", bim) else ""
+                    bim = re.sub(r"^http://", "https://", bim) if re.match(r"https?://www\.bing\.com/th\?id=", bim) else ""  # image entière, sans recadrage
                     w2 = _altwords(tt)
                     sim = len(words & w2) / max(1, len(words | w2))
-                    if sim >= 0.45 and len(words & w2) >= 3 and not re.search(r"(?i)bloomberg|reuters", srcn):
+                    if sim >= 0.45 and len(words & w2) >= 3 and (not re.search(r"(?i)bloomberg|reuters", srcn) or "msn.com" in host):
                         # sites dont la page se lit bien en mode lecture d'abord ; Yahoo et MSN (bandeau de consentement, lecteur souvent refusé) en dernier
-                        bonus = -0.3 if re.search(r"yahoo|msn|usnews", host) else 0.1 if re.search(r"bbc|aljazeera|apnews|cnbc|theguardian|france24|euronews|dw\.com|npr\.org|abcnews|cbsnews|nbcnews|sacbee|miamiherald|independent|channelnewsasia|thestar|livemint|hindustantimes|ndtv", host) else 0
+                        bonus = -0.6 if "usnews" in host else -0.3 if re.search(r"yahoo|msn", host) else 0.1 if re.search(r"bbc|aljazeera|apnews|cnbc|theguardian|france24|euronews|dw\.com|npr\.org|abcnews|cbsnews|nbcnews|sacbee|miamiherald|independent|channelnewsasia|thestar|livemint|hindustantimes|ndtv", host) else 0
                         cands.append((sim + bonus, real, srcn, tt, host, bim))
-            except Exception as e:
+              except Exception as e:
                 DIAG["alt_bing"] = fr_err(e)[:100]
             if cands:
                 cands.sort(key=lambda c: -c[0])
@@ -6540,7 +6557,7 @@ def find_alternatives(items, data, tag="alt"):
                         continue
                     seen_h.add(c[4])
                     out_c.append([c[1], c[2], c[3][:200], c[5]])
-                return key, [out_c[0][0], out_c[0][1], out_c[0][2], round(cands[0][0], 2), out_c[1:4], out_c[0][3]]
+                return key, [out_c[0][0], out_c[0][1], out_c[0][2], round(cands[0][0], 2), out_c[1:4], out_c[0][3], 2]
             # 2) Google Actualités (adresse à résoudre : limité par Google, en secours seulement)
             q = q0 + " -site:bloomberg.com -site:reuters.com when:3d"
             xml = http("alt_%s.xml" % key[3:33], "https://news.google.com/rss/search?" + urllib.parse.urlencode({"q": q, "hl": "en-US", "gl": "US", "ceid": "US:en"}), tries=1, timeout=15)
@@ -6559,12 +6576,12 @@ def find_alternatives(items, data, tag="alt"):
                 sim = len(words & w2) / max(1, len(words | w2))
                 if sim >= 0.45 and len(words & w2) >= 3 and (not best or sim > best[0]):
                     best = (sim, ln, _html.unescape(sm.group(2)), t2)
-            if not best:
-                return key, ""
+            if not best:  # rien de nouveau : l'ancien équivalent est gardé, marqué « déjà recherché » ; sinon « - » (rien trouvé)
+                return key, ((list(old)[:4] + ([old[4]] if len(old) > 4 else [[]]) + ([old[5]] if len(old) > 5 else [""]) + [2]) if isinstance(old, list) else "-")
             u = gnews_resolve(best[1], end_)
             if not u:
                 return key, None
-            return key, [u, best[2], best[3][:200], round(best[0], 2), [], ""]
+            return key, [u, best[2], best[3][:200], round(best[0], 2), [], "", 2]
         except Exception as e:
             DIAG["alt_err"] = fr_err(e)[:100]
             return key, None
@@ -6576,7 +6593,7 @@ def find_alternatives(items, data, tag="alt"):
             v = cache[key]  # nouvelle recherche sans résultat : on garde l'ancien article équivalent
         if v is not None:
             cache[key] = v
-        if v:
+        if isinstance(v, list) and v:
             it["alt"] = {"l": v[0], "s": v[1], "t": v[2]}
             if len(v) > 5 and v[5]:
                 it["alt"]["img"] = v[5]
