@@ -3798,12 +3798,12 @@
      avec leur date et leur fraîcheur, écart entre deux séries. Données : historiques du robot (calendrier économique,
      ISM, BLS) et décisions de taux des banques centrales (BRI). L'écart à une date prend le dernier chiffre publié de
      chaque série à cette date : aucun chiffre n'est inventé. */
-  var MCX = { tab: "vue", s: [["cpi", "USD"], ["cpi", "EUR"]], per: "max", pair: "" };
+  var MCX = { tab: "vue", s: [["cpi", "USD"], ["cpi", "EUR"]], per: "2a", pair: "" };
   try { var mcxq = JSON.parse(localStorage.getItem("mf-mcx") || "{}"); ["tab", "s", "per", "pair"].forEach(function (k) { if (mcxq[k] !== undefined) MCX[k] = mcxq[k]; }); } catch (x) { /* facultatif */ }
   if (!Array.isArray(MCX.s)) MCX.s = [];
   var mcxKey = "", mcxAddK = MCX.s.length ? MCX.s[0][0] : "cpi", mcxAv = null, mcxAvKey = "";
   function mcxSave() { try { localStorage.setItem("mf-mcx", JSON.stringify(MCX)); } catch (x) { /* facultatif */ } }
-  var MCX_PERS = [["1a", "1 an", 366], ["2a", "2 ans", 731], ["max", "Tout", 0]];
+  var MCX_PERS = [["1a", "1 an", 366], ["2a", "2 ans", 731], ["5a", "5 ans", 1827], ["10a", "10 ans", 3653], ["max", "Tout", 0]];
   var MCX_SH = { rate: "Taux directeur", cpi: "IPC", core: "Sous-jacente", pce: "PCE", pcec: "PCE sous-jacent", supercore: "Supercore", shelter: "Logement", ppi: "PPI", impp: "Prix import", mich1: "Michigan 1 an", mich5: "Michigan 5-10 ans",
     unemp: "Chômage", nfp: "NFP", wage: "Salaires", ahe: "AHE", eci: "ECI", jolts: "JOLTS", claims: "Inscriptions", gdpq: "PIB t/t", gdpy: "PIB a/a", pmim: "PMI manuf.", pmis: "PMI services", ismm: "ISM manuf.", isms: "ISM services", retail: "Ventes au détail", trade: "Balance comm.", conf: "Confiance" };
   var MCX_PAL2 = ["#f6f1e6", "#a3e635", "#22d3ee", "#f472b6"]; /* couleur d'une 2e série du même pays (la 1re garde la couleur du pays) */
@@ -3816,28 +3816,36 @@
     ["Taux directeurs : Fed, BCE, BoE, BoJ", [["rate", "USD"], ["rate", "EUR"], ["rate", "GBP"], ["rate", "JPY"]]],
     ["Inflation sous-jacente : 4 économies", [["core", "USD"], ["core", "EUR"], ["core", "GBP"], ["core", "JPY"]]],
     ["Chômage : 4 économies", [["unemp", "USD"], ["unemp", "EUR"], ["unemp", "GBP"], ["unemp", "CAD"]]],
-    ["PMI manufacturier : 4 économies", [["pmim", "USD"], ["pmim", "EUR"], ["pmim", "GBP"], ["pmim", "JPY"]]]
+    /* 14 déc. 2026 : les PMI S&P Global (US, zone euro, R.-U., Japon) sont sous licence, le calendrier n'en donne pas le chiffre :
+       on compare les indices d'industrie réellement relevés (ISM, procure.ch, BusinessNZ), tous lus avec le repère 50 */
+    ["Industrie : ISM (US), PMI Suisse et Nouvelle-Zélande", [["ismm", "USD"], ["pmim", "CHF"], ["pmim", "NZD"]]]
   ];
-  function mcxDate(d) { return parseD(String(d).slice(0, 10)).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }); }
+  function mcxDate(d) { return parseD(String(d).slice(0, 10)).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }).replace(/^1 /, "1er "); }
   /* taux directeur : niveau d'avant la fenêtre BRI (d0), puis chaque décision ; Fed exprimée en haut de fourchette comme ailleurs sur le site */
   function mcxRate(c) {
     var P = AUTO && AUTO.policy && AUTO.policy[c]; if (!P || !P.d0 || P.d0.length < 2) return null;
-    var add = c === "USD" ? 0.125 : 0, L = [[String(P.d0[0]).slice(0, 10), P.d0[1] + add]];
-    ((P.dall && P.dall.length ? P.dall : P.dec) || []).forEach(function (x) { var d = String(x[0]).slice(0, 10); if (d > L[L.length - 1][0]) L.push([d, x[1] + add]); });
+    /* BRI donne le milieu de fourchette de la Fed depuis le 16 déc. 2008 (avant : un seul taux cible) */
+    var d0 = String(P.d0[0]).slice(0, 10), add = function (d) { return c === "USD" && d >= "2008-12-16" ? 0.125 : 0; }, L = [];
+    var put = function (d, v) { v = Math.round((v + add(d)) * 1000) / 1000; if (!L.length || (d > L[L.length - 1][0] && Math.abs(v - L[L.length - 1][1]) > 1e-9)) L.push([d, v]); };
+    /* avant la fenêtre quotidienne : niveaux de fin de mois de la BRI (même règle que le graphique des cycles de taux), seulement quand le niveau change */
+    (P.mlong || []).forEach(function (x) { var d = x[0] + "-28"; if (d < d0) put(d, x[1]); });
+    put(d0, P.d0[1]);
+    ((P.dall && P.dall.length ? P.dall : P.dec) || []).forEach(function (x) { put(String(x[0]).slice(0, 10), x[1]); });
     var m = MACRO.filter(function (y) { return y.c === c; })[0], pr = m ? policyRate(m) : null;
     if (pr && pr.auto && pr.since && String(pr.since).slice(0, 10) > L[L.length - 1][0] && Math.abs(pr.v - L[L.length - 1][1]) > 1e-9) L.push([String(pr.since).slice(0, 10), pr.v]);
     if (L.length < 2) return null;
     var rows = L.map(function (x) { return { d: x[0], a: Math.round(x[1] * 1000) / 1000, f: null, p: null }; }), st = anaStats(rows), nx = typeof bcNext === "function" ? bcNext(c) : null;
     return { k: "rate", c: c, l: "Taux directeur" + (c === "USD" ? " (haut de fourchette)" : ""), u: " %", dec: 2, rows: rows, st: st, step: true,
-      src: "décisions : BRI" + (pr && pr.auto ? " · relevé le " + mcxDate(pr.d) + " (" + pr.src + ")" : ""), asof: pr && pr.auto ? String(pr.d).slice(0, 10) : String(P.asof || "").slice(0, 10),
+      src: "BRI : décisions depuis " + mcxDate(d0) + ((P.mlong || []).length ? ", niveaux de fin de mois avant" : "") + (pr && pr.auto ? " · relevé le " + mcxDate(pr.d) + " (" + pr.src + ")" : ""), asof: pr && pr.auto ? String(pr.d).slice(0, 10) : String(P.asof || "").slice(0, 10),
       next: nx ? nx.d : null };
   }
   function mcxSer(k, c) {
     if (k === "rate") return mcxRate(c);
     var G = cvkGet(k, c); if (!G || G.st.n < 2) return null;
     var mn = ANA[k].main, s = mn instanceof RegExp ? mn : mn[c], kind = typeof s === "string" ? s.split(":")[0] : "";
-    return { k: k, c: c, l: G.row.l, u: G.u, dec: G.dec, rows: G.rows.filter(function (e) { return e.a !== null && e.a !== undefined; }), st: G.st, step: false,
-      src: ({ iu: "BLS", ism: "ISM", fred: "FRED", hz: "Eurostat" }[kind] || "calendrier économique") + ", relevé par le robot", asof: G.st.last.d, next: G.st.next ? G.st.next.d : null };
+    var lt = G.rows.filter(function (e) { return e.a !== null && e.a !== undefined; }).slice(-1)[0];
+    return { k: k, c: c, l: c === "USD" ? G.row.l : G.row.l.replace(/ \(US : [^)]*\)/, ""), u: G.u, dec: G.dec, rows: G.rows.filter(function (e) { return e.a !== null && e.a !== undefined; }), st: G.st, step: false,
+      src: ({ iu: "BLS", ism: "ISM", fred: "FRED", hz: "Eurostat" }[kind] || "calendrier économique") + (lt && lt.t && !kind && (MCX_DIFF[k] || k === "conf" || k === "retail" || k === "wage") ? " (« " + lt.t + " »)" : "") + ", relevé par le robot", asof: G.st.last.d, next: G.st.next ? G.st.next.d : null };
   }
   /* indicateurs et pays qui ont au moins 2 chiffres relevés (calculé une fois par passage du robot) */
   function mcxAvail() {
@@ -3884,9 +3892,12 @@
   }
   function mcxGU(S) { return S.u.indexOf("%") >= 0 || !S.u ? " pt" : S.u; }
   /* noms courts (étiquettes en bout de courbe) : le pays si toutes les séries ont le même indicateur, l'indicateur si toutes sont du même pays */
+  /* sur un écran étroit (téléphone), noms très courts pour que l'étiquette tienne en entier au bout de la courbe */
+  var MCX_XS = { rate: "Taux", core: "S-jac.", pcec: "PCE s-j", supercore: "Superc.", shelter: "Logem.", mich1: "Mich. 1a", mich5: "Mich. 5a", impp: "Import", unemp: "Chôm.", wage: "Salaires", claims: "Inscr.",
+    gdpq: "PIB t/t", gdpy: "PIB a/a", pmim: "PMI", pmis: "PMI serv.", ismm: "ISM", isms: "ISM serv.", retail: "Ventes", trade: "Balance", conf: "Conf." };
   function mcxNames(L) {
-    var sameK = L.every(function (S) { return S.k === L[0].k; }), sameC = L.every(function (S) { return S.c === L[0].c; });
-    return L.map(function (S) { return sameK ? S.c : sameC ? MCX_SH[S.k] || S.k : S.c + " " + (MCX_SH[S.k] || S.k); });
+    var sameK = L.every(function (S) { return S.k === L[0].k; }), sameC = L.every(function (S) { return S.c === L[0].c; }), xs = (($("mcx") || {}).clientWidth || window.innerWidth) < 560;
+    return L.map(function (S) { var sh = (xs && MCX_XS[S.k]) || MCX_SH[S.k] || S.k; return sameK ? S.c : sameC ? sh : S.c + " " + sh; });
   }
   function mcxCols(L) {
     var used = {}, out = [];
@@ -13965,7 +13976,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-14T11:03:16"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-14T11:09:10"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
