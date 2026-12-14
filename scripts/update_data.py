@@ -6288,9 +6288,19 @@ ARTICLE_FEEDS = [
     ("Bloomberg géopolitique", "géopolitique", ["https://news.google.com/rss/search?q=site:bloomberg.com+(war+OR+sanctions+OR+Iran+OR+Ukraine+OR+Russia+OR+China+OR+Taiwan+OR+Israel+OR+NATO+OR+missile)+when:1d&hl=en-US&gl=US&ceid=US:en",
                                                 "https://feeds.bloomberg.com/politics/news.rss"]),
     ("Real Investment Advice", "marchés", ["https://realinvestmentadvice.com/feed/"]),
+    # 14 déc. 2026 (demande de l'utilisateur : « la Lloyd's du Royaume-Uni », les deux) : testés en local le 14 déc.
+    # Lloyd's List (journal du transport maritime : détroits, pétroliers, Ormuz) : son site n'a pas de flux lisible
+    # (500 / 404) → titres via Bing Actualités. Lloyds Bank : ses sites refusent les robots (page de contrôle) → ses
+    # publications mensuelles (Baromètre des entreprises, prix immobiliers Halifax) telles que la presse les reprend,
+    # titre filtré (ART_KEEP) pour écarter les articles sur l'action Lloyds.
+    ("Lloyd's List (maritime)", "matières", ["https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Alloydslist.com"]),
+    ("Lloyds Bank (Baromètre des entreprises)", "macro", ["https://www.bing.com/news/search?format=rss&mkt=en-GB&q=Lloyds+Business+Barometer"]),
+    ("Lloyds Bank (prix immobiliers Halifax)", "macro", ["https://www.bing.com/news/search?format=rss&mkt=en-GB&q=Halifax+house+price+index"]),
 ]
+ART_KEEP = {"Lloyds Bank (Baromètre des entreprises)": r"\bLloyds\b.{0,60}\b(barometer|business confidence|confidence|survey)\b|\b(barometer|business confidence)\b",
+            "Lloyds Bank (prix immobiliers Halifax)": r"\bHalifax\b.{0,60}\bhouse prices?\b|\bhouse prices?\b.{0,60}\bHalifax\b"}
 # sources qui publient moins d'une fois par jour : suivies comme des sources hebdomadaires (pas « en retard » après 2 jours)
-ART_SLOW = ("Marc to Market", "Fed de New York (Liberty Street)", "Employ America", "Real Investment Advice", "Econbrowser", "Wolf Street", "Calculated Risk")
+ART_SLOW = ("Lloyds Bank (Baromètre des entreprises)", "Lloyds Bank (prix immobiliers Halifax)", "Marc to Market", "Fed de New York (Liberty Street)", "Employ America", "Real Investment Advice", "Econbrowser", "Wolf Street", "Calculated Risk")
 
 
 # rubriques sans rapport avec les marchés (politique intérieure, société, annonces d'entreprises)
@@ -6349,6 +6359,8 @@ def do_articles(data):
                     if not g.get("ts") or g["ts"] < lim or not g.get("l"):
                         continue
                     if name in ART_SKIP and re.search(ART_SKIP[name], g["l"]):
+                        continue
+                    if name in ART_KEEP and not re.search(ART_KEEP[name], g["t"], re.I):  # 14 déc. 2026 : seulement les publications de Lloyds
                         continue
                     if off_topic(g["t"]):  # 13 déc. 2026 : hors sujet pour le trading
                         continue
