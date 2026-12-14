@@ -2660,7 +2660,7 @@
   function r2Html() {
     var J = R2J;
     var head = '<div class="r2head"><h3>Robot 2 · le réparateur</h3><span class="r2when">' + (J ? "dernier contrôle " + r2Ago(J.generated) : R2_AT === 1 ? "lecture…" : "pas encore de contrôle publié") + "</span></div>";
-    var intro = '<p class="r2intro">Il passe après chaque passage du robot 1 : il classe chaque panne, relance seulement le bloc concerné et cherche une nouvelle adresse quand un flux a changé. Quand un chiffre paraît faux (saut anormal, date impossible), il le vérifie auprès d’une 2e source (BCE, Binance, FRED, Stooq) : faux → il le retire du site ; vrai → il le garde ; pas de 2e source → « à vérifier ». Il n’invente jamais un chiffre. Si une panne dure, il vous alerte sur le téléphone.</p>';
+    var intro = '<p class="r2intro">Il passe après chaque passage du robot 1 : il classe chaque panne, relance seulement le bloc concerné et cherche une nouvelle adresse quand un flux a changé. Quand un chiffre paraît faux (saut anormal, date impossible), il le vérifie auprès d’une 2e source (BCE, Binance, Coinbase, FRED) : faux → il le retire du site ; vrai → il le garde ; pas de 2e source → « à vérifier ». Il n’invente jamais un chiffre. Si une panne dure, il vous alerte sur le téléphone.</p>';
     if (!J) return head + intro;
     var L = J.last || {}, P = J.problems || [], day = Date.now() - 864e5, JR = (J.journal || []).slice().reverse();
     var fixedDay = JR.filter(function (e) { return (e.res === "réparé" || e.res === "corrigé") && Date.parse(e.at) >= day; }).length;
@@ -13739,7 +13739,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-14T09:13:22"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-14T09:30:02"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

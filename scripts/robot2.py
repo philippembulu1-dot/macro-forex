@@ -7,8 +7,10 @@ Il passe juste après chaque passage du robot 1 (le robot 1 le lance à la fin d
    programme à corriger, clé ou licence à fournir (ces deux dernières ne se réparent pas seules : elles sont seulement suivies).
 3. Contrôle les chiffres : saut anormal en une séance, date dans le futur, or à terme contre or en séance, fils vides.
    14 déc. 2026 (demande de l'utilisateur : « qu'il agisse quand c'est faux ») : un saut douteux est comparé à une 2e source
-   indépendante (BCE pour les devises et le dollar, Binance pour l'or via PAXG et le bitcoin, FRED pour le taux à 10 ans, Stooq
-   pour le reste). Saut contredit → le point faux est retiré du site (liste « ecarts », appliquée aussi par le robot 1) ;
+   indépendante, testée depuis GitHub (sonde du 14 déc. 2026) : BCE pour les devises et le dollar, Binance pour l'or (PAXG)
+   et le bitcoin (secours Coinbase), FRED pour le taux à 10 ans ; API FRED (clé du robot 1) pour les indices américains,
+   le Nikkei et le pétrole.
+   Stooq essayé puis écarté (il renvoie une page web, pas les chiffres). Argent, platine, cuivre, DAX : pas de 2e source. Saut contredit → le point faux est retiré du site (liste « ecarts », appliquée aussi par le robot 1) ;
    saut confirmé → gardé ; pas de 2e source → signalé « à vérifier » (retiré seulement si le saut dépasse 2 fois le seuil).
 4. Répare : cherche une nouvelle adresse pour les flux en panne (carnet lu par le robot 1), puis relance SEULEMENT les blocs
    concernés (robot 1 en mode MF_ONLY + MF_REPAIR_OUT), confirme en relisant le résultat et fusionne ce qui a été réparé.
@@ -233,8 +235,7 @@ def check_numbers(m):
 REF_CACHE = {}
 ECB_URL = "https://data-api.ecb.europa.eu/service/data/EXR/D.USD+JPY+GBP+CAD+SEK+CHF+AUD+NZD.EUR.SP00.A?format=csvdata&lastNObservations=30"
 BINANCE = {"gold": ("PAXGUSDT", "Binance (or tokenisé PAXG)"), "btc": ("BTCUSDT", "Binance (BTC/USDT)")}
-STOOQ = {"gold": "xauusd", "silver": "xagusd", "plat": "xptusd", "copper": "hg.f", "oil": "cl.f", "brent": "cb.f", "nq": "^ndx", "es": "^spx",
-         "dow": "^dji", "dax": "^dax", "nikkei": "^nkx"}
+FRED_SER = {"es": "SP500", "nq": "NASDAQ100", "dow": "DJIA", "nikkei": "NIKKEI225", "oil": "DCOILWTICO", "brent": "DCOILBRENTEU"}  # sans clé
 # clés quotidiennes calculables avec les cours officiels de la BCE (unités par euro) ; DXY : formule officielle de l'ICE
 ECB_PAIR = {"eur": lambda r: r["USD"], "gbp": lambda r: r["USD"] / r["GBP"], "aud": lambda r: r["USD"] / r["AUD"], "nzd": lambda r: r["USD"] / r["NZD"],
             "jpy": lambda r: r["JPY"] / r["USD"], "cad": lambda r: r["CAD"] / r["USD"], "chf": lambda r: r["CHF"] / r["USD"],
@@ -273,19 +274,36 @@ def ref_series(key, m):
             rows = json.loads(fetch("https://data-api.binance.vision/api/v3/klines?symbol=%s&interval=1d&limit=30" % BINANCE[key][0], 20))
             ser = {datetime.fromtimestamp(int(k[0]) / 1000, timezone.utc).strftime("%Y-%m-%d"): float(k[4]) for k in rows}
             out = (ser, BINANCE[key][1]) if ser else None
-        if out is None and key in STOOQ:
-            rows = fetch("https://stooq.com/q/d/l/?s=%s&i=d" % urllib.parse.quote(STOOQ[key]), 20).splitlines()
+        if out is None and key == "btc":
+            rows = json.loads(fetch("https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=86400", 20))
+            ser = {datetime.fromtimestamp(int(k[0]), timezone.utc).strftime("%Y-%m-%d"): float(k[4]) for k in rows}
+            out = (ser, "Coinbase (BTC/USD)") if ser else None
+        if out is None and key in FRED_SER and os.environ.get("FRED_API_KEY", "").strip():
+            # API officielle avec la clé du robot 1 (secret GitHub, jamais affiché) : fiable depuis GitHub, contrairement au CSV sans clé
+            # (sonde du 14 déc. 2026 : délai dépassé sur les 6 séries)
+            j = json.loads(fetch("https://api.stlouisfed.org/fred/series/observations?" + urllib.parse.urlencode(
+                {"series_id": FRED_SER[key], "api_key": os.environ["FRED_API_KEY"].strip(), "file_type": "json",
+                 "observation_start": (NOW - timedelta(days=45)).strftime("%Y-%m-%d")}), 30))
             ser = {}
-            for ln in rows[-40:]:
+            for o in j.get("observations") or []:
+                try:
+                    ser[o["date"]] = float(o["value"])
+                except (KeyError, ValueError):
+                    pass  # « . » = jour sans cotation
+            out = (ser, "FRED (%s)" % FRED_SER[key]) if ser else None
+        if out is None and key in FRED_SER:
+            rows = fetch("https://fred.stlouisfed.org/graph/fredgraph.csv?id=%s&cosd=%s" % (FRED_SER[key], (NOW - timedelta(days=45)).strftime("%Y-%m-%d")), 35).splitlines()
+            ser = {}
+            for ln in rows[1:]:
                 f = ln.split(",")
-                if len(f) >= 5 and re.match(r"\d{4}-\d\d-\d\d$", f[0]):
+                if len(f) >= 2 and re.match(r"\d{4}-\d\d-\d\d$", f[0]):
                     try:
-                        ser[f[0]] = float(f[4])
+                        ser[f[0]] = float(f[1])
                     except ValueError:
-                        pass
-            out = (ser, "Stooq") if ser else None
+                        pass  # « . » = jour sans cotation
+            out = (ser, "FRED (%s)" % FRED_SER[key]) if ser else None
     except Exception as e:
-        NOTES.append("2e source de %s injoignable : %s" % (key, str(e)[:60]))
+        NOTES.append("2e source de %s injoignable : %s" % (key, re.sub(r"api_key=\w+", "api_key=…", str(e))[:60]))
         out = None
     REF_CACHE[key] = out
     return out
