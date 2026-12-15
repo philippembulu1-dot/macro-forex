@@ -3202,6 +3202,12 @@ def do_calendar(data):
         def words(x):
             x = re.sub(r"federal funds rate|official cash rate|cash rate|overnight rate|main refinancing rate|official bank rate|(?:boj |snb )?policy rate|interest rate decision|rate decision|^\s*interest rate\s*$", " polrate ", x.lower())   # 11 déc. 2026 : décisions de taux (TradingView : « Interest Rate Decision »)
             x = x.replace("m/m", " mom ").replace("y/y", " yoy ").replace("q/q", " qoq ").replace("inflation", "cpi").replace("consumer price", "cpi")
+            # 15 déc. 2026 : « PPI m/m » recevait le chiffre de « PPI Ex Food Energy and Trade Services MoM » (0,4 % au lieu de -0,1 %).
+            # Les variantes « hors alimentation et énergie » sont nommées : core (= ex food & energy) et corextrade (= ex food, energy & trade)
+            x = re.sub(r"ex\.?[\s-]*food,?\s*(?:and\s+|&\s*)?energy,?\s*(?:and|&)\s*trade(?:\s+services)?", " corextrade ", x)
+            x = re.sub(r"(?:ex\.?|excluding|less)[\s-]*food,?\s*(?:and\s+|&\s*)?energy", " core ", x)
+            # « Non-Manufacturing » n'est pas « Manufacturing » (Tankan) ; « manufacturers » = « manufacturing »
+            x = re.sub(r"\bnon[\s-]+", " nonx ", x).replace("manufacturers", "manufacturing")
             return set(w for w in re.findall(r"[a-z]{3,}", x) if w not in ("the", "and", "final", "prel", "flash", "rate", "index", "change"))
         def compatible(fe, e):
             """11 déc. 2026 : « CPI m/m » recevait le niveau de l'indice (328.896) et « Core CPI y/y » le chiffre m/m.
@@ -3209,35 +3215,89 @@ def do_calendar(data):
             fw, tw = words(fe["t"]), words(e.get("title") or "")
             if ("%" in str(fe.get("f") or "") + str(fe.get("p") or "")) != ((e.get("unit") or "") == "%"):
                 return False
-            for grp in (("mom", "yoy", "qoq"), ("core",)):
+            for grp in (("mom", "yoy", "qoq"), ("core", "corextrade"), ("nonx",)):
                 a_, b_ = fw & set(grp), tw & set(grp)
-                if a_ != b_ and (a_ or grp == ("core",) and b_):
+                if a_ != b_ and (a_ or grp != ("mom", "yoy", "qoq") and b_):
                     return False
+            return plaus(fe, e)
+        def num(v, sc=""):
+            if isinstance(v, (int, float)):
+                return float(v) * {"K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12}.get(sc or "", 1)
+            m_ = re.match(r"^\s*[$€£¥]?\s*(-?\d+(?:\.\d+)?)\s*([KMBT])?", str(v or ""))
+            return float(m_.group(1)) * {"K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12}.get(m_.group(2) or "", 1) if m_ else None
+        def plaus(fe, e):
+            """15 déc. 2026 (garde-fou) : le « précédent » et la prévision de TradingView doivent ressembler à ceux de Forex Factory.
+            Sinon c'est un autre indicateur : on n'affiche rien plutôt qu'un faux chiffre. Tolérance : révisions habituelles."""
+            if re.search(r"(?i)\b(revised|final|prel\w*|flash)\b", fe["t"]):
+                return True  # version révisée : le précédent de Forex Factory est la première estimation du même mois
+            pct = (e.get("unit") or "") == "%"
+            for a_, b_ in ((fe.get("p"), e.get("previous")), (fe.get("f"), e.get("forecast"))):
+                x_, y_ = num(a_), num(b_, e.get("scale"))
+                if x_ is None or y_ is None:
+                    continue
+                if pct:
+                    if abs(x_ - y_) > max(0.6, 0.5 * max(abs(x_), abs(y_))):
+                        return False
+                else:
+                    if x_ and abs(x_) >= 1000 and abs(y_) < 1000 and not e.get("scale") and abs(y_ * 1000 - x_) <= 0.35 * abs(x_):
+                        continue  # même chiffre en milliers d'un côté, nombre brut de l'autre
+                    if abs(x_ - y_) > 0.3 * max(abs(x_), abs(y_)) and abs(x_ - y_) > 1.5:
+                        return False
             return True
+        def tvscale(fe, e, v):
+            """15 déc. 2026 : TradingView donne parfois le nombre brut (1250) quand Forex Factory écrit en milliers (9.0K)."""
+            if not isinstance(v, (int, float)) or (e.get("unit") or "") == "%" or e.get("scale"):
+                return None
+            m_ = re.search(r"\d([KMBT])\s*$", str(fe.get("f") or "") or str(fe.get("p") or ""))
+            if not m_:
+                return None
+            k_ = {"K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12}[m_.group(1)]
+            return ("%.3g" % (v / k_)) + m_.group(1) if abs(v) >= k_ / 100 else None
         tvrows = j.get("result") or []
+        refused = []
         for fe in evs:
             if fe.get("a") or fe.get("src"):
                 continue
             ft = utc(fe["d"])
             if not ft or ft > NOW + timedelta(minutes=2):
                 continue  # 29 nov. 2026 : TradingView a donné un « réel » avant la publication (AUD, dépenses des ménages)
-            best = None
+            best, rej_ = None, False
             for e in tvrows:
                 if e.get("actual") is None or cur.get(e.get("country") or "", "") != fe["c"]:
                     continue
                 et = utc(e.get("date") or "")
                 if not et or abs((et - ft).total_seconds()) > 360:
                     continue
-                sc = len(words(fe["t"]) & words(e.get("title") or ""))
+                fw_, tw_ = words(fe["t"]), words(e.get("title") or "")
+                sc = len(fw_ & tw_)
                 if sc and not compatible(fe, e):
+                    rej_ = rej_ or sc >= 2
                     continue
-                if sc and (not best or sc > best[0]):
-                    best = (sc, e)
+                # 15 déc. 2026 : « ZEW » zone euro recevait le ZEW allemand. « German / French / Italian / Spanish » = ce pays
+                # seulement ; sans ce mot, la zone euro (EU) passe avant un pays
+                pre_ = re.match(r"(german|french|italian|spanish)\b", fe["t"].lower())
+                ctry = e.get("country") or ""
+                if pre_ and ctry != {"german": "DE", "french": "FR", "italian": "IT", "spanish": "ES"}[pre_.group(1)]:
+                    continue
+                c_ok = 1 if (pre_ or fe["c"] != "EUR" or ctry == "EU") else 0
+                # à égalité, le bon pays puis le titre TradingView qui a le moins de mots en plus (le plus proche)
+                if sc and (not best or (sc, c_ok, -len(tw_ - fw_)) > best[0]):
+                    best = ((sc, c_ok, -len(tw_ - fw_)), e)
+            if not best and rej_:
+                refused.append("%s %s" % (fe["c"], fe["t"][:40]))
             if best:
-                fe["a"] = tvfmt(best[1].get("actual"), best[1])
+                e = best[1]
+                fe["a"] = tvscale(fe, e, e.get("actual")) or tvfmt(e.get("actual"), e)
                 fe["as"] = "TV"
+                # précédent révisé publié avec le chiffre (Forex Factory garde l'ancien) : on le reprend, l'ancien reste dans « p0 »
+                if e.get("previous") is not None and not re.search(r"(?i)\b(revised|final|prel\w*|flash)\b", fe["t"]):
+                    pv = tvscale(fe, e, e.get("previous")) or tvfmt(e.get("previous"), e)
+                    if pv and pv != fe.get("p"):
+                        fe["p0"], fe["p"] = fe.get("p") or "", pv
                 filled += 1
         DIAG["cal_actuals_tv"] = filled
+        if refused:
+            DIAG["cal_tv_refus"] = "chiffre TradingView écarté (autre indicateur probable) : " + ", ".join(sorted(set(refused))[:12])
         for e in tvrows:
             d = e.get("date") or ""
             if not d or (ff_start <= d[:10] <= ff_end):
