@@ -1587,10 +1587,15 @@ def main():
 
     # --- 3. Publications importantes déjà sorties -------------------------------------------------------------------
     rel = []
+    # 15 déc. 2026 : le PPI américain a été analysé avec un faux « réel » (0,4 % au lieu de -0,1 %), corrigé ensuite par le robot.
+    # Si le chiffre réel ou le précédent a changé depuis l'analyse, on la refait.
+    seen_rel = {x.get("id"): (str(x.get("reel") or ""), str(x.get("precedent") or "")) for x in out.get("releases") or []}
     for e in (d.get("calendar") or {}).get("events") or []:
         t = parse_ts(e.get("d"))
+        old_ = seen_rel.get(ev_id(e))
+        stale_ = bool(old_) and old_ != (str(e.get("a") or ""), str(e.get("p") or ""))
         if (t and NOW - timedelta(hours=lim["release_window_hours"]) <= t <= NOW and e.get("i") == "High" and e.get("c") in cfg["event_currencies"]
-                and e.get("a") not in (None, "") and ("rel:" + ev_id(e) not in done or "releases" in FORCE)):
+                and e.get("a") not in (None, "") and ("rel:" + ev_id(e) not in done or stale_ or "releases" in FORCE)):
             rel.append(e)
     rel.sort(key=lambda e: parse_ts(e.get("d")) or NOW)
     if rel:

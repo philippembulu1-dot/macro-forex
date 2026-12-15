@@ -3278,14 +3278,21 @@ def do_calendar(data):
             if fe.get("a") or fe.get("src"):
                 continue
             ft = utc(fe["d"])
-            if not ft or ft > NOW + timedelta(minutes=2):
+            # 15 déc. 2026 : décision de taux d'une banque centrale. Son heure varie (BoJ : Forex Factory 03:30 UTC, TradingView
+            # 02:30) : fenêtre de 3 h, et le chiffre est pris dès que TradingView l'a publié (jamais avant son heure à lui)
+            cb_ = bool(re.search(r"(?i)\b(policy|bank|cash|funds|refinancing|overnight|deposit(?: facility)?)\s+rate\b", fe["t"])) and \
+                not re.search(r"(?i)votes|statement|projection|minutes|conference|summary", fe["t"])
+            if not ft or (ft > NOW + timedelta(minutes=2) and not cb_):
                 continue  # 29 nov. 2026 : TradingView a donné un « réel » avant la publication (AUD, dépenses des ménages)
             best, rej_ = None, False
             for e in tvrows:
                 if e.get("actual") is None or cur.get(e.get("country") or "", "") != fe["c"]:
                     continue
                 et = utc(e.get("date") or "")
-                if not et or abs((et - ft).total_seconds()) > 360:
+                if not et or abs((et - ft).total_seconds()) > (10800 if cb_ else 360):
+                    continue
+                if cb_ and (et > NOW + timedelta(minutes=2) or not re.search(r"(?i)interest rate|policy rate|bank rate|cash rate|deposit|refinanc", e.get("title") or "")
+                            or re.search(r"(?i)projection|reserve balances|lending|swap|mortgage", e.get("title") or "")):
                     continue
                 fw_, tw_ = words(fe["t"]), words(e.get("title") or "")
                 sc = len(fw_ & tw_)
@@ -7268,7 +7275,8 @@ def do_reactions(data):
         fine_ok = old and (old.get("rf") is not None or ts < now - 55 * 86400)
         if old and old.get("r") and all(v and v[2] is not None for v in old["r"].values()) and fine_ok:
             for k in ("f", "p", "a"):  # complète la prévision si l'ancienne entrée n'en avait pas
-                if c.get(k) and not old.get(k):
+                # 15 déc. 2026 : et suit les corrections du calendrier (PPI américain enregistré à 0,4 % au lieu de -0,1 %)
+                if c.get(k) and c[k] != old.get(k):
                     old[k] = c[k]
             continue
         c["ts"] = ts
