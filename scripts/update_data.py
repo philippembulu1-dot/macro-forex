@@ -3208,11 +3208,24 @@ def do_calendar(data):
             x = re.sub(r"(?:ex\.?|excluding|less)[\s-]*food,?\s*(?:and\s+|&\s*)?energy", " core ", x)
             # « Non-Manufacturing » n'est pas « Manufacturing » (Tankan) ; « manufacturers » = « manufacturing »
             x = re.sub(r"\bnon[\s-]+", " nonx ", x).replace("manufacturers", "manufacturing")
+            # ventes au détail « Core » (Forex Factory) = « Ex Autos » (TradingView) ; IPPI canadien = « PPI » chez TradingView
+            x = re.sub(r"\bex[\s-]*autos?\b", " core ", x)
+            x = re.sub(r"\bippi\b", "ppi", x)
+            # sigles de Forex Factory = noms longs de TradingView
+            x = re.sub(r"producer\s*(?:&|and)?\s*(?:import\s+)?prices?(?:\s+index)?", " ppi ", x)
+            x = re.sub(r"\bwpi\b", " wholesale prices ", x).replace("home price", "house price")
             return set(w for w in re.findall(r"[a-z]{3,}", x) if w not in ("the", "and", "final", "prel", "flash", "rate", "index", "change"))
+        PERIOD = {"mom", "yoy", "qoq"}
         def compatible(fe, e):
             """11 déc. 2026 : « CPI m/m » recevait le niveau de l'indice (328.896) et « Core CPI y/y » le chiffre m/m.
             On refuse un événement TradingView d'une autre unité (% contre niveau), d'une autre période (m/m, y/y, q/q) ou core contre non-core."""
             fw, tw = words(fe["t"]), words(e.get("title") or "")
+            # 15 déc. 2026 : au moins un mot du sujet en commun (« RPI y/y » ne partageait que « y/y » avec l'inflation CPI)
+            if not ((fw & tw) - PERIOD):
+                return False
+            # votes de banque centrale « 5-0-4 » : TradingView les donne vote par vote, jamais recollés ici
+            if re.match(r"^\s*\d+-\d+-\d+\s*$", str(fe.get("f") or "") or str(fe.get("p") or "")):
+                return False
             if ("%" in str(fe.get("f") or "") + str(fe.get("p") or "")) != ((e.get("unit") or "") == "%"):
                 return False
             for grp in (("mom", "yoy", "qoq"), ("core", "corextrade"), ("nonx",)):
@@ -3231,7 +3244,7 @@ def do_calendar(data):
             if re.search(r"(?i)\b(revised|final|prel\w*|flash)\b", fe["t"]):
                 return True  # version révisée : le précédent de Forex Factory est la première estimation du même mois
             pct = (e.get("unit") or "") == "%"
-            for a_, b_ in ((fe.get("p"), e.get("previous")), (fe.get("f"), e.get("forecast"))):
+            for a_, b_, tol in ((fe.get("p"), e.get("previous"), 0.12), (fe.get("f"), e.get("forecast"), 0.25)):
                 x_, y_ = num(a_), num(b_, e.get("scale"))
                 if x_ is None or y_ is None:
                     continue
@@ -3241,18 +3254,24 @@ def do_calendar(data):
                 else:
                     if x_ and abs(x_) >= 1000 and abs(y_) < 1000 and not e.get("scale") and abs(y_ * 1000 - x_) <= 0.35 * abs(x_):
                         continue  # même chiffre en milliers d'un côté, nombre brut de l'autre
-                    if abs(x_ - y_) > 0.3 * max(abs(x_), abs(y_)) and abs(x_ - y_) > 1.5:
+                    if abs(x_ - y_) > tol * max(abs(x_), abs(y_)) and abs(x_ - y_) > 1.5:
                         return False
             return True
         def tvscale(fe, e, v):
             """15 déc. 2026 : TradingView donne parfois le nombre brut (1250) quand Forex Factory écrit en milliers (9.0K)."""
-            if not isinstance(v, (int, float)) or (e.get("unit") or "") == "%" or e.get("scale"):
+            if not isinstance(v, (int, float)) or (e.get("unit") or "") == "%":
                 return None
             m_ = re.search(r"\d([KMBT])\s*$", str(fe.get("f") or "") or str(fe.get("p") or ""))
-            if not m_:
+            if not m_ or (e.get("scale") or "") == m_.group(1):
                 return None
-            k_ = {"K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12}[m_.group(1)]
-            return ("%.3g" % (v / k_)) + m_.group(1) if abs(v) >= k_ / 100 else None
+            mult = {"K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12}
+            v_ = v * mult.get(e.get("scale") or "", 1)  # même unité que Forex Factory (-2.77B -> -2770M)
+            k_ = mult[m_.group(1)]
+            if abs(v_) < k_ / 100 and v_:
+                return None
+            x_ = v_ / k_
+            u_ = e.get("unit") or ""
+            return (u_ if len(u_) <= 2 and not u_.isalpha() else "") + (("%.4g" % x_) if abs(x_) < 1e4 else ("%.0f" % x_)) + m_.group(1)
         tvrows = j.get("result") or []
         refused = []
         for fe in evs:
