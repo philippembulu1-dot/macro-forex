@@ -1147,15 +1147,25 @@
     return out.sort(function (a, b) { return a.ts < b.ts ? 1 : -1; });
   }
   /* Regroupe les titres d'un même fait (mots communs, 36 h) et lui donne un statut de confirmation */
+  function gxIdx(idx, c, w) { var e = { c: c, w: w, i: c.ws.length - 1, s: 0 }; Object.keys(w).forEach(function (k) { (idx[k] = idx[k] || []).push(e); }); }
   function gxClusters(items) {
-    var C = [];
+    /* 16 déc. 2026 (« le terminal ne doit jamais bégayer ») : 2,9 s pour 60 h de titres. Index mot → titres déjà groupés : on ne
+       compare un titre qu'aux titres qui partagent au moins un mot avec lui (les autres ont une similarité nulle). Même résultat :
+       à score égal, le groupe le plus ancien et son titre le plus ancien l'emportent, comme avant. */
+    var C = [], idx = {}, stamp = 0, W = 36 * 36e5;
     items.slice().sort(function (a, b) { return a.ts < b.ts ? -1 : 1; }).forEach(function (x) {
-      /* 7 déc. 2026 : comparaison titre contre titre (et plus contre l'ensemble des mots du groupe, qui grossissait et avalait
-         des faits sans rapport) ; le résumé des sources officielles n'entre plus dans la comparaison. */
-      var w = gxWords(x.t), t = Date.parse(x.ts), best = null, bs = 0;
-      C.forEach(function (c) { if (Math.abs(t - c.t1) > 36 * 36e5) return; c.ws.forEach(function (cw) { var s = gxSim(w, cw); if (s > bs) { bs = s; best = c; } }); });
-      if (best && bs >= 0.3) { best.it.push(x); best.t1 = Math.max(best.t1, t); best.ws.push(w); }
-      else C.push({ it: [x], t0: t, t1: t, ws: [w] });
+      var w = gxWords(x.t), t = Date.parse(x.ts), best = null, bs = 0, bk = null; stamp++;
+      Object.keys(w).forEach(function (k) {
+        var L = idx[k]; if (!L) return;
+        if (L.length > 40) L = idx[k] = L.filter(function (e) { return t - e.c.t1 <= W; });
+        L.forEach(function (e) {
+          if (e.s === stamp || Math.abs(t - e.c.t1) > W) return; e.s = stamp;
+          var sc = gxSim(w, e.w);
+          if (sc > bs || (sc === bs && sc > 0 && (e.c.n < bk[0] || e.c.n === bk[0] && e.i < bk[1]))) { bs = sc; best = e.c; bk = [e.c.n, e.i]; }
+        });
+      });
+      if (best && bs >= 0.3) { best.it.push(x); best.t1 = Math.max(best.t1, t); best.ws.push(w); gxIdx(idx, best, w); }
+      else { var nc = { it: [x], t0: t, t1: t, ws: [w], n: C.length }; C.push(nc); gxIdx(idx, nc, w); }
     });
     C.forEach(function (c) {
       var src = {}; c.it.forEach(function (x) { src[gxSrc(x.src)] = 1; });

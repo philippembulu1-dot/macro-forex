@@ -1285,7 +1285,7 @@ def snb_rate():
 def do_national(data):
     nat(data, "rate_GB", "Taux directeur BoE (Banque d'Angleterre)", "daily", "https://www.bankofengland.co.uk/boeapps/database/", boe_rate)
     nat(data, "rate_CA", "Taux directeur BoC (Banque du Canada, sinon BRI)", "daily", "https://www.bankofcanada.ca/valet/", boc_rate_or_bis)
-    nat(data, "rate_AU", "Taux directeur RBA (Banque de réserve d'Australie ; via la BRI, environ une semaine de retard)", "weekly", "https://www.rba.gov.au/statistics/tables/", rba_or_bis)
+    nat(data, "rate_AU", "Taux directeur RBA (Banque de réserve d'Australie ; via la BRI, environ une semaine de retard)", "weeklylag", "https://www.rba.gov.au/statistics/tables/", rba_or_bis)
     nat(data, "rate_CH", "Taux directeur BNS (Banque nationale suisse)", "monthly", "https://data.snb.ch/", snb_rate)
     nat(data, "cpi_EZ", "Inflation zone euro (Eurostat / BCE, IPCH)", "monthly", "https://ec.europa.eu/eurostat/web/hicp", ez_cpi)
     nat(data, "cpi_GB", "Inflation Royaume-Uni (ONS)", "monthly", "https://www.ons.gov.uk/economy/inflationandpriceindices", ons_cpi)
@@ -2567,9 +2567,9 @@ def do_core(data):
         old = data["national"].get("cpi_JP")
         if not old or old.get("asof", "") < res["asof"]:
             data["national"]["cpi_JP"] = res
-        note("bis.cpi.jp", "Inflation du Japon (BRI)", "monthly", True, res["asof"], url="https://data.bis.org/topics/CPI")
+        note("bis.cpi.jp", "Inflation du Japon (BRI, environ 2 mois de retard)", "monthlylag", True, res["asof"], url="https://data.bis.org/topics/CPI")
     except Exception as e:
-        note("bis.cpi.jp", "Inflation du Japon (BRI)", "monthly", False, err=e, url="https://data.bis.org/topics/CPI")
+        note("bis.cpi.jp", "Inflation du Japon (BRI, environ 2 mois de retard)", "monthlylag", False, err=e, url="https://data.bis.org/topics/CPI")
     # Japon : IPC officiel (Statistics Bureau), fichier CSV public d'e-Stat, sans clé (8 déc. 2026). Indice 2020=100, ensemble du pays ;
     # le glissement sur un an est calculé ici (indice du mois / indice du même mois un an plus tôt). La source la plus récente l'emporte.
     try:
@@ -4706,7 +4706,7 @@ def do_officials(data):
                 out.append({"t": t, "l": l, "d": g.get("d"), "ts": g.get("ts"), "x": (g.get("x") or "")[:400], "src": name, "fid": fid, "cat": cat, "lvl": 1, "via": via, "got": NOW.strftime("%Y-%m-%dT%H:%MZ")})
                 n += 1
             newest = max((g.get("d") or "" for g in got), default=None)
-            note("off." + fid, name + (" (via " + via + ")" if via else ""), "news", True, newest, url=url)
+            note("off." + fid, name + (" (via " + via + ")" if via else ""), "cbrss" if fid in ("eia", "eiatie") else "news", True, newest, url=url)  # 16 déc. 2026 : l'EIA publie « Today in Energy » de façon irrégulière (pause du 9 déc.)
         except Exception as e:
             note("off." + fid, name + (" (via " + via + ")" if via else ""), "news", False, err=e, url=url)
             out += [x for x in old if x.get("fid") == fid]  # une source en panne garde ses derniers titres
@@ -4950,7 +4950,7 @@ def do_gold_extra(data):
         if hit:
             out["inde"] = hit
         # la recherche a marché : sans chiffre publié récemment, la source est « vide », pas en erreur
-        note("gold.inde", "Or : prime ou décote en Inde (dépêche « demande d'or en Asie », texte de l'article)" + ("" if (hit or out.get("inde")) else " : aucun chiffre publié ces 3 dernières semaines"), "weekly", True, (hit or out.get("inde") or {}).get("d"), url="https://news.google.com/")
+        note("gold.inde", "Or : prime ou décote en Inde (dépêche « demande d'or en Asie », texte de l'article)" + ("" if (hit or out.get("inde")) else " : recherche faite, aucun chiffre publié ces 3 dernières semaines"), "weekly", True, (hit or out.get("inde") or {}).get("d") or TODAY, url="https://news.google.com/")  # 16 déc. 2026 : sans chiffre, date de la recherche (« en retard » à tort)
     except Exception as e:
         note("gold.inde", "Or : prime ou décote en Inde", "weekly", False, err=e, url="https://news.google.com/")
     # 4. Enquête mensuelle des gérants BofA : le « trade le plus encombré », tel que repris par la presse

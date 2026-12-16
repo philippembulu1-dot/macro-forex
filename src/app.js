@@ -885,6 +885,8 @@
       wage: c === "CAD" ? /^Average Hourly Wages YoY$/ : c === "AUD" || c === "EUR" ? /^Wage Growth YoY$/ : null }[k];
     if (!RX) return null;
     var x = tvEU(cc, RX); if (!x || (x.d && ageDays(x.d) > 120)) return null;
+    /* 16 déc. 2026 : la balance suisse arrive en millions (« 4089M ») et s'affichait 4089 dans une colonne en milliards */
+    if (k === "trade" && x.sc && x.sc !== "B") { var f_ = { K: 1e-6, M: 1e-3, T: 1e3 }[x.sc] || 1, r_ = function (v) { return v === null || v === undefined ? v : Math.round(v * f_ * 1000) / 1000; }; x = Object.assign({}, x, { v: r_(x.v), prev: r_(x.prev) }); }
     return { v: x.v, p: x.prev !== null && x.prev !== undefined ? x.prev : x.v, per: x.d ? shortD(x.d) : "dernier publié", src: "calendrier économique (TradingView), « " + x.t + " »" + (x.d ? ", publié le " + x.d : ", dernier chiffre publié") };
   }
   /* Calendrier TradingView pour les États-Unis (séries « tv.<titre> » relevées par le robot) : dernier chiffre réel publié.
@@ -2973,14 +2975,14 @@
   function tvEU(cc, rx) {
     /* séries du calendrier (pays|titre) : dernier chiffre réel, sinon le « précédent » de la prochaine publication */
     var T = (AUTO && AUTO.eu_guide && AUTO.eu_guide.tv) || {}, all = [];
-    Object.keys(T).forEach(function (k) { var p = k.split("|"); if (p[0] === cc && rx.test(p.slice(1).join("|"))) T[k].forEach(function (e) { all.push({ d: e.d, a: e.a, f: e.f, p: e.p, t: p.slice(1).join("|") }); }); });
+    Object.keys(T).forEach(function (k) { var p = k.split("|"); if (p[0] === cc && rx.test(p.slice(1).join("|"))) T[k].forEach(function (e) { all.push({ d: e.d, a: e.a, f: e.f, p: e.p, sc: e.sc, t: p.slice(1).join("|") }); }); });
     if (!all.length) return null;
     all.sort(function (a, b) { return a.d < b.d ? -1 : 1; });
     var done = all.filter(function (e) { return e.a !== null && e.a !== undefined; }), hist = [];
     done.forEach(function (e) { var m = String(e.d).slice(0, 10); if (!hist.length || hist[hist.length - 1][0] !== m) hist.push([m, e.a]); else hist[hist.length - 1][1] = e.a; });
     var nx = all.filter(function (e) { return (e.a === null || e.a === undefined) && Date.parse(e.d) > Date.now() - 864e5; })[0];
-    if (done.length) { var l = done[done.length - 1]; return { v: l.a, prev: l.p, f: l.f, d: String(l.d).slice(0, 10), t: l.t, hist: hist, next: nx }; }
-    if (nx && nx.p !== null && nx.p !== undefined) return { v: nx.p, prev: null, f: null, d: null, t: nx.t, hist: hist, next: nx, fromPrev: true };
+    if (done.length) { var l = done[done.length - 1]; return { v: l.a, prev: l.p, f: l.f, sc: l.sc, d: String(l.d).slice(0, 10), t: l.t, hist: hist, next: nx }; }
+    if (nx && nx.p !== null && nx.p !== undefined) return { v: nx.p, prev: null, f: null, sc: nx.sc, d: null, t: nx.t, hist: hist, next: nx, fromPrev: true };
     return null;
   }
   var CCN = { EU: "zone euro", DE: "Allemagne", FR: "France", IT: "Italie", ES: "Espagne" };
@@ -5423,7 +5425,7 @@
     { id: "calendrier", grp: "MARCHÉ", t: "Calendrier économique", ic: "▦", d: "Prochaines annonces avec compte à rebours, chiffres réels contre prévus, semaine passée, surprises et réactions du marché", blocks: ["next", "rel"], p: ["calendrier", "semaine", "surprises", "reactions"], g: { calendrier: "Calendrier complet", surprises: "Surprises et réactions" } },
     { id: "actus", grp: "MARCHÉ", t: "Actualités et analyses", ic: "✎", d: "L'essentiel du jour, le fil en direct, les notes des banques, les articles à lire, les vidéos et d'où viennent les articles", p: ["nwx"] },
     { id: "geo", grp: "MARCHÉ", t: "Géopolitique", ic: "⚑", d: "Veille mondiale : dossiers d'événements, confirmation des faits, flux physiques, mesures et sanctions", blocks: [], p: ["geox", "p6geo", "geopol", "maritime"], g: { geopol: "Détails techniques (pour aller plus loin)" } },
-    { id: "macro", grp: "MACRO", t: "Données macro", ic: "▤", d: "Indicateurs des 8 économies, cycle américain, déficits et dettes, projections Fed et BCE, indicateurs des desks, guide de lecture ; onglets Comparateur, Réserves et or, QE / QT, Budgets et dettes", blocks: [], /* 14 déc. 2026 : bloc carte « Comparateur macro des 8 économies » retiré de cette page à la demande de l'utilisateur (remplacé par l'onglet Comparateur) */ p: ["indicateurs", "desk", "bce34", "cycle", "regime", "deficits", "lecture"], g: { indicateurs: "Indicateurs", bce34: "Zone euro (étape 3.4)", cycle: "Cycle et finances publiques", lecture: "Guide" } },
+    { id: "macro", grp: "MACRO", t: "Données macro", ic: "▤", d: "Indicateurs des 8 économies, cycle américain, déficits et dettes, projections Fed et BCE, indicateurs des desks, guide de lecture ; onglets Comparateur, Réserves et or, QE / QT, Budgets et dettes", blocks: [], /* 14 déc. 2026 : bloc carte « Comparateur macro des 8 économies » retiré de cette page à la demande de l'utilisateur (remplacé par l'onglet Comparateur) */ p: ["indicateurs", "desk", "bce34", "cycle", "regime", "deficits", "lecture"], g: { indicateurs: "Indicateurs", bce34: "Zone euro", cycle: "Cycle et finances publiques", lecture: "Guide" } },
     { id: "banques", grp: "MACRO", t: "Banques centrales", ic: "⌂", d: "Les 8 banques centrales en clair : taux, prochaine réunion, ce que le marché attend, effet sur la devise ; fiche par banque, membres de la Fed, prévisions, taux neutre, liquidité, votes, zone euro, Japon", blocks: [], p: ["bcx"] },
     { id: "taux", grp: "MACRO", t: "Taux et courbes", ic: "%", d: "Les taux maintenant, qui est le plus hawkish (classement et cycles des 8 banques centrales), courbes US et zone euro, règle de Taylor, écarts de la zone euro et avec le dollar", p: ["tcx", "cbhawk"] },
     { id: "courbes", grp: "MACRO", t: "Courbes", ic: "∿", d: "Toutes les courbes : or, dollar, taux, volatilité, inflation, emploi, devises, positionnement COT (3 mois à maximum)", p: ["courbes"] },
@@ -5596,7 +5598,7 @@
       $("hub").classList.toggle("on", !id); $("hub").style.display = id ? "none" : "";
       BR.forEach(function (b) { $("br-" + b.id).classList.toggle("on", b.id === id); });
       renderSecNav(id); /* étape 3c : sous-pages de la section ouverte, section active dans la barre latérale */
-      var cur = document.querySelector('#bnav a[aria-current="page"]'); if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: "nearest", inline: "center" });
+      var cur = document.querySelector('#bnav a[aria-current="page"]'); if (cur && cur.scrollIntoView) { cur.scrollIntoView({ block: "nearest", inline: "center" }); var ss_ = document.querySelector("#bnav .secsel"), nv_ = $("bnav"); if (ss_ && nv_ && ss_.offsetWidth) { var gap_ = ss_.getBoundingClientRect().right + 6 - cur.getBoundingClientRect().left; if (gap_ > 0) nv_.scrollLeft -= gap_; } } /* 16 déc. 2026 : la page en cours ne passe plus sous le choix de section (téléphone) */
       if (id === "taux" && !rateMinisDone) { rateMinisDone = true; initRateMinis(); }
       if (id === "or") { initGoldSilver(); renderOrVol(); ogRender(); }
       if (id === "banques") bcRender();
@@ -6974,15 +6976,25 @@
     return out.sort(function (a, b) { return a.ts < b.ts ? 1 : -1; });
   }
   /* Regroupe les titres d'un même fait (mots communs, 36 h) et lui donne un statut de confirmation */
+  function gxIdx(idx, c, w) { var e = { c: c, w: w, i: c.ws.length - 1, s: 0 }; Object.keys(w).forEach(function (k) { (idx[k] = idx[k] || []).push(e); }); }
   function gxClusters(items) {
-    var C = [];
+    /* 16 déc. 2026 (« le terminal ne doit jamais bégayer ») : 2,9 s pour 60 h de titres. Index mot → titres déjà groupés : on ne
+       compare un titre qu'aux titres qui partagent au moins un mot avec lui (les autres ont une similarité nulle). Même résultat :
+       à score égal, le groupe le plus ancien et son titre le plus ancien l'emportent, comme avant. */
+    var C = [], idx = {}, stamp = 0, W = 36 * 36e5;
     items.slice().sort(function (a, b) { return a.ts < b.ts ? -1 : 1; }).forEach(function (x) {
-      /* 7 déc. 2026 : comparaison titre contre titre (et plus contre l'ensemble des mots du groupe, qui grossissait et avalait
-         des faits sans rapport) ; le résumé des sources officielles n'entre plus dans la comparaison. */
-      var w = gxWords(x.t), t = Date.parse(x.ts), best = null, bs = 0;
-      C.forEach(function (c) { if (Math.abs(t - c.t1) > 36 * 36e5) return; c.ws.forEach(function (cw) { var s = gxSim(w, cw); if (s > bs) { bs = s; best = c; } }); });
-      if (best && bs >= 0.3) { best.it.push(x); best.t1 = Math.max(best.t1, t); best.ws.push(w); }
-      else C.push({ it: [x], t0: t, t1: t, ws: [w] });
+      var w = gxWords(x.t), t = Date.parse(x.ts), best = null, bs = 0, bk = null; stamp++;
+      Object.keys(w).forEach(function (k) {
+        var L = idx[k]; if (!L) return;
+        if (L.length > 40) L = idx[k] = L.filter(function (e) { return t - e.c.t1 <= W; });
+        L.forEach(function (e) {
+          if (e.s === stamp || Math.abs(t - e.c.t1) > W) return; e.s = stamp;
+          var sc = gxSim(w, e.w);
+          if (sc > bs || (sc === bs && sc > 0 && (e.c.n < bk[0] || e.c.n === bk[0] && e.i < bk[1]))) { bs = sc; best = e.c; bk = [e.c.n, e.i]; }
+        });
+      });
+      if (best && bs >= 0.3) { best.it.push(x); best.t1 = Math.max(best.t1, t); best.ws.push(w); gxIdx(idx, best, w); }
+      else { var nc = { it: [x], t0: t, t1: t, ws: [w], n: C.length }; C.push(nc); gxIdx(idx, nc, w); }
     });
     C.forEach(function (c) {
       var src = {}; c.it.forEach(function (x) { src[gxSrc(x.src)] = 1; });
@@ -7559,6 +7571,13 @@
     var L = []; Object.keys((AUTO.shipping && AUTO.shipping.c) || {}).forEach(function (n) { var l = gxLvl(n); if (l && (l.k === "bloq" || l.k === "forte")) L.push(l); });
     return L.sort(function (a, b) { return a.r - b.r; });
   }
+  /* 16 déc. 2026 (« le terminal ne doit jamais bégayer ») : le regroupement des titres (gxClusters, comparaison titre contre
+     titre sur 90 jours) coûtait 0,6 à 3,5 s à chaque changement d'onglet de la page Géopolitique et à chaque relecture
+     automatique (toutes les minutes). Résultats gardés tant que les données ne changent pas (5 min au plus). */
+  var GXM = {};
+  function gxMemoKey() { return (GJ ? GJ.generated : "") + "|" + (AUTO ? AUTO.generated : "") + "|" + ((AUTO && AUTO.flash) || []).length + "|" + Math.floor(Date.now() / 3e5) + "|" + (GX.prevSeen || ""); }
+  function gxMemo(name, fn) { return function () { if (arguments.length) return fn.apply(null, arguments); var k = gxMemoKey(), m = GXM[name]; if (m && m.k === k) return m.v; var v = fn(); GXM[name] = { k: k, v: v }; return v; }; }
+  gxItems = gxMemo("items", gxItems); gxBuild = gxMemo("build", gxBuild); gxDay = gxMemo("day", gxDay);
   function gxTabJour(D, G) {
     var C = gxDay(), top = C.slice().sort(function (a, b) { return b.sc - a.sc || b.t1 - a.t1; }).slice(0, 5), mar = C.filter(function (c) { return c.it.some(function (x) { return x.m; }) || GX_INC.test(c.title) && /\b(ship|tanker|vessel|navire|strait|détroit|port|maritime|naval|houthi)/i.test(c.title); });
     var li = function (c) { return '<li><time>' + new Date(c.t1).toLocaleTimeString("fr-FR", { timeZone: KIN, hour: "2-digit", minute: "2-digit" }) + "</time><div>" + (c.dos ? '<button type="button" class="gxlink" data-gxdos="' + c.dos.id + '">' + esc(c.dos.t) + "</button> " : "") + gxPill(c) + '<br>' + gxFA(c) + '<small class="gxsrcs">' + esc(c.src.slice(0, 5).join(", ")) + "</small></div></li>"; };
@@ -8524,7 +8543,7 @@
     /* les 10 questions */
     var sug = [dom.R.n + " : " + dom.type, dom.R.canal, Rs.some(function (r) { return r.flows.length; }) ? "oui : " + Rs.filter(function (r) { return r.flows.length; }).map(function (r) { return r.flows.map(function (f) { return f[0] + " " + pct(f[1]).replace(/<[^>]+>/g, ""); }).join(", "); }).join(" ; ") : "non, pas de baisse forte du trafic dans les détroits",
       mk["BZ=F"] ? "Brent " + (mk["BZ=F"].c5 >= 0 ? "+" : "") + mk["BZ=F"].c5 + " % sur 5 séances" + (mk["TTF=F"] ? ", gaz TTF " + (mk["TTF=F"].c5 >= 0 ? "+" : "") + mk["TTF=F"].c5 + " %" : "") : "", "", "", dom.tr > 20 ? "escalade (incidents en hausse)" : dom.tr < -20 ? "désescalade (incidents en baisse)" : "stable", dom.top.map(ctyName).join(", "), rcTxt || "", ""];
-    var qs = '<details class="gcq"><summary>Les 10 questions du guide (étape 1.10) : réponses proposées et vos notes</summary><ol>' + GC_Q.map(function (q, i) { return "<li><b>" + q + "</b>" + (sug[i] ? '<small class="gcsug">Proposition du terminal : ' + esc(sug[i]) + "</small>" : "") + '<textarea data-gcq="' + i + '" rows="2" placeholder="Votre réponse (enregistrée sur cet appareil)">' + esc(gcAns[i] || "") + "</textarea></li>"; }).join("") + "</ol></details>";
+    var qs = '<details class="gcq"><summary>Les 10 questions du guide : réponses proposées et vos notes</summary><ol>' + GC_Q.map(function (q, i) { return "<li><b>" + q + "</b>" + (sug[i] ? '<small class="gcsug">Proposition du terminal : ' + esc(sug[i]) + "</small>" : "") + '<textarea data-gcq="' + i + '" rows="2" placeholder="Votre réponse (enregistrée sur cet appareil)">' + esc(gcAns[i] || "") + "</textarea></li>"; }).join("") + "</ol></details>";
     return head + conf + regs + evt + pmh + calh + qs +
       '<p class="hint">Sources : presse mondiale codée par GDELT (incidents et conflits, mis à jour toutes les 25 min), indice GPR Caldara-Iacoviello, trafic des détroits (FMI PortWatch), cours Yahoo Finance, Polymarket, actualités. « Effet habituel » = ce qui se passe le plus souvent, pas une prévision. Les détails techniques (pays, escalades statistiques, carte) sont plus bas.</p>';
   }
@@ -14315,7 +14334,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-16T20:53:26"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-16T21:10:00"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

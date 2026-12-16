@@ -530,6 +530,13 @@
     var L = []; Object.keys((AUTO.shipping && AUTO.shipping.c) || {}).forEach(function (n) { var l = gxLvl(n); if (l && (l.k === "bloq" || l.k === "forte")) L.push(l); });
     return L.sort(function (a, b) { return a.r - b.r; });
   }
+  /* 16 déc. 2026 (« le terminal ne doit jamais bégayer ») : le regroupement des titres (gxClusters, comparaison titre contre
+     titre sur 90 jours) coûtait 0,6 à 3,5 s à chaque changement d'onglet de la page Géopolitique et à chaque relecture
+     automatique (toutes les minutes). Résultats gardés tant que les données ne changent pas (5 min au plus). */
+  var GXM = {};
+  function gxMemoKey() { return (GJ ? GJ.generated : "") + "|" + (AUTO ? AUTO.generated : "") + "|" + ((AUTO && AUTO.flash) || []).length + "|" + Math.floor(Date.now() / 3e5) + "|" + (GX.prevSeen || ""); }
+  function gxMemo(name, fn) { return function () { if (arguments.length) return fn.apply(null, arguments); var k = gxMemoKey(), m = GXM[name]; if (m && m.k === k) return m.v; var v = fn(); GXM[name] = { k: k, v: v }; return v; }; }
+  gxItems = gxMemo("items", gxItems); gxBuild = gxMemo("build", gxBuild); gxDay = gxMemo("day", gxDay);
   function gxTabJour(D, G) {
     var C = gxDay(), top = C.slice().sort(function (a, b) { return b.sc - a.sc || b.t1 - a.t1; }).slice(0, 5), mar = C.filter(function (c) { return c.it.some(function (x) { return x.m; }) || GX_INC.test(c.title) && /\b(ship|tanker|vessel|navire|strait|détroit|port|maritime|naval|houthi)/i.test(c.title); });
     var li = function (c) { return '<li><time>' + new Date(c.t1).toLocaleTimeString("fr-FR", { timeZone: KIN, hour: "2-digit", minute: "2-digit" }) + "</time><div>" + (c.dos ? '<button type="button" class="gxlink" data-gxdos="' + c.dos.id + '">' + esc(c.dos.t) + "</button> " : "") + gxPill(c) + '<br>' + gxFA(c) + '<small class="gxsrcs">' + esc(c.src.slice(0, 5).join(", ")) + "</small></div></li>"; };
@@ -1495,7 +1502,7 @@
     /* les 10 questions */
     var sug = [dom.R.n + " : " + dom.type, dom.R.canal, Rs.some(function (r) { return r.flows.length; }) ? "oui : " + Rs.filter(function (r) { return r.flows.length; }).map(function (r) { return r.flows.map(function (f) { return f[0] + " " + pct(f[1]).replace(/<[^>]+>/g, ""); }).join(", "); }).join(" ; ") : "non, pas de baisse forte du trafic dans les détroits",
       mk["BZ=F"] ? "Brent " + (mk["BZ=F"].c5 >= 0 ? "+" : "") + mk["BZ=F"].c5 + " % sur 5 séances" + (mk["TTF=F"] ? ", gaz TTF " + (mk["TTF=F"].c5 >= 0 ? "+" : "") + mk["TTF=F"].c5 + " %" : "") : "", "", "", dom.tr > 20 ? "escalade (incidents en hausse)" : dom.tr < -20 ? "désescalade (incidents en baisse)" : "stable", dom.top.map(ctyName).join(", "), rcTxt || "", ""];
-    var qs = '<details class="gcq"><summary>Les 10 questions du guide (étape 1.10) : réponses proposées et vos notes</summary><ol>' + GC_Q.map(function (q, i) { return "<li><b>" + q + "</b>" + (sug[i] ? '<small class="gcsug">Proposition du terminal : ' + esc(sug[i]) + "</small>" : "") + '<textarea data-gcq="' + i + '" rows="2" placeholder="Votre réponse (enregistrée sur cet appareil)">' + esc(gcAns[i] || "") + "</textarea></li>"; }).join("") + "</ol></details>";
+    var qs = '<details class="gcq"><summary>Les 10 questions du guide : réponses proposées et vos notes</summary><ol>' + GC_Q.map(function (q, i) { return "<li><b>" + q + "</b>" + (sug[i] ? '<small class="gcsug">Proposition du terminal : ' + esc(sug[i]) + "</small>" : "") + '<textarea data-gcq="' + i + '" rows="2" placeholder="Votre réponse (enregistrée sur cet appareil)">' + esc(gcAns[i] || "") + "</textarea></li>"; }).join("") + "</ol></details>";
     return head + conf + regs + evt + pmh + calh + qs +
       '<p class="hint">Sources : presse mondiale codée par GDELT (incidents et conflits, mis à jour toutes les 25 min), indice GPR Caldara-Iacoviello, trafic des détroits (FMI PortWatch), cours Yahoo Finance, Polymarket, actualités. « Effet habituel » = ce qui se passe le plus souvent, pas une prévision. Les détails techniques (pays, escalades statistiques, carte) sont plus bas.</p>';
   }

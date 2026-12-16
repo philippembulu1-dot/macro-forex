@@ -1110,14 +1110,14 @@
   function tvEU(cc, rx) {
     /* séries du calendrier (pays|titre) : dernier chiffre réel, sinon le « précédent » de la prochaine publication */
     var T = (AUTO && AUTO.eu_guide && AUTO.eu_guide.tv) || {}, all = [];
-    Object.keys(T).forEach(function (k) { var p = k.split("|"); if (p[0] === cc && rx.test(p.slice(1).join("|"))) T[k].forEach(function (e) { all.push({ d: e.d, a: e.a, f: e.f, p: e.p, t: p.slice(1).join("|") }); }); });
+    Object.keys(T).forEach(function (k) { var p = k.split("|"); if (p[0] === cc && rx.test(p.slice(1).join("|"))) T[k].forEach(function (e) { all.push({ d: e.d, a: e.a, f: e.f, p: e.p, sc: e.sc, t: p.slice(1).join("|") }); }); });
     if (!all.length) return null;
     all.sort(function (a, b) { return a.d < b.d ? -1 : 1; });
     var done = all.filter(function (e) { return e.a !== null && e.a !== undefined; }), hist = [];
     done.forEach(function (e) { var m = String(e.d).slice(0, 10); if (!hist.length || hist[hist.length - 1][0] !== m) hist.push([m, e.a]); else hist[hist.length - 1][1] = e.a; });
     var nx = all.filter(function (e) { return (e.a === null || e.a === undefined) && Date.parse(e.d) > Date.now() - 864e5; })[0];
-    if (done.length) { var l = done[done.length - 1]; return { v: l.a, prev: l.p, f: l.f, d: String(l.d).slice(0, 10), t: l.t, hist: hist, next: nx }; }
-    if (nx && nx.p !== null && nx.p !== undefined) return { v: nx.p, prev: null, f: null, d: null, t: nx.t, hist: hist, next: nx, fromPrev: true };
+    if (done.length) { var l = done[done.length - 1]; return { v: l.a, prev: l.p, f: l.f, sc: l.sc, d: String(l.d).slice(0, 10), t: l.t, hist: hist, next: nx }; }
+    if (nx && nx.p !== null && nx.p !== undefined) return { v: nx.p, prev: null, f: null, sc: nx.sc, d: null, t: nx.t, hist: hist, next: nx, fromPrev: true };
     return null;
   }
   var CCN = { EU: "zone euro", DE: "Allemagne", FR: "France", IT: "Italie", ES: "Espagne" };

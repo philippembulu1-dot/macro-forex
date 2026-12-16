@@ -885,6 +885,8 @@
       wage: c === "CAD" ? /^Average Hourly Wages YoY$/ : c === "AUD" || c === "EUR" ? /^Wage Growth YoY$/ : null }[k];
     if (!RX) return null;
     var x = tvEU(cc, RX); if (!x || (x.d && ageDays(x.d) > 120)) return null;
+    /* 16 déc. 2026 : la balance suisse arrive en millions (« 4089M ») et s'affichait 4089 dans une colonne en milliards */
+    if (k === "trade" && x.sc && x.sc !== "B") { var f_ = { K: 1e-6, M: 1e-3, T: 1e3 }[x.sc] || 1, r_ = function (v) { return v === null || v === undefined ? v : Math.round(v * f_ * 1000) / 1000; }; x = Object.assign({}, x, { v: r_(x.v), prev: r_(x.prev) }); }
     return { v: x.v, p: x.prev !== null && x.prev !== undefined ? x.prev : x.v, per: x.d ? shortD(x.d) : "dernier publié", src: "calendrier économique (TradingView), « " + x.t + " »" + (x.d ? ", publié le " + x.d : ", dernier chiffre publié") };
   }
   /* Calendrier TradingView pour les États-Unis (séries « tv.<titre> » relevées par le robot) : dernier chiffre réel publié.
