@@ -442,9 +442,27 @@ async function ecoLive(req) {
   } catch (e) { return new Response(JSON.stringify({ error: String(e && e.message || e).slice(0, 120) }), { status: 502, headers: h }); }
 }
 
+// ---------- Chiffres réels en direct (16 déc. 2026) : calendrier TradingView sur une fenêtre courte, cache 10 s ----------
+// TradingView exige l'en-tête Origin de son site : le navigateur ne peut pas l'envoyer, le relais si.
+async function tvCal(req) {
+  const h = { "Access-Control-Allow-Origin": ORIGIN, "Vary": "Origin", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "max-age=10" };
+  const u = new URL(req.url), from = u.searchParams.get("from") || "", to = u.searchParams.get("to") || "";
+  const ok = x => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.000Z$/.test(x);
+  if (!ok(from) || !ok(to) || Date.parse(to) - Date.parse(from) > 8 * 3600e3 || Date.parse(to) < Date.parse(from)) return new Response(JSON.stringify({ error: "fenêtre invalide (8 h au plus)" }), { status: 400, headers: h });
+  try {
+    const r = await fetch("https://economic-calendar.tradingview.com/events?from=" + from + "&to=" + to + "&countries=US,EU,DE,FR,IT,ES,GB,JP,CH,AU,CA,NZ,CN",
+      { headers: { "Origin": "https://www.tradingview.com", "Referer": "https://www.tradingview.com/", "User-Agent": "Mozilla/5.0 (macro-forex relais)", "Accept": "application/json" }, cf: { cacheTtl: 10, cacheEverything: true } });
+    if (!r.ok) throw new Error("TradingView " + r.status);
+    const j = await r.json();
+    const rows = (j.result || []).filter(e => e.actual !== null && e.actual !== undefined).map(e => ({ t: String(e.title || "").slice(0, 90), c: e.country, d: e.date, a: e.actual, f: e.forecast, p: e.previous, u: e.unit || "", s: e.scale || "" }));
+    return new Response(JSON.stringify({ rows, at: new Date().toISOString() }), { headers: h });
+  } catch (e) { return new Response(JSON.stringify({ error: String(e && e.message || e).slice(0, 120) }), { status: 502, headers: h }); }
+}
+
 export default {
   async fetch(req, env, ctx) {
     if (req.method === "GET" && new URL(req.url).pathname === "/eco") return ecoLive(req);
+    if (req.method === "GET" && new URL(req.url).pathname === "/tvc") return tvCal(req);
     if (req.method === "GET" && new URL(req.url).pathname === "/r") return retail(req, env, ctx);
     if (req.method === "GET" && new URL(req.url).pathname === "/q") return quotes(req);
     if (req.method === "GET" && new URL(req.url).pathname === "/h") return history(req);
