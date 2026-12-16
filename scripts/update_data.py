@@ -3727,7 +3727,10 @@ def cal_econoday(data):
                 if not r.get("a"):
                     continue
                 rn = norm(r.get("n") or "")
-                if (per(r.get("n") or "") or per(x.get("n") or "")) != fp or is_core(r.get("n") or "") != fc:
+                rp = per(r.get("n") or "") or per(x.get("n") or "")
+                # « Employment - M/M » (Australie) = « Employment Change » : une variation en nombre, pas en pourcentage
+                cnt = fp == "" and rp == "mom" and unit(fe) in ("K", "M", "B") and "%" not in (r.get("pr") or "") + (r.get("cs") or "") + (r.get("a") or "")
+                if (rp != fp and not cnt) or is_core(r.get("n") or "") != fc:
                     continue
                 sub = fw & (xn | rn)
                 if not sub:

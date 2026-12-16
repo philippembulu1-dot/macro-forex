@@ -10585,6 +10585,7 @@
       if (AUTO && String(AUTO.generated) > String(j.generated)) return;
       CALF = j;
       if (AUTO) { AUTO.calendar = j.calendar; AUTO.markets = AUTO.markets || {}; AUTO.markets.eco = j.kx; AUTO.markets.eco_last = j.kx_last; }
+      try { tvApply(); } catch (x) { /* lecture en direct pas encore prête */ }
       try { renderCal(); } catch (x) { /* calendrier pas encore construit */ }
       try { renderDashBlock("next"); renderDashBlock("rel"); } catch (x) { /* tableau de bord pas encore construit */ }
     }).catch(function () { /* le calendrier complet arrive avec macro.json */ });
@@ -10613,6 +10614,72 @@
     });
   }
   setInterval(ecoLivePoll, 5000);
+  /* Chiffres réels en direct par TradingView (16 déc. 2026, « qu'il apparaisse directement après la news ») : pour les
+     publications sans fiche Econoday (décisions de banques centrales, emploi australien…), le relais lit le calendrier
+     TradingView toutes les 10 s pendant 5 min, puis toutes les 30 s jusqu'à +30 min. Mêmes règles strictes que le robot
+     (do_calendar) : même devise et pays, même heure, même période, même nature, précédent et prévision cohérents. Le robot
+     repasse ensuite avec Econoday en priorité. */
+  var TVL = { got: {}, last: 0, busy: 0 }, TV_CUR = { US: "USD", EU: "EUR", DE: "EUR", FR: "EUR", IT: "EUR", ES: "EUR", GB: "GBP", JP: "JPY", CH: "CHF", AU: "AUD", CA: "CAD", NZ: "NZD", CN: "CNY" };
+  function tvKey(e) { return e.d + "|" + e.c + "|" + e.t; }
+  function tvW(s) {
+    var x = String(s || "").toLowerCase().replace(/federal funds rate|official cash rate|cash rate|overnight rate|main refinancing rate|official bank rate|(?:boj |snb )?policy rate|interest rate decision|rate decision|^\s*interest rate\s*$/g, " polrate ");
+    x = x.replace(/m\/m/g, " mom ").replace(/y\/y/g, " yoy ").replace(/q\/q/g, " qoq ").replace(/inflation/g, "cpi").replace(/consumer price/g, "cpi");
+    x = x.replace(/ex\.?[\s-]*food,?\s*(?:and\s+|&\s*)?energy,?\s*(?:and|&)\s*trade(?:\s+services)?/g, " corextrade ").replace(/(?:ex\.?|excluding|less)[\s-]*food,?\s*(?:and\s+|&\s*)?energy/g, " core ");
+    x = x.replace(/\bnon[\s-]+/g, " nonx ").replace(/manufacturers/g, "manufacturing").replace(/\bex[\s-]*autos?\b/g, " core ").replace(/\bippi\b/g, "ppi");
+    x = x.replace(/producer\s*(?:&|and)?\s*(?:import\s+)?prices?(?:\s+index)?/g, " ppi ").replace(/\bwpi\b/g, " wholesale prices ").replace(/home price/g, "house price");
+    var o = {}; (x.match(/[a-z]{3,}/g) || []).forEach(function (w) { if (["the", "and", "final", "prel", "flash", "rate", "index", "change"].indexOf(w) < 0) o[w] = 1; }); return o;
+  }
+  function tvNum(v, sc) { var k = { K: 1e3, M: 1e6, B: 1e9, T: 1e12 }; if (typeof v === "number") return v * (k[sc] || 1); var m = /^\s*[$€£¥]?\s*(-?\d+(?:\.\d+)?)\s*([KMBT])?/.exec(String(v === null || v === undefined ? "" : v)); return m ? parseFloat(m[1]) * (k[m[2]] || 1) : null; }
+  function tvCb(e) { return /\b(policy|bank|cash|funds|refinancing|overnight|deposit(?: facility)?)\s+rate\b/i.test(e.t) && !/votes|statement|projection|minutes|conference|summary/i.test(e.t); }
+  function tvPlaus(e, r) {
+    if (/\b(revised|final|prel\w*|flash)\b/i.test(e.t)) return true;
+    var pct = r.u === "%", L = [[e.p0 || e.p, r.p, 0.12], [e.f, r.f, 0.25]];
+    for (var i = 0; i < L.length; i++) {
+      var x = tvNum(L[i][0]), y = tvNum(L[i][1], r.s); if (x === null || y === null) continue;
+      if (pct) { if (Math.abs(x - y) > Math.max(0.6, 0.5 * Math.max(Math.abs(x), Math.abs(y)))) return false; continue; }
+      if (x && Math.abs(x) >= 1000 && Math.abs(y) < 1000 && !r.s && Math.abs(y * 1000 - x) <= 0.35 * Math.abs(x)) continue;
+      if (Math.abs(x - y) > L[i][2] * Math.max(Math.abs(x), Math.abs(y)) && Math.abs(x - y) > 1.5) return false;
+    }
+    return true;
+  }
+  function tvFmt(e, r) {
+    var v = r.a; if (v === null || v === undefined) return null;
+    var m = /\d([KMBT])\s*$/.exec(String(e.f || "") || String(e.p || "")), K = { K: 1e3, M: 1e6, B: 1e9, T: 1e12 }, u = r.u || "";
+    var pre = u.length <= 2 && !/[a-z]/i.test(u) && u !== "%" ? u : "";
+    if (typeof v === "number" && u !== "%" && m && r.s !== m[1]) { var x = v * (K[r.s] || 1) / K[m[1]]; if (Math.abs(v * (K[r.s] || 1)) < K[m[1]] / 100 && v) return null; return pre + (Math.abs(x) < 1e4 ? String(+x.toPrecision(4)) : x.toFixed(0)) + m[1]; }
+    return pre + String(typeof v === "number" ? +v.toPrecision(6) : v) + (r.s || "") + (u === "%" ? "%" : "");
+  }
+  function tvMatch(e, rows) {
+    var ft = Date.parse(e.d), cb = tvCb(e), fw = tvW(e.t), pre = /^(german|french|italian|spanish)\b/i.exec(e.t), best = null, now = Date.now();
+    if (/^\s*\d+-\d+-\d+\s*$/.test(String(e.f || "") || String(e.p || ""))) return null; /* votes « 5-0-4 » */
+    rows.forEach(function (r) {
+      if (TV_CUR[r.c] !== e.c) return; var et = Date.parse(r.d); if (!et || et > now + 2 * 60e3 || Math.abs(et - ft) > (cb ? 3 * 3600e3 : 6 * 60e3)) return;
+      if (cb && (!/interest rate|policy rate|bank rate|cash rate|deposit|refinanc/i.test(r.t) || /projection|reserve balances|lending|swap|mortgage/i.test(r.t))) return;
+      if (pre && r.c !== { german: "DE", french: "FR", italian: "IT", spanish: "ES" }[pre[1].toLowerCase()]) return;
+      var tw = tvW(r.t), sc = 0, extra = 0; Object.keys(fw).forEach(function (w) { if (tw[w] && ["mom", "yoy", "qoq"].indexOf(w) < 0) sc++; }); if (!sc) return;
+      Object.keys(tw).forEach(function (w) { if (!fw[w]) extra++; });
+      if ((/%/.test(String(e.f || "") + String(e.p || ""))) !== (r.u === "%")) return;
+      var G = [["mom", "yoy", "qoq"], ["core", "corextrade"], ["nonx"]], bad = G.some(function (g, gi) { var a = g.filter(function (w) { return fw[w]; }).join(), b = g.filter(function (w) { return tw[w]; }).join(); return a !== b && (a || (gi > 0 && b)); }); if (bad) return;
+      if (!tvPlaus(e, r)) return;
+      var xp = tvNum(e.p0 || e.p), yp = tvNum(r.p, r.s), pm = xp !== null && yp !== null && Math.abs(xp - yp) < 1e-9 ? 1 : 0, cok = pre || e.c !== "EUR" || r.c === "EU" ? 1 : 0, k = [sc, pm, cok, -extra];
+      if (!best || k.join() !== best.k.join() && (k[0] - best.k[0] || k[1] - best.k[1] || k[2] - best.k[2] || k[3] - best.k[3]) > 0) best = { k: k, r: r };
+    });
+    return best ? tvFmt(e, best.r) : null;
+  }
+  function tvApply() { var c = CAL(); if (!c || !c.events) return 0; var n = 0; c.events.forEach(function (e) { var g = !e.a && TVL.got[tvKey(e)]; if (g) { e.a = g; e.ae = "direct"; n++; } }); return n; }
+  function tvLivePoll() {
+    var c = CAL(); if (!c || !c.events || document.hidden || TVL.busy) return; var now = Date.now();
+    var pend = c.events.filter(function (e) { var t = Date.parse(e.d); if (e.a || e.src || TVL.got[tvKey(e)] || !(e.i === "High" || e.i === "Medium")) return false; return tvCb(e) ? t < now + 3 * 3600e3 && t > now - 3 * 3600e3 : t < now - 2e3 && t > now - 30 * 60e3; });
+    if (!pend.length) return;
+    var hot = pend.some(function (e) { var t = Date.parse(e.d); return now >= t && now - t < 5 * 60e3; }) || pend.some(tvCb);
+    if (now - TVL.last < (hot ? 10e3 : 30e3)) return; TVL.last = now; TVL.busy = 1;
+    var iso = function (t) { return new Date(t).toISOString().slice(0, 19) + ".000Z"; };
+    fetch("https://macro-agent.philippembulu1.workers.dev/tvc?from=" + iso(now - 4 * 3600e3) + "&to=" + iso(now + 3 * 3600e3), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
+      var n = 0; pend.forEach(function (e) { var a = tvMatch(e, (j && j.rows) || []); if (a) { TVL.got[tvKey(e)] = a; n++; } });
+      if (n && tvApply()) { try { renderCal(); } catch (x) { /* calendrier pas construit */ } try { renderDashBlock("next"); renderDashBlock("rel"); } catch (x) { /* tableau de bord */ } }
+    }).catch(function () { /* relais injoignable : le robot prendra le relais */ }).then(function () { TVL.busy = 0; });
+  }
+  setInterval(tvLivePoll, 5000);
   function KX() { var m = (AUTO && AUTO.markets) || {}; return { open: (CALF && CALF.kx) || m.eco || [], last: (CALF && CALF.kx_last) || m.eco_last || {} }; }
   var KX_MAP = [["KXCPI", /^CPI m\/m$|^Inflation Rate MoM$/i, "%"], ["KXCPICORE", /^Core CPI m\/m$|^Core Inflation Rate MoM$/i, "%"], ["KXCPIYOY", /^CPI y\/y$|^Inflation Rate YoY$/i, "%"], ["KXPAYROLLS", /Non[- ]?Farm (Employment Change|Payrolls)$/i, "K"],
     ["KXU3", /^Unemployment Rate$/i, "%"], ["KXGDP", /^(Advance |Prelim |Final )?GDP q\/q$|^GDP Growth Rate QoQ( Adv| 2nd Est| 3rd Est)?$/i, "%"], ["KXJOBLESSCLAIMS", /^Unemployment Claims$|^Initial Jobless Claims$/i, "K"],
@@ -10841,7 +10908,8 @@
     Object.keys(E).forEach(function (k) { var x = E[k]; if (x && x.d && (x.c || "USD") === e.c && (!x.cc || x.cc === cc || (!pre && e.c === "EUR" && x.cc === "EZ")) && Math.abs(Date.parse(x.d) - t) <= 3 * 60e3 && (x.rows || []).length) {
       var f = ecoVal(e.f), p = ecoVal(e.p0 || e.p), a = ecoVal(e.a), mm = /m\/m|MoM/i.test(e.t), yy = /y\/y|YoY/i.test(e.t), core = /Core|ex[ -]/i.test(e.t), pe = ecoPer(e.t), co = ecoCore(e.t);
       x.rows.forEach(function (r) {
-        if ((ecoPer(r.n) || ecoPer(x.n)) !== pe || ecoCore(r.n) !== co) return;
+        var rp = ecoPer(r.n) || ecoPer(x.n), cnt = pe === "" && rp === "m" && /\d[KMB]\b/.test(String(e.f || "") + String(e.p || "")) && !/%/.test(String(r.pr || "") + String(r.cs || "") + String(r.a || ""));
+        if ((rp !== pe && !cnt) || ecoCore(r.n) !== co) return; /* « Employment - M/M » (Australie) = « Employment Change » : un nombre */
         var kw = String(r.n || "").toLowerCase().match(/manufacturing|services|composite|input|output|imports?|exports?|claimant|earnings|rpi|hicp/g) || [];
         if (kw.some(function (z) { return e.t.toLowerCase().indexOf(z.replace(/s$/, "")) < 0; })) return; /* autre ligne de la fiche (ex. Services pour un PMI industrie) */
         var tm = (e.t.toLowerCase().match(/trimmed|median/) || [])[0]; if (tm && String(r.n || "").toLowerCase().indexOf(tm) < 0) return; /* inflation tronquée ou médiane (Canada) ≠ sous-jacente */
@@ -14196,7 +14264,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-16T19:49:07"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-16T19:54:12"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
