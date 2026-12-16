@@ -891,6 +891,54 @@
     var ag = function (k) { var v = T.c[k]; if (!v) return null; var n = v.length; return { v: v[n - 1], d1: v[n - 1] - v[n - 2], d12: v[n - 1] - v[0] }; };
     return { rows: rows, m: T.m, off: ag("Of Which: Foreign Official"), tot: ag("Grand Total"), asof: T.asof };
   }
+  /* Dette de l'État japonais : qui la détient (16 déc. 2026, demande de l'utilisateur). Robot : do_jgb (Banque du Japon + FMI). */
+  var DOS_PCUST = { CYM: 1, JEY: 1, LUX: 1, IRL: 1, BMU: 1, GGY: 1, IMN: 1, VGB: 1, BHS: 1, CUW: 1 };
+  function dosJgb() {
+    var J = AUTO.jgb || {}, F = J.fof, P = J.pip, o = {};
+    if (F && F.s && F.s["700"]) {
+      var n = F.q.length, tot = F.s["700"][n - 1], k4 = n >= 5 ? n - 5 : 0, sum = 0;
+      o.f = { asof: F.asof, from: F.q[k4], tot: tot, d4: tot - F.s["700"][k4], rows: Object.keys(F.n).filter(function (c) { return c !== "700" && F.s[c] && F.s[c][n - 1] !== null; }).map(function (c) {
+        var v = F.s[c][n - 1], a = F.s[c][k4]; sum += v; return { c: c, n: F.n[c], v: v, sh: 100 * v / tot, d4: a === null ? null : v - a, dsh: a === null || !F.s["700"][k4] ? null : 100 * v / tot - 100 * a / F.s["700"][k4] };
+      }) };
+      o.f.rows.sort(function (a, b) { return b.v - a.v; });
+      if (tot - sum > 0.5) o.f.rows.push({ c: "oth", n: "Autres (État, entreprises, divers)", v: tot - sum, sh: 100 * (tot - sum) / tot, d4: null, dsh: null });
+      o.f.boj = o.f.rows.filter(function (r) { return r.c === "110"; })[0]; o.f.ext = o.f.rows.filter(function (r) { return r.c === "500"; })[0];
+    }
+    if (P && P.c && P.p) {
+      var m = P.p.length, k2 = m >= 3 ? m - 3 : 0;
+      o.p = { asof: P.asof, from: P.p[k2], world: P.c.G001 ? P.c.G001[m - 1] : null, cb: P.c.TX093 ? P.c.TX093[m - 1] : null, cbd: P.c.TX093 && P.c.TX093[k2] !== null ? P.c.TX093[m - 1] - P.c.TX093[k2] : null,
+        rows: Object.keys(P.c).filter(function (c) { return c !== "G001" && c !== "TX093" && P.c[c][m - 1] !== null; }).map(function (c) {
+          var v = P.c[c][m - 1], a = P.c[c][k2], g = P.g && P.g[c] ? P.g[c][m - 1] : null; return { c: c, n: (P.n && P.n[c]) || c, v: v, d: a === null ? null : v - a, g: g };
+        }).sort(function (a, b) { return b.v - a.v; }) };
+    }
+    return o.f || o.p ? o : null;
+  }
+  function dosQ(q) { var x = String(q || "").split("-T"); return (["", "mars", "juin", "sept.", "déc."][+x[1]] || "") + " " + x[0]; }
+  function dosSem(p) { var x = String(p || "").split("-S"); return x[1] === "1" ? "juin " + x[0] : "déc. " + x[0]; }
+  function dosJgbHtml(o) {
+    var h = "";
+    if (o.f) {
+      h += '<section class="gxsec"><h3>Yen : qui détient la dette de l\'État japonais</h3><p class="hint">Obligations de l\'État japonais (et du FILP), encours en billions de yens, fin ' + esc(dosQ(o.f.asof)) + ". Source : Banque du Japon, comptes financiers trimestriels (publiés environ 3 mois après) " + dosSrc("boj.fof.jgb") + "</p>" +
+        '<div class="ksts">' + (o.f.boj ? kTile("Part de la Banque du Japon", fmtN(o.f.boj.sh, 1) + " %", dosTv(o.f.boj.dsh, 1, " pt") + " sur un an", "") : "") + (o.f.ext ? kTile("Part des étrangers", fmtN(o.f.ext.sh, 1) + " %", dosTv(o.f.ext.dsh, 1, " pt") + " sur un an", "") : "") + kTile("Encours total", fmtN(o.f.tot, 0) + " billions ¥", dosTv(o.f.d4, 0, " billions ¥") + " sur un an", "") + "</div>" +
+        '<div class="tbl"><table class="gxt dost"><thead><tr><th>Détenteur</th><th class="r">Détenu</th><th class="r">Part</th><th class="r">Part, 1 an</th><th>Ce qu\'il fait</th></tr></thead><tbody>' +
+        o.f.rows.map(function (r) {
+          var act = r.dsh === null ? "" : r.dsh > 0.3 ? '<b class="up">augmente</b>' : r.dsh < -0.3 ? '<b class="down">réduit</b>' : '<span class="muted">stable</span>';
+          return "<tr><td><b>" + esc(r.n) + '</b></td><td class="r num">' + fmtN(r.v, 1) + ' billions ¥</td><td class="r num">' + fmtN(r.sh, 1) + ' %</td><td class="r">' + dosSg(r.dsh, 1, " pt") + "</td><td>" + act + "</td></tr>";
+        }).join("") + '</tbody></table></div><p class="hint"><b>En clair :</b> la Banque du Japon réduit ses achats (resserrement), les banques, les ménages et les étrangers doivent prendre le relais. Si les investisseurs japonais rapatrient leur argent pour acheter cette dette, le yen peut monter et les taux mondiaux aussi (1 billion de yens = 1 000 milliards de yens). Comparaison avec fin ' + esc(dosQ(o.f.from)) + ".</p></section>";
+    }
+    if (o.p) {
+      h += '<section class="gxsec"><h3>Yen : quels pays détiennent de la dette japonaise</h3><p class="hint">Titres de dette japonais (État et entreprises) détenus par les investisseurs de chaque pays, milliards de dollars, fin ' + esc(dosSem(o.p.asof)) + ". Source : FMI, enquête PIP (chaque pays déclare deux fois par an, environ un an de retard) " + dosSrc("imf.pip.jpn") + "</p>" +
+        '<div class="tbl"><table class="gxt dost"><thead><tr><th>Pays</th><th class="r">Détenu</th><th class="r">dont État japonais</th><th class="r">1 an</th><th>Ce qu\'il fait</th></tr></thead><tbody>' +
+        o.p.rows.slice(0, 20).map(function (r, i) {
+          var act = r.d === null ? "" : r.d > 0.05 * r.v ? '<b class="up">augmente</b>' : r.d < -0.05 * r.v ? '<b class="down">réduit</b>' : '<span class="muted">stable</span>';
+          return "<tr><td>" + (i + 1) + ". <b>" + esc(r.n) + "</b>" + (DOS_PCUST[r.c] ? ' <small class="muted">place de garde</small>' : "") + '</td><td class="r num">' + fmtN(r.v, 1) + ' Md$</td><td class="r num">' + (r.g === null ? "–" : fmtN(r.g, 1) + " Md$") + '</td><td class="r">' + dosSg(r.d, 1, "") + "</td><td>" + act + "</td></tr>";
+        }).join("") +
+        (o.p.cb !== null ? '<tr class="dostot"><td><b>Banques centrales étrangères (réserves, Chine comprise) et organisations internationales</b></td><td class="r num">' + fmtN(o.p.cb, 1) + ' Md$</td><td class="r">–</td><td class="r">' + dosSg(o.p.cbd, 1, "") + "</td><td></td></tr>" : "") +
+        (o.p.world !== null ? '<tr class="dostot"><td><b>Tous les étrangers déclarés</b></td><td class="r num">' + fmtN(o.p.world, 1) + ' Md$</td><td></td><td></td><td></td></tr>' : "") +
+        '</tbody></table></div><p class="hint">Variation sur un an depuis fin ' + esc(dosSem(o.p.from)) + ". Les montants sont en dollars : une baisse du yen les fait baisser même sans vente. Les banques centrales ne donnent pas le détail par pays (la Chine n\'est donc pas visible à part). « Place de garde » : fonds enregistrés dans ce pays pour le compte d\'investisseurs du monde entier. « dont État japonais » : seulement pour les pays qui donnent ce détail.</p></section>";
+    }
+    return h;
+  }
   function dosResHtml() {
     var G = typeof cbGold === "function" ? cbGold() : null, T = dosTic(), R = AUTO.reserves, h = "", rd = [];
     if (G) {
@@ -904,6 +952,8 @@
         " Plus gros détenteurs : " + c3.map(function (r) { return esc(r.n) + " " + fmtN(r.v, 0) + " Md$ (" + dosSg(r.d12, 0, "") + " sur un an)"; }).join(", ") + "." +
         (up.length > 1 ? " Hausse la plus forte sur un an : " + esc(up[0].n) + " (" + dosSg(up[0].d12, 0, " Md$") + ") ; baisse la plus forte : " + esc(up[up.length - 1].n) + " (" + dosSg(up[up.length - 1].d12, 0, " Md$") + ")." : ""));
     }
+        var JG = dosJgb();
+    if (JG && JG.f) rd.push("<b>Yen :</b> fin " + esc(dosQ(JG.f.asof)) + ", la Banque du Japon détenait <b>" + fmtN(JG.f.boj ? JG.f.boj.sh : 0, 1) + " %</b> de la dette de l'État japonais (" + dosTv(JG.f.boj ? JG.f.boj.dsh : null, 1, " pt") + " sur un an) et les étrangers " + fmtN(JG.f.ext ? JG.f.ext.sh : 0, 1) + " %." + (JG.p && JG.p.rows.length ? " Premier pays détenteur déclaré : " + esc(JG.p.rows[0].n) + " (" + fmtN(JG.p.rows[0].v, 0) + " Md$ de titres japonais, fin " + esc(dosSem(JG.p.asof)) + ")." : ""));
     h += '<section class="gxsec"><h3>Réserves des banques centrales : or et dollars</h3>' + (rd.length ? rd.map(function (x) { return "<p>" + x + "</p>"; }).join("") : '<p class="hint">Données du robot en attente.</p>') +
       '<p class="hint"><b>En clair :</b> quand les banques centrales achètent de l\'or et réduisent leurs bons du Trésor américain, elles diversifient leurs réserves hors du dollar : c\'est un soutien de fond pour l\'or. Ces chiffres arrivent avec 1 à 2 mois de retard : ils montrent une tendance, pas le mouvement du jour. Lecture calculée à partir des chiffres ci-dessous.</p>';
     var tl = "";
@@ -930,6 +980,7 @@
         (T.tot ? '<tr class="dostot"><td><b>Tous les étrangers</b></td><td class="r num">' + fmtN(T.tot.v, 0) + ' Md$</td><td class="r">' + dosSg(T.tot.d1, 1, "") + '</td><td class="r">' + dosSg(T.tot.d12, 1, "") + "</td><td></td></tr>" : "") +
         '</tbody></table></div><p class="hint">Fin ' + esc(dosMon(T.asof)) + ", variation sur 12 mois depuis fin " + esc(dosMon(T.m[0])) + ". « Place de garde » : titres conservés par des banques de ce pays pour le compte d'autres investisseurs ; le Trésor américain prévient lui-même que le vrai propriétaire n'est pas toujours connu.</p></section>";
     }
+    if (JG) h += dosJgbHtml(JG);
     if (R) {
       var rows = Object.keys(R).filter(function (k) { return !AGG.test(k); }).map(function (k) { var o = resOf(R[k]); return o ? { k: k, o: o } : null; }).filter(Boolean).sort(function (a, b) { return b.o.tot - a.o.tot; }).slice(0, 15);
       var nm = function (iso) { var c = WMAP && WMAP.c && WMAP.c.filter(function (k) { return k[0] === iso; })[0]; return c ? c[1] : DOS_ISO[iso] || (R[iso] && R[iso].n) || iso; };

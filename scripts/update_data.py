@@ -1986,6 +1986,83 @@ def do_tic(data):
         note("ust.tic", "Bons du Trésor américain détenus par chaque pays (Trésor américain, TIC)", "monthlylag", False, err=e, url=TIC_URL)
 
 
+
+JGB_SECT = [("700", "Total"), ("110", "Banque du Japon (BoJ)"), ("121", "Banques"), ("131", "Assureurs"), ("424", "Retraites publiques (dont GPIF)"),
+            ("140", "Fonds de pension privés"), ("160", "Fonds d'investissement"), ("430", "Ménages japonais"), ("500", "Étrangers")]
+PIP_FR = {"G001": "Monde", "TX093": "Banques centrales (réserves) et organisations internationales", "USA": "États-Unis", "CYM": "Îles Caïmans",
+          "JEY": "Jersey", "HKG": "Hong Kong", "FRA": "France", "IRL": "Irlande", "LUX": "Luxembourg", "SGP": "Singapour", "GBR": "Royaume-Uni",
+          "NOR": "Norvège", "BMU": "Bermudes", "DEU": "Allemagne", "AUS": "Australie", "CAN": "Canada", "CHN": "Chine", "CHE": "Suisse",
+          "NLD": "Pays-Bas", "ITA": "Italie", "KOR": "Corée du Sud", "THA": "Thaïlande", "ESP": "Espagne", "SWE": "Suède", "MAC": "Macao",
+          "BEL": "Belgique", "NZL": "Nouvelle-Zélande", "AUT": "Autriche", "MYS": "Malaisie", "KAZ": "Kazakhstan", "DNK": "Danemark",
+          "FIN": "Finlande", "BRA": "Brésil", "IND": "Inde", "ISR": "Israël", "KWT": "Koweït", "SAU": "Arabie saoudite", "ARE": "Émirats arabes unis",
+          "PRT": "Portugal", "POL": "Pologne", "CHL": "Chili", "MEX": "Mexique", "ZAF": "Afrique du Sud", "IDN": "Indonésie", "PHL": "Philippines",
+          "TUR": "Turquie", "CYP": "Chypre", "GGY": "Guernesey", "IMN": "Île de Man", "BHS": "Bahamas", "VGB": "Îles Vierges britanniques",
+          "CUW": "Curaçao", "PAN": "Panama", "MLT": "Malte", "GRC": "Grèce", "CZE": "Tchéquie", "HUN": "Hongrie", "ISL": "Islande", "SVN": "Slovénie"}
+
+
+def do_jgb(data):
+    """Qui détient la dette de l'État japonais (16 déc. 2026, demande de l'utilisateur : « qui détient la dette japonaise,
+    le pays qui détient le plus d'obligations », sujet de la formation vidéo : rapatriement des capitaux japonais).
+    1) Par catégorie : Banque du Japon, comptes financiers trimestriels (Flow of Funds), poste « Central government securities
+       and FILP bonds », encours en 100 millions de yens, API officielle stat-search.boj.or.jp (vérifiée en local le 16 déc. 2026 :
+       T2 2026, total 1 006,5 billions de yens, dont BoJ 470,0).
+    2) Par pays : FMI, enquête PIP (ex-CPIS), titres de dette japonais détenus par les investisseurs de chaque pays (milliards
+       de dollars, chaque semestre, ~1 an de retard). Les banques centrales (Chine comprise) sont regroupées sans détail (TX093)."""
+    jg = {}
+    url1 = ("https://www.stat-search.boj.or.jp/api/v1/getDataCode?format=json&lang=en&db=FF&startDate=%d01&code=" % (NOW.year - 3) +
+            ",".join("FOF_FFAS%sA311" % c for c, _ in JGB_SECT))
+    try:
+        j = json.loads(http("boj_ff_jgb.json", url1, tries=2, timeout=60))
+        if j.get("STATUS") != 200:
+            raise ValueError("BoJ : %s" % (j.get("MESSAGE") or j.get("STATUS")))
+        ser, qs = {}, set()
+        for r in j.get("RESULTSET") or []:
+            c = r["SERIES_CODE"][8:11]
+            d = r.get("VALUES") or {}
+            ser[c] = {str(a): num(b) for a, b in zip(d.get("SURVEY_DATES") or [], d.get("VALUES") or []) if num(b) is not None}
+            qs |= set(ser[c])
+        q = sorted(x for x in qs if ser.get("700", {}).get(x))[-9:]
+        if len(q) < 2 or "700" not in ser or "110" not in ser:
+            raise ValueError("séries incomplètes")
+        jg["fof"] = {"q": ["%s-T%d" % (x[:4], int(x[4:])) for x in q],
+                     "s": {c: [round(ser.get(c, {}).get(x) / 1e4, 1) if ser.get(c, {}).get(x) is not None else None for x in q] for c, _ in JGB_SECT},
+                     "n": dict(JGB_SECT), "asof": "%s-T%d" % (q[-1][:4], int(q[-1][4:])),
+                     "src": "Banque du Japon, comptes financiers (Flow of Funds), obligations de l'État et du FILP, billions de yens"}
+        y_, t_ = int(q[-1][:4]), int(q[-1][4:])
+        note("boj.fof.jgb", "Dette de l'État japonais par détenteur (Banque du Japon, comptes financiers)", "quarterly", True,
+             "%d-%s" % (y_, ("03-31", "06-30", "09-30", "12-31")[t_ - 1]), url="https://www.stat-search.boj.or.jp/")
+    except Exception as e:
+        note("boj.fof.jgb", "Dette de l'État japonais par détenteur (Banque du Japon, comptes financiers)", "quarterly", False, err=e, url="https://www.stat-search.boj.or.jp/")
+    url2 = ("https://api.imf.org/external/sdmx/3.0/data/dataflow/IMF.STA/PIP/+/*.A.P_F3_P_USD.S1.S1+S13.JPN.S?c%5BTIME_PERIOD%5D=ge:" +
+            str(NOW.year - 4) + "&attributes=none&measures=all")
+    try:
+        j = json.loads(http("imf_pip_jpn.json", url2, tries=2, timeout=90, headers={"Accept": "application/json"}))
+        st = j["data"]["structures"][0]
+        dims, T = st["dimensions"]["series"], st["dimensions"]["observation"][0]["values"]
+        raw = {"c": {}, "g": {}}
+        for k, s in (j["data"]["dataSets"][0].get("series") or {}).items():
+            ix = [int(x) for x in k.split(":")]
+            c, cs = dims[0]["values"][ix[0]]["id"], dims[4]["values"][ix[4]]["id"]
+            obs = {T[int(a)]["value"]: num(b[0]) for a, b in (s.get("observations") or {}).items() if b and num(b[0]) is not None}
+            if obs:
+                raw["c" if cs == "S1" else "g"][c] = obs
+        per = sorted({p for o in raw["c"].values() for p in o})[-5:]
+        if len(per) < 2 or "G001" not in raw["c"]:
+            raise ValueError("tableau incomplet (%d pays)" % len(raw["c"]))
+        out = {}
+        for kk in ("c", "g"):
+            out[kk] = {c: [round(o[p] / 1e9, 1) if o.get(p) is not None else None for p in per] for c, o in raw[kk].items()
+                       if o.get(per[-1]) is not None and o.get(per[-1]) >= 0.5e9 or c in ("G001", "TX093")}
+        jg["pip"] = {"p": per, "c": out["c"], "g": out["g"], "n": {c: PIP_FR.get(c, c) for c in out["c"]}, "asof": per[-1],
+                     "src": "FMI, enquête PIP (ex-CPIS) : titres de dette japonais détenus par les investisseurs de chaque pays, milliards de dollars"}
+        y_, h_ = per[-1].split("-S")
+        note("imf.pip.jpn", "Dette japonaise détenue par chaque pays (FMI, enquête PIP)", "annual", True, y_ + ("-06-30" if h_ == "1" else "-12-31"),
+             url="https://data.imf.org/")
+    except Exception as e:
+        note("imf.pip.jpn", "Dette japonaise détenue par chaque pays (FMI, enquête PIP)", "annual", False, err=e, url="https://data.imf.org/")
+    if jg:
+        data["jgb"] = jg
+
 # Articles dédiés aux onglets « Réserves et or », « QE / QT » et « Budgets et dettes » de la page Données macro (14 déc. 2026,
 # demande de l'utilisateur : « des articles dédiés pour savoir ce qui se passe »). Bing Actualités en RSS (déjà lu par le robot
 # depuis GitHub pour FXStreet), plusieurs recherches par dossier ; un titre n'est gardé que s'il parle vraiment du sujet.
@@ -8672,7 +8749,7 @@ PERIOD = {"calendar": 0, "flash": 0, "markets": 0, "econoday": 0, "ais": 0, "nav
           "videos": 115, "national": 175, "cot": 175, "cot2": 175, "fredapi": 175, "fredx": 175, "consensus": 175, "cbgold": 1435, "cbwatch": 175, "fedspeak": 115, "cbtools": 355, "hicpez": 355,
           "policy": 355, "shipping": 355, "goldetf": 355, "ism": 355, "euguide": 355, "ofr": 355,
           "oecd": 715, "kei": 715, "world": 715, "blsinfl": 715, "bankcot": 715, "bea": 715, "oecdsdmx": 715,
-          "tic": 715, "dossiers": 55, "reserves": 1435, "deficits": 1435, "g8": 1435, "fomc": 1435, "wgcproj": 1435, "ecbproj": 1435}
+          "tic": 715, "jgb": 1435, "dossiers": 55, "reserves": 1435, "deficits": 1435, "g8": 1435, "fomc": 1435, "wgcproj": 1435, "ecbproj": 1435}
 SCHED = dict(PREVIOUS.get("sched") or {})
 
 
@@ -9283,7 +9360,7 @@ def main():
             DIAG["acces"] = fr_err(e)[:120]
     data = {"fred": {}, "derived": {}, "oecd": {}, "national": {}, "cot": {}, "news": []}
     steps = [("fred", do_fred), ("oecd", do_oecd), ("national", do_national), ("cot", do_cot), ("fng", do_fng),
-             ("rss", do_rss), ("articles", do_articles), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("ais", do_ais), ("tradereg", do_trade_reg), ("officials", do_officials), ("goldx", do_gold_extra), ("boc", do_boc_valet), ("nbs", do_nbs), ("wgc", do_wgc), ("spgpmi", do_spg_pmi), ("ukho", do_ukho), ("keyed", do_keyed), ("navwarn", do_navwarn), ("eiawpsr", do_eia_wpsr), ("ustfiscal", do_treasury_fiscal), ("entsog", do_entsog), ("comtrade", do_comtrade), ("sdnv", do_sdn_vessels), ("usni", do_usni), ("riskthermo", do_riskthermo), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("tic", do_tic), ("dossiers", do_dossiers), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
+             ("rss", do_rss), ("articles", do_articles), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("ais", do_ais), ("tradereg", do_trade_reg), ("officials", do_officials), ("goldx", do_gold_extra), ("boc", do_boc_valet), ("nbs", do_nbs), ("wgc", do_wgc), ("spgpmi", do_spg_pmi), ("ukho", do_ukho), ("keyed", do_keyed), ("navwarn", do_navwarn), ("eiawpsr", do_eia_wpsr), ("ustfiscal", do_treasury_fiscal), ("entsog", do_entsog), ("comtrade", do_comtrade), ("sdnv", do_sdn_vessels), ("usni", do_usni), ("riskthermo", do_riskthermo), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("tic", do_tic), ("jgb", do_jgb), ("dossiers", do_dossiers), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
              ("wgcproj", lambda d: (do_wgc(d), do_wgc_figures(d))), ("ecbproj", lambda d: (do_projections(d), do_ecb_proj_table(d))), ("geo", do_geo), ("euro", do_euro), ("deficits", do_deficits), ("move", do_move), ("ism", do_ism), ("blsinfl", do_bls_infl), ("bankcot", do_bank_cot), ("euguide", do_euro_guide), ("guideauto", do_guide_auto)]
     # Widget Dukascopy : testé le 30 oct. 2026, le site refuse les serveurs de GitHub (403) ; non affiché faute de vérification.
     def run(step):
