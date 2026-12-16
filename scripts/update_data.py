@@ -3306,9 +3306,12 @@ def do_calendar(data):
                 if pre_ and ctry != {"german": "DE", "french": "FR", "italian": "IT", "spanish": "ES"}[pre_.group(1)]:
                     continue
                 c_ok = 1 if (pre_ or fe["c"] != "EUR" or ctry == "EU") else 0
-                # à égalité, le bon pays puis le titre TradingView qui a le moins de mots en plus (le plus proche)
-                if sc and (not best or (sc, c_ok, -len(tw_ - fw_)) > best[0]):
-                    best = ((sc, c_ok, -len(tw_ - fw_)), e)
+                # à égalité, le précédent identique à celui de Forex Factory (16 déc. 2026 : « Core CPI m/m » canadien recevait la
+                # version corrigée des variations saisonnières, 0,1 % au lieu de -0,3 %), puis le bon pays, puis le titre le plus proche
+                x_p, y_p = num(fe.get("p0") or fe.get("p")), num(e.get("previous"), e.get("scale"))
+                pm_ = 1 if (x_p is not None and y_p is not None and abs(x_p - y_p) < 1e-9) else 0
+                if sc and (not best or (sc, pm_, c_ok, -len(tw_ - fw_)) > best[0]):
+                    best = ((sc, pm_, c_ok, -len(tw_ - fw_)), e)
             if not best and rej_:
                 refused.append("%s %s" % (fe["c"], fe["t"][:40]))
             if best:
@@ -3503,14 +3506,17 @@ def do_markets(data):
 # (analyse après publication) et « Consensus Outlook ». Pages publiques en marque blanche (fidelityfiplus.econoday.com) ;
 # CME Group affiche les mêmes fiches mais refuse les programmes (403). Les noms des banques ne sont pas publiés.
 ECO_BASE = "https://global.econoday.com/"  # calendrier international (même format que fidelityfiplus, États-Unis compris)
-ECO_CC = {"US": "USD", "EZ": "EUR", "DE": "EUR", "FR": "EUR", "IT": "EUR"}
+ECO_CC = {"US": "USD", "EZ": "EUR", "DE": "EUR", "FR": "EUR", "IT": "EUR",
+          # 16 déc. 2026 : les 8 devises majeures (2e source des chiffres réels du calendrier, voir cal_econoday)
+          "UK": "GBP", "JP": "JPY", "CA": "CAD", "AU": "AUD", "NZ": "NZD", "CH": "CHF", "CN": "CNY"}
 ECO_KEEP = re.compile(r"GDP|Employment Situation|^CPI|Consumer Price|^PPI|Producer Price|Personal Income|Retail Sales|^ISM|PMI|Jobless Claims|JOLTS|"
                       r"Consumer Confidence|Consumer Sentiment|Durable Goods|Housing Starts|New Home Sales|Existing Home Sales|Pending Home|"
                       r"Industrial Production|International Trade|Import and Export|Employment Cost|Productivity|ADP|Empire State|Philadelphia Fed|"
                       r"Factory Orders|Construction Spending|Chicago PMI|Business Inventories|Richmond Fed|Kansas City Fed|Dallas Fed|Case-Shiller|"
                       r"Treasury Budget|Current Account|Wholesale|Consumer Credit|Real Earnings|Business Optimism|Leading Indicators|"
                       r"HICP|Unemployment|Ifo|ZEW|Sentix|Business Climate|Economic Sentiment|Confidence|Merchandise Trade|Labour Costs|Negotiated|"
-                      r"ECB|Bank Lending|M3", re.I)
+                      r"ECB|Bank Lending|M3|Labour|Tankan|Machinery|Westpac|SECO|KOF|Manufacturing Sales|Industrial Product|Raw Materials|"
+                      r"Claimant|Earnings|Trade|Housing|Building|Tertiary|Household Spending|Jobs|Employment|Wage|Retail|Spending", re.I)
 ECO_SKIP = re.compile(r"Auction|Announcement|Speaks|Market Reflections|Market Focus|Balance Sheet|Money Supply|Reserve Settlement|Rig Count|EIA |API Weekly|MBA ", re.I)
 
 
@@ -3585,7 +3591,7 @@ def do_econoday(data):
     for wk in (mon, mon + timedelta(days=7), mon - timedelta(days=7)):  # à venir d'abord (limite de fiches par passage)
         try:
             h = http("eco_week_%s.html" % wk, ECO_BASE + "byweek?day=%d&month=%d&year=%d&lid=0" % (wk.day, wk.month, wk.year), tries=2, timeout=20)
-            for m in re.finditer(r"data-country='(US|EZ|DE|FR|IT)'[^>]*>(?:\s*<img[^>]*>[^<]*)?<a href='byevent\?fid=(\d+)[^']*'>([^<]+)<", h):
+            for m in re.finditer(r"data-country='(US|EZ|DE|FR|IT|UK|JP|CA|AU|NZ|CH|CN)'[^>]*>(?:\s*<img[^>]*>[^<]*)?<a href='byevent\?fid=(\d+)[^']*'>([^<]+)<", h):
                 nm = re.sub(r"^[A-Z]{2}:\s*", "", _html.unescape(m.group(3)).strip())
                 if ECO_KEEP.search(nm) and not ECO_SKIP.search(nm):
                     fids[m.group(2)] = m.group(1)
@@ -3605,7 +3611,7 @@ def do_econoday(data):
         if since < 72 and (not old.get("hl") or not any(r.get("a") for r in old.get("rows") or [])):
             return (NOW - t).total_seconds() > 60
         return since < 6 and age > 1
-    todo = [f for f in fids if need(f)][:60]
+    todo = [f for f in fids if need(f)][:90]
     errs = []
     def one(fid):
         try:
@@ -3624,6 +3630,135 @@ def do_econoday(data):
     n_rg = sum(1 for v in ev.values() for r in v.get("rows") or [] if r.get("lo"))
     note("eco.day", "Fourchette des prévisions et composantes (Econoday, %d publications, %d fourchettes)" % (len(ev), n_rg), "daily", bool(ev) and not (todo and len(errs) == len(todo)),
          TODAY if ev else None, err="; ".join(errs[:3]) or None, url="https://global.econoday.com/byweek")
+
+
+def cal_econoday(data):
+    """16 déc. 2026 (« le résultat est toujours mauvais ») : 2e source des chiffres réels du calendrier. Econoday reprend les
+    communiqués officiels ligne par ligne (précédent, révisé, réel). Quand Econoday a le chiffre, il passe avant TradingView ;
+    il remplit aussi ce que TradingView n'a pas (PMI flash). Rapprochement strict : même pays, même heure (20 min), même
+    période (m/m, y/y, q/q), même nature (sous-jacent ou non), même sujet, et précédent cohérent avec celui de Forex Factory."""
+    cal = (data.get("calendar") or {}).get("events") or []
+    ev = ((data.get("econoday") or PREVIOUS.get("econoday") or {}).get("ev")) or {}
+    if not cal or not ev:
+        return
+    CC = {"EUR": "EZ", "GBP": "UK", "USD": "US", "JPY": "JP", "CAD": "CA", "AUD": "AU", "NZD": "NZ", "CHF": "CH", "CNY": "CN"}
+    PER = ((r"m/m|\bmom\b|month over month|monthly|-? ?m/m", "mom"), (r"y/y|\byoy\b|year over year|annual|12-month", "yoy"), (r"q/q|\bqoq\b|quarter over quarter|quarterly", "qoq"))
+    STOP = {"the", "and", "for", "index", "rate", "change", "final", "prelim", "preliminary", "revised", "flash", "german", "french", "italian", "s.a",
+            "month", "over", "year", "quarter", "total", "level", "nsa", "sa"}
+    SYN = ((r"\bex[\s-]*(?:vehicles?|autos?)\b", " core "), (r"\bless food (?:and|&) energy\b|\bex[\s-]*food (?:and|&) energy\b|\bexcluding food (?:and|&) energy\b", " core "),
+           (r"\bconsumer price(?:s| index)?\b|\bhicp\b", " cpi "), (r"\bproducer price(?:s| index)?\b", " ppi "), (r"\bpurchasing managers'? index\b", " pmi "),
+           (r"\bmanufacturing pmi\b", " manufacturing pmi "), (r"\bunemployment\b", " unemployment "), (r"\bjobless rate\b", " unemployment "),
+           (r"\bnonfarm payrolls?\b", " nfp "), (r"\bnon-farm (?:employment change|payrolls?)\b", " nfp "))
+    def per(t):
+        t = t.lower()
+        for rx, k in PER:
+            if re.search(rx, t):
+                return k
+        return ""
+    def norm(t):
+        t = " " + t.lower() + " "
+        for rx, k in SYN:
+            t = re.sub(rx, k, t)
+        for rx, _k in PER:
+            t = re.sub(rx, " ", t)
+        return set(w for w in re.findall(r"[a-z]{3,}", t) if w not in STOP)
+    def is_core(t):
+        return bool(re.search(r"(?i)\bcore\b|\bex[\s-]|excluding|less food|trimmed|median", t))
+    def unit(fe):
+        s_ = str(fe.get("f") or "") + " " + str(fe.get("p") or "")
+        if "%" in s_:
+            return "%"
+        m_ = re.search(r"\d([KMBT])\b", s_)
+        return m_.group(1) if m_ else ""
+    def fmt(raw, fe):
+        """Chiffre Econoday écrit comme Forex Factory (même unité)."""
+        u_ = unit(fe)
+        txt = (raw or "").replace("−", "-").replace(",", "")
+        m_ = re.search(r"-?\d+(?:\.\d+)?", txt)
+        if not m_:
+            return None
+        if u_ == "%":
+            return None if "%" not in txt and re.search(r"\d[KMBT]\b", txt) else m_.group(0) + "%"
+        if u_ in ("K", "M", "B", "T"):
+            v_ = eco_num(txt)
+            if v_ is None:
+                return None
+            if not re.search(r"\d\s*[KMBT]\b", txt) and abs(v_) < 1000:
+                return None  # Econoday sans unité, Forex Factory en milliers : pas sûr
+            x_ = v_ / {"K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12}[u_]
+            return ("%.4g" % x_ if abs(x_) < 1e4 else "%.0f" % x_) + u_
+        if "%" in txt or re.search(r"\d[KMBT]\b", txt):
+            return None  # Forex Factory donne un niveau, Econoday un pourcentage ou un montant : autre chose
+        return m_.group(0)
+    def close(a, b, pct):
+        x_, y_ = eco_num((a or "").replace("−", "-")), eco_num((b or "").replace("−", "-"))
+        if x_ is None or y_ is None:
+            return None
+        return abs(x_ - y_) <= (max(0.25, 0.2 * max(abs(x_), abs(y_))) if pct else max(1.0, 0.12 * max(abs(x_), abs(y_))))
+    filled, fixed, notes_ = 0, [], []
+    for fe in cal:
+        if fe.get("src"):
+            continue
+        try:
+            ft = datetime.fromisoformat(fe["d"].replace("Z", "+00:00")).astimezone(timezone.utc)
+        except Exception:
+            continue
+        if ft > NOW + timedelta(minutes=2) or ft < NOW - timedelta(days=9):
+            continue
+        pre_ = re.match(r"(german|french|italian)\b", fe["t"].lower())
+        cc = {"german": "DE", "french": "FR", "italian": "IT"}[pre_.group(1)] if pre_ else CC.get(fe.get("c"))
+        if not cc:
+            continue
+        fw, fp, fc, pct = norm(fe["t"]), per(fe["t"]), is_core(fe["t"]), unit(fe) == "%"
+        if not fw:
+            continue
+        best = None
+        for x in ev.values():
+            if x.get("cc") != cc or not x.get("d"):
+                continue
+            try:
+                xt = datetime.strptime(x["d"], "%Y-%m-%dT%H:%MZ").replace(tzinfo=timezone.utc)
+            except Exception:
+                continue
+            if abs((xt - ft).total_seconds()) > 1200:
+                continue
+            xn = norm(x.get("n") or "")
+            for r in x.get("rows") or []:
+                if not r.get("a"):
+                    continue
+                rn = norm(r.get("n") or "")
+                if (per(r.get("n") or "") or per(x.get("n") or "")) != fp or is_core(r.get("n") or "") != fc:
+                    continue
+                sub = fw & (xn | rn)
+                if not sub:
+                    continue
+                if fw - (xn | rn):  # un mot du titre Forex Factory absent d'Econoday (ex. « services » contre la ligne « manufacturing »)
+                    continue
+                ok_p = close(fe.get("p0") or fe.get("p"), r.get("pr"), pct)
+                ok_p2 = close(fe.get("p"), r.get("rv") or r.get("pr"), pct)
+                if ok_p is False and ok_p2 is False:
+                    continue  # précédent incompatible : autre indicateur
+                a_ = fmt(r.get("a"), fe)
+                if not a_:
+                    continue
+                sc = (len(sub), -len(rn - fw), 1 if (ok_p or ok_p2) else 0)
+                if not best or sc > best[0]:
+                    best = (sc, r, a_, x)
+        if not best:
+            continue
+        _sc, r, a_, x = best
+        old_a, old_s = fe.get("a") or "", fe.get("as") or ""
+        if old_a and eco_num(old_a) is not None and eco_num(a_) is not None and abs(eco_num(old_a) - eco_num(a_)) > 1e-9:
+            fixed.append("%s %s : %s (%s) → %s" % (fe["c"], fe["t"][:34], old_a, old_s or "FF", a_))
+        fe["a"], fe["as"] = a_, "Econoday"
+        fe["es"] = "%s · %s" % ((x.get("n") or "")[:40], (r.get("n") or "")[:40])
+        rv = fmt(r.get("rv"), fe) if r.get("rv") else None
+        if rv and rv != fe.get("p") and not re.search(r"(?i)\b(revised|final|prel\w*|flash)\b", fe["t"]):
+            fe["p0"], fe["p"] = fe.get("p0") or fe.get("p") or "", rv
+        filled += 1
+    DIAG["cal_actuals_eco"] = filled
+    if fixed:
+        DIAG["cal_eco_corrige"] = " ; ".join(fixed[:10])
 
 
 # ---------------------------------------------------------------- Zone euro : d'où vient l'inflation (Eurostat)
@@ -9237,6 +9372,11 @@ def main():
             do_signals(data)  # après les blocs FRED / Trésor : complète leur historique récent par l'historique long
         except Exception as e:
             note("signals", "Signaux courbe, crédit et conditions financières", "daily", False, err=e)
+    if data.get("calendar"):
+        try:
+            cal_econoday(data)  # 16 déc. 2026 : chiffres réels vérifiés par une 2e source (après les blocs calendrier et Econoday)
+        except Exception as e:
+            DIAG["cal_eco"] = fr_err(e)[:120]
     if want("reactions") or want("calendar"):
         try:
             do_reactions(data)
