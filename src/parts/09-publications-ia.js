@@ -258,11 +258,21 @@
     var v = parseFloat(m[0].replace(/,/g, "")); if (/\d\s*K\b/i.test(s)) v *= 1e3; else if (/\d\s*M\b/.test(s)) v *= 1e6; else if (/\d\s*B\b/i.test(s)) v *= 1e9; else if (/\d\s*T\b/.test(s)) v *= 1e12; return v;
   }
   function ecoSame(a, b) { return a !== null && b !== null && (Math.abs(a - b) <= Math.max(Math.abs(a), Math.abs(b)) * 0.015 + 1e-9); }
+  /* 16 déc. 2026 : les 8 devises (Econoday les couvre maintenant) ; même pays, même période (m/m, y/y, q/q) et même nature
+     (sous-jacent ou non) exigés, comme le robot (cal_econoday), pour ne jamais afficher le chiffre d'une autre ligne */
+  var ECO_PRE = { german: "DE", french: "FR", italian: "IT" }, ECO_CCC = { USD: "US", EUR: "EZ", GBP: "UK", JPY: "JP", CAD: "CA", AUD: "AU", NZD: "NZ", CHF: "CH", CNY: "CN" };
+  function ecoPer(s) { s = String(s || "").toLowerCase(); return /m\/m|\bmom\b|month over month|monthly/.test(s) ? "m" : /y\/y|\byoy\b|year over year|annual|12-month/.test(s) ? "y" : /q\/q|\bqoq\b|quarter over quarter|quarterly/.test(s) ? "q" : ""; }
+  function ecoCore(s) { return /\bcore\b|\bex[\s-]|excluding|less food|trimmed|median/i.test(String(s || "")); }
   function ecoFor(e) {
-    if (e.c !== "USD" && e.c !== "EUR") return null; var t = Date.parse(e.d), E = ECO(), best = null;
-    Object.keys(E).forEach(function (k) { var x = E[k]; if (x && x.d && (x.c || "USD") === e.c && Math.abs(Date.parse(x.d) - t) <= 3 * 60e3 && (x.rows || []).length) {
-      var f = ecoVal(e.f), p = ecoVal(e.p), a = ecoVal(e.a), mm = /m\/m|MoM/i.test(e.t), yy = /y\/y|YoY/i.test(e.t), core = /Core|ex[ -]/i.test(e.t);
+    if (!ECO_CCC[e.c]) return null; var t = Date.parse(e.d), E = ECO(), best = null, pre = /^(german|french|italian)\b/i.exec(e.t), cc = pre ? ECO_PRE[pre[1].toLowerCase()] : ECO_CCC[e.c];
+    Object.keys(E).forEach(function (k) { var x = E[k]; if (x && x.d && (x.c || "USD") === e.c && (!x.cc || x.cc === cc || (!pre && e.c === "EUR" && x.cc === "EZ")) && Math.abs(Date.parse(x.d) - t) <= 3 * 60e3 && (x.rows || []).length) {
+      var f = ecoVal(e.f), p = ecoVal(e.p0 || e.p), a = ecoVal(e.a), mm = /m\/m|MoM/i.test(e.t), yy = /y\/y|YoY/i.test(e.t), core = /Core|ex[ -]/i.test(e.t), pe = ecoPer(e.t), co = ecoCore(e.t);
       x.rows.forEach(function (r) {
+        if ((ecoPer(r.n) || ecoPer(x.n)) !== pe || ecoCore(r.n) !== co) return;
+        var kw = String(r.n || "").toLowerCase().match(/manufacturing|services|composite|input|output|imports?|exports?|claimant|earnings|rpi|hicp/g) || [];
+        if (kw.some(function (z) { return e.t.toLowerCase().indexOf(z.replace(/s$/, "")) < 0; })) return; /* autre ligne de la fiche (ex. Services pour un PMI industrie) */
+        var tm = (e.t.toLowerCase().match(/trimmed|median/) || [])[0]; if (tm && String(r.n || "").toLowerCase().indexOf(tm) < 0) return; /* inflation tronquée ou médiane (Canada) ≠ sous-jacente */
+        if (e.es && e.es !== String(x.n || "").slice(0, 40) + " · " + String(r.n || "").slice(0, 40)) return; /* ligne déjà choisie par le robot */
         var sc = 0; if (ecoSame(ecoVal(r.cs), f)) sc += 3; if (ecoSame(ecoVal(r.pr), p) || ecoSame(ecoVal(r.rv), p)) sc += 2; if (a !== null && ecoSame(ecoVal(r.a), a)) sc += 2;
         if (mm && /M\/M/i.test(r.n)) sc++; if (yy && /Y\/Y/i.test(r.n)) sc++; if (core === /Core|Ex |Less /i.test(r.n)) sc += 0.5;
         var w = e.t.toLowerCase().split(/[^a-z]+/).filter(function (z) { return z.length > 3; }); w.forEach(function (z) { if ((x.n + " " + r.n).toLowerCase().indexOf(z) >= 0) sc += 0.5; });
