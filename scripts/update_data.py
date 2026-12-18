@@ -985,6 +985,20 @@ def gld_archive():
     raise last
 
 
+def workdays_since(d):
+    """Jours ouvrés (lundi-vendredi) écoulés depuis la date AAAA-MM-JJ (0 = aujourd'hui)."""
+    try:
+        t = datetime.strptime(str(d)[:10], "%Y-%m-%d").date()
+    except ValueError:
+        return 99
+    n, cur = 0, t
+    while cur < NOW.date() and n < 99:
+        cur += timedelta(days=1)
+        if cur.weekday() < 5:
+            n += 1
+    return n
+
+
 def nasdaq_shares(tick):
     """Parts en circulation d'un ETF (API publique de Nasdaq.com, sans clé)."""
     url = "https://api.nasdaq.com/api/quote/%s/summary?assetclass=etf" % tick
@@ -1029,6 +1043,12 @@ def do_goldetf(data):
         DIAG["etf_iau"] = "fiche iShares refusée : remplacée par l'encours Nasdaq"
     # Parts en circulation de GLD et IAU (Nasdaq) : mémorisées chaque jour ; flux = variation des parts × cours
     for tick in ("GLD", "IAU"):
+        lab = "ETF %s : encours et capitalisation (Nasdaq), mémorisés chaque jour" % tick
+        last = (st["snap"].get(tick + "_nq") or [{}])[-1]
+        if last.get("d") == TODAY and last.get("aum"):  # 18 déc. 2026 : relevé du jour déjà obtenu : inutile de redemander
+            note("etf.nq." + tick, lab, "daily", True, TODAY, url="https://www.nasdaq.com/market-activity/etf/%s" % tick.lower())
+            ok_any = True
+            continue
         try:
             sh = nasdaq_shares(tick)  # encours (AUM) et capitalisation : flux = variation de l'encours non expliquée par le prix
             px = None
@@ -1047,7 +1067,14 @@ def do_goldetf(data):
             note("etf.nq." + tick, "ETF %s : encours et capitalisation (Nasdaq), mémorisés chaque jour" % tick, "daily", True, TODAY, url="https://www.nasdaq.com/market-activity/etf/%s" % tick.lower())
             ok_any = True
         except Exception as e:
-            note("etf.nq." + tick, "ETF %s : encours et capitalisation (Nasdaq), mémorisés chaque jour" % tick, "daily", False, err=e, url="https://www.nasdaq.com/market-activity/etf/%s" % tick.lower())
+            # 18 déc. 2026 : Nasdaq répond mal aux serveurs de GitHub par moments (des heures). Le dernier relevé réussi reste affiché
+            # avec SA date ; nouvel essai à chaque passage. Panne signalée seulement si aucun relevé depuis 3 jours ouvrés.
+            ld = last.get("d")
+            if ld and last.get("aum") and workdays_since(ld) <= 3:
+                DIAG["etf_nq_" + tick] = "Nasdaq sans réponse (%s) : dernier relevé du %s gardé" % (fr_err(e)[:60], ld)
+                note("etf.nq." + tick, lab + " (dernier relevé réussi le %s ; Nasdaq répond mal aux serveurs de GitHub, nouvel essai à chaque passage)" % ld, "daily", True, ld, url="https://www.nasdaq.com/market-activity/etf/%s" % tick.lower())
+            else:
+                note("etf.nq." + tick, lab, "daily", False, err=e, url="https://www.nasdaq.com/market-activity/etf/%s" % tick.lower())
     st["generated"] = NOW.strftime("%Y-%m-%dT%H:%M:%SZ")
     with open(OUT_ETF, "w", encoding="utf-8") as f:
         json.dump(st, f, ensure_ascii=False, separators=(",", ":"))
@@ -3002,9 +3029,26 @@ def parse_feed(txt):
         root = ET.fromstring(txt.encode("utf-8"))
     except ET.ParseError:
         # variante reçue par les serveurs de GitHub : en-tête <rss> et « & » non échappés ; on assainit puis on relit
-        txt = re.sub(r"<rss\b[^>]*>", '<rss version="2.0" xmlns:News="urn:bing-news">', txt, count=1)
+        # 18 déc. 2026 : on garde les espaces de noms du flux (content:, dc:, media:…) ; les retirer donnait « unbound prefix » (Liberty Street)
+        hd = re.search(r"<rss\b[^>]*>", txt)
+        decl = dict(re.findall(r'\sxmlns:([A-Za-z_][\w.-]*)="([^"<>&]*)"', hd.group(0))) if hd else {}
+        for pfx in set(re.findall(r"</?([A-Za-z_][\w.-]*):[A-Za-z_]", txt)) | set(re.findall(r'\s([A-Za-z_][\w.-]*):[A-Za-z_][\w.-]*=', txt)):
+            if pfx not in decl and pfx not in ("xml", "xmlns"):
+                decl[pfx] = "urn:" + pfx.lower()
+        decl.setdefault("News", "urn:bing-news")
+        txt = re.sub(r"<rss\b[^>]*>", lambda m_: '<rss version="2.0"' + "".join(' xmlns:%s="%s"' % kv for kv in sorted(decl.items())) + ">", txt, count=1)
         txt = re.sub(r"&(?!(?:[a-zA-Z][a-zA-Z0-9]*|#\d+|#x[0-9a-fA-F]+);)", "&amp;", txt)
-        root = ET.fromstring(txt.encode("utf-8"))
+        txt = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", txt)  # caractères de contrôle interdits en XML
+        try:
+            root = ET.fromstring(txt.encode("utf-8"))
+        except ET.ParseError:
+            # 18 déc. 2026 : flux coupé en route (Liberty Street, 3 Mo, reçu à moitié par GitHub) : on garde les articles complets
+            cut = max(txt.rfind("</item>"), txt.rfind("</entry>"))
+            if cut < 0:
+                raise
+            cut += 7 if txt.startswith("</item>", cut) else 8
+            tail = "</channel></rss>" if "<channel" in txt[:cut] else ("</feed>" if "<feed" in txt[:cut] else "</rss>")
+            root = ET.fromstring((txt[:cut] + tail).encode("utf-8"))
     out = []
     for it in list(root.iter("item")) + list(root.iter(ATOM + "entry")) + list(root.iter("{http://purl.org/rss/1.0/}item")):
         def g(*tags):
@@ -4666,7 +4710,7 @@ OFFICIAL_FEEDS = [
     ("iea", "AIE (Agence internationale de l'énergie)", "énergie", GN + "site:iea.org+when:30d", "Google Actualités"),
     ("opec", "OPEP", "énergie", GN + "site:opec.org+when:30d", "Google Actualités"),
     ("iaea", "AIEA (énergie atomique, ONU)", "géopolitique", "https://www.iaea.org/feeds/topnews", ""),
-    ("ocha", "OCHA / ReliefWeb (crises humanitaires, ONU)", "géopolitique", ["https://reliefweb.int/updates/rss.xml", "https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Areliefweb.int"], ""),
+    ("ocha", "OCHA / ReliefWeb (crises humanitaires, ONU)", "géopolitique", ["https://reliefweb.int/updates/rss.xml", "https://www.unocha.org/rss.xml", "https://reliefweb.int/updates/rss.xml?view=reports"], ""),  # 18 déc. 2026 : la recherche Bing renvoyait un flux vide ; OCHA testé depuis GitHub (sonde)
     ("wto", "OMC (commerce mondial)", "commerce", "https://www.wto.org/library/rss/latest_news_e.xml", ""),
     ("unctad", "CNUCED (commerce et transport maritime, ONU)", "commerce", GN + "site:unctad.org+when:30d", "Google Actualités"),
 ]
@@ -4683,7 +4727,7 @@ def do_officials(data):
             for k_, u_ in enumerate(urls):  # adresse de secours si la première renvoie une page au lieu du flux
                 try:
                     raw = http("off_%s_%d.xml" % (fid, k_), u_, tries=2, timeout=25)
-                    if "<item" in raw or "<entry" in raw:
+                    if ("<item" in raw or "<entry" in raw) and (k_ == len(urls) - 1 or parse_feed(raw)):  # 18 déc. 2026 : flux vide = adresse suivante
                         url = u_
                         break
                 except Exception:
@@ -6550,7 +6594,7 @@ def do_analyses(data):
 # Tous les articles des dernières 36 h des grandes sources forex et macro, sans filtre de sujet, pour lire ce qui se passe.
 # Chaque adresse a été testée depuis GitHub (sonde.yml, 11 déc. 2026). FXStreet refuse les serveurs (403) : titres via Bing Actualités.
 ARTICLE_FEEDS = [
-    ("ING THINK", "banque", ["https://think.ing.com/rss/"]),
+    ("ING THINK", "banque", ["https://think.ing.com/rss/", "https://think.ing.com/rss"]),
     ("investingLive", "forex", ["https://investinglive.com/feed/news"]),
     ("ActionForex", "forex", ["https://www.actionforex.com/feed/"]),
     ("ActionForex analyses", "forex", ["https://www.actionforex.com/category/contributors/fundamental-analysis/feed/"]),
@@ -6563,19 +6607,19 @@ ARTICLE_FEEDS = [
     ("ZeroHedge", "marchés", ["https://feeds.feedburner.com/zerohedge/feed"]),
     ("Wolf Street", "macro", ["https://wolfstreet.com/feed/"]),
     ("Calculated Risk", "macro", ["https://calculatedrisk.substack.com/feed", "https://news.google.com/rss/search?q=site:calculatedrisk.substack.com+when:30d&hl=en-US&gl=US&ceid=US:en", "https://feeds.feedburner.com/CalculatedRisk", "https://www.calculatedriskblog.com/feeds/posts/default?alt=rss"]),   # 13 déc. 2026 : le blog publie sur Substack, qui refuse GitHub (403, sonde) : relais par Google Actualités
-    ("Econbrowser", "macro", ["https://econbrowser.com/feed"]),
+    ("Econbrowser", "macro", ["https://econbrowser.com/feed", "https://news.google.com/rss/search?q=site:econbrowser.com+when:14d&hl=en-US&gl=US&ceid=US:en"]),  # 18 déc. 2026 : délais fréquents depuis GitHub
     # 13 déc. 2026 (demande : plus de sites pro) : testés en local puis depuis GitHub (sonde.yml, 13 déc. : tous en 200 ;
     # MishTalk et MacroMicro écartés car ils refusent les serveurs de GitHub, 403)
     ("FXStreet analyses", "forex", ["https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Afxstreet.com%2Fanalysis"]),  # site direct : refusé depuis GitHub (403), sonde du 13 déc. 2026
     ("FXEmpire", "forex", ["https://www.fxempire.com/api/v1/en/articles/rss/forecasts"]),
     ("Marc to Market", "forex", ["https://www.marctomarket.com/feeds/posts/default?alt=rss"]),
     ("Mining.com (or)", "matières", ["https://www.mining.com/commodity/gold/feed/"]),
-    ("Nasdaq matières", "matières", ["https://www.nasdaq.com/feed/rssoutbound?category=Commodities"]),
+    ("Nasdaq matières", "matières", ["https://news.google.com/rss/search?q=site:nasdaq.com/articles+(gold+OR+crude+OR+oil+OR+copper+OR+silver+OR+commodities)+when:2d&hl=en-US&gl=US&ceid=US:en"]),  # 18 déc. 2026 : le flux Nasdaq ne répond plus (ni GitHub ni en local) ; Bing donnait des titres hors sujet : Google Actualités (vrais liens retrouvés)
     ("Investing.com matières", "matières", ["https://www.investing.com/rss/news_11.rss"]),
     ("OilPrice", "matières", ["https://oilprice.com/rss/main"]),
     ("Investing.com économie", "macro", ["https://www.investing.com/rss/news_14.rss"]),
     ("Investing.com indicateurs", "macro", ["https://www.investing.com/rss/news_95.rss"]),
-    ("Fed de New York (Liberty Street)", "macro", ["https://libertystreeteconomics.newyorkfed.org/feed/"]),
+    ("Fed de New York (Liberty Street)", "macro", ["https://libertystreeteconomics.newyorkfed.org/feed/", "https://news.google.com/rss/search?q=site:libertystreeteconomics.newyorkfed.org+when:30d&hl=en-US&gl=US&ceid=US:en"]),
     ("Employ America", "macro", ["https://www.employamerica.org/feed/"]),
     ("SCMP économie (Chine)", "macro", ["https://www.scmp.com/rss/92/feed"]),
     # 14 déc. 2026 (demande de l'utilisateur : géopolitique, Reuters ou une alternative ; sonde du 14 déc. depuis GitHub) :
@@ -6598,7 +6642,8 @@ ARTICLE_FEEDS = [
     ("Lloyds Bank (Baromètre des entreprises)", "macro", ["https://www.bing.com/news/search?format=rss&mkt=en-GB&q=Lloyds+Business+Barometer"]),
     ("Lloyds Bank (prix immobiliers Halifax)", "macro", ["https://www.bing.com/news/search?format=rss&mkt=en-GB&q=Halifax+house+price+index"]),
 ]
-ART_KEEP = {"Lloyds Bank (Baromètre des entreprises)": r"\bLloyds\b.{0,60}\b(barometer|business confidence|confidence|survey)\b|\b(barometer|business confidence)\b",
+ART_KEEP = {"Nasdaq matières": r"\b(gold|silver|crude|oil|copper|wheat|corn|soybeans?|cotton|cocoa|coffee|sugar|natural gas|platinum|palladium|commodit\w*|cattle|hogs|metals?)\b",  # 18 déc. 2026
+            "Lloyds Bank (Baromètre des entreprises)": r"\bLloyds\b.{0,60}\b(barometer|business confidence|confidence|survey)\b|\b(barometer|business confidence)\b",
             "Lloyds Bank (prix immobiliers Halifax)": r"\bHalifax\b.{0,60}\bhouse prices?\b|\bhouse prices?\b.{0,60}\bHalifax\b"}
 # sources qui publient moins d'une fois par jour : suivies comme des sources hebdomadaires (pas « en retard » après 2 jours)
 ART_SLOW = ("Lloyds Bank (Baromètre des entreprises)", "Lloyds Bank (prix immobiliers Halifax)", "Marc to Market", "Fed de New York (Liberty Street)", "Employ America", "Real Investment Advice", "Econbrowser", "Wolf Street", "Calculated Risk")
@@ -6637,6 +6682,16 @@ def do_articles(data):
                 got = parse_feed(http("art_%s_%d.xml" % (re.sub(r"\W", "", name), k), url, tries=2, timeout=25))
                 if not got:
                     raise ValueError("flux vide")
+                if "news.google.com" in url and not name.startswith(("Reuters", "Bloomberg")):  # 18 déc. 2026 : adresse de secours Google : vrais liens
+                    end_ = time.time() + 40
+                    got = sorted([g for g in got if (g.get("ts") or "") >= lim and (name not in ART_KEEP or re.search(ART_KEEP[name], g["t"], re.I))],
+                                 key=lambda g: g.get("ts") or "", reverse=True)[:25]  # tri et filtre avant la recherche des vrais liens (budget de 40 s)
+                    for g in got:
+                        g["t"] = re.sub(r"\s[-\u2013]\s[^-\u2013]{2,60}$", "", g["t"]).strip()
+                        g["x"] = ""
+                        u = gnews_resolve(g.get("l"), end_)
+                        if u:
+                            g["l"] = u  # lien introuvable : le lien Google Actualités reste (comme avant)
                 if "news.google.com" in url and name.startswith(("Reuters", "Bloomberg")):  # 14 déc. 2026 : comme le fil flash
                     sfx = r"\s[-\u2013]\s*(Reuters|Bloomberg(\.com)?)\s*$"
                     got = [g for g in got if re.search(sfx, g["t"]) and (g.get("ts") or "") >= lim]
