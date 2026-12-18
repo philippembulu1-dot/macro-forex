@@ -1,0 +1,419 @@
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns:wfw="http://wellformedweb.org/CommentAPI/"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	xmlns:atom="http://www.w3.org/2005/Atom"
+	xmlns:sy="http://purl.org/rss/1.0/modules/syndication/"
+	xmlns:slash="http://purl.org/rss/1.0/modules/slash/"
+	>
+
+<channel>
+	<title>Econbrowser</title>
+	<atom:link href="https://econbrowser.com/feed" rel="self" type="application/rss+xml" />
+	<link>https://econbrowser.com</link>
+	<description>Analysis of current economic conditions and policy</description>
+	<lastBuildDate>Fri, 18 Dec 2026 03:22:59 +0000</lastBuildDate>
+	<language>en-US</language>
+	<sy:updatePeriod>
+	hourly	</sy:updatePeriod>
+	<sy:updateFrequency>
+	1	</sy:updateFrequency>
+	<generator>https://wordpress.org/?v=7.2</generator>
+	<item>
+		<title>Piraeus International Economics Conference II</title>
+		<link>https://econbrowser.com/archives/2026/12/piraeus-international-economics-conference-ii</link>
+					<comments>https://econbrowser.com/archives/2026/12/piraeus-international-economics-conference-ii#respond</comments>
+		
+		<dc:creator><![CDATA[Menzie Chinn]]></dc:creator>
+		<pubDate>Fri, 18 Dec 2026 03:17:13 +0000</pubDate>
+				<category><![CDATA[Uncategorized]]></category>
+		<guid isPermaLink="false">https://econbrowser.com/?p=62883</guid>
+
+					<description><![CDATA[Taking place June 22-24, 2027, in Spetses, Greece, a conference in Economics, Finance, and Econometrics, organized by the Department of Economics at the University of Piraeus, in collaboration Joint Research Center (JRC) of the European Commission. &#160; The conference invites submissions on a wide range of topics including, but not limited to: Applied Macroeconomics, Monetary [&#8230;]]]></description>
+										<content:encoded><![CDATA[<p>Taking place June 22-24, 2027, in Spetses, Greece, a <a href="https://piec.gr/">conference in Economics, Finance, and Econometrics</a>, organized by the Department of Economics at the University of Piraeus, in collaboration Joint Research Center (JRC) of the European Commission.</p>
+<p><span id="more-62883"></span></p>
+<p><a href="https://econbrowser.com/wp-content/uploads/2026/12/logos.png"><img fetchpriority="high" decoding="async" alt="" class="alignnone size-full wp-image-62884" height="122" src="https://econbrowser.com/wp-content/uploads/2026/12/logos.png" width="1047" srcset="https://econbrowser.com/wp-content/uploads/2026/12/logos.png 1047w, https://econbrowser.com/wp-content/uploads/2026/12/logos-300x35.png 300w, https://econbrowser.com/wp-content/uploads/2026/12/logos-1024x119.png 1024w, https://econbrowser.com/wp-content/uploads/2026/12/logos-768x89.png 768w, https://econbrowser.com/wp-content/uploads/2026/12/logos-624x73.png 624w" sizes="(max-width: 1047px) 100vw, 1047px" /></a></p>
+<p>&nbsp;</p>
+<p>The conference invites submissions on a wide range of topics including, but not limited to:</p>
+<ul>
+<li>Applied Macroeconomics, Monetary Policy and Financial Markets</li>
+<li>Economic Growth, Development and Globalization <strong>(incl. int&#8217;l trade, open economy macro)</strong></li>
+<li>Labor, Employment and Demographic Economics</li>
+<li>Public Economics, Fiscal Policy and Inequality</li>
+<li>Political Economy, Institutions and Governance</li>
+<li>Education, Human Capital and Innovation</li>
+<li>Health, Social Protection and Well-being</li>
+<li>Environmental Economics, Climate Change and Sustainability</li>
+<li>Industrial Organization, Market Dynamics and Competition</li>
+<li>Econometric Methods, Time Series and Data Analysis</li>
+</ul>
+<p><em><strong>Submission Guidelines: </strong></em></p>
+<p>Authors may submit their papers electronically through the <a href="https://piec.gr/paper-submission-for-piec/">conference submission page</a>. The submission deadline is January 31, 2027. Authors will be notified by February 21, 2027 at the latest whether their papers have been accepted for presentation at the conference.</p>
+<p><em><strong>After the conference:</strong></em></p>
+<p>Selected papers will be invited to submit to <em>European Economic Review</em>,  <em>Journal of Business Cycle Research</em>, and a special issue of the<em><a href="https://www.sciencedirect.com/journal/journal-of-international-money-and-finance/about/call-for-papers"> Journal of International Money and Finance</a></em>.</p>
+<div class="wrap mcb-wrap mcb-wrap-28699cfe3 one tablet-one laptop-one mobile-one column-margin-20px valign-top vb-item clearfix" data-desktop-col="one" data-laptop-col="laptop-one" data-mobile-col="mobile-one" data-tablet-col="tablet-one">
+<div class="mcb-wrap-inner mcb-wrap-inner-28699cfe3 mfn-module-wrapper mfn-wrapper-for-wraps">
+<div class="mcb-wrap-background-overlay"></div>
+<div class="column mcb-column mcb-item-6e37952fe three-fourth laptop-three-fourth tablet-three-fourth mobile-one column_column vb-item">
+<div class="mcb-column-inner mfn-module-wrapper mcb-column-inner-6e37952fe mcb-item-column-inner">
+<div class="column_attr mfn-inline-editor clearfix">
+<h2>Keynote Speakers:</h2>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="wrap mcb-wrap mcb-wrap-1f3fce843 one tablet-one laptop-one mobile-one valign-top vb-item clearfix" data-desktop-col="one" data-laptop-col="laptop-one" data-mobile-col="mobile-one" data-tablet-col="tablet-one">
+<div class="mcb-wrap-inner mcb-wrap-inner-1f3fce843 mfn-module-wrapper mfn-wrapper-for-wraps">
+<div class="mcb-wrap-background-overlay"></div>
+<div class="column mcb-column mcb-item-4be93d276 one-fifth laptop-one-fifth tablet-one-fifth mobile-one column_our_team vb-item">
+<div class="mcb-column-inner mfn-module-wrapper mcb-column-inner-4be93d276 mcb-item-our_team-inner">
+<div class="team team_vertical">
+<div class="image_frame photo no_link scale-with-grid">
+<div class="image_wrapper"><a href="https://lafollette.wisc.edu/people/chinn-menzie/" title=""><img decoding="async" alt="Menzie Chinn" class="scale-with-grid" height="322" src="https://piec.gr/wp-content/uploads/2026/11/Menzie-Chinn.png#2402" width="322"></a></div>
+</div>
+<div class="desc_wrapper clearfix">
+<h4 class="desc_wrappper_title "><a href="https://lafollette.wisc.edu/people/chinn-menzie/">Menzie Chinn</a></h4>
+<p class="subtitle">University of Wisconsin</p>
+<hr class="hr_color">
+<div class="desc"></div>
+</div>
+</div>
+</div>
+</div>
+<div class="column mcb-column mcb-item-1678c23eb one-fifth laptop-one-fifth tablet-one-fifth mobile-one column_our_team vb-item">
+<div class="mcb-column-inner mfn-module-wrapper mcb-column-inner-1678c23eb mcb-item-our_team-inner">
+<div class="team team_vertical">
+<div class="image_frame photo no_link scale-with-grid">
+<div class="image_wrapper"><a href="https://www.minneapolisfed.org/people/alessandra-fogli" title=""><img decoding="async" alt="Alessandra Fogli" class="scale-with-grid" height="322" src="https://piec.gr/wp-content/uploads/2026/11/Alessandra-Fogli.png#2403" width="322"></a></div>
+</div>
+<div class="desc_wrapper clearfix">
+<h4 class="desc_wrappper_title "><a href="https://www.minneapolisfed.org/people/alessandra-fogli">Alessandra Fogli</a></h4>
+<p class="subtitle">Federal Reserve Bank of Minneapolis</p>
+<hr class="hr_color">
+<div class="desc"></div>
+</div>
+</div>
+</div>
+</div>
+<div class="column mcb-column mcb-item-05217db39 one-fifth laptop-one-fifth tablet-one-fifth mobile-one column_our_team vb-item">
+<div class="mcb-column-inner mfn-module-wrapper mcb-column-inner-05217db39 mcb-item-our_team-inner">
+<div class="team team_vertical">
+<div class="image_frame photo no_link scale-with-grid">
+<div class="image_wrapper"><a href="https://sites.google.com/site/francescamonti?pli=1&amp;authuser=0" title=""><img loading="lazy" decoding="async" alt="Francesca Monti" class="scale-with-grid" height="322" src="https://piec.gr/wp-content/uploads/2026/11/Francesca-Monti.png#2404" width="322"></a></div>
+</div>
+<div class="desc_wrapper clearfix">
+<h4 class="desc_wrappper_title "><a href="https://sites.google.com/site/francescamonti?pli=1&amp;authuser=0">Francesca Monti</a></h4>
+<p class="subtitle">Université Catholique de Louvain</p>
+<hr class="hr_color">
+<div class="desc"></div>
+</div>
+</div>
+</div>
+</div>
+<div class="column mcb-column mcb-item-f3a86e11e one-fifth laptop-one-fifth tablet-one-fifth mobile-one column_our_team vb-item">
+<div class="mcb-column-inner mfn-module-wrapper mcb-column-inner-f3a86e11e mcb-item-our_team-inner">
+<div class="team team_vertical">
+<div class="image_frame photo no_link scale-with-grid">
+<div class="image_wrapper"><a href="https://news.ucsb.edu/people/peter-rupert" title=""><img loading="lazy" decoding="async" alt="Peter Rupert" class="scale-with-grid" height="322" src="https://piec.gr/wp-content/uploads/2026/11/Peter-Rupert.png#2405" width="322"></a></div>
+</div>
+<div class="desc_wrapper clearfix">
+<h4 class="desc_wrappper_title "><a href="https://news.ucsb.edu/people/peter-rupert">Peter Rupert</a></h4>
+<p class="subtitle">University of California at Santa Barbara</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<p>&nbsp;</p>
+<p>&nbsp;</p>
+]]></content:encoded>
+					
+					<wfw:commentRss>https://econbrowser.com/archives/2026/12/piraeus-international-economics-conference-ii/feed</wfw:commentRss>
+			<slash:comments>0</slash:comments>
+		
+		
+			</item>
+		<item>
+		<title>Housing Permits, Starts and the Residential Investment Nowcast</title>
+		<link>https://econbrowser.com/archives/2026/12/housing-permits-starts-and-the-residential-investment-nowcast</link>
+					<comments>https://econbrowser.com/archives/2026/12/housing-permits-starts-and-the-residential-investment-nowcast#comments</comments>
+		
+		<dc:creator><![CDATA[Menzie Chinn]]></dc:creator>
+		<pubDate>Thu, 17 Dec 2026 19:44:32 +0000</pubDate>
+				<category><![CDATA[Uncategorized]]></category>
+		<guid isPermaLink="false">https://econbrowser.com/?p=62878</guid>
+
+					<description><![CDATA[Following up on yesterdays&#8217; post, here&#8217;s todays nowcast for residential investment (-12.7% q/q AR) Figure 1:  Residential investment (bold black), November Survey of Professional Forecasters median (tan), GDPNow nowcast of 12/9 (light blue open square), GDPNow nowcast of 12/17 (light blue  square), in bn.Ch.2017$ SAAR. GDPNow implied level calculated by iterating nowcasted growth rate on [&#8230;]]]></description>
+										<content:encoded><![CDATA[<p>Following up on yesterdays&#8217;<a href="https://econbrowser.com/archives/2026/12/residential-investment-again"> post</a>, here&#8217;s todays nowcast for residential investment (-12.7% q/q AR)</p>
+<p><span id="more-62878"></span></p>
+<p><a href="https://econbrowser.com/wp-content/uploads/2026/12/inv_respix2.png"><img loading="lazy" decoding="async" alt="" class="alignnone size-full wp-image-62879" height="576" src="https://econbrowser.com/wp-content/uploads/2026/12/inv_respix2.png" width="993" srcset="https://econbrowser.com/wp-content/uploads/2026/12/inv_respix2.png 993w, https://econbrowser.com/wp-content/uploads/2026/12/inv_respix2-300x174.png 300w, https://econbrowser.com/wp-content/uploads/2026/12/inv_respix2-768x445.png 768w, https://econbrowser.com/wp-content/uploads/2026/12/inv_respix2-624x362.png 624w" sizes="auto, (max-width: 993px) 100vw, 993px" /></a></p>
+<p><em><strong>Figure 1: </strong></em><em> Residential investment (bold black), November Survey of Professional Forecasters median (tan), GDPNow nowcast of 12/9 (light blue open square), GDPNow nowcast of 12/17 (light blue  square), in bn.Ch.2017$ SAAR. GDPNow implied level calculated by iterating nowcasted growth rate on 2026Q3 level. Source:  </em><em>BEA (2nd release) all via FRED, Philadelphia Fed, Atlanta Fed (12/17/2026), and author’s calculations.</em></p>
+<p>The downward revision in the residential investment nowcast was driven by housing starts and permits release.</p>
+<p><a href="https://econbrowser.com/wp-content/uploads/2026/12/housingstarts_permits.png"><img loading="lazy" decoding="async" alt="" class="alignnone size-full wp-image-62880" height="561" src="https://econbrowser.com/wp-content/uploads/2026/12/housingstarts_permits.png" width="892" srcset="https://econbrowser.com/wp-content/uploads/2026/12/housingstarts_permits.png 892w, https://econbrowser.com/wp-content/uploads/2026/12/housingstarts_permits-300x189.png 300w, https://econbrowser.com/wp-content/uploads/2026/12/housingstarts_permits-768x483.png 768w, https://econbrowser.com/wp-content/uploads/2026/12/housingstarts_permits-624x392.png 624w" sizes="auto, (max-width: 892px) 100vw, 892px" /></a></p>
+<p><em><strong>Figure 2:</strong> Total housing starts (light blue), 3 month centered moving average (dark blue), total permits (light red), 3 month centered moving average (dark red), in 000&#8217;s, s.a. Source: Census, and author&#8217;s calculations.</em></p>
+<p>From <a href="https://www.bloomberg.com/news/articles/2026-12-17/us-housing-starts-decline-as-high-mortgage-rates-hinder-demand">Bloomberg</a>:</p>
+<blockquote><p>“New residential construction activity is likely to slow further. Rising construction costs and high borrowing costs are squeezing developers’ profit margins,” Olivia Cross, senior US economist at Pantheon Macroeconomics, said in a note. “Home sales are unlikely to pick up substantially in the near term while the average 30-year mortgage rate remains well above 7%.”</p></blockquote>
+<p>&nbsp;</p>
+]]></content:encoded>
+					
+					<wfw:commentRss>https://econbrowser.com/archives/2026/12/housing-permits-starts-and-the-residential-investment-nowcast/feed</wfw:commentRss>
+			<slash:comments>4</slash:comments>
+		
+		
+			</item>
+		<item>
+		<title>Australia Indicators: PMI&#8217;s Down, Employment Up (Slightly)</title>
+		<link>https://econbrowser.com/archives/2026/12/australia-indicators-pmis-down-employment-up</link>
+					<comments>https://econbrowser.com/archives/2026/12/australia-indicators-pmis-down-employment-up#comments</comments>
+		
+		<dc:creator><![CDATA[Menzie Chinn]]></dc:creator>
+		<pubDate>Thu, 17 Dec 2026 04:11:30 +0000</pubDate>
+				<category><![CDATA[Uncategorized]]></category>
+		<guid isPermaLink="false">https://econbrowser.com/?p=62871</guid>
+
+					<description><![CDATA[From GS: Source: GS, 12/16/2026. Employment rose 17.9K vs. 23K Bloomberg consensus. Figure 1: Australian employment, 000s, s.a. (blue line, log scale). Source: ABS. &#160; Figure 2: Australia Sahm Index (black), and 0.75 ppts threshold (red dashed line), both in %. ECRI defined peak-to-trough recession dates shaded light blue. Source: ABS, Hartigan and Rosewall (2024)/RBA, ECRI, [&#8230;]]]></description>
+										<content:encoded><![CDATA[<p>From GS:</p>
+<p><span id="more-62871"></span></p>
+<p><a href="https://econbrowser.com/wp-content/uploads/2026/12/Australia_pmi_16dec26.png"><img loading="lazy" decoding="async" alt="" class="alignnone size-full wp-image-62872" height="318" src="https://econbrowser.com/wp-content/uploads/2026/12/Australia_pmi_16dec26.png" width="573" srcset="https://econbrowser.com/wp-content/uploads/2026/12/Australia_pmi_16dec26.png 573w, https://econbrowser.com/wp-content/uploads/2026/12/Australia_pmi_16dec26-300x166.png 300w" sizes="auto, (max-width: 573px) 100vw, 573px" /></a></p>
+<p><em><strong>Source:</strong> GS, 12/16/2026.</em></p>
+<p>Employment rose 17.9K vs. 23K Bloomberg consensus.</p>
+<p><a href="https://econbrowser.com/wp-content/uploads/2026/12/aus_emplpix2.png"><img loading="lazy" decoding="async" alt="" class="alignnone size-full wp-image-62873" height="576" src="https://econbrowser.com/wp-content/uploads/2026/12/aus_emplpix2.png" width="1022" srcset="https://econbrowser.com/wp-content/uploads/2026/12/aus_emplpix2.png 1022w, https://econbrowser.com/wp-content/uploads/2026/12/aus_emplpix2-300x169.png 300w, https://econbrowser.com/wp-content/uploads/2026/12/aus_emplpix2-768x433.png 768w, https://econbrowser.com/wp-content/uploads/2026/12/aus_emplpix2-624x352.png 624w" sizes="auto, (max-width: 1022px) 100vw, 1022px" /></a></p>
+<p><em><strong>Figure 1:</strong> Australian employment, 000s, s.a. (blue line, log scale). Source: ABS.</em></p>
+<p>&nbsp;</p>
+<p><a href="https://econbrowser.com/wp-content/uploads/2026/12/au_sahmpix2.png"><img loading="lazy" decoding="async" alt="" class="alignnone size-full wp-image-62874" height="532" src="https://econbrowser.com/wp-content/uploads/2026/12/au_sahmpix2.png" width="979" srcset="https://econbrowser.com/wp-content/uploads/2026/12/au_sahmpix2.png 979w, https://econbrowser.com/wp-content/uploads/2026/12/au_sahmpix2-300x163.png 300w, https://econbrowser.com/wp-content/uploads/2026/12/au_sahmpix2-768x417.png 768w, https://econbrowser.com/wp-content/uploads/2026/12/au_sahmpix2-624x339.png 624w" sizes="auto, (max-width: 979px) 100vw, 979px" /></a></p>
+<p><em><strong>Figure 2:</strong> Australia Sahm Index (black), and 0.75 ppts threshold (red dashed line), both in %. ECRI defined peak-to-trough recession dates shaded light blue. Source: ABS, <a href="https://www.sciencedirect.com/org/science/article/abs/pii/S0144358516000213">Hartigan and Rosewall (2024)/RBA</a>, ECRI, author’s calculations.</em></p>
+<p>The <a href="https://melbourneinstitute.unimelb.edu.au/__data/assets/pdf_file/0006/5682957/Nowcast_2612.pdf">Melbourne Institute</a> reported the first Q4 nowcast today, +0.2% q/q:</p>
+<p><a href="https://econbrowser.com/wp-content/uploads/2026/12/aus_gdppix3.png"><img loading="lazy" decoding="async" alt="" class="alignnone size-full wp-image-62875" height="576" src="https://econbrowser.com/wp-content/uploads/2026/12/aus_gdppix3.png" width="1036" srcset="https://econbrowser.com/wp-content/uploads/2026/12/aus_gdppix3.png 1036w, https://econbrowser.com/wp-content/uploads/2026/12/aus_gdppix3-300x167.png 300w, https://econbrowser.com/wp-content/uploads/2026/12/aus_gdppix3-1024x569.png 1024w, https://econbrowser.com/wp-content/uploads/2026/12/aus_gdppix3-768x427.png 768w, https://econbrowser.com/wp-content/uploads/2026/12/aus_gdppix3-624x347.png 624w" sizes="auto, (max-width: 1036px) 100vw, 1036px" /></a></p>
+<p><em><strong>Figure 3:</strong> Australian real GDP (bold black), Bloomberg consensus (inverted light green triangle), Melbourne Institute last nowcast (red +) and RBA Nov. forecast (light blue square). Implied levels calculated from growth rates iterated on previous period level. Source: RBA for GDP series, Melbourne Institute, RBA , and author’s calculations.</em></p>
+<p>From the Melbourne Institute nowcast:</p>
+<blockquote>
+<ul>
+<li>Our first nowcast for growth in the Australian economy in the December quarter is 0.2 per cent. This corresponds to year-ended growth slowing sharply to be 1.3 per cent.</li>
+<li>A particularly large amount of uncertainty surrounds this nowcast. This is more than in recent quarters, which stemmed in part from the lumpy nature of data centre investment. Australian economic growth appears to be cooling. How rapidly it is cooling is uncertain. An example of an indicator pointing to a rapid slowing is the Monthly NAB Business Survey. In November business conditions fell sharply, to be considerably below their long-run average level.</li>
+</ul>
+</blockquote>
+<p>&nbsp;</p>
+]]></content:encoded>
+					
+					<wfw:commentRss>https://econbrowser.com/archives/2026/12/australia-indicators-pmis-down-employment-up/feed</wfw:commentRss>
+			<slash:comments>10</slash:comments>
+		
+		
+			</item>
+		<item>
+		<title>Residential Investment, Again</title>
+		<link>https://econbrowser.com/archives/2026/12/residential-investment-again</link>
+					<comments>https://econbrowser.com/archives/2026/12/residential-investment-again#comments</comments>
+		
+		<dc:creator><![CDATA[Menzie Chinn]]></dc:creator>
+		<pubDate>Wed, 16 Dec 2026 19:29:28 +0000</pubDate>
+				<category><![CDATA[Uncategorized]]></category>
+		<guid isPermaLink="false">https://econbrowser.com/?p=62862</guid>
+
+					<description><![CDATA[Lots of articles about a &#8220;housing recession&#8221;, these days [1] [2] [3] [4]. GDPNow estimates -10.2% q/q AR drop in Q4, down from the first revision -3.3% on November 17. The evolution of mortgage rates and lending standards don&#8217;t suggest a quick turnaround, given rising rates and tightening in Q4. Figure 1: Top panel &#8211; [&#8230;]]]></description>
+										<content:encoded><![CDATA[<p>Lots of articles about a &#8220;housing recession&#8221;, these days <a href="https://www.bloomberg.com/news/newsletters/2026-12-16/us-housing-recession-is-hitting-markets-from-boston-to-austin">[1]</a> <a href="https://nationalmortgageprofessional.com/news/housing-recession-deepens-what-los-need-prepare-2027">[2]</a> <a href="https://qz.com/how-the-housing-recession-affects-buyers-sellers-renters-and-owners#how-the-housing-recession-affects-buyers-sellers-renters-and-owners">[3]</a> <a href="https://www.marketplace.org/story/2026/10/13/what-does-a-housing-recession-mean-for-the-broader-economy">[4]</a>. GDPNow estimates -10.2% q/q AR drop in Q4, down from the first revision -3.3% on November 17. The evolution of mortgage rates and lending standards don&#8217;t suggest a quick turnaround, given rising rates and tightening in Q4.</p>
+<p><span id="more-62862"></span></p>
+<p><a href="https://econbrowser.com/wp-content/uploads/2026/12/housingpix1.png"><img loading="lazy" decoding="async" alt="" class="alignnone size-full wp-image-62863" height="1180" src="https://econbrowser.com/wp-content/uploads/2026/12/housingpix1.png" width="1022" srcset="https://econbrowser.com/wp-content/uploads/2026/12/housingpix1.png 1022w, https://econbrowser.com/wp-content/uploads/2026/12/housingpix1-260x300.png 260w, https://econbrowser.com/wp-content/uploads/2026/12/housingpix1-887x1024.png 887w, https://econbrowser.com/wp-content/uploads/2026/12/housingpix1-768x887.png 768w, https://econbrowser.com/wp-content/uploads/2026/12/housingpix1-624x720.png 624w" sizes="auto, (max-width: 1022px) 100vw, 1022px" /></a></p>
+<p><em><strong>Figure 1: Top panel</strong> &#8211; 30 year mortgage rate, % (blue, left scale), net percentage of domestic banks tightening lendings standards for subprime mortgages (red, right scale). </em><em><strong>Bottom Panel</strong> &#8211; Residential investment (bold black), November Survey of Professional Forecasters median (tan), GDPNow nowcast (light blue square), in bn.Ch.2017$ SAAR. GDPNow implied level calculated by iterating nowcasted growth rate on 2026Q3 level. Source: Freddie Mac, NY Fed Loan Officers Survey, </em><em>BEA (2nd release) all via FRED, Philadelphia Fed, Atlanta Fed (12/16/2026), and author’s calculations.</em></p>
+<p>While the 10 year and 30 year mortgage rates sometimes diverge, the rising 10 year suggests continued upward pressure on mortgage rates. Figure 3 depicts both rates over the same period shown in Figure 1, normalized to January 2025.</p>
+<p><a href="https://econbrowser.com/wp-content/uploads/2026/12/mortgage_trsy1.png"><img loading="lazy" decoding="async" alt="" class="alignnone size-full wp-image-62869" height="576" src="https://econbrowser.com/wp-content/uploads/2026/12/mortgage_trsy1.png" width="993" srcset="https://econbrowser.com/wp-content/uploads/2026/12/mortgage_trsy1.png 993w, https://econbrowser.com/wp-content/uploads/2026/12/mortgage_trsy1-300x174.png 300w, https://econbrowser.com/wp-content/uploads/2026/12/mortgage_trsy1-768x445.png 768w, https://econbrowser.com/wp-content/uploads/2026/12/mortgage_trsy1-624x362.png 624w" sizes="auto, (max-width: 993px) 100vw, 993px" /></a></p>
+<p><em><strong>Figure 2:</strong> 10yr Treasury rate (black), 30 year mortgage rate (teal), both in %.  December 10yr Treasury through 12/15, mortgage rate through 12/10. Source: Treasury, Freddie Mac, via FRED.</em></p>
+<p>&nbsp;</p>
+]]></content:encoded>
+					
+					<wfw:commentRss>https://econbrowser.com/archives/2026/12/residential-investment-again/feed</wfw:commentRss>
+			<slash:comments>3</slash:comments>
+		
+		
+			</item>
+		<item>
+		<title>Business Cycle Indicators: Industrial, Mfg. Production, Retail Sales, NFP Early Benchmark</title>
+		<link>https://econbrowser.com/archives/2026/12/business-cycle-indicators-industrial-mfg-production-retail-sales-nfp-early-benchmark</link>
+					<comments>https://econbrowser.com/archives/2026/12/business-cycle-indicators-industrial-mfg-production-retail-sales-nfp-early-benchmark#comments</comments>
+		
+		<dc:creator><![CDATA[Menzie Chinn]]></dc:creator>
+		<pubDate>Wed, 16 Dec 2026 16:46:47 +0000</pubDate>
+				<category><![CDATA[Uncategorized]]></category>
+		<guid isPermaLink="false">https://econbrowser.com/?p=62857</guid>
+
+					<description><![CDATA[Nominal retail sales roughly at consensus, industrial and manufacturing production under: Figure 1: NFP employment (bold blue), civilian employment with smoothed population controls (bold orange), industrial production (red), personal income excluding current transfers in Ch.2017$ (bold light green), manufacturing and trade sales in Ch.2017$ (black), and monthly GDP in Ch.2017$ (pink), GDP (blue bars), all [&#8230;]]]></description>
+										<content:encoded><![CDATA[<p>Nominal retail sales roughly at consensus, industrial and manufacturing production under:</p>
+<p><span id="more-62857"></span></p>
+<p><a href="https://econbrowser.com/wp-content/uploads/2026/12/recindic_short46.png"><img loading="lazy" decoding="async" alt="" class="alignnone size-full wp-image-62858" height="532" src="https://econbrowser.com/wp-content/uploads/2026/12/recindic_short46.png" width="979" srcset="https://econbrowser.com/wp-content/uploads/2026/12/recindic_short46.png 979w, https://econbrowser.com/wp-content/uploads/2026/12/recindic_short46-300x163.png 300w, https://econbrowser.com/wp-content/uploads/2026/12/recindic_short46-768x417.png 768w, https://econbrowser.com/wp-content/uploads/2026/12/recindic_short46-624x339.png 624w" sizes="auto, (max-width: 979px) 100vw, 979px" /></a></p>
+<p><em><strong>Figure 1: </strong>NFP employment (bold blue), civilian employment with smoothed population controls (bold orange), industrial production (red), personal income excluding current transfers in Ch.2017$ (bold light green), manufacturing and trade sales in Ch.2017$ (black), and monthly GDP in Ch.2017$ (pink), GDP (blue bars), all log normalized to 2025M01=0. Source: BLS via FRED, BLS, Federal Reserve, BEA 2026Q3 2nd release, <a href="https://www.spglobal.com/marketintelligence/en/mi/research-analysis/us-monthly-gdp-index-for-october-2022.html">S&amp;P Global Market Insights</a> (nee Macroeconomic Advisers, IHS Markit) (10/2/</em><em>2026 release), and author’s calculations.  </em></p>
+<p>&nbsp;</p>
+<p><a href="https://econbrowser.com/wp-content/uploads/2026/12/recindic_short46alt.png"><img loading="lazy" decoding="async" alt="" class="alignnone size-full wp-image-62859" height="532" src="https://econbrowser.com/wp-content/uploads/2026/12/recindic_short46alt.png" width="964" srcset="https://econbrowser.com/wp-content/uploads/2026/12/recindic_short46alt.png 964w, https://econbrowser.com/wp-content/uploads/2026/12/recindic_short46alt-300x166.png 300w, https://econbrowser.com/wp-content/uploads/2026/12/recindic_short46alt-768x424.png 768w, https://econbrowser.com/wp-content/uploads/2026/12/recindic_short46alt-624x344.png 624w" sizes="auto, (max-width: 964px) 100vw, 964px" /></a></p>
+<p><em><strong>Figure 2:</strong> Civilian employment adjusted to NFP concept smoothed population controls, using experimental controls for 2025 (bold orange), manufacturing production (red), ADP private nonfarm payroll employment (light green), real retail sales, CPI deflated (black), freight services indexes (brown), and coincident index in Ch.2017$ (pink), GDO (blue bars), all log normalized to 2025M01=0. Source: BLS, ADP via FRED, Census,  <a href="https://www.philadelphiafed.org/surveys-and-data/regional-economic-analysis/state-coincident-indexes">Philadelphia Fed</a>, <a href="https://www.philadelphiafed.org/surveys-and-data/regional-economic-analysis/early-benchmark-revisions">Philadelphia Fed</a>, Bureau of Transportation Statistics, Federal Reserve via FRED, BEA 2026Q3 2nd release,</em><em> and author’s calculations.</em></p>
+<p>Both industrial and production declined slightly. While nominal retail sales were roughly at consensus, real sales were flat, and ex-gasoline station sales rose.</p>
+<p><a href="https://econbrowser.com/wp-content/uploads/2026/12/retailsalespix_nov26.png"><img loading="lazy" decoding="async" alt="" class="alignnone size-full wp-image-62860" height="561" src="https://econbrowser.com/wp-content/uploads/2026/12/retailsalespix_nov26.png" width="1080" srcset="https://econbrowser.com/wp-content/uploads/2026/12/retailsalespix_nov26.png 1080w, https://econbrowser.com/wp-content/uploads/2026/12/retailsalespix_nov26-300x156.png 300w, https://econbrowser.com/wp-content/uploads/2026/12/retailsalespix_nov26-1024x532.png 1024w, https://econbrowser.com/wp-content/uploads/2026/12/retailsalespix_nov26-768x399.png 768w, https://econbrowser.com/wp-content/uploads/2026/12/retailsalespix_nov26-624x324.png 624w" sizes="auto, (max-width: 1080px) 100vw, 1080px" /></a></p>
+<p><em><strong>Figure 3:</strong> Retail sales, deflated by CPI (blue, left log scale), retail sales ex-gasoline station sales deflated by core CPI (red, right log scale), both in mn. 1982-84$. Source: Census, BLS, via FRED, and author’s calculations. </em></p>
+]]></content:encoded>
+					
+					<wfw:commentRss>https://econbrowser.com/archives/2026/12/business-cycle-indicators-industrial-mfg-production-retail-sales-nfp-early-benchmark/feed</wfw:commentRss>
+			<slash:comments>5</slash:comments>
+		
+		
+			</item>
+		<item>
+		<title>Wisconsin Manufacturing under Trump 2.0 Tariffs</title>
+		<link>https://econbrowser.com/archives/2026/12/wisconsin-manufacturing-under-trump-2-0-tariffs</link>
+					<comments>https://econbrowser.com/archives/2026/12/wisconsin-manufacturing-under-trump-2-0-tariffs#comments</comments>
+		
+		<dc:creator><![CDATA[Menzie Chinn]]></dc:creator>
+		<pubDate>Tue, 15 Dec 2026 18:26:09 +0000</pubDate>
+				<category><![CDATA[Wisconsin]]></category>
+		<guid isPermaLink="false">https://econbrowser.com/?p=62854</guid>
+
+					<description><![CDATA[No regressions, no diffs-in-diffs, just two pictures: Figure 1: Top Panel &#8211; ratio of Wisconsin manufacturing employment to national (blue, left scale), Wisconsin real manufactured exports (red, left scale); Bottom Panel &#8211; average effective tariff rate for US, % (blue). Light orange shading denotes IEEPA and other tariffs; lighter orange shading denotes post-SCOTUS decision tariffs. [&#8230;]]]></description>
+										<content:encoded><![CDATA[<p>No regressions, no diffs-in-diffs, just two pictures:</p>
+<p><span id="more-62854"></span></p>
+<p><a href="https://econbrowser.com/wp-content/uploads/2026/12/wisc_undertariffs.png"><img loading="lazy" decoding="async" alt="" class="alignnone size-full wp-image-62855" height="1180" src="https://econbrowser.com/wp-content/uploads/2026/12/wisc_undertariffs.png" width="1051" srcset="https://econbrowser.com/wp-content/uploads/2026/12/wisc_undertariffs.png 1051w, https://econbrowser.com/wp-content/uploads/2026/12/wisc_undertariffs-267x300.png 267w, https://econbrowser.com/wp-content/uploads/2026/12/wisc_undertariffs-912x1024.png 912w, https://econbrowser.com/wp-content/uploads/2026/12/wisc_undertariffs-768x862.png 768w, https://econbrowser.com/wp-content/uploads/2026/12/wisc_undertariffs-624x701.png 624w" sizes="auto, (max-width: 1051px) 100vw, 1051px" /></a></p>
+<p><em><strong>Figure 1:</strong> Top Panel &#8211; ratio of Wisconsin manufacturing employment to national (blue, left scale), Wisconsin real manufactured exports (red, left scale); Bottom Panel &#8211; average effective tariff rate for US, % (blue). Light orange shading denotes IEEPA and other tariffs; lighter orange shading denotes post-SCOTUS decision tariffs. Wisconsin manufactured exports deflated by export price index excluding food and fuels, both series seasonally adjusted by author using X13. Source: BLS, Census, <a href="https://sites.google.com/view/pskrzypczynski/home/average-effective-tariff-rate-in-the-u-s">Pawel Skrzypczynski</a>, and author&#8217;s calculations.</em></p>
+<p>Note Wisconsin manufacturing employment relative to national declines faster under IEEPA tariffs. Since imports are important for light to medium manufacturing, this should be unsurprising (to the extent that Wisconsin manufacturing is not particularly reliant on AI-related demand) (see the <a href="https://econbrowser.com/archives/2025/02/the-effective-rate-of-protection-when-inputs-are-imported">concept of effective rate of protection</a>). Ditto for Wisconsin exports.</p>
+]]></content:encoded>
+					
+					<wfw:commentRss>https://econbrowser.com/archives/2026/12/wisconsin-manufacturing-under-trump-2-0-tariffs/feed</wfw:commentRss>
+			<slash:comments>2</slash:comments>
+		
+		
+			</item>
+		<item>
+		<title>Guest Contribution: &#8220;Financial Crash in 2027?&#8221;</title>
+		<link>https://econbrowser.com/archives/2026/12/guest-contribution-financial-crash-in-2027</link>
+					<comments>https://econbrowser.com/archives/2026/12/guest-contribution-financial-crash-in-2027#comments</comments>
+		
+		<dc:creator><![CDATA[Menzie Chinn]]></dc:creator>
+		<pubDate>Tue, 15 Dec 2026 16:56:03 +0000</pubDate>
+				<category><![CDATA[Uncategorized]]></category>
+		<guid isPermaLink="false">https://econbrowser.com/?p=62852</guid>
+
+					<description><![CDATA[Today, we present a guest post written by Jeffrey Frankel, Harpel Professor at Harvard’s Kennedy School of Government, and formerly a member of the White House Council of Economic Advisers.  This post is updated from an earlier contribution to Project Syndicate’s  Big Question, &#8220;Is a Financial Reckoning Imminent?&#8221; Dec. 13, 2026 &#8212; In the wake of [&#8230;]]]></description>
+										<content:encoded><![CDATA[<p><em>Today, we present a guest post written by <a href="http://ksghome.harvard.edu/~jfrankel/">Jeffrey Frankel</a>, Harpel Professor at Harvard’s Kennedy School of Government, and formerly a member of the White House Council of Economic Advisers.  This post is updated from an earlier contribution to <a href="https://www.project-syndicate.org/onpoint/is-a-financial-market-reckoning-imminent">Project Syndicate’s  Big Question,</a> &#8220;Is a Financial Reckoning Imminent?&#8221;</em></p>
+<hr>
+<p><span id="more-62852"></span></p>
+<p>Dec. 13, 2026 &#8212; In the wake of the global financial crisis of 2007-09, reforms such as the <a href="https://econofact.org/the-dodd-frank-financial-reform">US Dodd-Frank Act</a> in the US, and Basel <a href="https://www.learnsignal.com/blog/basel-iii-endgame-explained-2026-us-capital-rules/">III</a> internationally, strengthened the financial system’s defenses, making a repeat less likely.   Unfortunately, those reforms have been somewhat watered <a href="https://www.koreaherald.com/article/1244150">down since then. </a> For example, US  <a href="https://www.bis.org/speeches/20160930-next-steps-evolution-stress-testing">stress tests</a> are no longer mandated for as wide a set of financial institutions as previously.</p>
+<p>When stock market indices are as elevated as they are now, e.g., as judged by Price/Earnings ratios, one must consider that they could evince a bubble.   The US markets are still close to their all-time highs reached in August, despite  correction in October. The Shiller cyclically <a href="https://finance.biggo.com/news/43b3bde3-dcfa-44b1-a339-8d53e0968527">adjusted P/E ratio</a> is above 40, which is more than double its average value since 1871, and exceeded only by the dotcom bubble in 1999.</p>
+<p>The high valuations have been, of course, concentrated in AI companies, more specifically a few big hyperscalers that have been investing extraordinary amounts of capital building data centers. They anticipate fabulous payoffs when the technology comes to fruition.  But I agree with many other economists that, even if the productivity pay-off were to turn out as big as the enthusiasts hope,  there is no reason to think that future profits will necessarily accrue to the few big firms that are currently showing the highest capital expenditure and stock market values.  The benefits may go to the users of the new technology rather than the purveyors.</p>
+<p>The outlook is broadly reminiscent of 20 years ago: the housing boom that peaked in 2006, the sub-prime mortgage crisis of 2007, and the Global Financial crisis of 2008.  Many economists had recognized, before the meltdown began, that there was probably a substantial bubble underway, while most homeowners and investors were acting on the assumption that housing prices could never fall.  The big question was whether a housing correction would spill over into a widespread crash and recession.  The answer turned out to be “yes”, especially due to financial links – starting with the re-packaging of mortgage-backed securities &#8212; that were not fully visible ahead of time.</p>
+<p>If the AI sector does crash in 2027, the effects may be propagated through the economy – less by a wealth effect or a loss of construction activity than by financial links. Spending on AI-related capital expenditure has been so large this year that the firms have had to borrow massively this year.  Meanwhile, interest rates are rising.  A repeat of twenty years ago is possible. It is not reassuring that the US enters the new year with a national debt and inflation rate that are both much higher than in the previous episode, implying less room for fiscal and monetary stimulus in the event of a new recession.  Indeed, a surfacing of the explosive national debt problem is a possible trigger for a crash.</p>
+<hr>
+<p><em>This post written by <strong>Jeffrey Frankel</strong>.</em></p>
+]]></content:encoded>
+					
+					<wfw:commentRss>https://econbrowser.com/archives/2026/12/guest-contribution-financial-crash-in-2027/feed</wfw:commentRss>
+			<slash:comments>11</slash:comments>
+		
+		
+			</item>
+		<item>
+		<title>Core PPI m/m above Consensus, y/y below</title>
+		<link>https://econbrowser.com/archives/2026/12/core-ppi-m-m-above-consensus-y-y-below</link>
+					<comments>https://econbrowser.com/archives/2026/12/core-ppi-m-m-above-consensus-y-y-below#respond</comments>
+		
+		<dc:creator><![CDATA[Menzie Chinn]]></dc:creator>
+		<pubDate>Tue, 15 Dec 2026 15:49:38 +0000</pubDate>
+				<category><![CDATA[Uncategorized]]></category>
+		<guid isPermaLink="false">https://econbrowser.com/?p=62847</guid>
+
+					<description><![CDATA[Downward revisions to previous months indices. Here&#8217;s the picture of core measures, in levels. Figure 1: Core CPI (bold black), chained core CPI, n.s.a. (green), core PCE deflator (purple), core PPI final demand (teal), core PCE deflator, market prices (chartreuse), all in logs, 2025M01=0. November observation for core PCE deflator is nowcast of 12/15. Source: [&#8230;]]]></description>
+										<content:encoded><![CDATA[<p>Downward revisions to previous months indices. Here&#8217;s the picture of core measures, in levels.</p>
+<p><span id="more-62847"></span></p>
+<p><a href="https://econbrowser.com/wp-content/uploads/2026/12/corepricelevelpix6a.png"><img loading="lazy" decoding="async" alt="" class="alignnone size-full wp-image-62850" height="576" src="https://econbrowser.com/wp-content/uploads/2026/12/corepricelevelpix6a.png" width="993" srcset="https://econbrowser.com/wp-content/uploads/2026/12/corepricelevelpix6a.png 993w, https://econbrowser.com/wp-content/uploads/2026/12/corepricelevelpix6a-300x174.png 300w, https://econbrowser.com/wp-content/uploads/2026/12/corepricelevelpix6a-768x445.png 768w, https://econbrowser.com/wp-content/uploads/2026/12/corepricelevelpix6a-624x362.png 624w" sizes="auto, (max-width: 993px) 100vw, 993px" /></a></p>
+<p><em><strong>Figure 1:</strong> Core CPI (bold black), </em><em>chained core CPI, n.s.a. (green), core PCE deflator (purple), core PPI final demand (teal), core PCE deflator, market prices (chartreuse), all in logs, 2025M01=0. November observation for core PCE deflator is nowcast of 12/15. Source: BLS, BEA, <a href="https://www.clevelandfed.org/indicators-and-data/survey-of-firms-inflation-expectations">Cleveland Fed</a>, and author’s calculations.</em></p>
+<p>Hence, core measures are rising (with the exception of n.s.a. core CPI) while headline price measures are flat or declining with the drop of oil prices.</p>
+<p><a href="https://econbrowser.com/wp-content/uploads/2026/12/pricelevelpix6.png"><img loading="lazy" decoding="async" alt="" class="alignnone size-full wp-image-62849" height="576" src="https://econbrowser.com/wp-content/uploads/2026/12/pricelevelpix6.png" width="993" srcset="https://econbrowser.com/wp-content/uploads/2026/12/pricelevelpix6.png 993w, https://econbrowser.com/wp-content/uploads/2026/12/pricelevelpix6-300x174.png 300w, https://econbrowser.com/wp-content/uploads/2026/12/pricelevelpix6-768x445.png 768w, https://econbrowser.com/wp-content/uploads/2026/12/pricelevelpix6-624x362.png 624w" sizes="auto, (max-width: 993px) 100vw, 993px" /></a></p>
+<p><em><strong>Figure 2:</strong> Headline CPI (bold black), </em><em>chained CPI, n.s.a. (green), CPI for wage earners and clerical workers (red), CPI-ex shelter (orange), PCE deflator (purple), PPI final demand (teal), PCE deflator, market prices (chartreuse), GDP deflator (pink), AIER Everyday Price Index (blue), all in logs, 2025M01=0. November observation for PCE deflator is nowcast of 12/15. Source: BLS, BEA, S&amp;P Global, AIER, <a href="https://www.clevelandfed.org/indicators-and-data/survey-of-firms-inflation-expectations">Cleveland Fed</a>, and author’s calculations.</em></p>
+]]></content:encoded>
+					
+					<wfw:commentRss>https://econbrowser.com/archives/2026/12/core-ppi-m-m-above-consensus-y-y-below/feed</wfw:commentRss>
+			<slash:comments>0</slash:comments>
+		
+		
+			</item>
+		<item>
+		<title>DoD Report on Chinese Defense Spending (w/o one single footnote)</title>
+		<link>https://econbrowser.com/archives/2026/12/dod-report-on-chinese-defense-spending-w-o-one-single-footnote</link>
+					<comments>https://econbrowser.com/archives/2026/12/dod-report-on-chinese-defense-spending-w-o-one-single-footnote#comments</comments>
+		
+		<dc:creator><![CDATA[Menzie Chinn]]></dc:creator>
+		<pubDate>Mon, 14 Dec 2026 23:48:23 +0000</pubDate>
+				<category><![CDATA[Uncategorized]]></category>
+		<guid isPermaLink="false">https://econbrowser.com/?p=62837</guid>
+
+					<description><![CDATA[And who are the economists* that wrote this report? Inquiring minds want to know.   The paper (more like a memo) has an interesting graph: There is no statement on how these figures were calculated. These are actually difficult series to calculate. Did they calculate using market exchange rates? What deflators did they use? There [&#8230;]]]></description>
+										<content:encoded><![CDATA[<p>And who are the economists* that wrote this <a href="https://media.defense.gov/2026/Dec/08/2004042151/-1/-1/1/WHY-NOW-THE-GENERATIONAL-INVESTMENTS-IN-THE-FY2027-BUDGET-REQUEST.PDF">report</a>? Inquiring minds want to know.</p>
+<p><a href="https://econbrowser.com/wp-content/uploads/2026/12/dod_chinadec2026report_cover.png"> <img loading="lazy" decoding="async" alt="" class="alignnone size-full wp-image-62838" height="824" src="https://econbrowser.com/wp-content/uploads/2026/12/dod_chinadec2026report_cover.png" width="1047" srcset="https://econbrowser.com/wp-content/uploads/2026/12/dod_chinadec2026report_cover.png 1047w, https://econbrowser.com/wp-content/uploads/2026/12/dod_chinadec2026report_cover-300x236.png 300w, https://econbrowser.com/wp-content/uploads/2026/12/dod_chinadec2026report_cover-1024x806.png 1024w, https://econbrowser.com/wp-content/uploads/2026/12/dod_chinadec2026report_cover-768x604.png 768w, https://econbrowser.com/wp-content/uploads/2026/12/dod_chinadec2026report_cover-624x491.png 624w" sizes="auto, (max-width: 1047px) 100vw, 1047px" /></a></p>
+<p><span id="more-62837"></span></p>
+<p>The paper (more like a memo) has an interesting graph:</p>
+<p><a href="https://econbrowser.com/wp-content/uploads/2026/12/dod_chinadec2026report_fig2.png"><img loading="lazy" decoding="async" alt="" class="alignnone size-full wp-image-62839" height="705" src="https://econbrowser.com/wp-content/uploads/2026/12/dod_chinadec2026report_fig2.png" width="1047" srcset="https://econbrowser.com/wp-content/uploads/2026/12/dod_chinadec2026report_fig2.png 1047w, https://econbrowser.com/wp-content/uploads/2026/12/dod_chinadec2026report_fig2-300x202.png 300w, https://econbrowser.com/wp-content/uploads/2026/12/dod_chinadec2026report_fig2-1024x690.png 1024w, https://econbrowser.com/wp-content/uploads/2026/12/dod_chinadec2026report_fig2-768x517.png 768w, https://econbrowser.com/wp-content/uploads/2026/12/dod_chinadec2026report_fig2-624x420.png 624w" sizes="auto, (max-width: 1047px) 100vw, 1047px" /></a></p>
+<p>There is no statement on how these figures were calculated. These are actually difficult series to calculate. <span style="font-size: 1rem">Did they calculate using market exchange rates? What deflators did they use? There is no explanation at all for the series displayed in the paper&#8217;s Figure 2.</span></p>
+<p><span style="font-size: 1rem">I certainly don&#8217;t have their estimates of procurement spending for China vs. US, so I can&#8217;t explore this calculation further. </span></p>
+<p><span style="font-size: 1rem">However, I <em>can</em> download SIPRI&#8217;s estimates of real military spending (procurement, spending for payroll, etc.). This is what the series look like over the same period. </span></p>
+<p><a href="https://econbrowser.com/wp-content/uploads/2026/12/uschinadefensespending.png"><img loading="lazy" decoding="async" alt="" class="alignnone size-full wp-image-62840" height="532" src="https://econbrowser.com/wp-content/uploads/2026/12/uschinadefensespending.png" width="835" srcset="https://econbrowser.com/wp-content/uploads/2026/12/uschinadefensespending.png 835w, https://econbrowser.com/wp-content/uploads/2026/12/uschinadefensespending-300x191.png 300w, https://econbrowser.com/wp-content/uploads/2026/12/uschinadefensespending-768x489.png 768w, https://econbrowser.com/wp-content/uploads/2026/12/uschinadefensespending-624x398.png 624w" sizes="auto, (max-width: 835px) 100vw, 835px" /></a></p>
+<p><em><strong>FIgure 3:</strong> Military spending for US (blue), for China (red), in bn. constant 2024$. Source: <a href="https://www.sipri.org/databases/milex">SIPRI</a>.</em></p>
+<p>These series are calculated using market exchange rates. Clearly, for some things, the market exchange rate is an inappropriate measure to use. How about PPP. This is the picture then of spending levels adjusting for PPP using the IMF&#8217;s series (US dollar to international dollar conversion rate is 1:1).</p>
+<p><a href="https://econbrowser.com/wp-content/uploads/2026/12/uschinadefensespendingppp.png"><img loading="lazy" decoding="async" alt="" class="alignnone size-full wp-image-62841" height="532" src="https://econbrowser.com/wp-content/uploads/2026/12/uschinadefensespendingppp.png" width="835" srcset="https://econbrowser.com/wp-content/uploads/2026/12/uschinadefensespendingppp.png 835w, https://econbrowser.com/wp-content/uploads/2026/12/uschinadefensespendingppp-300x191.png 300w, https://econbrowser.com/wp-content/uploads/2026/12/uschinadefensespendingppp-768x489.png 768w, https://econbrowser.com/wp-content/uploads/2026/12/uschinadefensespendingppp-624x398.png 624w" sizes="auto, (max-width: 835px) 100vw, 835px" /></a></p>
+<p><em><strong>FIgure 4:</strong> Military spending for US (blue), for China (red), in bn. constant PPP 2024$. Source: <a href="https://www.sipri.org/databases/milex">SIPRI</a>, IMF WEO (October).</em></p>
+<p>Chinese spending did exceed US, so measured, by 2017. However, it&#8217;s of interest to consider <a href="https://www.sipri.org/databases/milex/frequently-asked-questions#PPP">SIPRI&#8217;s caveat</a> about using PPP conversion rates:</p>
+<blockquote><p>&#8230;GDP-based PPP rates are of limited relevance for the conversion of military expenditure data into US dollars. Such PPP rates are designed to reflect the purchasing power for goods and services that are representative of spending patterns in each country—that is, primarily for civilian goods and services. Military expenditure is used to purchase a number of goods and services that are not typical of national consumption patterns. For example, the price of conscripts can be assumed to be lower than the price of a typical basket of goods and services, while the prices of advanced weapon systems and of their maintenance and repair services can be assumed to be much higher. The extent to which this data reflects the amount of military goods and services that the military budget can buy is not known. Due to these uncertainties, SIPRI uses MERs to convert military expenditure data into US dollars, despite their limitations.</p></blockquote>
+<p>I&#8217;m not saying one or the other approach is correct; however, we have no idea what DoD did to calculate the series in the paper&#8217;s Figure 2. Some footnotes would&#8217;ve been useful.</p>
+<p>The DoD report also worries about losing dollar dominance, due to (<a href="https://econbrowser.com/archives/2026/05/deficit-debt-w-o-the-obbba">believe it or not!</a>), deficit spending. For an administration that has been remarkably untroubled by deficits, this is remarkable.</p>
+<blockquote><p>Dollar dominance leading to lower borrowing costs (called the convenience yield) is a well-studied benefit that also provides historic comparisons, e.g., when the British pound lost its status as the global reserve currency. This benefit lets the government and U.S. firms borrow at lower rates than the rest of the world. Figure 5 provides projections of debt as a fraction of GDP for the next 10 years. If the PB27 DoW increase is deficit financed, i.e., few or no offsets, then debt would increase by about four percentage points by 2036. Although that cost is real, it is nothing compared to the economic consequences of losing dollar dominance. As Figure 5 shows, loss of convenience yield could easily drive debt to nearly 150 percent of GDP.</p>
+<p><a href="https://econbrowser.com/wp-content/uploads/2026/12/dodo_chinadec2026report_fig5.png"><img loading="lazy" decoding="async" alt="" class="alignnone size-full wp-image-62843" height="804" src="https://econbrowser.com/wp-content/uploads/2026/12/dodo_chinadec2026report_fig5.png" width="1047" srcset="https://econbrowser.com/wp-content/uploads/2026/12/dodo_chinadec2026report_fig5.png 1047w, https://econbrowser.com/wp-content/uploads/2026/12/dodo_chinadec2026report_fig5-300x230.png 300w, https://econbrowser.com/wp-content/uploads/2026/12/dodo_chinadec2026report_fig5-1024x786.png 1024w, https://econbrowser.com/wp-content/uploads/2026/12/dodo_chinadec2026report_fig5-768x590.png 768w, https://econbrowser.com/wp-content/uploads/2026/12/dodo_chinadec2026report_fig5-624x479.png 624w" sizes="auto, (max-width: 1047px) 100vw, 1047px" /></a></p></blockquote>
+<p>While burgeoning debt-to-GDP might be drive part of the loss of a convenience yield, I&#8217;d say a full-fledged assault on the rule of law, widespread corruption, etc. could also reduce exorbitant privilege. Anyway, at a minimum, I&#8217;d like to see what estimate of the convenience yield the DoD economists used.</p>
+<p>None of the foregoing should be construed as arguing China is <em>not</em> a strategic and military threat (see <a href="https://econbrowser.com/archives/2026/05/trump-in-china-%e7%a3%95%e9%a0%ad">here</a>, <a href="https://econbrowser.com/archives/2023/04/assessing-the-cross-taiwan-straits-military-balance">here</a>, <a href="https://econbrowser.com/archives/2022/12/china-saber-rattles-again">here</a>, and <a href="https://econbrowser.com/archives/2023/11/taiwan-straits-balance-of-forces-2023">here</a>, for example). However, no USG publication should be as sloppy as this one is, if it hopes to have any credibility.</p>
+<p>And, by the way, why do we have two CSG&#8217;s deployed to the MidEast (George Washington CSG is in homeport in Japan after a 7 month deployment).</p>
+<p><a href="https://econbrowser.com/wp-content/uploads/2026/12/usni_navaldeployment_14dec26.png"><img loading="lazy" decoding="async" alt="" class="alignnone size-full wp-image-62845" height="345" src="https://econbrowser.com/wp-content/uploads/2026/12/usni_navaldeployment_14dec26.png" width="615" srcset="https://econbrowser.com/wp-content/uploads/2026/12/usni_navaldeployment_14dec26.png 615w, https://econbrowser.com/wp-content/uploads/2026/12/usni_navaldeployment_14dec26-300x168.png 300w" sizes="auto, (max-width: 615px) 100vw, 615px" /></a></p>
+<p><em><strong>Source:</strong> <a href="https://news.usni.org/2026/12/14/usni-news-fleet-and-marine-tracker-dec-14-2026">USNI</a>, accessed 12/14/2026.</em></p>
+<p>&nbsp;</p>
+<p>* I suspect it&#8217;s the Economic Defense Unit, set up by the Deputy Secretary of Defense. See discussion <a href="https://defensescoop.com/2026/04/10/dod-economic-defense-unit-edu-steve-feinberg-pentagon/">here</a>. The unit is headed by <a href="https://en.wikipedia.org/wiki/George_Kollitides">George Kollitides II.</a></p>
+<p>&nbsp;</p>
+<p>&nbsp;</p>
+<p>&nbsp;</p>
+<p>&nbsp;</p>
+]]></content:encoded>
+					
+					<wfw:commentRss>https://econbrowser.com/archives/2026/12/dod-report-on-chinese-defense-spending-w-o-one-single-footnote/feed</wfw:commentRss>
+			<slash:comments>6</slash:comments>
+		
+		
+			</item>
+		<item>
+		<title>The Wisconsin Economic Outlook: Slowing Growth in 2027</title>
+		<link>https://econbrowser.com/archives/2026/12/the-wisconsin-economic-outlook</link>
+					<comments>https://econbrowser.com/archives/2026/12/the-wisconsin-economic-outlook#comments</comments>
+		
+		<dc:creator><![CDATA[Menzie Chinn]]></dc:creator>
+		<pubDate>Mon, 14 Dec 2026 17:33:32 +0000</pubDate>
+				<category><![CDATA[Uncategorized]]></category>
+		<guid isPermaLink="false">https://econbrowser.com/?p=62822</guid>
+
+					<description><![CDATA[The Department of Revenue released its November Economic Outlook a couple weeks ago. From the Report: The November 2026 forecast presents a somewhat firmer outlook for growth in part due to revisions to prior periods, and stronger expectations of current quarter output growth. S&#38;P Global expects U.S. real GDP to grow 2.4% in 2026 and [&#8230;]]]></description>
+										<content:encoded><![CDATA[<p>The Department of Revenue released its <a href="https://www.revenue.wi.gov/dorreports/2026-11-wi-forecast.pdf">November <em>Economic Outlook</em></a> a couple weeks ago. From the Report:</p>
+<p><span id="more-62822"></span></p>
+<blockquote><p>The November 2026 forecast presents a somewhat firmer outlook for growth in part due to revisions to prior periods, and stronger expectations of current quarter output growth. S&amp;P Global expects U.S. real GDP to grow 2.4% in 2026 and 2.6% in 2027. The advance estimate of third-quarter real GDP growth is 3.4%, up from 2.2% in the second quarter. In the third quarter, investment exceeded consumption&#8217;s contribution to GPD growth.</p></blockquote>
+<p>The Wisconsin outlook uses as inputs the US outlook, in this report the advance release. The Q3 q/q growth rate was revised up by 0.9 ppts (annualized) in the second release, so the short run should look a little more optimistic (in levels):</p>
+<p><a href="https://econbrowser.com/wp-content/uploads/2026/12/wigdppix_dec26a.png"><img loading="lazy" decoding="async" alt="" class="alignnone size-full wp-image-62830" height="576" src="https://econbrowser.com/wp-content/uploads/2026/12/wigdppix_dec26a.png" width="993" srcset="https://econbrowser.com/wp-content/uploads/2026/12/wigdppix_dec26a.png 993w, https://econbrowser.com/wp-content/uploads/2026/12/wigdppix_dec26a-300x174.png 300w, https://econbrowser.com/wp-content/uploads/2026/12/wigdppix_dec26a-768x445.png 768w, https://econbrowser.com/wp-content/uploads/2026/12/wigdppix_dec26a-624x362.png 624w" sizes="auto, (max-width: 993px) 100vw, 993px" /></a></p>
+<p><strong><em>Figure 1</em><em style="font-size: 1rem">:</em></strong><em style="font-size: 1rem"><strong> </strong>Wisconsin GDP (bold black), nowcasted based on nowcasted US GDP (blue), +/- one std deviation (gray), WI DoR Economic Outlook forecast (red), all in bn.Ch.2017$, SAAR. Nowcast uses reported US GDP for Q3, Atlanta Fed 12/9 nowcast using first differences regression. DoR Economic Outlook forecast quadratic interpolation on annual forecasts. Source: BEA, Atlanta Fed, <a href="https://www.revenue.wi.gov/dorreports/2026-11-wi-forecast.pdf">DoR (November)</a>, and author&#8217;s calculations.</em></p>
+<p>Nonfarm payroll employment is forecasted to decrease slightly.</p>
+<p><a href="https://econbrowser.com/wp-content/uploads/2026/12/payemswipix_dec26.png"><img loading="lazy" decoding="async" alt="" class="alignnone size-full wp-image-62831" height="576" src="https://econbrowser.com/wp-content/uploads/2026/12/payemswipix_dec26.png" width="1008" srcset="https://econbrowser.com/wp-content/uploads/2026/12/payemswipix_dec26.png 1008w, https://econbrowser.com/wp-content/uploads/2026/12/payemswipix_dec26-300x171.png 300w, https://econbrowser.com/wp-content/uploads/2026/12/payemswipix_dec26-768x439.png 768w, https://econbrowser.com/wp-content/uploads/2026/12/payemswipix_dec26-624x357.png 624w" sizes="auto, (max-width: 1008px) 100vw, 1008px" /></a></p>
+<p><em><strong>Figure 2:</strong> Wisconsin Nonfarm Payroll Employment (bold black), WI DoR Economic Outlook forecast (red), all in 000&#8217;s, s.a. DoR forecast quadratic interpolation from quarterly forecasts. Source: BLS, <a href="https://www.revenue.wi.gov/dorreports/2026-11-wi-forecast.pdf">DoR (November)</a>, and author&#8217;s calculations. </em></p>
+<p>Observers will note an interesting dip in Wisconsin employment in 2025. No such comparable dip was apparent in overall national NFP. To investigate further, I show below the ratio of manufacturing employment in Wisconsin to the national series.</p>
+<p><a href="https://econbrowser.com/wp-content/uploads/2026/12/manempwiratio_tariffpix.png"><img loading="lazy" decoding="async" alt="" class="alignnone size-full wp-image-62832" height="576" src="https://econbrowser.com/wp-content/uploads/2026/12/manempwiratio_tariffpix.png" width="1022" srcset="https://econbrowser.com/wp-content/uploads/2026/12/manempwiratio_tariffpix.png 1022w, https://econbrowser.com/wp-content/uploads/2026/12/manempwiratio_tariffpix-300x169.png 300w, https://econbrowser.com/wp-content/uploads/2026/12/manempwiratio_tariffpix-768x433.png 768w, https://econbrowser.com/wp-content/uploads/2026/12/manempwiratio_tariffpix-624x352.png 624w" sizes="auto, (max-width: 1022px) 100vw, 1022px" /></a></p>
+<p><em><strong>Figure 3:</strong> Ratio of Wisconsin Manufacturing Employment to National (dark blue, left scale), Average effective tariff rate, % (teal). Light orange denotes IEEPA tariffs in place; lighter orange denotes post-SCOTUS decision tariffs in place. Source: BLS, <a href="https://sites.google.com/view/pskrzypczynski/home/average-effective-tariff-rate-in-the-u-s">Pawel Skrzypczynski</a>, and author&#8217;s calculations. </em></p>
+<p>There&#8217;s an inverse correlation between the effective tariff rate and Wisconsin manufacturing employment&#8217;s relative performance. In my opinion, that&#8217;s not a coincidence.</p>
+<p>&nbsp;</p>
+<p>&nbsp;</p>
+<p>&nbsp;</p>
+<blockquote><p>&nbsp;</p></blockquote>
+]]></content:encoded>
+					
+					<wfw:commentRss>https://econbrowser.com/archives/2026/12/the-wisconsin-economic-outlook/feed</wfw:commentRss>
+			<slash:comments>7</slash:comments>
+		
+		
+			</item>
+	</channel>
+</rss>

@@ -1,0 +1,13 @@
+Liberty Street             200   271 ms  CORS=None  <?xml version="1.0" encoding="UTF-8"?><rss version="2.0" 	xmlns:content="http://purl.org/r
+ReliefWeb updates          200   592 ms  CORS=None  <?xml version="1.0" encoding="utf-8"?> <rss xmlns:atom="http://www.w3.org/2005/Atom" xmlns
+ReliefWeb Bing             200   105 ms  CORS=None  <?xml version="1.0" encoding="utf-8" ?><rss version="2.0" xmlns:News="https://www.bing.com
+ReliefWeb reports          200  1117 ms  CORS=None  <?xml version="1.0" encoding="utf-8"?> <rss xmlns:atom="http://www.w3.org/2005/Atom" xmlns
+OCHA site                  200   564 ms  CORS=None  <?xml version="1.0" encoding="utf-8"?> <rss xmlns:dc="http://purl.org/dc/elements/1.1/" ve
+Nasdaq commodities         None 25081 ms  CORS=None  TimeoutError('The read operation timed out')
+Nasdaq commodities Bing    200   109 ms  CORS=None  <?xml version="1.0" encoding="utf-8" ?><rss version="2.0" xmlns:News="https://www.bing.com
+Nasdaq GLD api             None 25083 ms  CORS=None  TimeoutError('The read operation timed out')
+Nasdaq GLD summary         None 25056 ms  CORS=None  TimeoutError('The read operation timed out')
+Econbrowser                200   104 ms  CORS=None  <?xml version="1.0" encoding="UTF-8"?><rss version="2.0" 	xmlns:content="http://purl.org/r
+Econbrowser Bing           200   110 ms  CORS=None  <?xml version="1.0" encoding="utf-8" ?><rss version="2.0" xmlns:News="https://www.bing.com
+ING think                  200   717 ms  CORS=None  <?xml version="1.0" encoding="utf-8"?> <rss version="2.0"     xmlns:atom="http://www.w3.or
+FXStreet Bing              200   168 ms  CORS=None  <?xml version="1.0" encoding="utf-8" ?><rss version="2.0" xmlns:News="https://www.bing.com

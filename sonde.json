@@ -1,0 +1,136 @@
+{
+ "date": "2026-12-18T20:15:52Z",
+ "resultats": [
+  {
+   "nom": "Liberty Street",
+   "url": "https://libertystreeteconomics.newyorkfed.org/feed/",
+   "code": 200,
+   "page": "pages/01.txt",
+   "ms": 271,
+   "cors": null,
+   "type": "application/rss+xml; charset=UTF-8",
+   "octets": 600000,
+   "debut": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\"\n\txmlns:content=\"http://purl.org/rss/1.0/modules/content/\"\n\txmlns:wfw=\"http://wellformedweb.org/CommentAPI/\"\n\txmlns:dc=\"http://purl.org/dc/elements/1.1/\"\n\txmlns:atom=\"http://www.w3.org/2005/Atom\"\n\txmlns:sy=\"http://purl.org/rss/1.0/modules/syndi"
+  },
+  {
+   "nom": "ReliefWeb updates",
+   "url": "https://reliefweb.int/updates/rss.xml",
+   "code": 200,
+   "page": "pages/02.txt",
+   "ms": 592,
+   "cors": null,
+   "type": "application/rss+xml; charset=utf-8",
+   "octets": 87479,
+   "debut": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<rss xmlns:atom=\"http://www.w3.org/2005/Atom\" xmlns:media=\"http://search.yahoo.com/mrss/\" version=\"2.0\">\n  <channel>\n    <title>ReliefWeb - Updates</title>\n    <description>ReliefWeb - Updates</description>\n    <link>https://reliefweb.int</link>\n    <atom:link "
+  },
+  {
+   "nom": "ReliefWeb Bing",
+   "url": "https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Areliefweb.int",
+   "code": 200,
+   "page": "pages/03.txt",
+   "ms": 105,
+   "cors": null,
+   "type": "application/xml; charset=utf-8",
+   "octets": 1044,
+   "debut": "<?xml version=\"1.0\" encoding=\"utf-8\" ?><rss version=\"2.0\" xmlns:News=\"https://www.bing.com/news/search?format=rss&amp;mkt=en-US&amp;q=site%3Areliefweb.int\"><channel><title>site:reliefweb.int - BingNews</title><link>https://www.bing.com/news/search?format=rss&amp;mkt=en-US&amp;q=site%3Areliefweb.int<"
+  },
+  {
+   "nom": "ReliefWeb reports",
+   "url": "https://reliefweb.int/updates/rss.xml?view=reports",
+   "code": 200,
+   "page": "pages/04.txt",
+   "ms": 1117,
+   "cors": null,
+   "type": "application/rss+xml; charset=utf-8",
+   "octets": 120657,
+   "debut": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<rss xmlns:atom=\"http://www.w3.org/2005/Atom\" xmlns:media=\"http://search.yahoo.com/mrss/\" version=\"2.0\">\n  <channel>\n    <title>ReliefWeb - Updates (Reports only)</title>\n    <description>ReliefWeb - Updates (Reports only)</description>\n    <link>https://relief"
+  },
+  {
+   "nom": "OCHA site",
+   "url": "https://www.unocha.org/rss.xml",
+   "code": 200,
+   "page": "pages/05.txt",
+   "ms": 564,
+   "cors": null,
+   "type": "application/rss+xml; charset=utf-8",
+   "octets": 19764,
+   "debut": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<rss xmlns:dc=\"http://purl.org/dc/elements/1.1/\" version=\"2.0\" xml:base=\"https://www.unocha.org/\">\n  <channel>\n    <title>OCHA - United Nations Office for the Coordination of Humanitarian Affairs</title>\n    <link>https://www.unocha.org/</link>\n    <description"
+  },
+  {
+   "nom": "Nasdaq commodities",
+   "url": "https://www.nasdaq.com/feed/rssoutbound?category=Commodities",
+   "code": null,
+   "ms": 25081,
+   "erreur": "TimeoutError('The read operation timed out')"
+  },
+  {
+   "nom": "Nasdaq commodities Bing",
+   "url": "https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Anasdaq.com+commodities+OR+gold+OR+oil",
+   "code": 200,
+   "page": "pages/06.txt",
+   "ms": 109,
+   "cors": null,
+   "type": "application/xml; charset=utf-8",
+   "octets": 10003,
+   "debut": "<?xml version=\"1.0\" encoding=\"utf-8\" ?><rss version=\"2.0\" xmlns:News=\"https://www.bing.com/news/search?format=rss&amp;mkt=en-US&amp;q=site%3Anasdaq.com+commodities+OR+gold+OR+oil\"><channel><title>site:nasdaq.com commodities OR gold OR oil - BingNews</title><link>https://www.bing.com/news/search?form"
+  },
+  {
+   "nom": "Nasdaq GLD api",
+   "url": "https://api.nasdaq.com/api/quote/GLD/info?assetclass=etf",
+   "code": null,
+   "ms": 25083,
+   "erreur": "TimeoutError('The read operation timed out')"
+  },
+  {
+   "nom": "Nasdaq GLD summary",
+   "url": "https://api.nasdaq.com/api/quote/GLD/summary?assetclass=etf",
+   "code": null,
+   "ms": 25056,
+   "erreur": "TimeoutError('The read operation timed out')"
+  },
+  {
+   "nom": "Econbrowser",
+   "url": "https://econbrowser.com/feed",
+   "code": 200,
+   "page": "pages/07.txt",
+   "ms": 104,
+   "cors": null,
+   "type": "application/rss+xml; charset=UTF-8",
+   "octets": 59836,
+   "debut": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\"\n\txmlns:content=\"http://purl.org/rss/1.0/modules/content/\"\n\txmlns:wfw=\"http://wellformedweb.org/CommentAPI/\"\n\txmlns:dc=\"http://purl.org/dc/elements/1.1/\"\n\txmlns:atom=\"http://www.w3.org/2005/Atom\"\n\txmlns:sy=\"http://purl.org/rss/1.0/modules/syndi"
+  },
+  {
+   "nom": "Econbrowser Bing",
+   "url": "https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Aeconbrowser.com",
+   "code": 200,
+   "page": "pages/08.txt",
+   "ms": 110,
+   "cors": null,
+   "type": "application/xml; charset=utf-8",
+   "octets": 1054,
+   "debut": "<?xml version=\"1.0\" encoding=\"utf-8\" ?><rss version=\"2.0\" xmlns:News=\"https://www.bing.com/news/search?format=rss&amp;mkt=en-US&amp;q=site%3Aeconbrowser.com\"><channel><title>site:econbrowser.com - BingNews</title><link>https://www.bing.com/news/search?format=rss&amp;mkt=en-US&amp;q=site%3Aeconbrowse"
+  },
+  {
+   "nom": "ING think",
+   "url": "https://think.ing.com/rss",
+   "code": 200,
+   "page": "pages/09.txt",
+   "ms": 717,
+   "cors": null,
+   "type": "text/xml; charset=utf-8",
+   "octets": 8312,
+   "debut": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<rss version=\"2.0\"\n    xmlns:atom=\"http://www.w3.org/2005/Atom\"\n    xmlns:dc=\"http://purl.org/dc/elements/1.1/\"\n    xmlns:sy=\"http://purl.org/rss/1.0/modules/syndication/\"\n    xmlns:admin=\"http://webns.net/mvcb/\"\n    xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-"
+  },
+  {
+   "nom": "FXStreet Bing",
+   "url": "https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Afxstreet.com",
+   "code": 200,
+   "page": "pages/10.txt",
+   "ms": 168,
+   "cors": null,
+   "type": "application/xml; charset=utf-8",
+   "octets": 12303,
+   "debut": "<?xml version=\"1.0\" encoding=\"utf-8\" ?><rss version=\"2.0\" xmlns:News=\"https://www.bing.com/news/search?format=rss&amp;mkt=en-US&amp;q=site%3Afxstreet.com\"><channel><title>site:fxstreet.com - BingNews</title><link>https://www.bing.com/news/search?format=rss&amp;mkt=en-US&amp;q=site%3Afxstreet.com</li"
+  }
+ ]
+}

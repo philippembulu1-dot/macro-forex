@@ -1,0 +1,770 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/" version="2.0">
+  <channel>
+    <title>ReliefWeb - Updates (Reports only)</title>
+    <description>ReliefWeb - Updates (Reports only)</description>
+    <link>https://reliefweb.int</link>
+    <atom:link rel="self" href="https://reliefweb.int/updates/rss.xml?view=reports"/>
+        <image>
+      <url>https://reliefweb.int/themes/custom/common_design_subtheme/img/logos/ReliefWeb_RSS_logo.png</url>
+      <title>ReliefWeb - Updates (Reports only)</title>
+      <link>https://reliefweb.int</link>
+      <width>256</width>
+      <height>256</height>
+    </image>
+    <language>en</language>
+    <copyright>You should respect the intellectual property rights of the original source. Please contact the source directly if you want to re-use their content.</copyright>
+    <pubDate>Fri, 18 Dec 2026 19:05:55 +0000</pubDate>
+    <lastBuildDate>Fri, 18 Dec 2026 19:05:55 +0000</lastBuildDate>
+            <item>
+      <title>Tchad - Rapport de situation Lac n°3 (30 novembre 2026)</title>
+      <link>https://reliefweb.int/report/chad/tchad-rapport-de-situation-lac-ndeg3-30-novembre-2026</link>
+      <guid isPermaLink="true">https://reliefweb.int/report/chad/tchad-rapport-de-situation-lac-ndeg3-30-novembre-2026</guid>
+      <pubDate>Fri, 18 Dec 2026 19:05:55 +0000</pubDate>
+      <source url="https://reliefweb.int/updates/rss.xml?view=reports">ReliefWeb - Updates (Reports only)</source>
+      <description>
+                            &lt;div class="tag country"&gt;Country: Chad&lt;/div&gt;
+                                      &lt;div class="tag source"&gt;Source: UN Office for the Coordination of Humanitarian Affairs&lt;/div&gt;
+                                                            &lt;p&gt;&lt;img src="https://reliefweb.int/sites/default/files/styles/thumbnail/public/previews/e1/ec/e1ec50bc-28d0-450f-9ce9-edfac04198d2.png" alt&gt;&lt;/p&gt;
+                        &lt;p&gt;Please refer to the attached file.&lt;/p&gt;
+                        &lt;p&gt;&lt;strong&gt;FAITS SAILLANTS&lt;/strong&gt;&lt;/p&gt;
+&lt;ul&gt;&lt;li&gt;&lt;strong&gt;Choléra :&lt;/strong&gt; Aucun nouveau cas ni décès signalé depuis le 18 novembre. Malgré cette accalmie, la surveillance communautaire, la prévention et l’accès rapide aux soins restent prioritaires, notamment à Liwa et Isseirom, les deux derniers foyers actifs présentant des taux élevés de contamination et de létalité.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Arrivées en provenance du Niger :&lt;/strong&gt; 1 761 personnes (284 ménages) ont été enregistrées à Al Djazira, dans le département de Daboua, à la suite de l’ordre de quitter le Niger d’ici au 31 décembre 2026. Les arrivées se poursuivent et les besoins en eau potable et en latrines restent prioritaires.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Déplacements et besoins humanitaires :&lt;/strong&gt; L’insuffisance des financements limite l’assistance aux 75 210 personnes déplacées internes depuis mai 2026, particulièrement en matière de protection, de santé, de nutrition, d’eau, d’hygiène et d’assainissement (EHA), d’abris et de sécurité alimentaire.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Insécurité et accès humanitaire :&lt;/strong&gt; Les attaques attribuées aux groupes armés non étatiques (GANE) contre des civils dans les départements de Fouli et de Kaya, ainsi que la poursuite des opérations militaires dans les zones insulaires, accentuent les contraintes d’accès humanitaire. Bien qu’aucun ciblage direct des acteurs humanitaires ne soit établi, l’insécurité sur certains axes routiers expose les équipes à des risques indirects.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Réponse d’urgence :&lt;/strong&gt; En novembre, le Mécanisme de réponse rapide (RRM) a assisté 15 100 personnes sur sept sites, notamment en vivres, transferts monétaires, articles ménagers essentiels et petits ruminants. Des besoins importants persistent en EHA, protection et éducation. Au 26 novembre, 4 des 16 alertes RRM restaient à valider, avec un risque de dépassement du délai d’éligibilité d’ici fin décembre.&lt;/li&gt;
+&lt;/ul&gt;
+              
+      
+      </description>
+
+                        <category>Chad</category>
+                        <category>UN Office for the Coordination of Humanitarian Affairs</category>
+                        <category>Situation Report</category>
+                                    <author>UN Office for the Coordination of Humanitarian Affairs</author>
+                                    <enclosure url="https://reliefweb.int/attachments/e1ec50bc-28d0-450f-9ce9-edfac04198d2/TCD_Situation%20Report%20Lac%20au%2030%20Novembre%202026_FR_final.pdf" length="467532" type="application/pdf"/>
+          </item>
+        <item>
+      <title>Honduras: América Latina y el Caribe: Análisis regional El Niño-Oscilación del Sur (ENOS) – a noviembre 2026</title>
+      <link>https://reliefweb.int/report/honduras/america-latina-y-el-caribe-analisis-regional-el-nino-oscilacion-del-sur-enos-noviembre-2026</link>
+      <guid isPermaLink="true">https://reliefweb.int/report/honduras/america-latina-y-el-caribe-analisis-regional-el-nino-oscilacion-del-sur-enos-noviembre-2026</guid>
+      <pubDate>Fri, 18 Dec 2026 18:33:55 +0000</pubDate>
+      <source url="https://reliefweb.int/updates/rss.xml?view=reports">ReliefWeb - Updates (Reports only)</source>
+      <description>
+                            &lt;div class="tag country"&gt;Countries: Honduras, Antigua and Barbuda, Barbados, Bolivia (Plurinational State of), Colombia, Costa Rica, Cuba, Dominica, Dominican Republic, Ecuador, El Salvador, Guatemala, Haiti, Jamaica, Nicaragua, Peru, Saint Lucia, Venezuela (Bolivarian Republic of)&lt;/div&gt;
+                                      &lt;div class="tag source"&gt;Source: UN Office for the Coordination of Humanitarian Affairs&lt;/div&gt;
+                                                                                                &lt;p&gt;&lt;img src="https://reliefweb.int/sites/default/files/styles/thumbnail/public/previews/d5/38/d538f6fb-1ffc-4cc9-9fb0-6f745cf07a36.png" alt&gt;&lt;/p&gt;
+                        &lt;p&gt;Please refer to the attached file.&lt;/p&gt;
+                        &lt;p&gt;&lt;strong&gt;Análisis ejecutivo y mensajes clave&lt;/strong&gt;&lt;/p&gt;
+&lt;ul&gt;&lt;li&gt;El Niño se está intensificando, y es probable que el riesgo persista hasta principios de 2027. Se prevé que El Niño alcance su máximo alrededor de diciembre de 2026, pero los impactos podrían continuar durante la primera mitad de 2027, por lo que la planificación debe extenderse más allá de ese punto máximo. La NOAA estima que la probabilidad de que se presente un fenómeno de El Niño de intensidad fuerte a muy fuerte entre enero y marzo de 2027 es de casi el 80%. Las condiciones de El Niño más fuertes, que probablemente persistirán hasta marzo de 2027, aumentan la probabilidad de impactos climáticos asociados, aunque estos no necesariamente se producirán en todas las zonas; las previsiones regionales, las observaciones locales y los umbrales de activación acordados deben seguir guiando la preparación. En América Latina y el Caribe (ALC), se prevé que los impactos más graves en la seguridad alimentaria se produzcan entre marzo y agosto de 2027, ya que las temporadas de escasez se producirán después de los impactos climáticos.&lt;/li&gt;
+&lt;li&gt;Los impactos se están materializando en toda la región, con importantes impactos asociados a sequías e inundaciones. Las pérdidas de cosechas e ingresos en el Corredor Seco Centroamericano están agotando las reservas alimentarias de los hogares, mientras que el estrés hídrico en el Caribe amenaza los medios de vida y los servicios esenciales. Las costas de Ecuador y Perú enfrentan riesgos de inundaciones y deslizamientos de tierra. En Bolivia, algunas zonas registran pérdidas acumuladas por la sequía, mientras que otras también enfrentan riesgos de inundaciones. Los impactos sobre la agricultura y la reducción de los caudales de los ríos en Colombia y Venezuela refuerzan la necesidad de un apoyo diferenciado en alimentos, agua, medios de vida y continuidad de servicios, en lugar de una única respuesta regional.&lt;/li&gt;
+&lt;li&gt;La acción anticipatoria requiere más financiamiento y que una mayor proporción de la asistencia se proporcione antes de que se produzcan los impactos. Los pronósticos de marzo de 2026 permitieron activar financiamiento preacordado del CERF por 10,5 millones de dólares para medidas de acción anticipatoria (AA) colectiva ante sequía en Guatemala, Honduras y El Salvador, alcanzando unas 145.000 personas. La asistencia anticipatoria multisectorial en Centroamérica ayudó a reducir las pérdidas, proteger los medios de vida y garantizar el acceso continuo a servicios esenciales en comunidades que posteriormente enfrentaron una grave sequía. Sin embargo, los impactos superaron las previsiones en algunas zonas. La prioridad ahora es aprovechar esta experiencia: aumentar el financiamiento preacordado y la proporción de asistencia prestada antes de que los impactos se agraven, ampliando la protección oportuna de la seguridad alimentaria, el acceso al agua y al saneamiento, la nutrición, la salud y los activos productivos.&lt;/li&gt;
+&lt;li&gt;El Caribe tiene la oportunidad de convertir las alertas tempranas en acción temprana. Los esfuerzos en curso para fortalecer la AA multirriesgo a través del Grupo de Trabajo Técnico de Acción Anticipatoria del Caribe, en el marco del Consorcio Regional de Sistemas de Alerta Temprana de la Agencia Caribeña para el Manejo de Emergencias por Desastres (CDEMA) y con el Grupo Técnico de Acción Anticipatoria para América Latina y el Caribe (GTAA LAC), ofrecen una oportunidad para avanzar en la preparación ante los peligros relacionados con El Niño, especialmente la sequía. En toda la región, la prioridad es fortalecer los vínculos entre la alerta temprana y la acción temprana, aumentar el financiamiento preacordado y ampliar la asistencia antes de que los impactos se agraven.&lt;/li&gt;
+&lt;li&gt;La preparación debe reforzarse antes de que las necesidades se profundicen en los próximos meses. Se prevén condiciones más secas y cálidas en toda Centroamérica, el sur del Caribe y gran parte del norte y este de Sudamérica hasta principios de 2027, mientras que la costa de Ecuador y Perú enfrentan un mayor riesgo de inundaciones y deslizamientos de tierra durante diciembre–abril. Financiamiento anticipado y preposicionamiento de suministros antes de las temporadas de escasez de 2027, cuando se prevé que las necesidades de seguridad alimentaria alcancen su punto máximo. En las zonas expuestas a sequías, se debe apoyar a las comunidades vulnerables mejorando el acceso al agua potable y su almacenamiento, brindando asistencia alimentaria y apoyo a los medios de vida, y manteniendo la vigilancia nutricional y la continuidad de los servicios esenciales. En zonas expuestas a inundaciones, se deben reforzar los planes de evacuación y albergue, proteger la producción de alimentos, asegurar las rutas de suministro y apoyar la preparación para WASH y centros de salud.&lt;/li&gt;
+&lt;li&gt;El acceso forma parte de la preparación. Los impactos de El Niño están agravando las limitaciones de acceso existentes. Las inundaciones y los deslizamientos de tierra pueden cortar carreteras, los bajos niveles de los ríos y la escasez de combustible aumentan los costos logísticos, y la inseguridad limita la presencia sobre el terreno en algunas zonas de la región. Llegar a las comunidades más expuestas depende de entregar asistencia antes del impacto, mientras las rutas permanezcan abiertas, y de planificar el acceso junto con el preposicionamiento.&lt;/li&gt;
+&lt;/ul&gt;
+              
+      
+      </description>
+
+                        <category>Honduras</category>
+            <category>Antigua and Barbuda</category>
+            <category>Barbados</category>
+            <category>Bolivia (Plurinational State of)</category>
+            <category>Colombia</category>
+            <category>Costa Rica</category>
+            <category>Cuba</category>
+            <category>Dominica</category>
+            <category>Dominican Republic</category>
+            <category>Ecuador</category>
+            <category>El Salvador</category>
+            <category>Guatemala</category>
+            <category>Haiti</category>
+            <category>Jamaica</category>
+            <category>Nicaragua</category>
+            <category>Peru</category>
+            <category>Saint Lucia</category>
+            <category>Venezuela (Bolivarian Republic of)</category>
+                        <category>UN Office for the Coordination of Humanitarian Affairs</category>
+                        <category>Agriculture</category>
+            <category>Climate Change and Environment</category>
+            <category>Coordination</category>
+            <category>Disaster Management</category>
+            <category>Food and Nutrition</category>
+            <category>Health</category>
+            <category>Water Sanitation Hygiene</category>
+                        <category>Analysis</category>
+                        <category>Drought</category>
+            <category>Flash Flood</category>
+            <category>Flood</category>
+            <category>Heat Wave</category>
+            <category>Land Slide</category>
+            <category>Wild Fire</category>
+                                    <author>UN Office for the Coordination of Humanitarian Affairs</author>
+                                    <enclosure url="https://reliefweb.int/attachments/d538f6fb-1ffc-4cc9-9fb0-6f745cf07a36/20261211%20El%20Nin%CC%83o%20Regional%20Update%20%28SPA%29.pdf" length="6745257" type="application/pdf"/>
+          </item>
+        <item>
+      <title>Haiti: Déclaration sur Haïti par M. Tom Fletcher, Secrétaire général adjoint aux affaires humanitaires et Coordonnateur des secours d’urgence</title>
+      <link>https://reliefweb.int/report/haiti/declaration-sur-haiti-par-m-tom-fletcher-secretaire-general-adjoint-aux-affaires-humanitaires-et-coordonnateur-des-secours-durgence</link>
+      <guid isPermaLink="true">https://reliefweb.int/report/haiti/declaration-sur-haiti-par-m-tom-fletcher-secretaire-general-adjoint-aux-affaires-humanitaires-et-coordonnateur-des-secours-durgence</guid>
+      <pubDate>Fri, 18 Dec 2026 18:21:54 +0000</pubDate>
+      <source url="https://reliefweb.int/updates/rss.xml?view=reports">ReliefWeb - Updates (Reports only)</source>
+      <description>
+                            &lt;div class="tag country"&gt;Country: Haiti&lt;/div&gt;
+                                      &lt;div class="tag source"&gt;Source: UN Office for the Coordination of Humanitarian Affairs&lt;/div&gt;
+                                                                              &lt;p&gt;&lt;img src="https://reliefweb.int/sites/default/files/styles/thumbnail/public/previews/fd/c5/fdc5158d-a29d-4b8c-b174-a469dccde97a.png" alt&gt;&lt;/p&gt;
+                        &lt;p&gt;Please refer to the attached file.&lt;/p&gt;
+                        &lt;p&gt;New York, le 18 décembre 2026&lt;/p&gt;
+&lt;p&gt;L’étau de la violence se resserre sursur Carrefour, aux portes de Port-au-Prince.&lt;/p&gt;
+&lt;p&gt;L’escalade de la violence fait des morts et des blessés, oblige des familles à rester chez elles, privées d’accès à la nourriture, à l’eau potable, à l’éducation et aux soins de santé.&lt;/p&gt;
+&lt;p&gt;Plus de 30 000 personnes ont fui en seulement deux semaines. Même le trajet pour se mettre à l’abri met leur vie en danger.&lt;/p&gt;
+&lt;p&gt;Les personnes qui souhaitent partir doivent pouvoir le faire sans danger. Celles qui restent doivent être protégées. Les infrastructures et les services dont elles dépendent doivent être épargnés.&lt;/p&gt;
+&lt;p&gt;L’ONU et nos partenaires sont prêts à apporter davantage d’aide, et ce, rapidement. Nous avons besoin d’un accès humanitaire sûr, rapide et sans entrave aux familles privées de services essentiels et aux personnes contraintes de quitter leur foyer.&lt;/p&gt;
+&lt;p&gt;Notre action est guidée par les principes humanitaires d’humanité, d’impartialité, de neutralité et d’indépendance. Nous devons pouvoir venir en aide aux personnes où qu’elles se trouvent, en fixant les priorités uniquement en fonction des besoins.&lt;/p&gt;
+&lt;p&gt;Nous ne pouvons pas mettre fin aux souffrances sans mettre fin à la violence.&lt;/p&gt;
+              
+      
+      </description>
+
+                        <category>Haiti</category>
+                        <category>UN Office for the Coordination of Humanitarian Affairs</category>
+                        <category>Protection and Human Rights</category>
+                        <category>News and Press Release</category>
+                                    <author>UN Office for the Coordination of Humanitarian Affairs</author>
+                                    <enclosure url="https://reliefweb.int/attachments/fdc5158d-a29d-4b8c-b174-a469dccde97a/Statement%20on%20Haiti_FR.pdf" length="119270" type="application/pdf"/>
+          </item>
+        <item>
+      <title>Statement on Haiti by Mr. Tom Fletcher, Under-Secretary-General for Humanitarian Affairs and Emergency Relief Coordinator</title>
+      <link>https://reliefweb.int/report/haiti/statement-haiti-mr-tom-fletcher-under-secretary-general-humanitarian-affairs-and-emergency-relief-coordinator</link>
+      <guid isPermaLink="true">https://reliefweb.int/report/haiti/statement-haiti-mr-tom-fletcher-under-secretary-general-humanitarian-affairs-and-emergency-relief-coordinator</guid>
+      <pubDate>Fri, 18 Dec 2026 18:16:21 +0000</pubDate>
+      <source url="https://reliefweb.int/updates/rss.xml?view=reports">ReliefWeb - Updates (Reports only)</source>
+      <description>
+                            &lt;div class="tag country"&gt;Country: Haiti&lt;/div&gt;
+                                      &lt;div class="tag source"&gt;Source: UN Office for the Coordination of Humanitarian Affairs&lt;/div&gt;
+                                                                              &lt;p&gt;&lt;img src="https://reliefweb.int/sites/default/files/styles/thumbnail/public/previews/17/28/1728e89a-a095-483a-8142-63f6ca202874.png" alt&gt;&lt;/p&gt;
+                        &lt;p&gt;Please refer to the attached file.&lt;/p&gt;
+                        &lt;p&gt;&lt;em&gt;New York, 18 December 2026&lt;/em&gt;&lt;/p&gt;
+&lt;p&gt;Violence is tightening its grip on Carrefour, on the outskirts of Port-au-Prince.&lt;/p&gt;
+&lt;p&gt;Escalating violence is killing and injuring people, trapping families in their homes, and cutting them off from food, clean water, education and healthcare.&lt;/p&gt;
+&lt;p&gt;Over 30,000 people have fled in just two weeks. Even the journey to safety puts their lives at risk.&lt;/p&gt;
+&lt;p&gt;People must be able to leave without harm. Those who remain must be protected. The infrastructure and services they depend on must be spared.&lt;/p&gt;
+&lt;p&gt;The UN and our partners are ready to deliver more, and fast. We need safe, rapid and unimpeded humanitarian access to families cut off from essential services and those who have been forced from their homes.&lt;/p&gt;
+&lt;p&gt;We are guided by the humanitarian principles of humanity, impartiality, neutrality and independence. We must be able to reach people wherever they are, prioritising on the basis of need alone.&lt;/p&gt;
+&lt;p&gt;We cannot end the suffering without ending the violence.&lt;/p&gt;
+              
+      
+      </description>
+
+                        <category>Haiti</category>
+                        <category>UN Office for the Coordination of Humanitarian Affairs</category>
+                        <category>Protection and Human Rights</category>
+                        <category>News and Press Release</category>
+                                    <author>UN Office for the Coordination of Humanitarian Affairs</author>
+                                    <enclosure url="https://reliefweb.int/attachments/1728e89a-a095-483a-8142-63f6ca202874/Statement%20on%20Haiti_18_12_2026.pdf" length="123406" type="application/pdf"/>
+          </item>
+        <item>
+      <title>Haiti: Haïti - ETT 116 : Suivi des réponses humanitaires suite aux déplacements liés aux violences armées à Port-au-Prince (Département de l'Ouest)</title>
+      <link>https://reliefweb.int/report/haiti/haiti-ett-116-suivi-des-reponses-humanitaires-suite-aux-deplacements-lies-aux-violences-armees-port-au-prince-departement-de-louest</link>
+      <guid isPermaLink="true">https://reliefweb.int/report/haiti/haiti-ett-116-suivi-des-reponses-humanitaires-suite-aux-deplacements-lies-aux-violences-armees-port-au-prince-departement-de-louest</guid>
+      <pubDate>Fri, 18 Dec 2026 16:30:24 +0000</pubDate>
+      <source url="https://reliefweb.int/updates/rss.xml?view=reports">ReliefWeb - Updates (Reports only)</source>
+      <description>
+                            &lt;div class="tag country"&gt;Country: Haiti&lt;/div&gt;
+                                      &lt;div class="tag source"&gt;Sources: CCCM Cluster, Shelter, Land and Site Coordination Cluster&lt;/div&gt;
+                                          &lt;p&gt;&lt;img src="https://reliefweb.int/sites/default/files/styles/thumbnail/public/previews/33/3a/333ac48f-4811-4e3a-abf9-fe2a0217f183.png" alt&gt;&lt;/p&gt;
+                        &lt;p&gt;Please refer to the attached file.&lt;/p&gt;
+                        &lt;p&gt;Ce rapport donne un aperçu des interventions humanitaires planifiées et en cours en réponse aux déplacements provoqués par les violences armées survenues depuis le 16 novembre 2026 dans la commune de Port-au-Prince (département de l’Ouest), principalement dans les quartiers de Bas Martissant et de Cité de l’Éternel (3e section Martissant) et de Village de Dieu (1re section Turgeau). Les violences étaient toujours en cours à la publication du rapport DTM.&lt;/p&gt;
+              
+      
+      </description>
+
+                        <category>Haiti</category>
+                        <category>CCCM Cluster</category>
+            <category>Shelter, Land and Site Coordination Cluster</category>
+                                    <author>CCCM Cluster</author>
+            <author>Shelter, Land and Site Coordination Cluster</author>
+                                    <enclosure url="https://reliefweb.int/attachments/333ac48f-4811-4e3a-abf9-fe2a0217f183/Suivi%20des%20reponses%20aux%20urgences%20ETT%20116.pdf" length="373871" type="application/pdf"/>
+          </item>
+        <item>
+      <title>Haiti: Haïti - ETT 117.2 : Suivi des réponses humanitaires suite aux déplacements liés aux violences armées à Carrefour et Port-au-Prince (Département de l'Ouest)</title>
+      <link>https://reliefweb.int/report/haiti/haiti-ett-1172-suivi-des-reponses-humanitaires-suite-aux-deplacements-lies-aux-violences-armees-carrefour-et-port-au-prince-departement-de-louest</link>
+      <guid isPermaLink="true">https://reliefweb.int/report/haiti/haiti-ett-1172-suivi-des-reponses-humanitaires-suite-aux-deplacements-lies-aux-violences-armees-carrefour-et-port-au-prince-departement-de-louest</guid>
+      <pubDate>Fri, 18 Dec 2026 16:25:09 +0000</pubDate>
+      <source url="https://reliefweb.int/updates/rss.xml?view=reports">ReliefWeb - Updates (Reports only)</source>
+      <description>
+                            &lt;div class="tag country"&gt;Country: Haiti&lt;/div&gt;
+                                      &lt;div class="tag source"&gt;Sources: CCCM Cluster, Shelter Cluster, Shelter, Land and Site Coordination Cluster&lt;/div&gt;
+                                          &lt;p&gt;&lt;img src="https://reliefweb.int/sites/default/files/styles/thumbnail/public/previews/a4/d7/a4d7d43e-0c0c-4cf2-9789-6d57297d4fe8.png" alt&gt;&lt;/p&gt;
+                        &lt;p&gt;Please refer to the attached file.&lt;/p&gt;
+                        &lt;p&gt;Ce rapport donne un aperçu des interventions humanitaires planifiées et en cours en réponse aux déplacements provoqués par les violences armées survenues depuis le 30 novembre 2026 dans les communes de Carrefour et de Port-au-Prince (département de l’Ouest). Il s’appuie sur la mise à jour DTM du 15 décembre (ETT 117.2) et sur les activités partagées par les clusters et les partenaires.&lt;/p&gt;
+              
+      
+      </description>
+
+                        <category>Haiti</category>
+                        <category>CCCM Cluster</category>
+            <category>Shelter Cluster</category>
+            <category>Shelter, Land and Site Coordination Cluster</category>
+                                    <author>CCCM Cluster</author>
+            <author>Shelter Cluster</author>
+            <author>Shelter, Land and Site Coordination Cluster</author>
+                                    <enclosure url="https://reliefweb.int/attachments/a4d7d43e-0c0c-4cf2-9789-6d57297d4fe8/Suivi%20des%20reponses%20aux%20urgences%20ETT%20117.2.pdf" length="316460" type="application/pdf"/>
+          </item>
+        <item>
+      <title>DR Congo: IOM Multi-Country Bundibugyo Ebola Virus Disease Outbreak Situation Report No. 31 (7 - 13 December 2026)</title>
+      <link>https://reliefweb.int/report/democratic-republic-congo/iom-multi-country-bundibugyo-ebola-virus-disease-outbreak-situation-report-no-31-7-13-december-2026</link>
+      <guid isPermaLink="true">https://reliefweb.int/report/democratic-republic-congo/iom-multi-country-bundibugyo-ebola-virus-disease-outbreak-situation-report-no-31-7-13-december-2026</guid>
+      <pubDate>Fri, 18 Dec 2026 15:26:46 +0000</pubDate>
+      <source url="https://reliefweb.int/updates/rss.xml?view=reports">ReliefWeb - Updates (Reports only)</source>
+      <description>
+                            &lt;div class="tag country"&gt;Country: Democratic Republic of the Congo&lt;/div&gt;
+                                      &lt;div class="tag source"&gt;Source: International Organization for Migration&lt;/div&gt;
+                                          &lt;p&gt;&lt;img src="https://reliefweb.int/sites/default/files/styles/thumbnail/public/previews/e4/37/e437f89b-377e-4c73-9423-5d5371ecaff8.png" alt&gt;&lt;/p&gt;
+                        &lt;p&gt;Please refer to the attached file.&lt;/p&gt;
+                        &lt;p&gt;Across affected and priority preparedness countries, IOM has supported 292 points of entry (PoEs) and points of control (PoCs) as part of its regional border-health and mobility response. Support extends beyond traveller screening to include disease surveillance and alert management, risk communication and community engagement, frontline capacity strengthening, infection prevention and control, referral readiness and operational support.&lt;/p&gt;
+&lt;p&gt;During the 7–13 December reporting period, IOM supported 3,751,908 traveller screenings across affected and priority preparedness countries, bringing the cumulative total to over 94.7 million since the onset of the outbreak. IOM-supported surveillance identified 288 alerts across the region, including 208 in the Democratic Republic of the Congo (DRC), of which 50 (24%) were verified and referred for further investigation. Surveillance activities also intercepted 79 deceased persons and detected one confirmed Bundibugyo Ebola virus disease (BVD) case, bringing the cumulative totals since the start of the response to 1,512 alerts, 374 deceased persons intercepted and 75 confirmed cases detected.&lt;/p&gt;
+&lt;p&gt;Across the regional response, IOM reached 3,259,181 people through risk communication and community engagement (RCCE) during the reporting period, bringing cumulative reach to over 81.4 million.&lt;/p&gt;
+&lt;p&gt;&lt;a rel="noreferrer noopener" target="_blank" href="https://crisisresponse.iom.int/sites/g/files/tmzbdl1481/files/uploaded-files/IOM_Multi-Country_BVD_SitRep_31_07-13Dec_2026.pdf"&gt;IOM MULTI-COUNTRY BUNDIBUGYO EBOLA VIRUS DISEASE RESPONSE: SITUATION REPORT NO. 31 | 7–13 DECEMBER 2026 &lt;/a&gt;&lt;/p&gt;
+              
+      
+      </description>
+
+                        <category>Democratic Republic of the Congo</category>
+                        <category>International Organization for Migration</category>
+                                    <author>International Organization for Migration</author>
+                                    <enclosure url="https://reliefweb.int/attachments/e437f89b-377e-4c73-9423-5d5371ecaff8/IOM_Multi-Country_BVD_SitRep_31_07-13Dec_2026.pdf" length="4074695" type="application/pdf"/>
+          </item>
+        <item>
+      <title>DR Congo: Crisis Analysis Team - Monthly Displacement Report - Eastern DRC | November 2026</title>
+      <link>https://reliefweb.int/report/democratic-republic-congo/crisis-analysis-team-monthly-displacement-report-eastern-drc-november-2026</link>
+      <guid isPermaLink="true">https://reliefweb.int/report/democratic-republic-congo/crisis-analysis-team-monthly-displacement-report-eastern-drc-november-2026</guid>
+      <pubDate>Fri, 18 Dec 2026 15:19:13 +0000</pubDate>
+      <source url="https://reliefweb.int/updates/rss.xml?view=reports">ReliefWeb - Updates (Reports only)</source>
+      <description>
+                            &lt;div class="tag country"&gt;Country: Democratic Republic of the Congo&lt;/div&gt;
+                                      &lt;div class="tag source"&gt;Source: Mercy Corps&lt;/div&gt;
+                                          &lt;p&gt;&lt;img src="https://reliefweb.int/sites/default/files/styles/thumbnail/public/previews/22/ab/22ab97b5-990d-469a-ad4c-04d9fbf8d5d8.png" alt&gt;&lt;/p&gt;
+                        &lt;p&gt;Please refer to the attached file.&lt;/p&gt;
+                        &lt;p&gt;&lt;strong&gt;Key trend highlights for November :&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Armed conflict and the deteriorating security situation remain the main drivers of&lt;br&gt;
+displacement in eastern DRC. Clashes between the FRN and the FARDC, supported by&lt;br&gt;
+the Wazalendo, clashes between the CRP and the FARDC, and attacks attributed to the&lt;br&gt;
+ADF and the Mai-Mai Kata Katanga have continued to cause significant population&lt;br&gt;
+movements. South Kivu is the main source of new displacement among the provinces covered, with&lt;br&gt;
+162,756 newly displaced households, nearly two-thirds of whom are in Kalehe&lt;br&gt;
+territory. The intensification of clashes between the FRN and the FARDC, supported by&lt;br&gt;
+the Wazalendo, is fuelling inter-territorial movements, particularly towards Kabare,&lt;br&gt;
+despite localised returns in the Kalonge area (14,000 households).&lt;br&gt;
+North Kivu also remains severely affected, with 55,281 newly displaced households,&lt;br&gt;
+mainly in Lubero territory, and 6,202 households having returned to Rutshuru. Clashes&lt;br&gt;
+between the FRN and the FARDC, supported by the VPD/Wazalendo, as well as&lt;br&gt;
+attacks by the Allied Democratic Forces (ADF), are the main drivers of displacement. In&lt;br&gt;
+Beni territory, insecurity has also disrupted efforts to combat the Ebola virus disease.&lt;br&gt;
+In Ituri, approximately 13,027 households have been displaced in the territories of&lt;br&gt;
+Djugu and Mambasa, mainly as a result of clashes between the CRP and the FARDC&lt;br&gt;
+and attacks attributed to the ADF. These movements are exacerbating humanitarian&lt;br&gt;
+needs and health concerns, particularly in host areas exposed to risks associated with&lt;br&gt;
+Ebola virus disease.&lt;br&gt;
+In Tanganyika, around 3,981 households have been newly displaced to the Kansimba&lt;br&gt;
+and Kiyambi health zones, notably following attacks attributed to the Mai-Mai Kata&lt;br&gt;
+Katanga in Moba. The spread of displacement into the neighbouring territory of&lt;br&gt;
+Manono could increase pressure on local reception capacities. Maniema province did&lt;br&gt;
+not record any population displacement during the period&lt;br&gt;
+Pressure on host communities and health risks remain cross-cutting concerns. The&lt;br&gt;
+majority of displaced households are being hosted by host families, whilst others are&lt;br&gt;
+finding refuge in schools, churches or communal spaces. These successive movements&lt;br&gt;
+are increasing the need for shelter, protection, food, healthcare and WASH,&lt;br&gt;
+particularly in areas affected by Ebola where insecurity is impacting certain response&lt;br&gt;
+activities.&lt;/p&gt;
+              
+      
+      </description>
+
+                        <category>Democratic Republic of the Congo</category>
+                        <category>Mercy Corps</category>
+                                    <author>Mercy Corps</author>
+                                    <enclosure url="https://reliefweb.int/attachments/22ab97b5-990d-469a-ad4c-04d9fbf8d5d8/EN_Monthly%20displacement%20report_November%202026.pdf" length="12924634" type="application/pdf"/>
+          </item>
+        <item>
+      <title>DR Congo: Crisis Analysis Team - Rapport mensuel sur les déplacements – Est de la RDC | Novembre 2026</title>
+      <link>https://reliefweb.int/report/democratic-republic-congo/crisis-analysis-team-rapport-mensuel-sur-les-deplacements-est-de-la-rdc-novembre-2026</link>
+      <guid isPermaLink="true">https://reliefweb.int/report/democratic-republic-congo/crisis-analysis-team-rapport-mensuel-sur-les-deplacements-est-de-la-rdc-novembre-2026</guid>
+      <pubDate>Fri, 18 Dec 2026 14:53:50 +0000</pubDate>
+      <source url="https://reliefweb.int/updates/rss.xml?view=reports">ReliefWeb - Updates (Reports only)</source>
+      <description>
+                            &lt;div class="tag country"&gt;Country: Democratic Republic of the Congo&lt;/div&gt;
+                                      &lt;div class="tag source"&gt;Source: Mercy Corps&lt;/div&gt;
+                                                                                                &lt;p&gt;&lt;img src="https://reliefweb.int/sites/default/files/styles/thumbnail/public/previews/5d/12/5d12bb0e-be8f-4281-808b-e1e3cf069c19.png" alt&gt;&lt;/p&gt;
+                        &lt;p&gt;Please refer to the attached file.&lt;/p&gt;
+                        &lt;p&gt;&lt;strong&gt;Points saillants des tendances pour le mois de novembre&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Les conflits armés et la dégradation de la situation sécuritaire demeurent les principaux facteurs de déplacement dans l’Est de la RDC. Les affrontements entre FRN et les FARDC appuyées par les Wazalendo, les affrontements entre la CRP et les FARDC ainsi que les attaques attribuées à l’ADF et aux Maï-Maï Kata Katanga ont continué de provoquer d’importants mouvements de population. Le Sud-Kivu constitue le principal foyer de nouveaux déplacements parmi les provinces couvertes, avec 162 756 ménages nouvellement déplacés, dont près des deux tiers dans le territoire de Kalehe. L’intensification des affrontements entre le FRN et les FARDC appuyés par les Wazalendo alimente les mouvements interterritoriaux, notamment vers Kabare, malgré des retours localisés dans la zone de Kalonge (14 000 ménages). Le Nord Kivu demeure également fortement affecté, avec 55 281 ménages nouvellement déplacés, principalement dans le territoire de Lubero, et 6 202 ménages retournés dans le Rutshuru. Les affrontements entre le FRN et les FARDC appuyés par les VPD/Wazalendo, ainsi que les attaques des Forces Alliées Démocratiques (ADF), constituent les principaux moteurs de déplacement. Dans le territoire de Beni, l’insécurité a également perturbe les activités de riposte contre la maladie a virus Ebola. En Ituri, environ 13 027 ménages ont été déplacés dans les territoires de Djugu et Mambasa, principalement à la suite des affrontements entre la CRP et les FARDC et des attaques attribuées aux ADF. Ces mouvements accentuent les besoins humanitaires et les préoccupations sanitaires, notamment dans les zones d’accueil exposées aux risques liés à la maladie à virus Ebola. Au Tanganyika, environ 3 981 ménages ont été nouvellement déplacés vers les zones de sante de Kansimba et de Kiyambi, notamment à la suite des attaques attribuées aux Mai-Mai Kata Katanga a Moba. L’extension des déplacements vers le territoire voisin de Manono pourrait accroître la pression sur les capacités locales d’accueil. La province du Maniema n’a pas enregistré de déplacement des populations au cours de la période Rapport mensuel des déplacements, Novembre 2026 La pression sur les communautés d’accueil et les risques sanitaires restent des préoccupations transversales. La majorité des ménages déplacés est accueillie au sein de familles hôtes, tandis que d’autres trouvent refuge dans des écoles, des églises ou des espaces collectifs. Ces mouvements successifs accroissent les besoins en abris, protection, alimentation, santé et WASH notamment dans les zones affectées par Ebola où l’insécurité impacte certaines activités de riposte.&lt;/p&gt;
+              
+      
+      </description>
+
+                        <category>Democratic Republic of the Congo</category>
+                        <category>Mercy Corps</category>
+                        <category>Food and Nutrition</category>
+            <category>Health</category>
+            <category>Protection and Human Rights</category>
+            <category>Shelter and Non-Food Items</category>
+            <category>Water Sanitation Hygiene</category>
+                        <category>Analysis</category>
+                        <category>Epidemic</category>
+                                    <author>Mercy Corps</author>
+                                    <enclosure url="https://reliefweb.int/attachments/5d12bb0e-be8f-4281-808b-e1e3cf069c19/FR_Rapport%20mensuel%20des%20d%C3%A9placements_Novembre%202026.pdf" length="15982164" type="application/pdf"/>
+          </item>
+        <item>
+      <title>South Sudan: Multi-cluster advocacy: Saving lives in 2027 means doing things differently</title>
+      <link>https://reliefweb.int/report/south-sudan/multi-cluster-advocacy-saving-lives-2027-means-doing-things-differently</link>
+      <guid isPermaLink="true">https://reliefweb.int/report/south-sudan/multi-cluster-advocacy-saving-lives-2027-means-doing-things-differently</guid>
+      <pubDate>Fri, 18 Dec 2026 14:44:23 +0000</pubDate>
+      <source url="https://reliefweb.int/updates/rss.xml?view=reports">ReliefWeb - Updates (Reports only)</source>
+      <description>
+                            &lt;div class="tag country"&gt;Country: South Sudan&lt;/div&gt;
+                                      &lt;div class="tag source"&gt;Source: Nutrition Cluster&lt;/div&gt;
+                                                                              &lt;p&gt;&lt;img src="https://reliefweb.int/sites/default/files/styles/thumbnail/public/previews/06/d3/06d352c4-c76e-4eed-ad72-52d5907dcf66.png" alt&gt;&lt;/p&gt;
+                        &lt;p&gt;Please refer to the attached file.&lt;/p&gt;
+                        &lt;p&gt;&lt;strong&gt;KEY MESSAGES&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Needs are rising as funding falls. In 2027, 8.7 million people will need food security and livelihoods assistance, 9.2 million health assistance, 9.08 million WASH assistance and 5.9 million nutrition support. With the four clusters funded at only one third to one half of their requirements in 2026, the situation will become even more severe.&lt;br&gt;
+Needs overlap in most areas. People's needs are multi-dimensional; in 23 counties, home to 3.9 million people, needs are extreme to catastrophic in all four clusters at the same time. Responding to one need without the others risks undoing the impact of all.&lt;br&gt;
+Famine, deadly outbreaks and the worst impacts of water scarcity can still be prevented in 2027, but only with early, joint action. Under a reasonable worst-case scenario, populations in Akobo, Nyirol, Uror, Luakpiny/Nasir and Ulang counties might face a risk of famine between April and July. With crops failing, water sources drying up and fewer than half of health facilities functioning, only food, nutrition, health and WASH services delivered together can prevent deaths from malnutrition and disease.&lt;br&gt;
+The prioritised HNRP is the minimum needed to prevent loss of life, not the full need. The needs of people not covered by the HNRP should remain visible and continue to be monitored.&lt;/p&gt;
+              
+      
+      </description>
+
+                        <category>South Sudan</category>
+                        <category>Nutrition Cluster</category>
+                        <category>Food and Nutrition</category>
+            <category>Health</category>
+                        <category>News and Press Release</category>
+                                    <author>Nutrition Cluster</author>
+                                    <enclosure url="https://reliefweb.int/attachments/06d352c4-c76e-4eed-ad72-52d5907dcf66/Joint_Advocacy_Letter_4_Clusters_HNRP_2027%20FINAL.pdf" length="304779" type="application/pdf"/>
+          </item>
+        <item>
+      <title>Nearly 400,000 people displaced as Yemen crisis deepens, with families sleeping in the open and children going hungry, warns action for humanity</title>
+      <link>https://reliefweb.int/report/yemen/nearly-400000-people-displaced-yemen-crisis-deepens-families-sleeping-open-and-children-going-hungry-warns-action-humanity</link>
+      <guid isPermaLink="true">https://reliefweb.int/report/yemen/nearly-400000-people-displaced-yemen-crisis-deepens-families-sleeping-open-and-children-going-hungry-warns-action-humanity</guid>
+      <pubDate>Fri, 18 Dec 2026 14:43:17 +0000</pubDate>
+      <source url="https://reliefweb.int/updates/rss.xml?view=reports">ReliefWeb - Updates (Reports only)</source>
+      <description>
+                            &lt;div class="tag country"&gt;Country: Yemen&lt;/div&gt;
+                                      &lt;div class="tag source"&gt;Source: Action for Humanity&lt;/div&gt;
+                                                                                              &lt;p&gt;Action For Humanity, one of the leading agencies operating and a Humanitarian Country Team member in Yemen, warns that displacement has risen sharply as its teams uncover worsening conditions in camps, with families lacking shelter, food, clean water and healthcare.&lt;/p&gt;
+&lt;p&gt;Action For Humanity is warning of a rapidly deteriorating humanitarian emergency in Yemen, as continued fighting across western and southern frontlines forces more families from their homes and overwhelms already stretched humanitarian services.&lt;/p&gt;
+&lt;p&gt;Nearly 400,000 people have reportedly been displaced since 1 August, with the latest figures indicating that 397,168 people, representing 66,192 households, had been forced from their homes by 8 December. More than 243,000 of those displaced have fled Taiz governorate, with large numbers seeking safety in Lahj and Aden.&lt;/p&gt;
+&lt;p&gt;The latest figures represent a significant increase from the more than 347,000 people reported displaced in November, highlighting the continuing scale of the emergency.&lt;/p&gt;
+&lt;p&gt;Assessments carried out by Action For Humanity between September and November in displacement sites in Tuban District, Lahj, have revealed increasingly desperate conditions. At the sites assessed, approximately half of households were sleeping in the open, while many others were sheltering in overcrowded tents. Families were arriving with little more than the clothes they were wearing, without mattresses, blankets or the means to prepare meals.&lt;/p&gt;
+&lt;p&gt;At one newly established displacement site, more than 250 families, approximately 1,900 people, had arrived within around a week. The site had no toilets or healthcare facilities, while many children were reportedly going approximately three days without adequate meals.&lt;/p&gt;
+&lt;p&gt;The findings underline the growing gap between humanitarian needs and the resources available to respond. As fighting continues, families are arriving faster than shelter, water, sanitation and healthcare services can be provided, leaving thousands exposed to worsening living conditions.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Mohammed Bahashwan, Yemen Country Director for Action For Humanity, based in Aden, said:&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;“Nearly 400,000 people have now been forced from their homes in western Yemen in just a matter of months. Behind every number is a family that has lost its home, its security and, in many cases, access to the most basic necessities of life.&lt;/p&gt;
+&lt;p&gt;“Our teams are visiting displacement sites where families are sleeping in the open, where children are going days without adequate food, and where people have arrived with nothing but the clothes they are wearing. These are families who have already endured years of conflict, only to find themselves facing another emergency with nowhere safe to turn.&lt;/p&gt;
+&lt;p&gt;“What is particularly concerning is the speed at which the situation is deteriorating. At one site, more than 250 families arrived in the space of around a week. There are simply not enough shelters, sanitation facilities or healthcare services to meet the needs of everyone arriving.&lt;/p&gt;
+&lt;p&gt;“Families are fleeing violence in search of safety, but many are finding themselves in conditions that expose them to further suffering. Without proper shelter, clean water, food and medical care, people who have already lost so much face even greater risks.&lt;/p&gt;
+&lt;p&gt;“Yemen has suffered through years of humanitarian crisis, and there is a real danger that the world has become accustomed to its suffering. But there is nothing normal about children going hungry, families sleeping in the open or people being forced to flee their homes again and again.&lt;/p&gt;
+&lt;p&gt;“Action For Humanity has an established presence in Yemen, and our teams are working to support vulnerable communities. We have the experience, local partnerships and capacity to respond, but the resources available are simply not keeping pace with the scale of the need.&lt;/p&gt;
+&lt;p&gt;“My message to the international community is clear: do not wait for this crisis to deteriorate further. These families need urgent assistance now. We must act before more lives are placed at risk.”&lt;/p&gt;
+&lt;p&gt;Lahj and Aden are now hosting substantial numbers of people displaced by the latest escalation, with approximately three-quarters of newly displaced people living in displacement sites.&lt;/p&gt;
+&lt;p&gt;Continued fighting and insecurity are also forcing some families to move repeatedly, while new arrivals place additional pressure on already limited shelter, healthcare, water and sanitation services.&lt;/p&gt;
+&lt;p&gt;The growing emergency comes amid a severe shortage of humanitarian funding. Figures cited in Action For Humanity's latest emergency assessment indicate that Yemen's humanitarian appeal was just 23.5% funded, leaving major gaps in the response at a time when needs continue to increase.&lt;/p&gt;
+&lt;p&gt;Action For Humanity has an established operational presence across Aden, Lahj and Hadramout, providing a platform to support displaced and vulnerable communities and scale up humanitarian assistance as needs evolve.&lt;/p&gt;
+&lt;p&gt;The organisation has already supported more than 13,100 people to access healthcare services, provided nutritional commodities to more than 458 children, and supported 288 people through emergency in-kind distributions.&lt;/p&gt;
+&lt;p&gt;Its programmes have also provided 3,500 people with access to safe, clean water, delivered safe shelter and household latrines to vulnerable families, improved school infrastructure for 600 children and supported 1,143 orphans through cash assistance.&lt;/p&gt;
+&lt;p&gt;Action For Humanity is seeking urgent support to expand its emergency response for displaced families in Lahj and Aden, including:&lt;/p&gt;
+&lt;ul&gt;&lt;li&gt;Emergency food assistance&lt;/li&gt;
+&lt;li&gt;Multipurpose cash assistance&lt;/li&gt;
+&lt;li&gt;Emergency shelter, mattresses, blankets and essential household items&lt;/li&gt;
+&lt;li&gt;Safe drinking water, sanitation facilities and hygiene supplies&lt;/li&gt;
+&lt;li&gt;Mobile healthcare services and essential medicines&lt;/li&gt;
+&lt;li&gt;Nutritional screening and referrals for vulnerable children and mothers&lt;/li&gt;
+&lt;/ul&gt;&lt;p&gt;&lt;strong&gt;HOW THE PUBLIC CAN HELP&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;£60 could provide a displaced family with emergency food assistance for one month.&lt;/p&gt;
+&lt;p&gt;£120 could provide essential household supplies, including blankets, mattresses and cooking utensils.&lt;/p&gt;
+&lt;p&gt;£130 could provide one month of multipurpose cash assistance, helping a vulnerable family meet urgent costs including food, shelter, healthcare and transport.&lt;/p&gt;
+&lt;p&gt;£170 could provide an emergency tent for a family forced to flee its home.&lt;/p&gt;
+&lt;p&gt;Action For Humanity is calling on the public, donors and international institutions to urgently support its emergency response and help humanitarian organisations reach families whose lives have been uprooted by the escalating violence.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;ENDS&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;NOTES TO EDITORS&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Mohammed Bahashwan, Yemen Country Director for Action For Humanity, is available for television, radio, print and online interviews from Sana’a.&lt;/p&gt;
+&lt;p&gt;He can provide first-hand humanitarian insight into:&lt;/p&gt;
+&lt;ul&gt;&lt;li&gt;The latest escalation and displacement of nearly 400,000 people across western Yemen&lt;/li&gt;
+&lt;li&gt;Conditions facing displaced families in Lahj and Aden&lt;/li&gt;
+&lt;li&gt;Action For Humanity's recent assessments of displacement sites&lt;/li&gt;
+&lt;li&gt;The impact of inadequate shelter, food, clean water and sanitation on displaced families&lt;/li&gt;
+&lt;li&gt;The particular risks facing children and other vulnerable groups&lt;/li&gt;
+&lt;li&gt;The pressure on healthcare facilities and essential services&lt;/li&gt;
+&lt;li&gt;Action For Humanity's existing programmes and emergency-response capacity&lt;/li&gt;
+&lt;li&gt;The consequences of humanitarian funding failing to keep pace with growing needs&lt;/li&gt;
+&lt;/ul&gt;&lt;p&gt;&lt;strong&gt;For interviews and further information, contact:&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Charles Lawley&lt;br&gt;
+Director of Marketing, Communications and Advocacy&lt;br&gt;
+Action For Humanity&lt;br&gt;charles.lawley@actionforhumanity.org&lt;br&gt;
++44 7535 415060&lt;/p&gt;
+&lt;p&gt;Action For Humanity is an international humanitarian organisation providing assistance to people affected by conflict, disasters and extreme poverty. In Yemen, its team delivers healthcare, nutrition support, food assistance, safe water, shelter and essential household support, education, livelihoods assistance and support for displaced and vulnerable communities.&lt;/p&gt;
+              
+      
+      </description>
+
+                        <category>Yemen</category>
+                        <category>Action for Humanity</category>
+                        <category>Food and Nutrition</category>
+            <category>Protection and Human Rights</category>
+                        <category>News and Press Release</category>
+                                    <author>Action for Humanity</author>
+                                  </item>
+        <item>
+      <title>Johanniter launch humanitarian assistance project in Mozambique’s Cabo Delgado as El Niño intensifies risks</title>
+      <link>https://reliefweb.int/report/mozambique/johanniter-launch-humanitarian-assistance-project-mozambiques-cabo-delgado-el-nino-intensifies-risks</link>
+      <guid isPermaLink="true">https://reliefweb.int/report/mozambique/johanniter-launch-humanitarian-assistance-project-mozambiques-cabo-delgado-el-nino-intensifies-risks</guid>
+      <pubDate>Fri, 18 Dec 2026 14:32:14 +0000</pubDate>
+      <source url="https://reliefweb.int/updates/rss.xml?view=reports">ReliefWeb - Updates (Reports only)</source>
+      <description>
+                            &lt;div class="tag country"&gt;Country: Mozambique&lt;/div&gt;
+                                      &lt;div class="tag source"&gt;Source: Johanniter-Unfall-Hilfe&lt;/div&gt;
+                                                                              &lt;p&gt;&lt;img src="https://reliefweb.int/sites/default/files/styles/thumbnail/public/previews/31/c4/31c41814-3836-4b4a-b6c5-69283ee471bb.png" alt&gt;&lt;/p&gt;
+                        &lt;p&gt;Please refer to the attached file.&lt;/p&gt;
+                        &lt;p&gt;Together with Associação h2n and Ayuda en Acción, Johanniter deliver integrated lifesaving assistance and strengthen community resilience.&lt;/p&gt;
+&lt;p&gt;El Niño is increasing the risk of heavy rainfall and flooding in northern Mozambique as well as droughts in the south of the country. In Cabo Delgado, these climate-related risks are adding to the consequences of prolonged ongoing armed conflict, displacement and disrupted essential services. People have already been struggling with violence, displacement and poverty for years and El Niño acts as an accelerant for the existing crises.&lt;/p&gt;
+&lt;p&gt;Johanniter, Associação h2n and Ayuda en Acción are therefore launching a ten-month humanitarian assistance project in the districts of Mocímboa da Praia and Quissanga and supports 45,000 internally displaced people, returnees and vulnerable members of host communities. The USD 5 million project is funded through the United Nations Office for the Coordination of Humanitarian Affairs (OCHA) Mozambique Humanitarian Fund.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Health, food security and protection&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;The project will rehabilitate and equip six health facilities with medicines, vaccines and maternity kits. Mobile health brigades will provide services in remote communities. Vaccination campaigns against measles and malaria will reach 4,000 children.&lt;/p&gt;
+&lt;p&gt;To strengthen food security, 3,000 families will receive drought-resistant seeds and irrigation inputs. Training on climate-smart agriculture and improved storage will help protect harvests and strengthen livelihoods.&lt;/p&gt;
+&lt;p&gt;Protection is another key part of the response. The partners will strengthen communitybased protection mechanisms, support survivors of gender-based violence and improve access to psychosocial assistance, legal support and child protection services, reaching 14.570 direct beneficiaries through the protection component.&lt;/p&gt;
+&lt;p&gt;“For families affected by displacement and insecurity, protection is fundamental to restoring safety, dignity and hope,” said Marga Sanmartín, Country Director of Ayuda en Acción in Mozambique. “Women, adolescent girls and children face particularly heightened risks and require accessible, confidential and appropriate support.”&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Localisation and active involvement of local communities&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;The project will be implemented with local organizations, health workers and community structures. Community participation and local ownership will be central to the programme.&lt;/p&gt;
+&lt;p&gt;"This partnership represents an important commitment to stand alongside communities whose lives and livelihoods have been profoundly affected by prolonged insecurity, displacement and climate related shocks. Through this initiative, we are bringing together complementary expertise, resources and local capacities to deliver integrated, life-saving assistance while addressing the underlying vulnerabilities that prevent communities from recovering“, says Johanniter Country Director Morris Kolubah.&lt;/p&gt;
+&lt;p&gt;Sérgio Chusane, Executive Director of Associação h2n, adds: “Humanitarian assistance is most effective when communities are not simply recipients of support but active participants in shaping the solutions that affect their lives. We believe that investing in local capacities and community ownership is essential for sustainable humanitarian impact.”&lt;/p&gt;
+&lt;p&gt;Together, Johanniter, Associação h2n and Ayuda en Acción are committed to reaching those most in need, restoring hope and strengthening the resilience of communities in Cabo Delgado.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Johanniter in Mozambique&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Johanniter have been active in Mozambique since 2019, providing emergency aid, healthcare, and disaster preparedness. In Cabo Delgado, they work closely with local partner organisations and authorities to develop medium to long-term solutions for those affected by crises.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Note for editorial teams:&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Morris Kolubah, Country Director for Mozambique, is available for interviews.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Press contact:&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Johanniter International Assistance: Sandra Lorenz, Head of Communication, Tel.: +49172 / 563 87 40, sandra.lorenz@johanniter.de&lt;/p&gt;
+              
+      
+      </description>
+
+                        <category>Mozambique</category>
+                        <category>Johanniter-Unfall-Hilfe</category>
+                        <category>Protection and Human Rights</category>
+                        <category>News and Press Release</category>
+                                    <author>Johanniter-Unfall-Hilfe</author>
+                                    <enclosure url="https://reliefweb.int/attachments/31c41814-3836-4b4a-b6c5-69283ee471bb/1226_Press%20Release_UNOCHA.pdf" length="200306" type="application/pdf"/>
+          </item>
+        <item>
+      <title>Mali: Compte-Rendu Cluster Éducation, décembre 2026 [Meeting Minutes]</title>
+      <link>https://reliefweb.int/report/mali/mali-compte-rendu-cluster-education-decembre-2026-meeting-minutes</link>
+      <guid isPermaLink="true">https://reliefweb.int/report/mali/mali-compte-rendu-cluster-education-decembre-2026-meeting-minutes</guid>
+      <pubDate>Fri, 18 Dec 2026 14:10:29 +0000</pubDate>
+      <source url="https://reliefweb.int/updates/rss.xml?view=reports">ReliefWeb - Updates (Reports only)</source>
+      <description>
+                            &lt;div class="tag country"&gt;Country: Mali&lt;/div&gt;
+                                      &lt;div class="tag source"&gt;Sources: Education Cluster, Government of the Republic of Mali, Save the Children, UN Children's Fund&lt;/div&gt;
+                                                                              &lt;p&gt;&lt;img src="https://reliefweb.int/sites/default/files/styles/thumbnail/public/previews/04/ba/04bab4dc-13b3-4aa8-810d-e9c56ce1c02e.png" alt&gt;&lt;/p&gt;
+                        &lt;p&gt;Please refer to the attached file.&lt;/p&gt;
+                        &lt;p&gt;&lt;strong&gt;Agenda&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;1. Suivi des recommandations de la dernière réunion ;&lt;/p&gt;
+&lt;p&gt;2. Présentation des données sur la fonctionnalité des écoles : mise à jour de novembre 2026 ;&lt;/p&gt;
+&lt;p&gt;3. Présentation des résultats préliminaires de l’enquête CCPM 2026 ;&lt;/p&gt;
+&lt;p&gt;4. Etat d’avancement du processus HNRP et présentation des chiffres clés actualisés ;&lt;/p&gt;
+&lt;p&gt;5. Divers : Rapportage des réalisations dans Activity Info, suivi des financements (FTS), plaidoyer pour la réouverture des écoles&lt;/p&gt;
+              
+      
+      </description>
+
+                        <category>Mali</category>
+                        <category>Education Cluster</category>
+            <category>Government of the Republic of Mali</category>
+            <category>Save the Children</category>
+            <category>UN Children's Fund</category>
+                        <category>Education</category>
+                        <category>Other</category>
+                                    <author>Education Cluster</author>
+            <author>Government of the Republic of Mali</author>
+            <author>Save the Children</author>
+            <author>UN Children's Fund</author>
+                                    <enclosure url="https://reliefweb.int/attachments/04bab4dc-13b3-4aa8-810d-e9c56ce1c02e/Mali%20meeting%20minutes.pdf" length="236930" type="application/pdf"/>
+          </item>
+        <item>
+      <title>Ukraine war situation update | 5 – 11 December 2026</title>
+      <link>https://reliefweb.int/report/ukraine/ukraine-war-situation-update-5-11-december-2026</link>
+      <guid isPermaLink="true">https://reliefweb.int/report/ukraine/ukraine-war-situation-update-5-11-december-2026</guid>
+      <pubDate>Fri, 18 Dec 2026 14:03:08 +0000</pubDate>
+      <source url="https://reliefweb.int/updates/rss.xml?view=reports">ReliefWeb - Updates (Reports only)</source>
+      <description>
+                            &lt;div class="tag country"&gt;Country: Ukraine&lt;/div&gt;
+                                      &lt;div class="tag source"&gt;Source: Armed Conflict Location &amp;amp; Event Data&lt;/div&gt;
+                                                                                              &lt;p&gt;&lt;a rel="noreferrer noopener" target="_blank" href="https://acleddata.com/monitor/ukraine-conflict-monitor"&gt; Ukraine Conflict Monitor &lt;/a&gt; Update&lt;/p&gt;
+&lt;p&gt;Russia strikes energy infrastructure and heat and power generation facilities across Ukraine, while Ukraine carries out strikes on Russia’s oil infrastructure.&lt;/p&gt;
+&lt;p&gt;1,566 conflict events&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;10%&lt;/strong&gt; decrease compared to last week&lt;/p&gt;
+&lt;p&gt;143 incidents of violence targeting civilians&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;37%&lt;/strong&gt; decrease compared to last week&lt;/p&gt;
+&lt;p&gt;At least 89 civilians killed by targeted violence&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;26%&lt;/strong&gt; decrease compared to last week&lt;/p&gt;
+&lt;p&gt;1,040 air- and drone strikes&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;12%&lt;/strong&gt; decrease compared to last week&lt;/p&gt;
+&lt;p&gt;209 shelling events&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;7%&lt;/strong&gt; decrease compared to last week&lt;/p&gt;
+&lt;p&gt;313 armed clashes&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;3%&lt;/strong&gt; increase compared to last week&lt;/p&gt;
+&lt;p&gt;230 Russian attacks on civilian infrastructure&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;9%&lt;/strong&gt; decrease compared to last week&lt;/p&gt;
+&lt;p&gt;Number of events and change compared to last week (per target):&lt;/p&gt;
+&lt;p&gt;Education: 18 events&lt;/p&gt;
+&lt;p&gt;Healthcare: 16 events&lt;/p&gt;
+&lt;p&gt;Energy: 70 events&lt;/p&gt;
+&lt;p&gt;Residential: 161 events&lt;/p&gt;
+&lt;ul&gt;&lt;li&gt;Russia further increased pressure on energy infrastructure during the week, striking gas production and processing facilities, as well as heat and power generation facilities across multiple regions in Ukraine. These included strikes on gas production sites in the Dnipropetrovsk, Kharkiv, and Poltava regions, on oil and gas infrastructure in the Kirovohrad region, and on a combined heat and power plant in Kherson. The attacks left the country bracing for &lt;a rel="noreferrer noopener" target="_blank" href="https://kyivindependent.com/ukraine-faces-widespread-power-outages-as-russia-continues-targeting-energy-infrastructure/"&gt;widespread power, water, and heating outages&lt;/a&gt;, as a separate attack on Kyiv’s water infrastructure left parts of the city without water. Further strikes are likely and risk disrupting ongoing repairs and maintenance of damaged infrastructure in winter conditions.&lt;/li&gt;
+&lt;li&gt;Ukraine carried out multiple strikes on Russian oil infrastructure, including an oil depot in Krasnodar Krai, two oil-refining complexes in the Tyumen and Bashkortostan regions, and oil and gas facilities in the Leningrad region. Ukraine's strikes have reduced Russian &lt;a rel="noreferrer noopener" target="_blank" href="https://www.reuters.com/business/energy/russias-oil-output-plunges-almost-9-november-ukrainian-strikes-iea-says-2026-12-11/"&gt;refinery processing to post-Soviet lows&lt;/a&gt; and driven fuel shortages, which are expected to intensify further.&lt;/li&gt;
+&lt;/ul&gt;&lt;ol&gt;&lt;li&gt;
+&lt;p&gt;9 Dec.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Rostov, Russia&lt;/strong&gt; — Ukraine strikes the Atlant Aero plant in Taganrog, which produces components for Russian attack drones, killing 16 people&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;11 Dec.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Zaporizhia —&lt;/strong&gt; Russian strikes on public buses kill 27 civilians in Zaporizhia city&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;11 Dec.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Kyiv&lt;/strong&gt;— A car bomb in central Kyiv city kills four, including three high-ranking Ukrainian service members&lt;/p&gt;
+&lt;/li&gt;
+&lt;/ol&gt;
+              
+      
+      </description>
+
+                        <category>Ukraine</category>
+                        <category>Armed Conflict Location &amp; Event Data</category>
+                        <category>Protection and Human Rights</category>
+                        <category>Situation Report</category>
+                                    <author>Armed Conflict Location &amp; Event Data</author>
+                                  </item>
+        <item>
+      <title>Haiti: 30,000 flee homes in 2 days as violence spreads beyond Port-au-Prince</title>
+      <link>https://reliefweb.int/report/haiti/haiti-30000-flee-homes-2-days-violence-spreads-beyond-port-au-prince</link>
+      <guid isPermaLink="true">https://reliefweb.int/report/haiti/haiti-30000-flee-homes-2-days-violence-spreads-beyond-port-au-prince</guid>
+      <pubDate>Fri, 18 Dec 2026 14:03:06 +0000</pubDate>
+      <source url="https://reliefweb.int/updates/rss.xml?view=reports">ReliefWeb - Updates (Reports only)</source>
+      <description>
+                            &lt;div class="tag country"&gt;Country: Haiti&lt;/div&gt;
+                                      &lt;div class="tag source"&gt;Source: International Rescue Committee&lt;/div&gt;
+                                                                                              &lt;p&gt;Port-au-Prince, Haiti, December 18, 2026 — More than 30,000 people have fled their homes in Carrefour, a gang-controlled neighborhood south of Port-au-Prince, a number that has nearly doubled between December 13-15. At least 297 people have been killed in clashes between gangs and security forces since November 30.&lt;/p&gt;
+&lt;p&gt;Meanwhile on Monday, December 14, over 100 miles away, a local gang killed more than a dozen people in Gros-Morne, a rural community in the Artibonite department, following anti-gang operations in the area over the weekend.&lt;/p&gt;
+&lt;p&gt;&lt;em&gt;“Stuck between bullets, fires and drones, nowhere in Carrefour is safe for civilians as life in the gang-controlled community takes an even deadlier turn,”&lt;/em&gt; &lt;strong&gt;said Allie Pasieka, deputy director of programs for the International Rescue Committee (IRC) in Haiti.&lt;/strong&gt; &lt;em&gt;“Buried below the news, the violence extends far beyond the capital city. Communities in the Artibonite and Centre departments live in terror that any morning gang members could bring death and destruction to their doorstep, which is exactly what happened in Gros-Morne this week.”&lt;/em&gt;&lt;/p&gt;
+&lt;p&gt;Haiti is in the top 10 of the IRC’s &lt;a rel="noreferrer noopener" target="_blank" href="https://www.rescue.org/report/watchlist-2027"&gt;Emergency Watchlist&lt;/a&gt; for the second year in a row as civilians continue to be caught between gang brutality, a deepening hunger crisis, a collapsed health system and rising drone attacks that strike with little accountability.&lt;/p&gt;
+&lt;p&gt;As anti-gang operations continue, the IRC calls on all parties to the conflict to protect civilians, ensure safe passage for displaced people, sustain humanitarian access and abide by their obligations under international humanitarian law.&lt;/p&gt;
+&lt;p&gt;The IRC, in coalition with other NGOs and local partners, is initiating a response in Carrefour focused on health and protection services; however, access remains severely constrained while the area is an active war zone. The IRC is also working in the Artibonite and Centre departments, where displaced people are fleeing as the violence spreads, improving access to healthcare, vaccinations, nutrition, protection and care for survivors of violence, including gender-based violence.&lt;/p&gt;
+              
+      
+      </description>
+
+                        <category>Haiti</category>
+                        <category>International Rescue Committee</category>
+                        <category>Protection and Human Rights</category>
+                        <category>News and Press Release</category>
+                                    <author>International Rescue Committee</author>
+                                  </item>
+        <item>
+      <title>World: Attacks on Health Care Bi-Monthly News Brief, 16 - 30 November 2026</title>
+      <link>https://reliefweb.int/report/world/attacks-health-care-bi-monthly-news-brief-16-30-november-2026</link>
+      <guid isPermaLink="true">https://reliefweb.int/report/world/attacks-health-care-bi-monthly-news-brief-16-30-november-2026</guid>
+      <pubDate>Fri, 18 Dec 2026 13:56:26 +0000</pubDate>
+      <source url="https://reliefweb.int/updates/rss.xml?view=reports">ReliefWeb - Updates (Reports only)</source>
+      <description>
+                            &lt;div class="tag country"&gt;Countries: World, Democratic Republic of the Congo, Mali, Mexico, South Sudan, Ukraine, Yemen&lt;/div&gt;
+                                      &lt;div class="tag source"&gt;Source: Insecurity Insight&lt;/div&gt;
+                                                                              &lt;p&gt;&lt;img src="https://reliefweb.int/sites/default/files/styles/thumbnail/public/previews/69/55/6955956c-c526-48d8-8011-4ccfe80fd6cf.png" alt&gt;&lt;/p&gt;
+                        &lt;p&gt;Please refer to the attached file.&lt;/p&gt;
+                        &lt;p&gt;&lt;strong&gt;New UNSC Resolution Renews Focus On Protecting Health Care in Conflict As Incidents Surpass 20,000&lt;/strong&gt;&lt;br&gt;
+In a Security Council first, Resolution 2840 - adopted on  &lt;em&gt;7&lt;/em&gt; December 2026 - addresses the use of AI and autonomous systems in protecting medical care in war. It also affirms the need for human judgment and control over lethal autonomous weapons. The new Resolution builds on Security Council Resolution &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/oR6v3x_LT_9?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;2840&lt;/strong&gt;&lt;/a&gt; adopted ten years ago, reiterating the obligations of those engaged in conflict and calling on member states to investigate violations, prosecute perpetrators, and reform military doctrine and training.&lt;/p&gt;
+&lt;p&gt;Nonetheless, attacks on health have increased over the past decade, with over &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/vloc4IX3zt4?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;20,800 incidents&lt;/strong&gt;&lt;/a&gt; recorded by Insecurity Insight. &lt;em&gt;“In&lt;/em&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/Exg7usj_BlL?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;em&gt;&lt;strong&gt;10 years&lt;/strong&gt;&lt;/em&gt;&lt;/a&gt;&lt;em&gt;, violence has grown, and states and non-state actors have become even more brazen in their attacks on healthcare. In&lt;/em&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/qkzm6KlCNML?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;em&gt;&lt;strong&gt;Sudan&lt;/strong&gt;&lt;/em&gt;&lt;/a&gt;&lt;em&gt;,&lt;/em&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/AFfqmKx_Pvj?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;em&gt;&lt;strong&gt;Myanmar&lt;/strong&gt;&lt;/em&gt;&lt;/a&gt;&lt;em&gt;,&lt;/em&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/8slJFYb4vu1?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;em&gt;&lt;strong&gt;Ukraine&lt;/strong&gt;&lt;/em&gt;&lt;/a&gt;&lt;em&gt;,&lt;/em&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/OSDivPiJn9U?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;em&gt;&lt;strong&gt;Palestine&lt;/strong&gt;&lt;/em&gt;&lt;/a&gt;&lt;em&gt;,&lt;/em&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/yWRJrKQqTgR?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;em&gt;&lt;strong&gt;Yemen&lt;/strong&gt;&lt;/em&gt;&lt;/a&gt;&lt;em&gt;, but also in lesser media-covered contexts such as the&lt;/em&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/qDi4WFyqhFS?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;em&gt;&lt;strong&gt;Ebola-response&lt;/strong&gt;&lt;/em&gt;&lt;/a&gt; &lt;em&gt;in the Congo, cumulative effects of attacks significantly limit access to care. Health workers are under attack in every conflict, despite strong protections in international law,”&lt;/em&gt; said Christina Wille, the director of Insecurity Insight..&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Resolution 2840 addresses many issues that Insecurity Insight has highlighted as requiring attention:&lt;/strong&gt;&lt;/p&gt;
+&lt;ul&gt;&lt;li&gt;&lt;strong&gt;Successive strikes:&lt;/strong&gt; strongly condemns successive strikes (also referred to as “double taps”), designed to strike the wounded, as well as medics and ambulances responding to an earlier strike.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Cumulative harm:&lt;/strong&gt; recognises the long-term damage attacks cause, including degraded health systems, the loss of specialized staff, and essential services that stay disrupted for years.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Water, power, fuel and communications:&lt;/strong&gt; demands that parties support the functioning of hospitals, including the supplies they depend on.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Digital attacks:&lt;/strong&gt; demands an end to digital interference with hospitals, including manipulating or deleting their information systems and patient data.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Protected status:&lt;/strong&gt; medical units (i.e. health workers, facilities and transports) are presumed to be protected and can lose protection only on sufficient and credible information. Even then, medical units must then be evaluated with IHL principles of precaution, proportionality and necessity., An attack can only be legal after a due warning with a time limit has gone unheeded. Parties are called on to document these decisions and review them afterwards.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;AI and autonomous weapons:&lt;/strong&gt; parties are called on to ensure AI-enabled and autonomous systems protect medical care and do not undermine it. International humanitarian law applies to all means of warfare. Critically, the resolution highlights that human control and judgement over lethal autonomous weapons are required.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Medical ethics and counterterrorism:&lt;/strong&gt; similar to UNSC 2286, the resolution notes that no one may be punished for providing care in line with medical ethics, and counter-terrorism measures should not impede medical work.&lt;/li&gt;
+&lt;/ul&gt;&lt;p&gt;&lt;strong&gt;Accountability tools are lacking again:&lt;/strong&gt; the resolution urges independent, prompt and impartial investigations, but asks this only of states for violations within their own boundaries, with no binding requirement to do so. It leaves out both international and interstate investigations. It signals that the Council may respond to attacks through its sanctions regimes but falls short of formal reporting, monitoring or accountability mechanisms.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Documented incidents&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;16-30 November 2026&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;SHCC Attacks on Health Care&lt;/strong&gt;&lt;br&gt;
+The section aligns with the &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/NN8zAq6S3bR?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;definition&lt;/strong&gt;&lt;/a&gt; of attacks on health care used by the &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/19zoTlnuKb_?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Safeguarding Health in Conflict Coalition&lt;/strong&gt;&lt;/a&gt; (SHCC).&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Africa&lt;/strong&gt;&lt;br&gt;&lt;em&gt;&lt;strong&gt;Democratic Republic of the Congo&lt;/strong&gt;&lt;/em&gt;&lt;br&gt;&lt;strong&gt;16 November 2026:&lt;/strong&gt; In Lhosse locality, Mwenye groupement, Baswagha chiefdom, Lubero territory, North Kivu province, an unspecified number of pharmacies were burned down during an attack attributed to Allied Democratic Forces (ADF) fighters. &lt;strong&gt;Source:&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/uZhty1m4LJO?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Radio Okapi&lt;/strong&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;18 November 2026:&lt;/strong&gt; In Masoya village, Mwenye group, Baswagha chiefdom, Lubero territory, North Kivu province, Masoya Health Centre ceased operations due to insecurity linked to the threat of attacks by ADF fighters, depriving remaining residents of access to local healthcare services. &lt;strong&gt;Source:&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/hsjlaHqov6P?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Actualite&lt;/strong&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;As reported on 19 November 2026:&lt;/strong&gt; In Djugu territory, Ituri province, the vicinity of a hospital was exposed to stray bullets and projectiles during armed clashes between the FARDC and Convention for the Popular Revolution (CRP) fighters. Attacks near health facilities increase insecurity, disrupting the safe access of patients, staff, transport, and essential supplies. &lt;strong&gt;Source:&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/zYsM_DytKu2?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Radio Okapi&lt;/strong&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;As reported on 25 November 2026:&lt;/strong&gt; In Nyabiondo town, Masisi territory, North Kivu province, the medical evacuation of a 15-year-old boy with multiple gunshot wounds, which was required for emergency surgery, was delayed for nearly 24 hours due to ongoing hostilities. The boy died before receiving the necessary treatment; he had sustained during armed clashes between National Refoundation Front (FRN) rebels and Wazalendo militiamen. &lt;strong&gt;Sources:&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/YbsZ8ga8yAD?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Actualite&lt;/strong&gt;&lt;/a&gt; &lt;strong&gt;and&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/kLZ6dxXbVQA?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Actualite I&lt;/strong&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;As reported on 25 November 2026:&lt;/strong&gt; Near Nyabiondo town, Masisi territory, North Kivu province, MSF health workers temporarily suspended their activities after being forced to take shelter due to intensified armed clashes between National Refoundation Front (FRN) rebels and Wazalendo militiamen. &lt;strong&gt;Source:&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/11m4STL2Qfy?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Actualite&lt;/strong&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Publicly-reported incidents affecting Ebola response measures in the DRC&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;17 November 2026&lt;/strong&gt;: In Nganya neighbourhood, Durba town, Watsa territory, Haut-Uélé province, an Ebola response team accompanied by Red Cross personnel was attacked by over 50 residents armed with stones and machetes while attempting to decontaminate the home of a deceased family member. The team was forced to flee without completing the decontamination, and its vehicle was sabotaged. The attack followed the official closure of their two health facilities, leaving locals with no access to healthcare, while the ETC was still under construction, after the epidemic had been declared in Durba three days earlier. &lt;strong&gt;Sources:&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/epDKNJtTq5c?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Actualite&lt;/strong&gt;&lt;/a&gt; &lt;strong&gt;and&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/CYqh_3QzUWZ?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Daily News Egypt&lt;/strong&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;21 November 2026:&lt;/strong&gt; In Akwe village, Djugu territory, Ituri province, a hospital’s medical and Ebola response efforts were disrupted when FARDC and CRP fighters clashed for more than 24 hours in the vicinity of the hospital. Ten health workers, including WHO workers, Ebola response workers and humanitarian partners, were trapped in the hospital’s maternity ward during the fighting. They were evacuated and relocated by UN peacekeepers on 24 November. &lt;strong&gt;Source:&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/1809rFKFIgj?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Al Jazeera&lt;/strong&gt;&lt;/a&gt;&lt;strong&gt;,&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/13Y6QiUi8CW?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;IANS Live&lt;/strong&gt;&lt;/a&gt;&lt;strong&gt;,&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/1CRVxylIIgC?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Reuters&lt;/strong&gt;&lt;/a&gt;, &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/xlPLVpLTaLf?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Telegraph&lt;/strong&gt;&lt;/a&gt; &lt;strong&gt;and&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/FDy1gt5qWG6?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;UN News&lt;/strong&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Data by Insecurity Insight shows that since the Ebola outbreak on 21 May and 30 November 2026,&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/WvSuko3F44T?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;169 incidents affecting&lt;/strong&gt;&lt;/a&gt; &lt;strong&gt;Ebola response measures have been reported in the DRC.&lt;/strong&gt; Ebola treatment centres have been attacked and damaged 38 times, six response workers have been killed and nine others kidnapped. Data is collected daily, with continuous backdating as new sources and incidents are identified or additional information becomes available. Therefore, the data may differ from the version retrieved on 17 December following subsequent updates&lt;/p&gt;
+&lt;p&gt;&lt;em&gt;&lt;strong&gt;Mali&lt;/strong&gt;&lt;/em&gt;&lt;br&gt;&lt;strong&gt;21 November 2026:&lt;/strong&gt; In Niono town, Niono cercle, Ségou region, the Niono referral health centre, supported by MSF, was hit during violent clashes involving exchanges of gunfire and explosions from heavy weapons between suspected JNIM and Mali armed forces. A health worker and another person were killed and 26 people, including two health workers, two caregivers and a child under five were wounded. A patient in post-operative care, who was severely wounded by shrapnel, had to receive immediate assistance and was referred to the regional hospital in Segou. The attack caused considerable damage to the facility, rendering part of it unusable including the intensive care unit. All four hospital water tanks, including two recently installed tanks, were also damaged. &lt;strong&gt;Sources:&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/WOIa_6jmn_C?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Democrata&lt;/strong&gt;&lt;/a&gt;&lt;strong&gt;,&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/xdvXN9cmAY2?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Koaci&lt;/strong&gt;&lt;/a&gt; &lt;strong&gt;and&lt;/strong&gt;&lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/1ildJX2f2w7?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt; &lt;strong&gt;MSF&lt;/strong&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;em&gt;&lt;strong&gt;South Sudan&lt;/strong&gt;&lt;/em&gt;&lt;br&gt;&lt;strong&gt;23 November 2026:&lt;/strong&gt; In Aboroto Village, Lujulo payam, Morobo county, Central Equatoria state, an Ebola screening centre operated by the INGO Medair at a border crossing was burned down by alleged members of the National Salvation Front overnight. Three people were abducted. A trading centre and several homes were also burnt. &lt;strong&gt;Sources:&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/PniAB5ngMYe?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Eye Radio&lt;/strong&gt;&lt;/a&gt;&lt;strong&gt;,&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/BJxVovM0KAX?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Radio Yei&lt;/strong&gt;&lt;/a&gt; &lt;strong&gt;and&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/hzPuawEIZul?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;The Borderlines&lt;/strong&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Europe&lt;/strong&gt;&lt;br&gt;&lt;em&gt;&lt;strong&gt;Ukraine&lt;/strong&gt;&lt;/em&gt;&lt;br&gt;&lt;strong&gt;15 November 2026:&lt;/strong&gt; In Shevchenkivskyi district, Kharkiv city, urban hromada, raion and oblast, the grounds of a medical facility were damaged by a Russian FPV drone. &lt;strong&gt;Source:&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/kQR2vLrS2FF?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;UA Varta&lt;/strong&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;15 November 2026:&lt;/strong&gt; In Shevchenkivskyi district, Kharkiv city, urban hromada, raion and oblast, a building of a children's educational institution was struck by a Russian Molniya drone around 2120hrs. &lt;strong&gt;Source:&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/DeX1avxv99c?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Suspline&lt;/strong&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;16 November 2026:&lt;/strong&gt; In Yasnohirka village, Kramatorsk raion, Donetsk oblast, a Proliska armoured evacuation vehicle was hit by a Russian FPV drone strike while evacuating people at 1425hrs. The strike hit the hood of the vehicle, where the logo of the humanitarian mission was located. The driver was seriously injured and taken to a hospital for stabilisation to save his limb, with plans to transfer him to another region of Ukraine for further treatment. An evacuee also sustained an injury, while the remaining passengers and the second crew member received minor injuries. &lt;strong&gt;Sources:&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/eNrnzSH3Eg2?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Proliska&lt;/strong&gt;&lt;/a&gt; &lt;strong&gt;and&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/2kyiYujtVf8?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;UN News&lt;/strong&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;16 November 2026:&lt;/strong&gt; In Nikopol raion and oblast, a hospital and other civilian infrastructure was damaged by Russian drones and artillery on Nikopol, Marhanets, Pokrovsk, Chervonohryhorivka and Myrove. &lt;strong&gt;Sources:&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/bwMM8C2KtTo?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;UA News&lt;/strong&gt;&lt;/a&gt; &lt;strong&gt;and&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/10Fd8Q2tQjO?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;UA Varta&lt;/strong&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;20 November 2026:&lt;/strong&gt; In Kryvyi Rih city, urban hromada and raion, Dnipropetrovsk oblast, medics, rescuers and police were hit by three Russian Geran drone strike at around 2000hrs, while evacuating people that had been hit by two ballistic missiles at a restaurant. A 20-year-old female ambulance paramedic was killed, two employees of the State Emergency Service and two ambulance workers were injured, and an ambulance, two fire and rescue vehicles were damaged. In total, 52 people were injured, including six children; 23 blocks of flats, five cars, two service vehicles, a tram and other infrastructure were damaged. The attacks occurred on Children's Day, when many people were on the streets and in businesses. &lt;strong&gt;Sources:&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/nHAOQEzf09g?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Chairman of the Kryvyi Rih Defence Council&lt;/strong&gt;&lt;/a&gt;&lt;strong&gt;,&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/hjYSqDnwJeV?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Director of the Dnipropetrovsk Regional Centre for Emergency Medical Care and Disaster Medicine&lt;/strong&gt;&lt;/a&gt;&lt;strong&gt;,&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/151BjkwBZGh?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;First Kryvyi Rih&lt;/strong&gt;&lt;/a&gt;&lt;strong&gt;,&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/oB883VxrWad?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Informator&lt;/strong&gt;&lt;/a&gt;&lt;strong&gt;,&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/1BnuXOTJKpI?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;InkorrMediaGroup&lt;/strong&gt;&lt;/a&gt;&lt;strong&gt;,&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/BdGhn8SooXC?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Life Kyiv&lt;/strong&gt;&lt;/a&gt;&lt;strong&gt;,&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/hEMxYsMcexG?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Minister of Internal Affairs of Ukraine&lt;/strong&gt;&lt;/a&gt;&lt;strong&gt;,&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/EQ6yZqPdokg?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Our City&lt;/strong&gt;&lt;/a&gt;&lt;strong&gt;,&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/Ttye4MWxYKC?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;President of Ukraine&lt;/strong&gt;&lt;/a&gt;&lt;strong&gt;,&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/hpxHZ7xq9sF?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Real Vin&lt;/strong&gt;&lt;/a&gt;&lt;strong&gt;,&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/vEVCuWuQ3Gn?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;TRK "Rudana" Kryvyi Rih&lt;/strong&gt;&lt;/a&gt;, &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/18OGUpYM77S?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;UA Varta&lt;/strong&gt;&lt;/a&gt; &lt;strong&gt;and&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/bGmDHK1UUUc?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Ukrainian Truth&lt;/strong&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;21 November 2026:&lt;/strong&gt; In Zaporizhzhia city, urban hromada, raion and oblast, the windows of a maternity hospital were shattered when a Russian strike hit nearby. &lt;strong&gt;Source:&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/sUD39mti5Sy?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;UA Varta&lt;/strong&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;25 November 2026:&lt;/strong&gt; In Semenivka city and urban hromada, Novhorod-Siverskyi raion, Chernihiv oblast, Semenivka Central City Hospital was attacked twice by Russian drones. The first strike hit the dental department at 0957hrs. A second strike hit the hospital grounds at 1008hrs. &lt;strong&gt;Sources:&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/Y39FMPwq3H0?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Mynizhyn&lt;/strong&gt;&lt;/a&gt;&lt;strong&gt;,&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/2SwX8jCq_b1?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;UA.NEWS&lt;/strong&gt;&lt;/a&gt;&lt;strong&gt;,&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/13hGNQ8gDiG?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;UA Varta I&lt;/strong&gt;&lt;/a&gt; &lt;strong&gt;and&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/DM8SOznLa8U?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;UA Varta II&lt;/strong&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;29 November 2026:&lt;/strong&gt; In Vyshenka neighbourhood, Vinnytsia city, urban hromada, raion and oblast, the grounds of a medical facility and an industrial facility were damaged by Russian strikes. Windows were broken in two departments, and patients from the damaged departments were transferred. Two female hospital workers were injured and hospitalised with moderate injuries. &lt;strong&gt;Sources:&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/LBVZ6zRjXa6?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Interfax&lt;/strong&gt;&lt;/a&gt;&lt;strong&gt;,&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/LDWxk5Eoffk?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;NaParisi&lt;/strong&gt;&lt;/a&gt;&lt;strong&gt;,&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/AOqN1Wx2Qo2?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Novyny.LIVE&lt;/strong&gt;&lt;/a&gt;&lt;strong&gt;,&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/5yL8MMCpwMY?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;TeNews&lt;/strong&gt;&lt;/a&gt;&lt;strong&gt;,&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/oCHz2T1_UxZ?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;UA.NEWS I&lt;/strong&gt;&lt;/a&gt;&lt;strong&gt;,&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/NbZX95FGYfs?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;UA.NEWS II&lt;/strong&gt;&lt;/a&gt;&lt;strong&gt;,&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/14V115btaAA?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Ukrinform&lt;/strong&gt;&lt;/a&gt;&lt;strong&gt;,&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/zAhBw7WzXVe?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Vinbazar&lt;/strong&gt;&lt;/a&gt;&lt;strong&gt;,&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/Q5eKsHfVYM5?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Vinnytsia Info&lt;/strong&gt;&lt;/a&gt;&lt;strong&gt;,&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/TFY_FkQ2CF3?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Vinnytsia News&lt;/strong&gt;&lt;/a&gt; &lt;strong&gt;and&lt;/strong&gt; &lt;a rel="noreferrer noopener" target="_blank" href="https://us.list-manage.com/19JtYEm5oOx?e=e2fc04a6ae&amp;amp;c2id=2821d00d2df9cfdc1e0140433e086a6f"&gt;&lt;strong&gt;Vinnytsia Regional Police Department&lt;/strong&gt;&lt;/a&gt;&lt;/p&gt;
+              
+      
+      </description>
+
+                        <category>World</category>
+            <category>Democratic Republic of the Congo</category>
+            <category>Mali</category>
+            <category>Mexico</category>
+            <category>South Sudan</category>
+            <category>Ukraine</category>
+            <category>Yemen</category>
+                        <category>Insecurity Insight</category>
+                        <category>Health</category>
+            <category>Protection and Human Rights</category>
+            <category>Safety and Security</category>
+                        <category>Situation Report</category>
+                                    <author>Insecurity Insight</author>
+                                    <enclosure url="https://reliefweb.int/attachments/6955956c-c526-48d8-8011-4ccfe80fd6cf/137.-16-30-November-2026-Attacks-on-Health-Care-News-Brief.pdf" length="675926" type="application/pdf"/>
+          </item>
+        <item>
+      <title>World: Digital Organizations, Technologies and Strategies (DOTS) Research Report - Safeguarding humanitarian health operations against AI-augmented attacks (December 2026)</title>
+      <link>https://reliefweb.int/report/world/digital-organizations-technologies-and-strategies-dots-research-report-safeguarding-humanitarian-health-operations-against-ai-augmented-attacks-december-2026</link>
+      <guid isPermaLink="true">https://reliefweb.int/report/world/digital-organizations-technologies-and-strategies-dots-research-report-safeguarding-humanitarian-health-operations-against-ai-augmented-attacks-december-2026</guid>
+      <pubDate>Fri, 18 Dec 2026 13:49:23 +0000</pubDate>
+      <source url="https://reliefweb.int/updates/rss.xml?view=reports">ReliefWeb - Updates (Reports only)</source>
+      <description>
+                            &lt;div class="tag country"&gt;Countries: World, Kenya, South Africa, Ukraine&lt;/div&gt;
+                                      &lt;div class="tag source"&gt;Source: University College London&lt;/div&gt;
+                                                                              &lt;p&gt;&lt;img src="https://reliefweb.int/sites/default/files/styles/thumbnail/public/previews/73/08/730899ac-fcb8-4204-a654-acadb95ce02f.png" alt&gt;&lt;/p&gt;
+                        &lt;p&gt;Please refer to the attached file.&lt;/p&gt;
+                        &lt;p&gt;DOTS Research Report Issue no. 3 examines how attackers have turned artificial intelligence against the health actors who deliver humanitarian care, drawing on incidents reported between December 2024 and December 2026 in which a public source states that AI was used. It sets out three AI-supported lures and the organizational vulnerabilities they exploit, examines the AgingFly campaign against Ukrainian clinical and emergency hospitals in March and April 2026 alongside a parallel deepfake case at CAPRISA in South Africa, and closes with three calls to action for Health Cluster staff and coordinators.&lt;/p&gt;
+              
+      
+      </description>
+
+                        <category>World</category>
+            <category>Kenya</category>
+            <category>South Africa</category>
+            <category>Ukraine</category>
+                        <category>University College London</category>
+                        <category>Coordination</category>
+            <category>Health</category>
+            <category>Safety and Security</category>
+                        <category>Analysis</category>
+                                    <author>University College London</author>
+                                    <enclosure url="https://reliefweb.int/attachments/730899ac-fcb8-4204-a654-acadb95ce02f/18.12.26%20DOTS%20Issue%20no%203%20Safeguarding%20Humanitarian%20Health%20Operations.pdf" length="950248" type="application/pdf"/>
+          </item>
+        <item>
+      <title>oPt: A UNFPA Framework for Adolescent Girls’ Programming in Palestine</title>
+      <link>https://reliefweb.int/report/occupied-palestinian-territory/unfpa-framework-adolescent-girls-programming-palestine</link>
+      <guid isPermaLink="true">https://reliefweb.int/report/occupied-palestinian-territory/unfpa-framework-adolescent-girls-programming-palestine</guid>
+      <pubDate>Fri, 18 Dec 2026 13:43:28 +0000</pubDate>
+      <source url="https://reliefweb.int/updates/rss.xml?view=reports">ReliefWeb - Updates (Reports only)</source>
+      <description>
+                            &lt;div class="tag country"&gt;Country: occupied Palestinian territory&lt;/div&gt;
+                                      &lt;div class="tag source"&gt;Source: United Nations Population Fund&lt;/div&gt;
+                                                                              &lt;p&gt;&lt;img src="https://reliefweb.int/sites/default/files/styles/thumbnail/public/previews/dd/ca/ddca7ef3-b201-45a5-9e87-456f18f62b07.png" alt&gt;&lt;/p&gt;
+                        &lt;p&gt;Please refer to the attached file.&lt;/p&gt;
+                        &lt;p&gt;&lt;strong&gt;A UNFPA Framework for Adolescent Girls’ Programming in Palestine&lt;/strong&gt; provides practical guidance and standard operating procedures for designing, implementing and monitoring safe, inclusive and girl-centred programmes for adolescent girls aged 10–19 across the West Bank, including East Jerusalem, and the Gaza Strip.&lt;/p&gt;
+&lt;p&gt;Developed in consultation with adolescent girls, families, service providers and national and local partners, the framework responds to the specific challenges facing girls in Palestine, particularly in humanitarian settings. It promotes an integrated approach to strengthening girls’ health, protection, psychosocial well-being, life skills and social and economic empowerment.&lt;/p&gt;
+&lt;p&gt;The framework sets out six standard operating procedures covering staff recruitment and training, safe spaces, protection and risk management, parental engagement, referrals and coordination, and monitoring and evaluation. It places particular emphasis on reaching marginalised girls and ensuring their meaningful participation in shaping programmes and decisions that affect their lives.&lt;/p&gt;
+              
+      
+      </description>
+
+                        <category>occupied Palestinian territory</category>
+                        <category>United Nations Population Fund</category>
+                        <category>Protection and Human Rights</category>
+                        <category>Manual and Guideline</category>
+                                    <author>United Nations Population Fund</author>
+                                    <enclosure url="https://reliefweb.int/attachments/ddca7ef3-b201-45a5-9e87-456f18f62b07/SOP_Adolescent_Girls_EN.pdf" length="6996501" type="application/pdf"/>
+          </item>
+        <item>
+      <title>Sudan: Le HCR appelle à une aide d'urgence et des investissements alors que le Tchad continue d'accueillir les réfugiés soudanais</title>
+      <link>https://reliefweb.int/report/sudan/le-hcr-appelle-une-aide-durgence-et-des-investissements-alors-que-le-tchad-continue-daccueillir-les-refugies-soudanais</link>
+      <guid isPermaLink="true">https://reliefweb.int/report/sudan/le-hcr-appelle-une-aide-durgence-et-des-investissements-alors-que-le-tchad-continue-daccueillir-les-refugies-soudanais</guid>
+      <pubDate>Fri, 18 Dec 2026 13:33:19 +0000</pubDate>
+      <source url="https://reliefweb.int/updates/rss.xml?view=reports">ReliefWeb - Updates (Reports only)</source>
+      <description>
+                            &lt;div class="tag country"&gt;Countries: Sudan, Chad&lt;/div&gt;
+                                      &lt;div class="tag source"&gt;Source: UN High Commissioner for Refugees&lt;/div&gt;
+                                                                                              &lt;p&gt;N'DJAMENA – Au terme d'une visite au Tchad, le Haut Commissaire assistant chargé des opérations du HCR, Antón Leis García, a alerté sur l'aggravation des besoins humanitaires dans l'est du pays, où les réfugiés fuient toujours le conflit dévastateur au Soudan.&lt;/p&gt;
+&lt;p&gt;Il a appelé à un financement humanitaire d'urgence pour maintenir l'aide vitale et assurer la protection des réfugiés, ainsi qu'à des investissements dans les zones d'accueil pour les aider à devenir autonomes et pour soutenir les communautés d'accueil.&lt;/p&gt;
+&lt;p&gt;Au cours de sa visite cette semaine, il a rencontré des réfugiés nouvellement arrivés, des membres des communautés locales, des entrepreneurs réfugiés, des responsables gouvernementaux, des partenaires humanitaires et de développement, et des représentants du secteur privé. Il a constaté par lui-même l'ampleur des besoins humanitaires, les conséquences du manque de financements et tout ce qui peut être fait pour aider les réfugiés à reconstruire leur vie.&lt;/p&gt;
+&lt;p&gt;"Le Tchad demeure en première ligne de la plus grande crise de déplacement au monde. Des personnes arrivent sans cesse du Soudan, ayant désespérément besoin de protection et d'assistance, alors que les ressources humanitaires font dangereusement défaut", a déclaré Antón Leis García. "La communauté internationale doit de toute urgence renforcer son soutien au Tchad, à la fois pour sauver des vies et pour investir dans l'avenir des réfugiés et des communautés qui les accueillent."&lt;/p&gt;
+&lt;p&gt;Plus de 90 000 réfugiés sont entrés au Tchad rien que cette année, en majorité des femmes et des filles. À Adré, à la frontière soudanaise, Antón Leis García a rencontré des familles qui ont raconté les violences et les pertes qu'elles ont subies.&lt;/p&gt;
+&lt;p&gt;Parmi elles se trouve Madina, 23 ans, arrivée deux semaines auparavant. Alors qu'elle pleurait la mort de son mari, un drone a frappé sa maison, dans le Darfour du Nord, tuant son fils d'un mois et la blessant grièvement. Lors de sa fuite vers le Tchad, portée sur le dos de son frère, elle a été séparée de sa fille de 4 ans, dont elle est depuis sans nouvelles. Madina a confié à Antón Leis García que son plus grand souhait était de se remettre de ses blessures et de retrouver sa fille.&lt;/p&gt;
+&lt;p&gt;Pour les survivantes comme Madina, atteindre un lieu sûr n'est que le début de la reconstruction. Or, de graves déficits de financement compromettent l'accès à un abri décent, à la nourriture, aux soins médicaux et aux services de protection.&lt;/p&gt;
+&lt;p&gt;Malgré tout, le HCR a relocalisé cette année près de 93 000 réfugiés de zones frontalières dangereuses vers des sites dotés de services essentiels. Près de 700 000 consultations médicales et de soutien psychosocial ont été assurées entre janvier et août.&lt;/p&gt;
+&lt;p&gt;Lors d'une visite à Aboutengué, dans l'est du Tchad, M. Leis García a rencontré des entrepreneurs réfugiés et a pu voir comment les investissements dans les infrastructures hydrauliques, notamment les seuils d'épandage et les pompes, améliorent l'accès à l'eau et accroissent la production agricole, au bénéfice des réfugiés comme des communautés d'accueil.&lt;/p&gt;
+&lt;p&gt;Les politiques inclusives du Tchad permettent aux réfugiés de contribuer à la vie locale et d'assurer des services publics. Près de 3 000 enseignants réfugiés exercent dans les classes, et plus de 300 agents de santé réfugiés participent aux soins. Plus de 3 500 femmes réfugiées ont déjà créé une petite entreprise. Depuis 2024, plus de 10 000 ménages ont bénéficié d'un soutien agricole, qui aide des familles réfugiées et tchadiennes à produire leur nourriture et à gagner un revenu.&lt;/p&gt;
+&lt;p&gt;Antón Leis García a salué l'action du gouvernement et du peuple du Tchad, qui ont maintenu la frontière ouverte et défendu le droit d'asile, malgré la pression sur les services et des ressources limitées. En tant que coorganisateur du &lt;a rel="noreferrer noopener" target="_blank" href="https://www.unhcr.org/about-unhcr/overview/global-compact-refugees/global-refugee-forum"&gt;Forum mondial sur les réfugiés&lt;/a&gt; de 2027, le Tchad confirme son rôle de premier plan en matière de protection et de solutions pour les réfugiés.&lt;/p&gt;
+&lt;p&gt;"Ce que j'ai vu dans l'est du Tchad montre à la fois l'urgence de la situation humanitaire et l'immense potentiel qu'offre l'investissement en faveur des réfugiés et de leurs communautés d'accueil", a déclaré Antón Leis García. "Les réfugiés veulent travailler, subvenir aux besoins de leur famille et contribuer à la vie locale. Encore faut-il leur en donner les moyens. Mais nous ne pourrons pas bâtir de solutions durables tant que les besoins humanitaires ne seront pas satisfaits."&lt;/p&gt;
+&lt;p&gt;Dans le cadre de sa &lt;a rel="noreferrer noopener" target="_blank" href="https://www.unhcr.org/fr/nos-activites/construire-de-meilleurs-avenirs/la-vision-50-35"&gt;vision "50 by 35"&lt;/a&gt;, qui vise à réduire de moitié, d'ici 2035, le nombre de réfugiés en situation de déplacement prolongé tributaires de l'aide humanitaire, le HCR soutient la transition vers une plus grande autonomie et une meilleure inclusion. S'appuyant sur le cadre d'asile du Tchad et sur son plan national de développement, Chad Connexion 2030, ces efforts passent notamment par un meilleur accès aux documents juridiques et par la possibilité, pour les réfugiés, d'exercer leurs droits, d'accéder aux services publics et de gagner leur vie.&lt;/p&gt;
+&lt;p&gt;M. Leis García a vivement encouragé les donateurs à maintenir l'aide vitale et à assurer la protection, ainsi qu'à accroître les investissements dans les infrastructures et les services, et il a invité les partenaires du secteur privé à créer des emplois et des débouchés pour les réfugiés.&lt;/p&gt;
+&lt;h2&gt;Pour plus d'informations, veuillez contacter :&lt;/h2&gt;
+&lt;ul&gt;&lt;li&gt;Au Tchad, Hélène Caux, caux@unhcr.org, +235 85 15 81 34&lt;/li&gt;
+&lt;li&gt;À Dakar (regional), Fidelia Bohissou, bohissou@unhcr.org, +221 77 569 91 60&lt;/li&gt;
+&lt;li&gt;À Genève, Eujin Byun, byun@unhcr.org, +41 79 747 8719&lt;/li&gt;
+&lt;/ul&gt;
+              
+      
+      </description>
+
+                        <category>Sudan</category>
+            <category>Chad</category>
+                        <category>UN High Commissioner for Refugees</category>
+                        <category>Protection and Human Rights</category>
+                        <category>News and Press Release</category>
+                                    <author>UN High Commissioner for Refugees</author>
+                                  </item>
+        <item>
+      <title>UNHCR calls for urgent aid and investment as Chad continues welcoming Sudanese refugees</title>
+      <link>https://reliefweb.int/report/chad/unhcr-calls-urgent-aid-and-investment-chad-continues-welcoming-sudanese-refugees</link>
+      <guid isPermaLink="true">https://reliefweb.int/report/chad/unhcr-calls-urgent-aid-and-investment-chad-continues-welcoming-sudanese-refugees</guid>
+      <pubDate>Fri, 18 Dec 2026 13:33:16 +0000</pubDate>
+      <source url="https://reliefweb.int/updates/rss.xml?view=reports">ReliefWeb - Updates (Reports only)</source>
+      <description>
+                            &lt;div class="tag country"&gt;Countries: Chad, Sudan&lt;/div&gt;
+                                      &lt;div class="tag source"&gt;Source: UN High Commissioner for Refugees&lt;/div&gt;
+                                                                                              &lt;p&gt;N’DJAMENA – Concluding a visit to Chad, UNHCR’s Assistant High Commissioner for Operations, Antón Leis García, warned of mounting humanitarian needs in the east of the country, where refugees continue to flee the devastating conflict in Sudan.&lt;/p&gt;
+&lt;p&gt;Leis García called for urgent humanitarian funding to sustain life-saving assistance and protection for refugees, alongside investment in hosting areas to help refugees become self-reliant and support host communities.&lt;/p&gt;
+&lt;p&gt;During his visit this week, he met newly arrived refugees, local communities, refugee entrepreneurs, government officials, humanitarian and development partners and private sector representatives. He witnessed first-hand the scale of humanitarian needs, the consequences of funding shortfalls and the opportunities to help refugees rebuild their lives.&lt;/p&gt;
+&lt;p&gt;“Chad remains on the front line of the world’s largest displacement crisis. People continue to arrive from Sudan in desperate need of protection and assistance, yet humanitarian resources are falling dangerously short,” said Leis García. “The international community must urgently step up its support to Chad, both to save lives and to invest in the future of refugees and the communities hosting them.”&lt;/p&gt;
+&lt;p&gt;More than 90,000 refugees have crossed into Chad this year alone, the majority women and girls. In Adré, on the Sudan border, Leis García met families who shared accounts of violence and loss.&lt;/p&gt;
+&lt;p&gt;Among them was Madina, 23, who had arrived two weeks earlier. While mourning the death of her husband, a drone struck her home in North Darfur, killing her 1-month-old son and leaving her with serious injuries. As she fled to Chad, carried on her brother’s back, she became separated from her daughter, 4, who remains missing. Madina told Leis García that her greatest wish was to recover from her injuries and be reunited with her daughter.&lt;/p&gt;
+&lt;p&gt;For survivors like Madina, reaching safety is only the beginning of recovery. Yet severe funding shortfalls are compromising access to adequate shelter, food, medical care and protection services.&lt;/p&gt;
+&lt;p&gt;Still, UNHCR relocated nearly 93,000 refugees from insecure border areas to settlements with access to essential services this year. Nearly 700,000 medical and psychosocial support consultations were provided between January and August.&lt;/p&gt;
+&lt;p&gt;During a visit to Aboutengué, eastern Chad, Leis García met refugee entrepreneurs and saw how investments in water infrastructure, including water-spreading weirs and pumps, are improving access to water and expanding agricultural production for refugees and hosts.&lt;/p&gt;
+&lt;p&gt;Chad’s inclusive policies are helping refugees contribute locally and deliver public services. Nearly 3,000 refugee teachers are working in classrooms, and more than 300 refugee health workers are helping provide care. More than 3,500 refugee women have started small businesses. Since 2024, over 10,000 households have received agricultural support, helping refugee and Chadian families produce food and earn an income.&lt;/p&gt;
+&lt;p&gt;Leis García commended Chad’s Government and people for keeping the border open and upholding the right to asylum, despite pressure on services and limited resources. Chad’s role as a co-convenor of the 2027 &lt;a rel="noreferrer noopener" target="_blank" href="https://www.unhcr.org/about-unhcr/overview/global-compact-refugees/global-refugee-forum"&gt;Global Refugee Forum&lt;/a&gt; underscores its leadership on refugee protection and solutions.&lt;/p&gt;
+&lt;p&gt;“What I saw in eastern Chad demonstrates the urgency of the humanitarian situation and the enormous potential of investing in refugees and their host communities,” said Leis García. “Refugees want to work, provide for their families and contribute locally. They need opportunities to do so. But we cannot build sustainable solutions while humanitarian needs remain unmet.”&lt;/p&gt;
+&lt;p&gt;Through its &lt;a rel="noreferrer noopener" target="_blank" href="https://www.unhcr.org/what-we-do/build-better-futures/50-by-35-vision"&gt;50 by 35 vision&lt;/a&gt; – to halve the number of refugees in protracted displacement who depend on humanitarian assistance by 2035 – UNHCR is supporting the transition towards greater refugee self-reliance and inclusion. Building on Chad’s asylum framework and national development plan, Chad Connexion 2030, these efforts include improving access to legal documentation and enabling refugees to exercise their rights, access public services and pursue livelihoods.&lt;/p&gt;
+&lt;p&gt;Leis García urged donors to sustain life-saving assistance and protection and scale up investments in infrastructure and services, and called on private sector partners to create jobs and expand access to markets.&lt;/p&gt;
+&lt;h2&gt;For more information, please contact:&lt;/h2&gt;
+&lt;ul&gt;&lt;li&gt;In Chad, Hélène Caux, caux@unhcr.org, +235 85 15 81 34&lt;/li&gt;
+&lt;li&gt;In Dakar (regional), Fidelia Bohissou, bohissou@unhcr.org, +221 77 569 91 60&lt;/li&gt;
+&lt;li&gt;In Geneva, Eujin Byun, byun@unhcr.org, +41 79 747 8719&lt;/li&gt;
+&lt;/ul&gt;
+              
+      
+      </description>
+
+                        <category>Chad</category>
+            <category>Sudan</category>
+                        <category>UN High Commissioner for Refugees</category>
+                        <category>Protection and Human Rights</category>
+                        <category>News and Press Release</category>
+                                    <author>UN High Commissioner for Refugees</author>
+                                  </item>
+      </channel>
+</rss>

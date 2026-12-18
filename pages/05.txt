@@ -1,0 +1,301 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss xmlns:dc="http://purl.org/dc/elements/1.1/" version="2.0" xml:base="https://www.unocha.org/">
+  <channel>
+    <title>OCHA - United Nations Office for the Coordination of Humanitarian Affairs</title>
+    <link>https://www.unocha.org/</link>
+    <description/>
+    <language>en</language>
+    
+    <item>
+  <title>Today's top news:  Haiti, South America, Yemen, Ukraine</title>
+  <link>https://www.unocha.org/news/todays-top-news-haiti-south-america-yemen-ukraine</link>
+  <description>&lt;span&gt;Today's top news:  Haiti, South America, Yemen, Ukraine&lt;/span&gt;
+
+            &lt;div class="field field--name-field-story-image field--type-entity-reference field--label-hidden field__item"&gt;&lt;article class="media media--type-image media--view-mode-media-library"&gt;
+      &lt;div class="js-media-library-item-preview"&gt;
+      
+            &lt;div class="field field--name-thumbnail field--type-image field--label-hidden field__item"&gt;  &lt;img loading="lazy" src="https://www.unocha.org/sites/default/files/styles/medium/public/2026-12/damaged_house_landscape.jpg" width="220" height="165" alt="Floodwaters and debris surround a damaged home in Ecuador, where heavy rains linked to El Niño have affected some 257,000 people since late August." class="image-style-medium"&gt;
+
+
+&lt;/div&gt;
+      
+    &lt;/div&gt;
+        &lt;div&gt;
+      Ecuador floods.jpg
+    &lt;/div&gt;
+  &lt;/article&gt;
+&lt;/div&gt;
+      &lt;span&gt;&lt;span&gt;Elayne Wangalwa&lt;/span&gt;&lt;/span&gt;
+&lt;span&gt;&lt;time datetime="2026-12-18T17:56:11+00:00" title="18 December 2026 5.56 p.m."&gt;18 Dec. 2026 5.56 p.m.&lt;/time&gt;
+&lt;/span&gt;
+
+            &lt;div class="field field--name-body field--type-text-with-summary field--label-hidden field__item"&gt;&lt;h2 id="haiti" data-ocha-h2-link="haiti"&gt;&lt;a data-ocha-h2-link-tag="haiti" href="#haiti"&gt;#&lt;/a&gt;Haiti&lt;/h2&gt;&lt;/div&gt;
+      </description>
+  <pubDate>Fri, 18 Dec 2026 17:56:11 +0000</pubDate>
+    <dc:creator>Elayne Wangalwa</dc:creator>
+    <guid isPermaLink="false">2564 at https://www.unocha.org</guid>
+    </item>
+<item>
+  <title>UN relief chief urges support, protection for families facing escalating violence in Haiti</title>
+  <link>https://www.unocha.org/news/un-relief-chief-urges-support-protection-families-facing-escalating-violence-haiti</link>
+  <description>&lt;span&gt;UN relief chief urges support, protection for families facing escalating violence in Haiti&lt;/span&gt;
+
+            &lt;div class="field field--name-field-story-image field--type-entity-reference field--label-hidden field__item"&gt;&lt;article class="media media--type-image media--view-mode-media-library"&gt;
+      &lt;div class="js-media-library-item-preview"&gt;
+      
+            &lt;div class="field field--name-thumbnail field--type-image field--label-hidden field__item"&gt;  &lt;img loading="lazy" src="https://www.unocha.org/sites/default/files/styles/medium/public/2026-12/As%20violence%20escalates%20in%20Carrefour%2C%20thousands%20of%20people%20%20are%20forced%20to%20flee%20by%20boat%20to%20the%20South%20Department.%20Photo%20Courtesy%20of%20Patrice%20Noel3.jpeg" width="220" height="147" alt="People flee escalating violence in Carrefour, Haiti, travelling by boat towards the South Department as insecurity forces thousands from their homes." class="image-style-medium"&gt;
+
+
+&lt;/div&gt;
+      
+    &lt;/div&gt;
+        &lt;div&gt;
+      Haiti violence flee
+    &lt;/div&gt;
+  &lt;/article&gt;
+&lt;/div&gt;
+      &lt;span&gt;&lt;span&gt;Elayne Wangalwa&lt;/span&gt;&lt;/span&gt;
+&lt;span&gt;&lt;time datetime="2026-12-18T17:02:54+00:00" title="18 December 2026 5.02 p.m."&gt;18 Dec. 2026 5.02 p.m.&lt;/time&gt;
+&lt;/span&gt;
+
+            &lt;div class="field field--name-body field--type-text-with-summary field--label-hidden field__item"&gt;&lt;p&gt;&lt;strong&gt;Statement on Haiti by Tom Fletcher, Under-Secretary-General for Humanitarian Affairs and Emergency Relief Coordinator&lt;/strong&gt;&lt;br&gt;&lt;/p&gt;&lt;/div&gt;
+      </description>
+  <pubDate>Fri, 18 Dec 2026 17:02:54 +0000</pubDate>
+    <dc:creator>Elayne Wangalwa</dc:creator>
+    <guid isPermaLink="false">2563 at https://www.unocha.org</guid>
+    </item>
+<item>
+  <title>Today's top news: Yemen, Occupied Palestinian Territory, Somalia, South Sudan, Democratic Republic of the Congo</title>
+  <link>https://www.unocha.org/news/todays-top-news-yemen-occupied-palestinian-territory-somalia-south-sudan-democratic-republic</link>
+  <description>&lt;span&gt;Today's top news: Yemen, Occupied Palestinian Territory, Somalia, South Sudan, Democratic Republic of the Congo&lt;/span&gt;
+
+            &lt;div class="field field--name-field-story-image field--type-entity-reference field--label-hidden field__item"&gt;&lt;article class="media media--type-image media--view-mode-media-library"&gt;
+      &lt;div class="js-media-library-item-preview"&gt;
+      
+            &lt;div class="field field--name-thumbnail field--type-image field--label-hidden field__item"&gt;  &lt;img loading="lazy" src="https://www.unocha.org/sites/default/files/styles/medium/public/2026-12/South%20Sudan%20farm.jpg" width="220" height="111" alt="A farmer stands amid the remains of a failed sorghum harvest on his farm in Kapoeta, South Sudan." class="image-style-medium"&gt;
+
+
+&lt;/div&gt;
+      
+    &lt;/div&gt;
+        &lt;div&gt;
+      South Sudan farm.jpg
+    &lt;/div&gt;
+  &lt;/article&gt;
+&lt;/div&gt;
+      &lt;span&gt;&lt;span&gt;Elayne Wangalwa&lt;/span&gt;&lt;/span&gt;
+&lt;span&gt;&lt;time datetime="2026-12-17T17:53:54+00:00" title="17 December 2026 5.53 p.m."&gt;17 Dec. 2026 5.53 p.m.&lt;/time&gt;
+&lt;/span&gt;
+
+            &lt;div class="field field--name-body field--type-text-with-summary field--label-hidden field__item"&gt;&lt;h2 id="yemen" data-ocha-h2-link="yemen"&gt;&lt;a data-ocha-h2-link-tag="yemen" href="#yemen"&gt;#&lt;/a&gt;Yemen&lt;/h2&gt;&lt;/div&gt;
+      </description>
+  <pubDate>Thu, 17 Dec 2026 17:53:54 +0000</pubDate>
+    <dc:creator>Elayne Wangalwa</dc:creator>
+    <guid isPermaLink="false">2562 at https://www.unocha.org</guid>
+    </item>
+<item>
+  <title>Acting early to save lives: A new global framework to speed up cholera response</title>
+  <link>https://www.unocha.org/news/acting-early-save-lives-new-global-framework-speed-cholera-response</link>
+  <description>&lt;span&gt;Acting early to save lives: A new global framework to speed up cholera response&lt;/span&gt;
+
+            &lt;div class="field field--name-field-story-image field--type-entity-reference field--label-hidden field__item"&gt;&lt;article class="media media--type-image media--view-mode-media-library"&gt;
+      &lt;div class="js-media-library-item-preview"&gt;
+      
+            &lt;div class="field field--name-thumbnail field--type-image field--label-hidden field__item"&gt;  &lt;img loading="lazy" src="https://www.unocha.org/sites/default/files/styles/medium/public/2025-08/UNI815341.jpg" width="220" height="147" alt="Children, parents, and caregivers receive cholera vaccinations in Khartoum State, Sudan, in response to an outbreak threatening many lives." class="image-style-medium"&gt;
+
+
+&lt;/div&gt;
+      
+    &lt;/div&gt;
+        &lt;div&gt;
+      Sudan cholera vaccine.jpg
+    &lt;/div&gt;
+  &lt;/article&gt;
+&lt;/div&gt;
+      &lt;span&gt;&lt;span&gt;Elayne Wangalwa&lt;/span&gt;&lt;/span&gt;
+&lt;span&gt;&lt;time datetime="2026-12-17T14:17:19+00:00" title="17 December 2026 2.17 p.m."&gt;17 Dec. 2026 2.17 p.m.&lt;/time&gt;
+&lt;/span&gt;
+
+            &lt;div class="field field--name-body field--type-text-with-summary field--label-hidden field__item"&gt;&lt;p&gt;&lt;em&gt;By Ioannis Kaffes&lt;/em&gt;&lt;/p&gt;&lt;/div&gt;
+      </description>
+  <pubDate>Thu, 17 Dec 2026 14:17:19 +0000</pubDate>
+    <dc:creator>Elayne Wangalwa</dc:creator>
+    <guid isPermaLink="false">2561 at https://www.unocha.org</guid>
+    </item>
+<item>
+  <title>Today's top news: Central Emergency Response Fund, Disability inclusion, Sudan, Yemen, Ukraine</title>
+  <link>https://www.unocha.org/news/todays-top-news-central-emergency-response-fund-disability-inclusion-sudan-yemen-ukraine</link>
+  <description>&lt;span&gt;Today's top news: Central Emergency Response Fund, Disability inclusion, Sudan, Yemen, Ukraine&lt;/span&gt;
+
+            &lt;div class="field field--name-field-story-image field--type-entity-reference field--label-hidden field__item"&gt;&lt;article class="media media--type-image media--view-mode-media-library"&gt;
+      &lt;div class="js-media-library-item-preview"&gt;
+      
+            &lt;div class="field field--name-thumbnail field--type-image field--label-hidden field__item"&gt;  &lt;img loading="lazy" src="https://www.unocha.org/sites/default/files/styles/medium/public/2026-12/UNI1032303.JPG" width="220" height="147" alt="A health worker screens a child for malnutrition in Blue Nile, Sudan, where families displaced by conflict are sheltering in schools and temporary settlements." class="image-style-medium"&gt;
+
+
+&lt;/div&gt;
+      
+    &lt;/div&gt;
+        &lt;div&gt;
+      Sudan.JPG
+    &lt;/div&gt;
+  &lt;/article&gt;
+&lt;/div&gt;
+      &lt;span&gt;&lt;span&gt;Elayne Wangalwa&lt;/span&gt;&lt;/span&gt;
+&lt;span&gt;&lt;time datetime="2026-12-16T17:41:51+00:00" title="16 December 2026 5.41 p.m."&gt;16 Dec. 2026 5.41 p.m.&lt;/time&gt;
+&lt;/span&gt;
+
+            &lt;div class="field field--name-body field--type-text-with-summary field--label-hidden field__item"&gt;&lt;h2 id="central-emergency-response-fund" data-ocha-h2-link="central-emergency-response-fund"&gt;&lt;a data-ocha-h2-link-tag="central-emergency-response-fund" href="#c"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;/div&gt;
+      </description>
+  <pubDate>Wed, 16 Dec 2026 17:41:51 +0000</pubDate>
+    <dc:creator>Elayne Wangalwa</dc:creator>
+    <guid isPermaLink="false">2560 at https://www.unocha.org</guid>
+    </item>
+<item>
+  <title>UN relief chief urges action to champion disability inclusion in humanitarian responses</title>
+  <link>https://www.unocha.org/news/un-relief-chief-urges-action-champion-disability-inclusion-humanitarian-responses</link>
+  <description>&lt;span&gt;UN relief chief urges action to champion disability inclusion in humanitarian responses&lt;/span&gt;
+
+            &lt;div class="field field--name-field-story-image field--type-entity-reference field--label-hidden field__item"&gt;&lt;article class="media media--type-image media--view-mode-media-library"&gt;
+      &lt;div class="js-media-library-item-preview"&gt;
+      
+            &lt;div class="field field--name-thumbnail field--type-image field--label-hidden field__item"&gt;  &lt;img loading="lazy" src="https://www.unocha.org/sites/default/files/styles/medium/public/2026-12/DSC03680-DxO_DeepPRIME%203.jpg" width="220" height="147" alt="UN relief chief Tom Fletcher joins Juan Ángel de Gouveia, Director General of Fundación Vanessa Peretti, in using sign language during an OCHA high-level event on disability inclusion in humanitarian action in New York on 16 December 2026." class="image-style-medium"&gt;
+
+
+&lt;/div&gt;
+      
+    &lt;/div&gt;
+        &lt;div&gt;
+      DSC03680.jpg
+    &lt;/div&gt;
+  &lt;/article&gt;
+&lt;/div&gt;
+      &lt;span&gt;&lt;span&gt;Elayne Wangalwa&lt;/span&gt;&lt;/span&gt;
+&lt;span&gt;&lt;time datetime="2026-12-16T16:40:01+00:00" title="16 December 2026 4.40 p.m."&gt;16 Dec. 2026 4.40 p.m.&lt;/time&gt;
+&lt;/span&gt;
+
+            &lt;div class="field field--name-body field--type-text-with-summary field--label-hidden field__item"&gt;&lt;p&gt;&lt;strong&gt;Remarks at Event on Championing Disability Inclusion in Humanitarian Action – OCHA High-Level Event on Disability by Tom Fletcher, Under-Secretary-Ge&lt;/strong&gt;&lt;/p&gt;&lt;/div&gt;
+      </description>
+  <pubDate>Wed, 16 Dec 2026 16:40:01 +0000</pubDate>
+    <dc:creator>Elayne Wangalwa</dc:creator>
+    <guid isPermaLink="false">2559 at https://www.unocha.org</guid>
+    </item>
+<item>
+  <title>Keeping a 20-year promise, donors renew their support for UN’s emergency fund in 2027</title>
+  <link>https://www.unocha.org/news/keeping-20-year-promise-donors-renew-their-support-uns-emergency-fund-2027</link>
+  <description>&lt;span&gt;Keeping a 20-year promise, donors renew their support for UN’s emergency fund in 2027&lt;/span&gt;
+
+            &lt;div class="field field--name-field-story-image field--type-entity-reference field--label-hidden field__item"&gt;&lt;article class="media media--type-image media--view-mode-media-library"&gt;
+      &lt;div class="js-media-library-item-preview"&gt;
+      
+            &lt;div class="field field--name-thumbnail field--type-image field--label-hidden field__item"&gt;  &lt;img loading="lazy" src="https://www.unocha.org/sites/default/files/styles/medium/public/2026-11/GTM_082026_UNOCHA_-9.jpg" width="220" height="147" alt="In Quiché, women carry food and supplies bought at the local market thanks to cash transfers from WFP. Photo: WFP/Nelson Pacheco" class="image-style-medium"&gt;
+
+
+&lt;/div&gt;
+      
+    &lt;/div&gt;
+        &lt;div&gt;
+      GTM_082026_UNOCHA_-9.jpg
+    &lt;/div&gt;
+  &lt;/article&gt;
+&lt;/div&gt;
+      &lt;span&gt;&lt;span&gt;Elayne Wangalwa&lt;/span&gt;&lt;/span&gt;
+&lt;span&gt;&lt;time datetime="2026-12-15T19:26:43+00:00" title="15 December 2026 7.26 p.m."&gt;15 Dec. 2026 7.26 p.m.&lt;/time&gt;
+&lt;/span&gt;
+
+            &lt;div class="field field--name-body field--type-text-with-summary field--label-hidden field__item"&gt;&lt;p&gt;&lt;em&gt;&lt;strong&gt;38 donors pledged&amp;nbsp;US$275&amp;nbsp;million for rapid, life-saving action next year&lt;/strong&gt;&lt;/em&gt;&lt;/p&gt;&lt;/div&gt;
+      </description>
+  <pubDate>Tue, 15 Dec 2026 19:26:43 +0000</pubDate>
+    <dc:creator>Elayne Wangalwa</dc:creator>
+    <guid isPermaLink="false">2558 at https://www.unocha.org</guid>
+    </item>
+<item>
+  <title>Today's top news:  Central Emergency Response Fund, Occupied Palestinian Territory, Yemen, Ukraine, Colombia</title>
+  <link>https://www.unocha.org/news/todays-top-news-central-emergency-response-fund-occupied-palestinian-territory-yemen-ukraine</link>
+  <description>&lt;span&gt;Today's top news:  Central Emergency Response Fund, Occupied Palestinian Territory, Yemen, Ukraine, Colombia&lt;/span&gt;
+
+            &lt;div class="field field--name-field-story-image field--type-entity-reference field--label-hidden field__item"&gt;&lt;article class="media media--type-image media--view-mode-media-library"&gt;
+      &lt;div class="js-media-library-item-preview"&gt;
+      
+            &lt;div class="field field--name-thumbnail field--type-image field--label-hidden field__item"&gt;  &lt;img loading="lazy" src="https://www.unocha.org/sites/default/files/styles/medium/public/2026-12/image1170x530cropped%20%286%29.jpg" width="220" height="100" alt="© UNOCHA/Dmytro Smolienko Residents return to collect their belongings from a building in Ukraine's Zaporizhzhia, which was hit by a missile." class="image-style-medium"&gt;
+
+
+&lt;/div&gt;
+      
+    &lt;/div&gt;
+        &lt;div&gt;
+      Ukraine.jpg
+    &lt;/div&gt;
+  &lt;/article&gt;
+&lt;/div&gt;
+      &lt;span&gt;&lt;span&gt;Elayne Wangalwa&lt;/span&gt;&lt;/span&gt;
+&lt;span&gt;&lt;time datetime="2026-12-15T17:34:35+00:00" title="15 December 2026 5.34 p.m."&gt;15 Dec. 2026 5.34 p.m.&lt;/time&gt;
+&lt;/span&gt;
+
+            &lt;div class="field field--name-body field--type-text-with-summary field--label-hidden field__item"&gt;&lt;h2 id="central-emergency-response-fund" data-ocha-h2-link="central-emergency-response-fund"&gt;&lt;a data-ocha-h2-link-tag="central-emergency-response-fund" href="#c"&gt;&lt;/a&gt;&lt;/h2&gt;&lt;/div&gt;
+      </description>
+  <pubDate>Tue, 15 Dec 2026 17:34:35 +0000</pubDate>
+    <dc:creator>Elayne Wangalwa</dc:creator>
+    <guid isPermaLink="false">2557 at https://www.unocha.org</guid>
+    </item>
+<item>
+  <title>UN relief chief urges donors to renew support for CERF as humanitarian needs grow</title>
+  <link>https://www.unocha.org/news/un-relief-chief-urges-donors-renew-support-cerf-humanitarian-needs-grow</link>
+  <description>&lt;span&gt;UN relief chief urges donors to renew support for CERF as humanitarian needs grow&lt;/span&gt;
+
+            &lt;div class="field field--name-field-story-image field--type-entity-reference field--label-hidden field__item"&gt;&lt;article class="media media--type-image media--view-mode-media-library"&gt;
+      &lt;div class="js-media-library-item-preview"&gt;
+      
+            &lt;div class="field field--name-thumbnail field--type-image field--label-hidden field__item"&gt;  &lt;img loading="lazy" src="https://www.unocha.org/sites/default/files/styles/medium/public/2026-12/DSC02851-DxO_DeepPRIME%203.jpg" width="220" height="147" alt="UN relief chief Tom Fletcher speaks at an event marking 20 years of the Central Emergency Response Fund (CERF) in New York on 15 December 2026, calling for renewed support to help the Fund respond quickly to humanitarian crises." class="image-style-medium"&gt;
+
+
+&lt;/div&gt;
+      
+    &lt;/div&gt;
+        &lt;div&gt;
+      USG Tom Fletcher.jpg
+    &lt;/div&gt;
+  &lt;/article&gt;
+&lt;/div&gt;
+      &lt;span&gt;&lt;span&gt;Elayne Wangalwa&lt;/span&gt;&lt;/span&gt;
+&lt;span&gt;&lt;time datetime="2026-12-15T17:00:36+00:00" title="15 December 2026 5 p.m."&gt;15 Dec. 2026 5 p.m.&lt;/time&gt;
+&lt;/span&gt;
+
+            &lt;div class="field field--name-body field--type-text-with-summary field--label-hidden field__item"&gt;&lt;p&gt;&lt;strong&gt;Opening Remarks at the CERF High-Level Pledging Event for 2027 by Tom Fletcher, Under-Secretary-General for Humanitarian Affairs and Emergency Relief&lt;/strong&gt;&lt;/p&gt;&lt;/div&gt;
+      </description>
+  <pubDate>Tue, 15 Dec 2026 17:00:36 +0000</pubDate>
+    <dc:creator>Elayne Wangalwa</dc:creator>
+    <guid isPermaLink="false">2556 at https://www.unocha.org</guid>
+    </item>
+<item>
+  <title>“The situation is completely unbearable”: Families in Lebanon struggle to meet basic needs</title>
+  <link>https://www.unocha.org/news/situation-completely-unbearable-families-lebanon-struggle-meet-basic-needs</link>
+  <description>&lt;span&gt;“The situation is completely unbearable”: Families in Lebanon struggle to meet basic needs&lt;/span&gt;
+
+            &lt;div class="field field--name-field-story-image field--type-entity-reference field--label-hidden field__item"&gt;&lt;article class="media media--type-image media--view-mode-media-library"&gt;
+      &lt;div class="js-media-library-item-preview"&gt;
+      
+            &lt;div class="field field--name-thumbnail field--type-image field--label-hidden field__item"&gt;  &lt;img loading="lazy" src="https://www.unocha.org/sites/default/files/styles/medium/public/2026-12/LBN_092026_NABAA_2S7A2839.jpg" width="220" height="147" alt="Khadija receives food assistance at an organized distribution point in Tyre. Photo: Naba’a/ Mohammad Zeidan " class="image-style-medium"&gt;
+
+
+&lt;/div&gt;
+      
+    &lt;/div&gt;
+        &lt;div&gt;
+      LBN_092026_NABAA_2S7A2839.jpg
+    &lt;/div&gt;
+  &lt;/article&gt;
+&lt;/div&gt;
+      &lt;span&gt;&lt;span&gt;Elayne Wangalwa&lt;/span&gt;&lt;/span&gt;
+&lt;span&gt;&lt;time datetime="2026-12-15T14:02:50+00:00" title="15 December 2026 2.02 p.m."&gt;15 Dec. 2026 2.02 p.m.&lt;/time&gt;
+&lt;/span&gt;
+
+            &lt;div class="field field--name-body field--type-text-with-summary field--label-hidden field__item"&gt;&lt;p&gt;“Ever since the war started, the situation has been terrible,” said Khadija.&lt;/p&gt;&lt;/div&gt;
+      </description>
+  <pubDate>Tue, 15 Dec 2026 14:02:50 +0000</pubDate>
+    <dc:creator>Elayne Wangalwa</dc:creator>
+    <guid isPermaLink="false">2555 at https://www.unocha.org</guid>
+    </item>
+
+  </channel>
+</rss>

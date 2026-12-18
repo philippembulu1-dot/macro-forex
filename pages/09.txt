@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0"
+    xmlns:atom="http://www.w3.org/2005/Atom"
+    xmlns:dc="http://purl.org/dc/elements/1.1/"
+    xmlns:sy="http://purl.org/rss/1.0/modules/syndication/"
+    xmlns:admin="http://webns.net/mvcb/"
+    xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+    xmlns:content="http://purl.org/rss/1.0/modules/content/">
+
+    <channel>
+    
+    <title><![CDATA[ING Think]]></title>
+    <atom:link href="https://think.ing.com/rss/" rel="self" type="application/rss+xml" />
+    <link>https://think.ing.com/</link>
+    <description>From Trump to trade, from Draghi to the dollar, we tell you what's happening - and is likely to happen in global markets.</description>
+		<image>
+			<title>ING Think</title>
+			<link>https://think.ing.com/</link>
+			<url>https://think.ing.com/uploads/general/newsletter_ing_think.gif</url>
+		</image>
+    <dc:language>en</dc:language>
+    <dc:creator>economics@uk.ing.com</dc:creator>
+    <dc:rights>Copyright 2026</dc:rights>
+    <dc:date>2026-12-18T12:28:00+00:00</dc:date>
+    <admin:generatorAgent rdf:resource="https://www.terralemon.com/" />
+
+
+	 
+<item>
+  <title><![CDATA[Hungarian wage growth holds firm, but productivity must catch up]]></title>
+  <link>https://think.ing.com/snaps/hungarian-wage-growth-holds-firm-but-productivity-must-catch-up/</link>
+  <guid>https://think.ing.com/snaps/hungarian-wage-growth-holds-firm-but-productivity-must-catch-up/#When:12:28:00Z</guid>
+  <description><![CDATA[CENTRAL AND EASTERN EUROPE: Hungarian wage growth remained robust in October, broadly in line with expectations. For now, the wage picture looks as bright as a nicely decorated Christmas tree. But keeping up the pace in 2027 will be a different challenge, particularly for smaller businesses. Productivity will have to do the heavy lifting]]></description>
+  <dc:subject><![CDATA[Central and Eastern Europe, Hungary]]></dc:subject>
+  <dc:date>2026-12-18T12:28:00+00:00</dc:date>
+</item>
+ 
+<item>
+  <title><![CDATA[THINK Ahead: James Smith’s 2026 performance review]]></title>
+  <link>https://think.ing.com/opinions/think-ahead-james-smiths-2026-performance-review/</link>
+  <guid>https://think.ing.com/opinions/think-ahead-james-smiths-2026-performance-review/#When:11:35:00Z</guid>
+  <description><![CDATA[ It's time for James Smith's annual appraisal. And he's asked our AI overlords to be the judge. It went about as well as you'd imagine. Buckle up, it's our final THINK Ahead of the year…]]></description>
+  <dc:subject><![CDATA[]]></dc:subject>
+  <dc:date>2026-12-18T11:35:00+00:00</dc:date>
+</item>
+ 
+<item>
+  <title><![CDATA[CEE & CCA week ahead: Polish industrial output and Czech confidence figures]]></title>
+  <link>https://think.ing.com/articles/cee-cca-week-ahead-polish-industrial-output-and-czech-confidence-figures/</link>
+  <guid>https://think.ing.com/articles/cee-cca-week-ahead-polish-industrial-output-and-czech-confidence-figures/#When:10:40:00Z</guid>
+  <description><![CDATA[CENTRAL AND EASTERN EUROPE: Poland will release November industrial production, employment, wages and retail sales figures, while Czech December confidence indicators are expected to show a modest deterioration in consumer and business sentiment]]></description>
+  <dc:subject><![CDATA[Central and Eastern Europe, Czech Republic, Poland]]></dc:subject>
+  <dc:date>2026-12-18T10:40:00+00:00</dc:date>
+</item>
+ 
+<item>
+  <title><![CDATA[FX Daily: Hawkish BoJ hike gives yen a chance]]></title>
+  <link>https://think.ing.com/articles/fx-daily-hawkish-boj-hike-gives-yen-a-chance/</link>
+  <guid>https://think.ing.com/articles/fx-daily-hawkish-boj-hike-gives-yen-a-chance/#When:08:00:00Z</guid>
+  <description><![CDATA[ The Bank of Japan has just delivered another hawkish rate hike, lifting the policy rate to 1.50%. Further tightening is promised. The BoJ is doing its best to protect the yen in what is otherwise a very strong dollar environment. A significant drop in USD/JPY may not emerge until the broad dollar trend turns – perhaps in the second quarter at the earliest]]></description>
+  <dc:subject><![CDATA[FX]]></dc:subject>
+  <dc:date>2026-12-18T08:00:00+00:00</dc:date>
+</item>
+ 
+<item>
+  <title><![CDATA[Rates Spark: Ending on a high]]></title>
+  <link>https://think.ing.com/articles/rates-spark-ending-on-a-high/</link>
+  <guid>https://think.ing.com/articles/rates-spark-ending-on-a-high/#When:21:06:00Z</guid>
+  <description><![CDATA[ This is probably the last Rates Spark for 2026. That is unless something kicks off in the coming weeks that we feel compelled to cover. Barring that, we'll be back in early January. Wishing you all the best for the holidays, and, of course, for 2027]]></description>
+  <dc:subject><![CDATA[Rates, Rates Spark]]></dc:subject>
+  <dc:date>2026-12-17T21:06:00+00:00</dc:date>
+</item>
+ 
+<item>
+  <title><![CDATA[Czech National Bank review: Core inflation is the key to rate stability]]></title>
+  <link>https://think.ing.com/articles/cnb-review-core-inflation-is-the-key-to-rate-stability/</link>
+  <guid>https://think.ing.com/articles/cnb-review-core-inflation-is-the-key-to-rate-stability/#When:15:43:00Z</guid>
+  <description><![CDATA[CENTRAL AND EASTERN EUROPE: The CNB unanimously kept its base rate unchanged at 4%, in line with market expectations. The environment remains pro-inflationary, with core inflation the key variable to watch and wages and fiscal policy posing risks. The 'all options are open' mantra is back, but we see stable rates as the most likely path forwards]]></description>
+  <dc:subject><![CDATA[FX, Central and Eastern Europe, Czech Republic]]></dc:subject>
+  <dc:date>2026-12-17T15:43:00+00:00</dc:date>
+</item>
+ 
+<item>
+  <title><![CDATA[ECB press conference sends hawkish signals]]></title>
+  <link>https://think.ing.com/articles/ecb-press-conference-sends-hawkish-signals/</link>
+  <guid>https://think.ing.com/articles/ecb-press-conference-sends-hawkish-signals/#When:14:50:00Z</guid>
+  <description><![CDATA[ Taken at face value, today's ECB meeting points to further rate hikes in 2027. For now, though, we're willing to bet against the bank]]></description>
+  <dc:subject><![CDATA[]]></dc:subject>
+  <dc:date>2026-12-17T14:50:00+00:00</dc:date>
+</item>
+ 
+<item>
+  <title><![CDATA[ECB hikes interest rates again and brings deposit rate to 2.75%]]></title>
+  <link>https://think.ing.com/snaps/ecb-hikes-interest-rates-again-and-brings-deposit-rate-to-275/</link>
+  <guid>https://think.ing.com/snaps/ecb-hikes-interest-rates-again-and-brings-deposit-rate-to-275/#When:13:30:00Z</guid>
+  <description><![CDATA[ The ECB has continued its current hiking cycle, raising interest rates by 25bp to 2.75%]]></description>
+  <dc:subject><![CDATA[]]></dc:subject>
+  <dc:date>2026-12-17T13:30:00+00:00</dc:date>
+</item>
+ 
+<item>
+  <title><![CDATA[Why the Bank of England’s shock ‘on hold’ decision makes a lot of sense]]></title>
+  <link>https://think.ing.com/snaps/why-the-bank-of-englands-shock-on-hold-decision-makes-a-lot-of-sense/</link>
+  <guid>https://think.ing.com/snaps/why-the-bank-of-englands-shock-on-hold-decision-makes-a-lot-of-sense/#When:12:54:00Z</guid>
+  <description><![CDATA[EUROPE: Though the Bank of England opted against a rate hike this month, it has made it abundantly clear that it will raise rates in February. Yet today's decision only strengthens our conviction that this will be the last rate increase of this cycle. We expect the first rate cut by the end of 2027]]></description>
+  <dc:subject><![CDATA[Europe, United Kingdom]]></dc:subject>
+  <dc:date>2026-12-17T12:54:00+00:00</dc:date>
+</item>
+ 
+<item>
+  <title><![CDATA[Taiwan hikes rates for the first time since 2023]]></title>
+  <link>https://think.ing.com/snaps/taiwan-hikes-rates-for-the-first-time-since-2023/</link>
+  <guid>https://think.ing.com/snaps/taiwan-hikes-rates-for-the-first-time-since-2023/#When:10:00:00Z</guid>
+  <description><![CDATA[ASIA/PACIFIC: Taiwan's Central Bank of China finally delivered a 12.5bp rate hike to 2.125% amid rising inflation and strong economic growth. The hike comes later than most regional peers and could offer some reprieve for the struggling TWD]]></description>
+  <dc:subject><![CDATA[Asia/Pacific, Taiwan]]></dc:subject>
+  <dc:date>2026-12-17T10:00:00+00:00</dc:date>
+</item>
+
+
+
+    </channel>
+</rss>
