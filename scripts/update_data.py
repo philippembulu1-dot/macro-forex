@@ -2594,9 +2594,9 @@ def do_core(data):
         old = data["national"].get("cpi_JP")
         if not old or old.get("asof", "") < res["asof"]:
             data["national"]["cpi_JP"] = res
-        note("bis.cpi.jp", "Inflation du Japon (BRI, environ 2 mois de retard)", "monthlylag", True, res["asof"], url="https://data.bis.org/topics/CPI")
+        note("bis.cpi.jp", "Inflation du Japon (BRI, environ 3 mois de retard)", "monthlylag2", True, res["asof"], url="https://data.bis.org/topics/CPI")
     except Exception as e:
-        note("bis.cpi.jp", "Inflation du Japon (BRI, environ 2 mois de retard)", "monthlylag", False, err=e, url="https://data.bis.org/topics/CPI")
+        note("bis.cpi.jp", "Inflation du Japon (BRI, environ 3 mois de retard)", "monthlylag2", False, err=e, url="https://data.bis.org/topics/CPI")
     # Japon : IPC officiel (Statistics Bureau), fichier CSV public d'e-Stat, sans clé (8 déc. 2026). Indice 2020=100, ensemble du pays ;
     # le glissement sur un an est calculé ici (indice du mois / indice du même mois un an plus tôt). La source la plus récente l'emporte.
     try:
@@ -4750,7 +4750,7 @@ def do_officials(data):
                 out.append({"t": t, "l": l, "d": g.get("d"), "ts": g.get("ts"), "x": (g.get("x") or "")[:400], "src": name, "fid": fid, "cat": cat, "lvl": 1, "via": via, "got": NOW.strftime("%Y-%m-%dT%H:%MZ")})
                 n += 1
             newest = max((g.get("d") or "" for g in got), default=None)
-            note("off." + fid, name + (" (via " + via + ")" if via else ""), "cbrss" if fid in ("eia", "eiatie") else "news", True, newest, url=url)  # 16 déc. 2026 : l'EIA publie « Today in Energy » de façon irrégulière (pause du 9 déc.)
+            note("off." + fid, name + (" (via " + via + ")" if via else ""), "cbrss" if fid in ("eia", "eiatie", "opec") else "news", True, newest, url=url)  # 16 déc. 2026 : l'EIA publie « Today in Energy » de façon irrégulière (pause du 9 déc.)
         except Exception as e:
             note("off." + fid, name + (" (via " + via + ")" if via else ""), "news", False, err=e, url=url)
             out += [x for x in old if x.get("fid") == fid]  # une source en panne garde ses derniers titres
@@ -9397,7 +9397,9 @@ def apply_carnet():
             e = carnet.get(pre + re.sub(r"\W", "", feed[0]).lower())
             urls = feed[-1]
             if isinstance(e, dict) and str(e.get("url", "")).startswith("http") and e["url"] not in urls:
-                urls.insert(0, e["url"])
+                # 18 déc. 2026 : l'adresse trouvée par le robot 2 passe en 2e position (secours), plus en 1re : l'adresse d'origine
+                # revenue en service reprend la main (Investing.com restait sur une recherche Bing vieille de 4 jours)
+                urls.insert(1, e["url"])
                 n += 1
     if n:
         DIAG["carnet"] = "%d adresse(s) de remplacement trouvée(s) par le robot 2" % n

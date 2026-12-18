@@ -12,8 +12,8 @@
      ≤ MAXAGE : à jour · ≤ STALE : en retard (une publication attendue manque) · au-delà : périmé (source arrêtée ou figée). */
   /* quarterly : la date est la fin du trimestre de référence, publié ~4 mois plus tard (Eurostat : T2 fin oct., T3 fin janv.)
      → jusqu'à ~205 j sans nouveauté. cbrss : communiqués d'une banque centrale, qui peut se taire plusieurs semaines. */
-  var MAXAGE = { daily: 6, weekly: 12, weeklylag: 19, monthly: 80, monthlylag: 105, quarterly: 215, news: 3, cbrss: 45, calendar: 8, annual: 800 };
-  var STALE = { daily: 15, weekly: 30, weeklylag: 35, monthly: 120, monthlylag: 150, quarterly: 300, news: 10, cbrss: 90, calendar: 21, annual: 1100 };
+  var MAXAGE = { daily: 6, weekly: 12, weeklylag: 19, monthly: 80, monthlylag: 105, monthlylag2: 140, quarterly: 215, news: 3, cbrss: 45, calendar: 8, annual: 800 };
+  var STALE = { daily: 15, weekly: 30, weeklylag: 35, monthly: 120, monthlylag: 150, monthlylag2: 200, quarterly: 300, news: 10, cbrss: 90, calendar: 21, annual: 1100 };
   /* Type réel d'une source, y compris pour les états anciens repris tels quels par le robot (blocs non relancés) :
      communiqués des banques centrales (rss.*) et séries hebdomadaires de l'API FRED (signals.*, NFCI). */
   function srcKind(s) {

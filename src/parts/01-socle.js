@@ -131,7 +131,7 @@
   var tapePairs = "";
   var NS = "http://www.w3.org/2000/svg";
 
-  function fmt(v, d) { return v.toFixed(d).replace(".", ","); }
+  function fmt(v, d) { if (typeof v !== "number" || !isFinite(v)) return "–"; return v.toFixed(d).replace(".", ","); } /* 18 déc. 2026 : chiffre absent = « – » au lieu d'arrêter tout l'affichage */
   function pct(v) { return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(2).replace(".", ",") + " %"; }
   function parseD(s) { return new Date(s + "T00:00:00"); }
   var SHORTD = {}, LONGD = {}; /* mémo : mêmes dates formatées des milliers de fois à chaque rendu */
@@ -707,9 +707,9 @@
       });
     });
     rows.sort(function (a, b) { return a.md < b.md ? 1 : -1; });
-    var sg = function (v, u, dd) { return v === null ? "–" : '<span class="' + (v > 0 ? "up" : v < 0 ? "down" : "") + '">' + (v >= 0 ? "+" : "−") + fmt(Math.abs(v), dd) + u + "</span>"; };
+    var sg = function (v, u, dd) { return v === null || v === undefined || isNaN(v) ? "–" : '<span class="' + (v > 0 ? "up" : v < 0 ? "down" : "") + '">' + (v >= 0 ? "+" : "−") + fmt(Math.abs(v), dd) + u + "</span>"; };
     box.innerHTML = rows.length ? '<div class="tbl"><table><thead><tr><th>Réunion</th><th>Banque</th><th class="r">Décision</th><th>Attendu la veille</th><th class="r">Devise le jour même</th><th class="r">Or</th><th class="r">US 10 ans</th></tr></thead><tbody>' +
-      rows.slice(0, 20).map(function (r) { return "<tr><td>" + parseD(r.md).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "2-digit" }) + "</td><td><b>" + r.b + "</b> <small>" + r.c + '</small></td><td class="r num">' + (r.ch > 0 ? "hausse " : "baisse ") + fmt(Math.abs(r.ch), 2) + " pt</td><td>" + (r.exp ? esc(cbWhat(r.exp.what) || "–") + " " + fmt(r.exp.p, 0) + ' % · <b class="' + (r.s === "surprise" ? "down" : "") + '">' + r.s + "</b>" : "<small>non relevé</small>") + '</td><td class="r num" title="' + esc(r.fxn) + '">' + sg(r.fx, " %", 2) + '</td><td class="r num">' + sg(r.g, " %", 2) + '</td><td class="r num">' + sg(r.y, " pb", 0) + "</td></tr>"; }).join("") + "</tbody></table></div>" +
+      rows.slice(0, 20).map(function (r) { return "<tr><td>" + parseD(r.md).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "2-digit" }) + "</td><td><b>" + r.b + "</b> <small>" + r.c + '</small></td><td class="r num">' + (r.ch > 0 ? "hausse " : "baisse ") + fmt(Math.abs(r.ch), 2) + " pt</td><td>" + (r.exp && r.exp.p !== null && r.exp.p !== undefined ? esc(cbWhat(r.exp.what) || "–") + " " + fmt(r.exp.p, 0) + ' % · <b class="' + (r.s === "surprise" ? "down" : "") + '">' + r.s + "</b>" : "<small>non relevé</small>") + '</td><td class="r num" title="' + esc(r.fxn) + '">' + sg(r.fx, " %", 2) + '</td><td class="r num">' + sg(r.g, " %", 2) + '</td><td class="r num">' + sg(r.y, " pb", 0) + "</td></tr>"; }).join("") + "</tbody></table></div>" +
       '<p class="note">Décisions des 13 derniers mois (BRI) rapprochées du jour de la réunion. Réaction = clôture du jour de la réunion contre la séance précédente (devise de la banque face au dollar, or, taux US à 10 ans en points de base ; clôtures quotidiennes, non officielles). « Attendu la veille » : probabilité relevée chaque jour depuis le 29 nov. 2026 ; les décisions antérieures n\'ont pas d\'attente enregistrée.</p>' : '<p class="note pad">L\'historique des décisions arrive au prochain relevé des taux par le robot.</p>';
   }
   /* Votes et ton des communiqués : FOMC (8 derniers communiqués) et BoE (4 dernières réunions) */
