@@ -6594,7 +6594,7 @@ def do_analyses(data):
 # Tous les articles des dernières 36 h des grandes sources forex et macro, sans filtre de sujet, pour lire ce qui se passe.
 # Chaque adresse a été testée depuis GitHub (sonde.yml, 11 déc. 2026). FXStreet refuse les serveurs (403) : titres via Bing Actualités.
 ARTICLE_FEEDS = [
-    ("ING THINK", "banque", ["https://think.ing.com/rss/", "https://think.ing.com/rss"]),
+    ("ING THINK", "banque", ["ing:https://think.ing.com/latest/", "https://think.ing.com/rss/", "https://think.ing.com/rss"]),  # 18 déc. 2026 : le flux RSS ne garde que 10 titres ; la page « Latest » montre toutes les publications
     ("investingLive", "forex", ["https://investinglive.com/feed/news"]),
     ("ActionForex", "forex", ["https://www.actionforex.com/feed/"]),
     ("ActionForex analyses", "forex", ["https://www.actionforex.com/category/contributors/fundamental-analysis/feed/"]),
@@ -6670,6 +6670,31 @@ GEO_ART_RX = re.compile(r"\b(war|sanction\w*|military|missile|attack|strike|troo
                         r"NATO|Houthi|Red Sea|Hormuz|tariff\w*|G20|G7|Xi|Putin|Kremlin|Pentagon|defen[cs]e|border|coup|summit|diplomat\w*)\b", re.I)
 
 
+def ing_cards(txt):
+    """18 déc. 2026 : page « Latest » d'ING THINK (toutes les publications ; le flux RSS n'en garde que 10). Carte = lien, date Unix, titre, résumé, photo."""
+    out = []
+    for m in re.finditer(r'<a href="(https://think\.ing\.com/(?:articles|snaps|opinions|bundles)/[^"]+)"\s+class="card\b(.*?)</a>', txt, re.S):
+        b = m.group(2)
+        d, t = re.search(r'data-date-raw="(\d+)"', b), re.search(r"<h3[^>]*>(.*?)</h3>", b, re.S)
+        if not d or not t:
+            continue
+        dt = datetime.fromtimestamp(int(d.group(1)), timezone.utc)
+        x = re.search(r'<p class="card-text[^>]*>(.*?)</p>', b, re.S)
+        im = re.search(r"<img[^>]*src='(https://[^']+)'", b)
+        it = {"t": _html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", t.group(1)))).strip()[:200], "l": m.group(1),
+              "d": dt.strftime("%Y-%m-%d"), "ts": dt.strftime("%Y-%m-%dT%H:%MZ")}
+        if x:
+            sx = _html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", x.group(1)))).strip()[:400]
+            if sx:
+                it["x"] = sx
+        if im:
+            it["img"] = im.group(1)
+        out.append(it)
+    if not out:
+        raise ValueError("page ING sans article (présentation changée ?)")
+    return out
+
+
 def do_articles(data):
     lim = work_since(36).strftime("%Y-%m-%dT%H:%MZ")
     got_all, prev = [], [x for x in (PREVIOUS.get("articles") or []) if (x.get("ts") or "") >= lim]
@@ -6679,7 +6704,10 @@ def do_articles(data):
         err = None
         for k, url in enumerate(urls):
             try:
-                got = parse_feed(http("art_%s_%d.xml" % (re.sub(r"\W", "", name), k), url, tries=2, timeout=25))
+                if url.startswith("ing:"):
+                    got = ing_cards(http("art_%s_%d.html" % (re.sub(r"\W", "", name), k), url[4:], tries=2, timeout=25))
+                else:
+                    got = parse_feed(http("art_%s_%d.xml" % (re.sub(r"\W", "", name), k), url, tries=2, timeout=25))
                 if not got:
                     raise ValueError("flux vide")
                 if "news.google.com" in url and not name.startswith(("Reuters", "Bloomberg")):  # 18 déc. 2026 : adresse de secours Google : vrais liens

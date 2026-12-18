@@ -560,6 +560,31 @@
       lnDone(out);
     }).catch(function () { LN.relayOff = Date.now() + 3 * 6e4; pollNewsDirect(); });
   }
+  /* 18 déc. 2026 (demande : « les articles à la sortie de chaque article ») : quand la page Actualités est ouverte, les flux des
+     « Articles du jour » sont relus par le relais (5 groupes, un toutes les 12 s : chaque source une fois par minute). Un nouvel
+     article s'ajoute tout de suite à la liste du robot (sans doublon) ; le robot le reprend ensuite à son passage. */
+  var LA = { items: {}, ok: {}, at: 0, g: 0 };
+  function laKey(t) { return "k:" + String(t || "").toLowerCase().replace(/\W+/g, " ").trim().slice(0, 70); }
+  function laSince() { var t = Date.now(), left = 36; while (left > 0) { t -= 36e5; var w = new Date(t).getUTCDay(); if (w !== 0 && w !== 6) left--; } return new Date(t).toISOString().slice(0, 16) + "Z"; }
+  function laMerge() {
+    if (!AUTO) return 0; var A = AUTO.articles = AUTO.articles || [], seen = {}, n = 0, lim = laSince();
+    A.forEach(function (x) { seen[x.l] = 1; seen[laKey(x.t)] = 1; });
+    Object.keys(LA.items).forEach(function (l) { var x = LA.items[l]; if (seen[x.l] || seen[laKey(x.t)] || x.ts < lim || nwOff(x.t)) return; A.push(x); seen[x.l] = 1; seen[laKey(x.t)] = 1; n++; });
+    if (n) A.sort(function (a, b) { return (b.ts || "") < (a.ts || "") ? -1 : (b.ts || "") > (a.ts || "") ? 1 : 0; });
+    return n;
+  }
+  function pollArts() {
+    if (document.hidden || curBr !== "actus") return;
+    var g = LA.g; LA.g = (LA.g + 1) % 5;
+    lnGet(MF_RELAY + "/art?g=" + g, 15000).then(function (x) {
+      var j = JSON.parse(x); if (!j.items) return;
+      Object.keys(j.ok || {}).forEach(function (k) { LA.ok[k] = j.ok[k]; }); LA.at = Date.now();
+      j.items.forEach(function (i) { if (i.l && i.t && i.ts && !LA.items[i.l]) LA.items[i.l] = { t: i.t, l: i.l, x: i.x || "", ts: i.ts, d: String(i.ts).slice(0, 10), src: i.src, k: i.k, img: i.img || "", live: 1 }; });
+      var lim = laSince(); Object.keys(LA.items).forEach(function (l) { if (LA.items[l].ts < lim) delete LA.items[l]; });
+      if (laMerge()) nwAuto();
+    }).catch(function () { /* relais injoignable : le robot reste la source (toutes les 15 min) */ });
+  }
+  setInterval(pollArts, 12000);
   /* traduction : d'abord le relais (mémoire partagée 7 jours), sinon Google directement */
   function gtxGet(q, sl, ms) {
     var tail = "&tl=fr&dt=t&q=" + encodeURIComponent(q);

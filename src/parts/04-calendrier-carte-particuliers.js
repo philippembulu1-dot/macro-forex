@@ -1307,6 +1307,7 @@
     var apply = function () {
       if ($("drawer") && $("drawer").classList.contains("on")) closeDetail();
       curBr = id;
+      if (id === "actus") { pollArts(); [1, 2, 3, 4].forEach(function (k) { setTimeout(pollArts, k * 1000); }); } /* 18 déc. 2026 : articles en direct dès l'ouverture */
       $("hub").classList.toggle("on", !id); $("hub").style.display = id ? "none" : "";
       BR.forEach(function (b) { $("br-" + b.id).classList.toggle("on", b.id === id); });
       renderSecNav(id); /* étape 3c : sous-pages de la section ouverte, section active dans la barre latérale */

@@ -138,6 +138,84 @@ const NEWS_FEEDS = [
   ["BBC Business", "marchés", "https://feeds.bbci.co.uk/news/business/rss.xml"],
   ["Al Jazeera", "monde", "https://www.aljazeera.com/xml/rss/all.xml"],
   ["BNN Bloomberg", "marchés", "https://www.bnnbloomberg.ca/arc/outboundfeeds/rss/?outputType=xml"]];
+/* 18 déc. 2026 (demande : « les articles à la sortie de chaque article ») : les flux des « Articles du jour » lus en direct par le
+   relais, une fois par minute, en 5 groupes (limite de calcul Cloudflare). Mêmes noms de sources que le robot. Sources passant par
+   Google Actualités (liens à retrouver) ou filtrées (Lloyds Bank) : laissées au robot. ING : page « Latest » (le flux RSS n'a que 10 titres). */
+const ART_LIVE = [
+  [["ING THINK", "banque", "ing:https://think.ing.com/latest/"],
+   ["FXStreet", "forex", "https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Afxstreet.com"],
+   ["Investing.com forex", "forex", "https://www.investing.com/rss/news_1.rss"],
+   ["Marc to Market", "forex", "https://www.marctomarket.com/feeds/posts/default?alt=rss"],
+   ["Investing.com économie", "macro", "https://www.investing.com/rss/news_14.rss"],
+   ["Lloyd's List (maritime)", "matières", "https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Alloydslist.com"]],
+  [["investingLive", "forex", "https://investinglive.com/feed/news"],
+   ["FXStreet analyses", "forex", "https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Afxstreet.com%2Fanalysis"],
+   ["Investing.com", "marchés", "https://www.investing.com/rss/news.rss"],
+   ["Mining.com (or)", "matières", "https://www.mining.com/commodity/gold/feed/"],
+   ["Investing.com indicateurs", "macro", "https://www.investing.com/rss/news_95.rss"],
+   ["Calculated Risk", "macro", "https://calculatedrisk.substack.com/feed"]],
+  [["ActionForex", "forex", "https://www.actionforex.com/feed/"],
+   ["MarketPulse (OANDA)", "forex", "https://www.marketpulse.com/feed/"],
+   ["ZeroHedge", "marchés", "https://feeds.feedburner.com/zerohedge/feed"],
+   ["Investing.com matières", "matières", "https://www.investing.com/rss/news_11.rss"],
+   ["Employ America", "macro", "https://www.employamerica.org/feed/"]],
+  [["ActionForex analyses", "forex", "https://www.actionforex.com/category/contributors/fundamental-analysis/feed/"],
+   ["BabyPips", "forex", "https://www.babypips.com/feed.rss"],
+   ["Wolf Street", "macro", "https://wolfstreet.com/feed/"],
+   ["OilPrice", "matières", "https://oilprice.com/rss/main"],
+   ["SCMP économie (Chine)", "macro", "https://www.scmp.com/rss/92/feed"]],
+  [["ActionForex technique", "forex", "https://www.actionforex.com/category/action-insight/feed/"],
+   ["FXEmpire", "forex", "https://www.fxempire.com/api/v1/en/articles/rss/forecasts"],
+   ["Econbrowser", "macro", "https://econbrowser.com/feed"],
+   ["Real Investment Advice", "marchés", "https://realinvestmentadvice.com/feed/"],
+   ["Al-Monitor", "géopolitique", "https://www.al-monitor.com/rss"]]];
+const ART_SKIP = { "ZeroHedge": /zerohedge\.com\/(?:political|personal-finance|medical|technology|crypto|weather|military|energy-policy|ai|covid|news)\//,
+  "Investing.com": /\/news\/(?:sec-filings|company-news|stock-market-news|cryptocurrency-news|insider-trading-news|analyst-ratings|earnings|transcripts|pro)\//,
+  "Investing.com forex": /\/news\/(?:sec-filings|company-news|insider-trading-news)\// };
+function artImg(it) {
+  const m = it.match(/<media:(?:content|thumbnail)[^>]*url="([^"]+)"/i) || it.match(/<enclosure[^>]*url="([^"]+\.(?:jpe?g|png|webp)[^"]*)"/i) || it.match(/<News:Image>([^<]+)</i) || it.match(/&lt;img[^&]*?src=&quot;([^&]+)&quot;/i) || it.match(/<img[^>]*src=["']([^"']+)["']/i);
+  const u = m ? m[1].replace(/&amp;/g, "&") : ""; return /^https:\/\//.test(u) ? u : "";
+}
+function ingCards(x) { /* page « Latest » d'ING THINK : une carte = lien, date (secondes Unix), titre, résumé, photo */
+  const out = [], re = /<a href="(https:\/\/think\.ing\.com\/(?:articles|snaps|opinions|bundles)\/[^"]+)"\s+class="card\b([\s\S]*?)<\/a>/g; let m;
+  while ((m = re.exec(x)) && out.length < 40) {
+    const b = m[2], d = b.match(/data-date-raw="(\d+)"/), t = b.match(/<h3[^>]*>([\s\S]*?)<\/h3>/), p = b.match(/<p class="card-text[^>]*>([\s\S]*?)<\/p>/), im = b.match(/<img[^>]*src='([^']+)'/);
+    if (!d || !t) continue;
+    out.push({ t: xmlText(t[1]), l: m[1], ts: new Date(+d[1] * 1000).toISOString().slice(0, 16) + "Z", x: p ? xmlText(p[1]).slice(0, 400) : "", img: im && /^https:/.test(im[1]) ? im[1] : "" });
+  }
+  return out;
+}
+async function liveArticles(req, ctx) {
+  const h = { "Access-Control-Allow-Origin": ORIGIN, "Vary": "Origin", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "max-age=30" };
+  const ip = req.headers.get("CF-Connecting-IP") || "?", g = Math.max(0, Math.min(ART_LIVE.length - 1, parseInt(new URL(req.url).searchParams.get("g") || "0", 10) || 0));
+  if (!count("art:" + ip, 3600e3, 400)) return new Response(JSON.stringify({ error: "trop de demandes" }), { status: 429, headers: h });
+  const ck = new Request("https://relais.cache/art/" + g), cache = caches.default, hit = await cache.match(ck);
+  if (hit) return new Response(await hit.text(), { headers: h }); /* un seul calcul par minute pour tous les appareils */
+  const out = [], ok = {};
+  await Promise.all(ART_LIVE[g].map(async ([src, k, url]) => {
+    try {
+      const ing = url.startsWith("ing:"), r = await fetch(ing ? url.slice(4) : url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; MacroForexTerminal/1.0)", "Accept": ing ? "text/html" : "application/rss+xml, application/xml, text/xml" }, cf: { cacheTtl: 50, cacheEverything: true } });
+      if (!r.ok) { ok[src] = "http " + r.status; return; }
+      const x = (await r.text()).slice(0, ing ? 400000 : 150000); /* les plus récents seulement : le robot prend le reste (limite de calcul) */
+      if (ing) { const c = ingCards(x); c.forEach(i => out.push(Object.assign(i, { src: src, k: k }))); ok[src] = c.length; return; }
+      const items = (x.match(/<(item|entry)[\s>][\s\S]*?<\/(item|entry)>/g) || []).slice(0, 30);
+      let n = 0;
+      items.forEach(it => {
+        const gt = tag => { const m = it.match(new RegExp("<" + tag + "[^>]*>([\\s\\S]*?)</" + tag + ">", "i")); return m ? m[1] : ""; };
+        const t = xmlText(gt("title")), ts = Date.parse(xmlText(gt("pubDate")) || xmlText(gt("dc:date")) || xmlText(gt("published")) || xmlText(gt("updated")));
+        let l = xmlText(gt("link")); if (!l) { const m = it.match(/<link[^>]*rel=['"]alternate['"][^>]*href=['"]([^'"]+)['"]/i) || it.match(/<link[^>]*href=['"]([^'"]+)['"]/i); l = m ? m[1].replace(/&amp;/g, "&") : ""; }
+        const um = l.match(/[?&]url=([^&]+)/); if (/bing\.com/.test(l) && um) l = decodeURIComponent(um[1]); /* Bing : adresse réelle de l'article */
+        if (!t || isNaN(ts) || !/^https?:\/\//.test(l) || (ART_SKIP[src] && ART_SKIP[src].test(l))) return;
+        let dx = xmlText(xmlText(gt("description") || gt("summary"))).replace(/\s+/g, " ").trim().slice(0, 400); if (dx === t) dx = "";
+        out.push({ t: t, x: dx, l: l, ts: new Date(ts).toISOString().slice(0, 16) + "Z", src: src, k: k, img: artImg(it) }); n++;
+      });
+      ok[src] = n;
+    } catch (e) { ok[src] = "erreur"; }
+  }));
+  const body = JSON.stringify({ at: Date.now(), g: g, ok: ok, items: out });
+  ctx.waitUntil(cache.put(ck, new Response(body, { headers: { "Cache-Control": "max-age=50" } })));
+  return new Response(body, { headers: h });
+}
 function xmlText(s) { return String(s || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&nbsp;/g, " ").replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n)).replace(/\s+/g, " ").trim(); }
 async function news(req) {
   const h = { "Access-Control-Allow-Origin": ORIGIN, "Vary": "Origin", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "max-age=30" };
@@ -469,6 +547,7 @@ export default {
     if (req.method === "GET" && new URL(req.url).pathname === "/i") return intraday(req);
     if (req.method === "GET" && new URL(req.url).pathname === "/z") return fedfunds(req);
     if (req.method === "GET" && new URL(req.url).pathname === "/n") return news(req);
+    if (req.method === "GET" && new URL(req.url).pathname === "/art") return liveArticles(req, ctx);
     if (req.method === "GET" && new URL(req.url).pathname === "/t") return translate(req);
     if (req.method === "GET" && new URL(req.url).pathname === "/a") return reader(req);
     if (req.method === "GET" && new URL(req.url).pathname === "/s") return altArticle(req);

@@ -5595,6 +5595,7 @@
     var apply = function () {
       if ($("drawer") && $("drawer").classList.contains("on")) closeDetail();
       curBr = id;
+      if (id === "actus") { pollArts(); [1, 2, 3, 4].forEach(function (k) { setTimeout(pollArts, k * 1000); }); } /* 18 déc. 2026 : articles en direct dès l'ouverture */
       $("hub").classList.toggle("on", !id); $("hub").style.display = id ? "none" : "";
       BR.forEach(function (b) { $("br-" + b.id).classList.toggle("on", b.id === id); });
       renderSecNav(id); /* étape 3c : sous-pages de la section ouverte, section active dans la barre latérale */
@@ -6389,6 +6390,31 @@
       lnDone(out);
     }).catch(function () { LN.relayOff = Date.now() + 3 * 6e4; pollNewsDirect(); });
   }
+  /* 18 déc. 2026 (demande : « les articles à la sortie de chaque article ») : quand la page Actualités est ouverte, les flux des
+     « Articles du jour » sont relus par le relais (5 groupes, un toutes les 12 s : chaque source une fois par minute). Un nouvel
+     article s'ajoute tout de suite à la liste du robot (sans doublon) ; le robot le reprend ensuite à son passage. */
+  var LA = { items: {}, ok: {}, at: 0, g: 0 };
+  function laKey(t) { return "k:" + String(t || "").toLowerCase().replace(/\W+/g, " ").trim().slice(0, 70); }
+  function laSince() { var t = Date.now(), left = 36; while (left > 0) { t -= 36e5; var w = new Date(t).getUTCDay(); if (w !== 0 && w !== 6) left--; } return new Date(t).toISOString().slice(0, 16) + "Z"; }
+  function laMerge() {
+    if (!AUTO) return 0; var A = AUTO.articles = AUTO.articles || [], seen = {}, n = 0, lim = laSince();
+    A.forEach(function (x) { seen[x.l] = 1; seen[laKey(x.t)] = 1; });
+    Object.keys(LA.items).forEach(function (l) { var x = LA.items[l]; if (seen[x.l] || seen[laKey(x.t)] || x.ts < lim || nwOff(x.t)) return; A.push(x); seen[x.l] = 1; seen[laKey(x.t)] = 1; n++; });
+    if (n) A.sort(function (a, b) { return (b.ts || "") < (a.ts || "") ? -1 : (b.ts || "") > (a.ts || "") ? 1 : 0; });
+    return n;
+  }
+  function pollArts() {
+    if (document.hidden || curBr !== "actus") return;
+    var g = LA.g; LA.g = (LA.g + 1) % 5;
+    lnGet(MF_RELAY + "/art?g=" + g, 15000).then(function (x) {
+      var j = JSON.parse(x); if (!j.items) return;
+      Object.keys(j.ok || {}).forEach(function (k) { LA.ok[k] = j.ok[k]; }); LA.at = Date.now();
+      j.items.forEach(function (i) { if (i.l && i.t && i.ts && !LA.items[i.l]) LA.items[i.l] = { t: i.t, l: i.l, x: i.x || "", ts: i.ts, d: String(i.ts).slice(0, 10), src: i.src, k: i.k, img: i.img || "", live: 1 }; });
+      var lim = laSince(); Object.keys(LA.items).forEach(function (l) { if (LA.items[l].ts < lim) delete LA.items[l]; });
+      if (laMerge()) nwAuto();
+    }).catch(function () { /* relais injoignable : le robot reste la source (toutes les 15 min) */ });
+  }
+  setInterval(pollArts, 12000);
   /* traduction : d'abord le relais (mémoire partagée 7 jours), sinon Google directement */
   function gtxGet(q, sl, ms) {
     var tail = "&tl=fr&dt=t&q=" + encodeURIComponent(q);
@@ -13880,7 +13906,7 @@
     var chips = '<div class="seg" role="group" aria-label="Source" style="margin-top:8px;flex-wrap:wrap"><button type="button" data-nwas="" aria-pressed="' + !src + '">Toutes les sources</button>' +
       Object.keys(by).sort().map(function (n) { return '<button type="button" data-nwas="' + esc(n) + '" aria-pressed="' + (src === n) + '">' + esc(n) + " <small>" + by[n] + "</small></button>"; }).join("") + "</div>";
     var M = L.map(function (x) { return { t: x.t, l: x.l, x: x.x || "", src: x.src, ts: x.ts, img: x.img || "", a: x.a, kind: "" }; });
-    return nwSec("Articles du jour", L.length, "Les articles des 36 dernières heures ouvrées (le week-end ne compte pas) : forex (investingLive, FXStreet, FXEmpire, ActionForex, MarketPulse, BabyPips, Marc to Market), or et matières (Mining.com, Nasdaq, Investing.com, OilPrice), macro (ING, Fed de New York, SCMP, Employ America, Calculated Risk, Econbrowser), géopolitique (Reuters, Bloomberg, Al-Monitor) et marchés. Touchez un titre : l’article s’ouvre traduit. ZeroHedge, Wolf Street et Real Investment Advice sont des blogs d’opinion (niveau 3).", seg + chips) +
+    return nwSec("Articles du jour", L.length, "En direct : tant que cette page est ouverte, chaque source est relue toutes les minutes et un nouvel article apparaît dès sa sortie" + (LA.at ? " (dernière lecture " + new Date(LA.at).toLocaleTimeString("fr-FR", { timeZone: KIN, hour: "2-digit", minute: "2-digit" }) + ")" : "") + ". Les articles des 36 dernières heures ouvrées (le week-end ne compte pas) : forex (investingLive, FXStreet, FXEmpire, ActionForex, MarketPulse, BabyPips, Marc to Market), or et matières (Mining.com, Nasdaq, Investing.com, OilPrice), macro (ING, Fed de New York, SCMP, Employ America, Calculated Risk, Econbrowser), géopolitique (Reuters, Bloomberg, Al-Monitor) et marchés. Touchez un titre : l’article s’ouvre traduit. ZeroHedge, Wolf Street et Real Investment Advice sont des blogs d’opinion (niveau 3).", seg + chips) +
       (A.length ? nwGrid(M, null, "Aucun article pour ce choix.") : '<p class="hint">Donnée non disponible : les articles arrivent au prochain passage du robot.</p>');
   }
   document.addEventListener("click", function (e) {
@@ -14118,7 +14144,7 @@
     function () { if (curBr === "direct") { lvRender(); lvPollI(false); } },
     function () { if (curBr === "or") ogRender(); },
     function () { if (curBr === "banques") bcRender(); },
-    function () { if (curBr === "actus") nwAuto(); },
+    function () { laMerge(); if (curBr === "actus") nwAuto(); }, /* 18 déc. 2026 : les articles lus en direct restent après chaque relecture du robot */
     function () { if (curBr === "drivers" || curBr === "matin" || curBr === "geo") p6Render(curBr); },
     function () { if (curBr === "taux") tcRender(); },
     function () { if (curBr === "macro") mcxRender(); },
@@ -14334,7 +14360,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-16T21:10:00"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-18T21:00:58"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
