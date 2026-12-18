@@ -1,15 +1,14 @@
-# Sonde du 14 déc. 2026 (3) : sources géopolitiques pour les « Articles du jour » (demande de l'utilisateur : Reuters ou une alternative). Format : nom | adresse
-Reuters geopolitique GN | https://news.google.com/rss/search?q=site:reuters.com+(war+OR+sanctions+OR+Iran+OR+Ukraine+OR+Russia+OR+China+OR+Taiwan+OR+Israel+OR+NATO+OR+missile)+when:1d&hl=en-US&gl=US&ceid=US:en
-Reuters geopolitique Bing | https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Areuters.com+world+war+OR+sanctions
-Foreign Policy | https://foreignpolicy.com/feed/
-Al-Monitor | https://www.al-monitor.com/rss
-The Diplomat | https://thediplomat.com/feed/
-Crisis Group | https://www.crisisgroup.org/rss
-War on the Rocks | https://warontherocks.com/feed/
-ISW | https://understandingwar.org/feeds.xml
-Breaking Defense | https://breakingdefense.com/feed/
-Middle East Eye | https://www.middleeasteye.net/rss
-Kyiv Independent | https://kyivindependent.com/news-archive/rss/
-RFE/RL | https://www.rferl.org/api/zrqiteuuir
-Responsible Statecraft | https://responsiblestatecraft.org/feed/
-Atlantic Council | https://www.atlanticcouncil.org/feed/
+# Sonde du 18 déc. 2026 : pannes récurrentes signalées par le robot 2 (Liberty Street, ReliefWeb, Nasdaq, Econbrowser, ING). Format : nom | adresse
+Liberty Street | https://libertystreeteconomics.newyorkfed.org/feed/
+ReliefWeb updates | https://reliefweb.int/updates/rss.xml
+ReliefWeb Bing | https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Areliefweb.int
+ReliefWeb reports | https://reliefweb.int/updates/rss.xml?view=reports
+OCHA site | https://www.unocha.org/rss.xml
+Nasdaq commodities | https://www.nasdaq.com/feed/rssoutbound?category=Commodities
+Nasdaq commodities Bing | https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Anasdaq.com+commodities+OR+gold+OR+oil
+Nasdaq GLD api | https://api.nasdaq.com/api/quote/GLD/info?assetclass=etf
+Nasdaq GLD summary | https://api.nasdaq.com/api/quote/GLD/summary?assetclass=etf
+Econbrowser | https://econbrowser.com/feed
+Econbrowser Bing | https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Aeconbrowser.com
+ING think | https://think.ing.com/rss
+FXStreet Bing | https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Afxstreet.com
