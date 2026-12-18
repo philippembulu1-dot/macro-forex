@@ -1,4 +1,4 @@
-# Sonde du 18 déc. 2026 : pannes récurrentes signalées par le robot 2 (Liberty Street, ReliefWeb, Nasdaq, Econbrowser, ING). Format : nom | adresse
+# Sonde du 18 déc. 2026 : pannes récurrentes signalées par le robot 2 (Liberty Street, ReliefWeb, Nasdaq, Econbrowser, ING). Format : nom | adresse (relance)
 Liberty Street | https://libertystreeteconomics.newyorkfed.org/feed/
 ReliefWeb updates | https://reliefweb.int/updates/rss.xml
 ReliefWeb Bing | https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Areliefweb.int
