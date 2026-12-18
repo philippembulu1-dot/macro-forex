@@ -216,6 +216,18 @@ async function liveArticles(req, ctx) {
   ctx.waitUntil(cache.put(ck, new Response(body, { headers: { "Cache-Control": "max-age=50" } })));
   return new Response(body, { headers: h });
 }
+/* 18 déc. 2026 : l'EIA refuse par moments les serveurs de GitHub (403) : le robot passe par le relais pour 3 adresses publiques fixes */
+const EIA_OK = { wpsr: "https://ir.eia.gov/wpsr/table1.csv", tie: "https://www.eia.gov/rss/todayinenergy.xml", dnav: "https://www.eia.gov/dnav/pet/pet_stoc_wstk_dcu_nus_w.htm" };
+async function eiaProxy(req) {
+  const h = { "Access-Control-Allow-Origin": ORIGIN, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "max-age=300" };
+  const ip = req.headers.get("CF-Connecting-IP") || "?", u = EIA_OK[new URL(req.url).searchParams.get("f") || ""];
+  if (!u) return new Response("adresse non autorisée", { status: 400, headers: h });
+  if (!count("eia:" + ip, 3600e3, 60)) return new Response("trop de demandes", { status: 429, headers: h });
+  try {
+    const r = await fetch(u, { headers: { "User-Agent": "Mozilla/5.0 (compatible; MacroForexTerminal/1.0)", "Accept": "*/*" }, cf: { cacheTtl: 300, cacheEverything: true } });
+    return new Response(await r.text(), { status: r.status, headers: h });
+  } catch (e) { return new Response("erreur " + String(e && e.message || e).slice(0, 80), { status: 502, headers: h }); }
+}
 function xmlText(s) { return String(s || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&nbsp;/g, " ").replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n)).replace(/\s+/g, " ").trim(); }
 async function news(req) {
   const h = { "Access-Control-Allow-Origin": ORIGIN, "Vary": "Origin", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "max-age=30" };
@@ -548,6 +560,7 @@ export default {
     if (req.method === "GET" && new URL(req.url).pathname === "/z") return fedfunds(req);
     if (req.method === "GET" && new URL(req.url).pathname === "/n") return news(req);
     if (req.method === "GET" && new URL(req.url).pathname === "/art") return liveArticles(req, ctx);
+    if (req.method === "GET" && new URL(req.url).pathname === "/eia") return eiaProxy(req);
     if (req.method === "GET" && new URL(req.url).pathname === "/t") return translate(req);
     if (req.method === "GET" && new URL(req.url).pathname === "/a") return reader(req);
     if (req.method === "GET" && new URL(req.url).pathname === "/s") return altArticle(req);

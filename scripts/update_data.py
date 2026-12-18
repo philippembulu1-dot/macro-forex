@@ -4705,8 +4705,8 @@ def do_riskthermo(data):
 GN = "https://news.google.com/rss/search?hl=en-US&gl=US&ceid=US:en&q="
 OFFICIAL_FEEDS = [
     # (identifiant, nom affiché, catégorie, adresse, via)
-    ("eia", "EIA (énergie, États-Unis) : Today in Energy", "énergie", "https://www.eia.gov/rss/todayinenergy.xml", ""),  # 7 déc. 2026 : le flux des communiqués ne publie qu'une fois par mois
-    ("eiatie", "EIA : Today in Energy", "énergie", "https://www.eia.gov/rss/todayinenergy.xml", ""),
+    ("eia", "EIA (énergie, États-Unis) : Today in Energy", "énergie", ["https://www.eia.gov/rss/todayinenergy.xml", "https://macro-agent.philippembulu1.workers.dev/eia?f=tie"], ""),  # 7 déc. 2026 : le flux des communiqués ne publie qu'une fois par mois
+    ("eiatie", "EIA : Today in Energy", "énergie", ["https://www.eia.gov/rss/todayinenergy.xml", "https://macro-agent.philippembulu1.workers.dev/eia?f=tie"], ""),
     ("iea", "AIE (Agence internationale de l'énergie)", "énergie", GN + "site:iea.org+when:30d", "Google Actualités"),
     ("opec", "OPEP", "énergie", GN + "site:opec.org+when:30d", "Google Actualités"),
     ("iaea", "AIEA (énergie atomique, ONU)", "géopolitique", "https://www.iaea.org/feeds/topnews", ""),
@@ -4790,11 +4790,19 @@ EIA_ROWS = [("Crude Oil", "Pétrole brut (total, avec la réserve)"), ("Commerci
             ("Propane/Propylene", "Propane"), ("Total Stocks (Excluding SPR)", "Total des stocks (hors réserve)")]
 
 
+MF_RELAY = "https://macro-agent.philippembulu1.workers.dev"  # relais Cloudflare du terminal (18 déc. 2026 : secours pour l'EIA)
+
+
 def do_eia_wpsr(data):
     """Stocks pétroliers hebdomadaires américains (EIA, Weekly Petroleum Status Report, tableau 1, sans clé ; publié le mercredi)."""
     url = "https://ir.eia.gov/wpsr/table1.csv"
     try:
-        rows = list(csv.reader(io.StringIO(http("eia_wpsr1.csv", url, tries=2, timeout=30))))
+        try:
+            txt = http("eia_wpsr1.csv", url, tries=2, timeout=30)
+        except Exception as e0:  # 18 déc. 2026 : refus de l'EIA (403) : même fichier lu par le relais Cloudflare
+            DIAG["eia_direct"] = fr_err(e0)[:80]
+            txt = http("eia_wpsr1r.csv", MF_RELAY + "/eia?f=wpsr", tries=2, timeout=30)
+        rows = list(csv.reader(io.StringIO(txt)))
         head = rows[0]
         if len(head) < 6 or head[0] != "STUB_1":
             raise ValueError("format inattendu")
@@ -6769,7 +6777,9 @@ def do_articles(data):
         data["gn_urls"] = dict(list(gu.items())[-600:])
     live = set(x["src"] for x in got_all)
     seen, out = set(), []
-    for it in sorted(got_all + [x for x in prev if x.get("src") not in live], key=lambda i: i.get("ts") or "", reverse=True):   # une source en panne garde ses articles récents
+    # 18 déc. 2026 : les articles déjà vus restent 36 h ouvrées même si la source les a retirés de son flux ou n'a répondu que par
+    # son adresse de secours (ING : page « Latest » trop lente → flux RSS de 10 titres, les articles d'hier disparaissaient)
+    for it in sorted(got_all + prev, key=lambda i: i.get("ts") or "", reverse=True):
         key = re.sub(r"\W+", " ", it["t"].lower())[:90]
         if key not in seen:
             seen.add(key)
