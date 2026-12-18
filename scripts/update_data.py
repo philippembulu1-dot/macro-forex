@@ -6774,7 +6774,7 @@ def do_articles(data):
         if key not in seen:
             seen.add(key)
             out.append(it)
-    data["articles"] = out[:260]
+    data["articles"] = out[:700]  # 18 déc. 2026 : 260 coupait les articles d'hier (ING : 5 gardés sur 12) depuis l'ajout de sources ; la fenêtre de 36 h ouvrées limite déjà
     try:  # 14 déc. 2026 : photo des articles Reuters / Bloomberg = celle de l'article public équivalent (AP, BBC…), avec son média
         find_alternatives([x for x in data["articles"] if not x.get("img") and not x.get("alt")], data, tag="alt_articles")
     except Exception as e:
