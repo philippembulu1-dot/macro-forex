@@ -2792,7 +2792,7 @@
      saisie datée et sourcée, marquée « à vérifier ».
      ===================================================================== */
   var CMDS = [
-    ["AM", "Ce matin (résumé)", "matin"], ["DRV", "Moteurs du marché", "moteurs"], ["REG", "Régime macro", "regime"], ["SCN", "Scénarios or et dollar", "scenarios"], ["FSTR", "Force des devises multi-horizons", "fstr"], ["FLUX", "Flux de l'or", "flux"], ["MULTI", "Moniteur multi-actifs", "multi"], ["CRV", "Courbe des taux : pentes", "courbe"], ["REACT", "Mémoire des réactions", "reactions"], ["DOTS", "Projections de la Fed (dot plot)", "dotplot"], ["BCEP", "Projections BCE zone euro", "bceproj"], ["CYC", "Cycle économique", "cycle"],
+    ["AM", "Ce matin (résumé)", "matin"], ["DRV", "Moteurs du marché", "moteurs"], ["REG", "Régime macro", "regime"], ["SCN", "Scénarios or et dollar", "scenarios"], ["FSTR", "Force des devises multi-horizons", "fstr"], ["FLUX", "Flux de l'or", "flux"], ["MULTI", "Moniteur multi-actifs", "multi"], ["CRV", "Courbe des taux : pentes", "courbe"], ["DOTS", "Projections de la Fed (dot plot)", "dotplot"], ["BCEP", "Projections BCE zone euro", "bceproj"], ["CYC", "Cycle économique", "cycle"],
     ["OR", "Or XAU/USD", "or"], ["GOLD", "Tableau de bord or (6 piliers)", "scorecard"], ["FX", "Paires", "paires"], ["FORCE", "Force des devises", "force"],
     ["CB", "Banques centrales", "banques"], ["ECO", "Indicateurs macro", "indicateurs"], ["CAL", "Calendrier économique", "calendrier"],
     ["AG", "Prochaines réunions", "agenda"], ["DESK", "Indicateurs des desks", "desk"], ["TX", "Taux, VIX, dollar", "taux"], ["DIFF", "Écarts de taux", "ecarts"],
@@ -2800,7 +2800,7 @@
     ["VOL", "Volatilité", "vola"], ["CONS", "Consensus des banques", "consensus"], ["COM", "Comités", "comite"],
     ["FED", "Probabilités de taux", "probas"], ["SENT", "Sentiment des particuliers", "sentiment"],
     ["LIVE", "Marchés en direct", "marches"], ["NEWS", "Communiqués", "actus"], ["VID", "Vidéos d'analyse", "videos"],
-    ["TAYL", "Règle de Taylor", "taylor"], ["VOLC", "Volatilité de l'or", "orvol"], ["ECSU", "Surprises économiques", "surprises"], ["WIRA", "Réserves des banques centrales", "reserves"], ["DATA", "Fraîcheur des données", "robot"], ["NOTE", "Notes rapides", "notes"]
+    ["TAYL", "Règle de Taylor", "taylor"], ["VOLC", "Volatilité de l'or", "orvol"], ["WIRA", "Réserves des banques centrales", "reserves"], ["DATA", "Fraîcheur des données", "robot"], ["NOTE", "Notes rapides", "notes"]
   ];
   function initCmd() {
     var inp = $("cmdIn"), msg = $("cmdMsg");
@@ -5431,7 +5431,7 @@
     { id: "or", grp: "MARCHÉ", t: "Or", ic: "◆", d: "L'or maintenant : variations, graphique de 1 jour à tout l'historique, niveaux clés ; ce qui le fait bouger (6 piliers), flux (ETF, banques centrales, fonds), volatilité", p: ["ogx", "scorecard", "scenarios", "flux", "orvol"], g: { scorecard: "Ce qui fait bouger l'or", orvol: "Volatilité" } },
     { id: "drivers", grp: "MARCHÉ", t: "Drivers et devises", ic: "⇄", d: "Ce qui fait bouger le marché maintenant, régime de risque, drivers avec historique et composantes, force des devises, catalyseurs à venir", blocks: [], p: ["p6drv", "mkx", "moteurs", "fstr", "force", "heat", "paires", "selPanel", "~duo"], g: {} },
     { id: "analyse", grp: "MARCHÉ", t: "Analyse technique", ic: "∿", d: "Graphique TradingView de chaque paire, de l'or et des indices : indicateurs, outils de dessin, toutes les unités de temps", blocks: ["ta"], p: [] },
-    { id: "calendrier", grp: "MARCHÉ", t: "Calendrier économique", ic: "▦", d: "Prochaines annonces avec compte à rebours, chiffres réels contre prévus, semaine passée, surprises et réactions du marché", blocks: ["next", "rel"], p: ["calendrier", "semaine", "surprises", "reactions"], g: { calendrier: "Calendrier complet", surprises: "Surprises et réactions" } },
+    { id: "calendrier", grp: "MARCHÉ", t: "Calendrier économique", ic: "▦", d: "Prochaines annonces avec compte à rebours, chiffres réels contre prévus, semaine passée", blocks: ["next", "rel"], p: ["calendrier", "semaine"], g: { calendrier: "Calendrier complet" } }, /* 19 déc. 2026 : « Surprises économiques » et « Mémoire des réactions » retirés de la page à la demande de l'utilisateur */
     { id: "actus", grp: "MARCHÉ", t: "Actualités et analyses", ic: "✎", d: "L'essentiel du jour, le fil en direct, les notes des banques, les articles à lire, les vidéos et d'où viennent les articles", p: ["nwx"] },
     { id: "geo", grp: "MARCHÉ", t: "Géopolitique", ic: "⚑", d: "Veille mondiale : dossiers d'événements, confirmation des faits, flux physiques, mesures et sanctions", blocks: [], p: ["geox", "p6geo", "geopol", "maritime"], g: { geopol: "Détails techniques (pour aller plus loin)" } },
     { id: "macro", grp: "MACRO", t: "Données macro", ic: "▤", d: "Indicateurs des 8 économies, cycle américain, déficits et dettes, projections Fed et BCE, indicateurs des desks, guide de lecture ; onglets Comparateur, Réserves et or, QE / QT, Budgets et dettes", blocks: [], /* 14 déc. 2026 : bloc carte « Comparateur macro des 8 économies » retiré de cette page à la demande de l'utilisateur (remplacé par l'onglet Comparateur) */ p: ["indicateurs", "desk", "bce34", "cycle", "regime", "deficits", "lecture"], g: { indicateurs: "Indicateurs", bce34: "Zone euro", cycle: "Cycle et finances publiques", lecture: "Guide" } },
@@ -9970,7 +9970,7 @@
     Object.keys(CUR_AL).forEach(function (c) { if (hit(c + " " + CUR_AL[c])) out.push({ k: "Devise", t: c + " : calendrier, banque, analyses", e: CUR_AL[c].split(" ").slice(0, 3).join(" "), a: function () { CAL_CUR.forEach(function (x) { calCur[x] = x === c; }); Array.prototype.forEach.call(document.querySelectorAll("#calCur input"), function (i) { i.checked = i.getAttribute("data-c") === c; }); renderCal(); openPanel("calendrier"); } }); });
     PAIRS.forEach(function (p) { if (hit(p.n) || hit(p.id)) out.push({ k: "Paire", t: p.n, e: "Graphique, force, volatilité", a: function () { state.sel = p.id; renderPairs(); drawPair(); openPanel("selPanel"); } }); });
     SHIPFR.forEach(function (s) { if (hit(s[1]) || hit(s[0])) { var full = WMAP && WMAP.pts ? Object.keys(WMAP.pts).filter(function (k) { return k.indexOf(s[0]) >= 0; })[0] : null; if (full) out.push({ k: "Détroit", t: s[1], e: "Sur le globe de Géopolitique", a: function () { GX.tab = "carte"; goBranch("geo"); setTimeout(function () { gxGo(full); }, 1500); } }); } });
-    Object.keys(KW).forEach(function (id) { var el = $(id), h2 = el && el.querySelector("h2"); if (h2 && hit(h2.textContent + " " + KW[id])) out.push({ k: "Outil", t: h2.textContent, e: "Branche " + (BR.filter(function (b) { return b.id === PANEL_BR[id]; })[0] || {}).t, a: function () { openPanel(id); } }); });
+    Object.keys(KW).forEach(function (id) { var el = $(id), h2 = el && el.querySelector("h2"); if (h2 && PANEL_BR[id] && hit(h2.textContent + " " + KW[id])) out.push({ k: "Outil", t: h2.textContent, e: "Branche " + (BR.filter(function (b) { return b.id === PANEL_BR[id]; })[0] || {}).t, a: function () { openPanel(id); } }); });
     /* 8 déc. 2026 : sigles et codes des indicateurs (NFCI, CPI, PCE, ISM, T10Y2Y…) → fiche détaillée et lignes de Mon biais */
     Object.keys(DET).forEach(function (id) { if (hit(id + " " + DET[id][0])) out.push({ k: "Indicateur", t: DET[id][0] + " (" + id + ")", e: "Fiche détaillée : valeur, historique, lecture", a: function () { detFor("fred:" + id); } }); });
     GUIDE.forEach(function (p) { p.steps.forEach(function (st) { (st.rows || []).forEach(function (r) { if (r.l && hit(r.l)) out.push({ k: "Mon biais", t: r.l, e: "Guide, partie " + p.t + " · " + st.id + " " + st.t, a: function () { GD.tab = p.id; gdSave(); goBranch("guide"); } }); }); }); });
@@ -14454,7 +14454,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-19T10:31:40"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-19T10:36:12"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
