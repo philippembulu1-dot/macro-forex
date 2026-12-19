@@ -2005,7 +2005,8 @@
   /* ---------- COT (réécrit le 30 nov. 2026) : qui achète et qui vend sur les contrats à terme, en clair ---------- */
   var CQ = { tab: "vue", a: "XAU" };
   try { CQ.tab = localStorage.getItem("mf-cq-tab") || "tableau"; CQ.a = localStorage.getItem("mf-cq-a") || "XAU";
-    if (!localStorage.getItem("mf-cqt-vu")) { CQ.tab = "tableau"; localStorage.setItem("mf-cqt-vu", "1"); localStorage.setItem("mf-cq-tab", "tableau"); } } catch (x) { /* facultatif */ }   // 13 déc. 2026 : nouvelle vue « Tableau » montrée une première fois
+    if (!localStorage.getItem("mf-cqt-vu")) { CQ.tab = "tableau"; localStorage.setItem("mf-cqt-vu", "1"); localStorage.setItem("mf-cq-tab", "tableau"); }
+    if (!localStorage.getItem("mf-cqb-vu")) { CQ.tab = "board"; localStorage.setItem("mf-cqb-vu", "1"); localStorage.setItem("mf-cq-tab", "board"); } } catch (x) { /* facultatif */ }   // 19 déc. 2026 : vue d'ensemble façon Trade Sider montrée une première fois   // 13 déc. 2026 : nouvelle vue « Tableau » montrée une première fois
   /* marché COT → [nom, série de prix quotidienne du robot, sens (+1 : acheter le contrat = le prix affiché monte), nom du prix] */
   var CQ_M = { XAU: ["Or", "gold", 1, "Or (XAU/USD)"], XAG: ["Argent", "silver", 1, "Argent"], WTI: ["Pétrole WTI", "oil", 1, "Pétrole WTI"], EUR: ["Euro", "eur", 1, "EUR/USD"], GBP: ["Livre sterling", "gbp", 1, "GBP/USD"],
     JPY: ["Yen", "jpy", -1, "USD/JPY"], CHF: ["Franc suisse", "chf", -1, "USD/CHF"], AUD: ["Dollar australien", "aud", 1, "AUD/USD"], CAD: ["Dollar canadien", "cad", -1, "USD/CAD"], NZD: ["Dollar néo-zélandais", "nzd", 1, "NZD/USD"],
@@ -2029,13 +2030,13 @@
     var box = $("cqx"); if (!box) return;
     var L = cqAll(); if (!L.length) { box.innerHTML = '<section class="gxsec"><p class="hint">Rapport COT en attente du robot.</p></section>'; return; }
     var dt = L.map(function (r) { return r.x.date; }).sort().pop(), pub = iso(new Date(parseD(dt).getTime() + 3 * 864e5));
-    var tabs = [["tableau", "Tableau"], ["vue", "Résumé"], ["marche", "Un marché en détail"], ["banques", "Banques"], ["comprendre", "Comprendre"]];
+    var tabs = [["board", "Vue d'ensemble"], ["tableau", "Tableau"], ["vue", "Résumé"], ["marche", "Un marché en détail"], ["banques", "Banques"], ["comprendre", "Comprendre"]];
     var head = '<div class="gxhead"><div class="seg gxtabs" role="group" aria-label="Vue">' + tabs.map(function (t) { return '<button type="button" data-cqtab="' + t[0] + '" aria-pressed="' + (CQ.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + '</div><div class="gxfresh"><span>Positions du <b>' + shortD(dt) + "</b> " + badge(fresh(dt, "weekly")) + ' <small>CFTC, publiées le ' + shortD(pub) + '</small></span><span>' + cqNext(dt) + "</span></div></div>" +
       '<p class="cxclair"><b>En clair :</b> chaque vendredi, le régulateur américain (CFTC) publie qui achète et qui vend sur les contrats à terme (or, devises, indices…) au mardi précédent. On suit surtout les <b>spéculateurs</b> (fonds) : quand ils sont massivement acheteurs, beaucoup ont déjà acheté, et il reste peu d\'acheteurs pour pousser le prix ; au record, le risque de retournement augmente.</p>';
-    var T = CQ.tab, body = T === "tableau" ? cqtTab() : T === "marche" ? cqTabMkt() : T === "banques" ? cqTabBank() : T === "comprendre" ? cqTabLearn() : cqTabAll(L);
-    if (T !== "tableau" && T !== "comprendre") body = aipSec("cot", CQ.a) + body;   /* 13 déc. 2026 : analyse IA en haut de chaque onglet */
+    var T = CQ.tab, body = T === "board" ? cbBoard() : T === "tableau" ? cqtTab() : T === "marche" ? cqTabMkt() : T === "banques" ? cqTabBank() : T === "comprendre" ? cqTabLearn() : cqTabAll(L);
+    if (T !== "tableau" && T !== "comprendre" && T !== "board") body = aipSec("cot", CQ.a) + body;   /* 13 déc. 2026 : analyse IA en haut de chaque onglet */
     box.innerHTML = head + body + '<p class="gxfoot">Source : CFTC (rapports « Legacy », « Disaggregated » pour les métaux et le pétrole, « Traders in Financial Futures » pour les devises et les indices, « Bank Participation » mensuel), relevés par le robot. Contrats à terme américains seulement. Ce n\'est pas un conseil d\'investissement.</p>';
-    setTimeout(T === "tableau" ? cqtDraw : cqCharts, 60);
+    if (T !== "board") setTimeout(T === "tableau" ? cqtDraw : cqCharts, 60);
   }
   /* verdict en une phrase, pour un débutant : que font les fonds et qu'est-ce que ça veut dire pour le prix */
   var CQ_INV = { JPY: "USD/JPY", CHF: "USD/CHF", CAD: "USD/CAD", US10: "le taux à 10 ans" };
@@ -14753,6 +14754,53 @@
     box.innerHTML = hrHtml();
     clearInterval(hrRender.iv); hrRender.iv = setInterval(function () { if (curBr !== "heures" || !$("hrx")) { clearInterval(hrRender.iv); return; } var y = window.scrollY; $("hrx").innerHTML = hrHtml(); if (window.scrollY !== y) window.scrollTo(0, y); }, 30e3);
   }
+  /* ---------- Refonte « Trade Sider », étape 3 (19 déc. 2026) : COT, onglet « Vue d'ensemble » ----------
+     Comme l'écran de positionnement de Trade Sider : les 16 marchés sur un seul tableau, par famille. Pour chacun : position
+     nette des fonds, variation de la semaine, part acheteurs / vendeurs, niveau sur 3 ans (repère de la semaine d'avant),
+     12 dernières semaines, position des commerciaux. Tri par colonne ; un clic sur une ligne ouvre la fiche du marché.
+     Uniquement les chiffres du rapport CFTC relevé par le robot. */
+  var CB = { s: "fam", d: -1 };
+  var CB_FAM = [["Devises", ["EUR", "GBP", "JPY", "CHF", "AUD", "CAD", "NZD", "DXY"]], ["Matières premières", ["XAU", "XAG", "WTI"]], ["Indices, taux et crypto", ["SPX", "NAS", "DOW", "US10", "BTC"]]];
+  function cbSpark(H) {
+    H = (H || []).filter(function (v) { return typeof v === "number"; }); if (H.length < 2) return "";
+    var mn = Math.min.apply(null, H.concat([0])), mx = Math.max.apply(null, H.concat([0])), w = 96, h = 26, rg = mx - mn || 1;
+    var y = function (v) { return (h - 2 - (v - mn) / rg * (h - 4)).toFixed(1); }, pts = H.map(function (v, i) { return (i / (H.length - 1) * w).toFixed(1) + "," + y(v); }).join(" ");
+    var up = H[H.length - 1] >= H[0];
+    return '<svg class="cbsp" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="' + w + '" y1="' + y(0) + '" y2="' + y(0) + '" class="z"/><polyline points="' + pts + '" class="' + (up ? "u" : "d") + '"/><circle cx="' + w + '" cy="' + y(H[H.length - 1]) + '" r="2.2" class="' + (up ? "u" : "d") + '"/></svg>';
+  }
+  function cbRow(r) {
+    var x = r.x, d = x.prev_net === null || x.prev_net === undefined ? null : x.net - x.prev_net, lp = x.long + x.short > 0 ? x.long / (x.long + x.short) * 100 : null;
+    var ix = x.idx3y, ip = x.idx_prev, lv = cqLvl(ix), dp = d !== null && x.oi ? d / x.oi * 100 : null;
+    return '<tr data-cqa="' + r.k + '" tabindex="0" title="Ouvrir la fiche : ' + esc(r.m[0]) + '"><td class="cbm"><b>' + esc(r.m[0]) + "</b><small>" + esc(r.m[3]) + "</small></td>" +
+      '<td class="r num ' + (x.net >= 0 ? "up" : "down") + '">' + cqN(x.net) + "</td>" +
+      '<td class="r num"><span class="' + (d > 0 ? "up" : d < 0 ? "down" : "") + '">' + cqN(d) + '</span><small class="cbsub">' + (dp === null ? "" : (dp >= 0 ? "+" : "−") + fmtN(Math.abs(dp), 1) + " % des contrats") + "</small></td>" +
+      '<td><div class="cbls">' + (lp === null ? "–" : '<i class="l" style="width:' + lp.toFixed(1) + '%"></i><i class="s" style="width:' + (100 - lp).toFixed(1) + '%"></i>') + '</div><small class="cbsub num">' + (lp === null ? "" : Math.round(lp) + " % acheteurs · " + Math.round(100 - lp) + " % vendeurs") + "</small></td>" +
+      '<td><div class="cbix">' + (ix === null || ix === undefined ? "" : (ip !== null && ip !== undefined ? '<i class="p" style="left:' + ip + '%"></i>' : "") + '<i class="m" style="left:' + ix + "%;background:" + lv[1] + '"></i>') + '</div><small class="cbsub"><b class="num" style="color:' + lv[1] + '">' + (ix === null || ix === undefined ? "–" : ix + "/100") + "</b> " + esc(lv[0]) + "</small></td>" +
+      "<td>" + cbSpark(x.hist) + "</td>" +
+      '<td class="r num ' + (x.comm_net >= 0 ? "up" : "down") + '">' + cqN(x.comm_net) + "</td></tr>";
+  }
+  function cbBoard() {
+    var L = cqAll(); if (!L.length) return '<p class="hint">Rapport COT en attente du robot.</p>';
+    var by = {}; L.forEach(function (r) { by[r.k] = r; });
+    var key = function (r) { var x = r.x; return CB.s === "net" ? x.net : CB.s === "wk" ? (x.prev_net === null || x.prev_net === undefined || !x.oi ? -1e9 : (x.net - x.prev_net) / x.oi) : CB.s === "ls" ? x.long / Math.max(1, x.long + x.short) : CB.s === "ix" ? (x.idx3y === null || x.idx3y === undefined ? -1 : x.idx3y) : CB.s === "cm" ? x.comm_net : 0; };
+    var th = function (k, t, c) { return '<th class="' + (c || "") + (CB.s === k ? " on" : "") + '" data-cbs="' + k + '">' + t + (CB.s === k ? (CB.d < 0 ? " ▼" : " ▲") : "") + "</th>"; };
+    var head = "<thead><tr>" + th("fam", "Marché") + th("net", "Fonds : position nette", "r") + th("wk", "Cette semaine", "r") + th("ls", "Acheteurs / vendeurs") + th("ix", "Niveau sur 3 ans") + '<th>12 semaines</th>' + th("cm", "Commerciaux", "r") + "</tr></thead>";
+    var body;
+    if (CB.s === "fam") body = CB_FAM.map(function (f) { var R = f[1].filter(function (k) { return by[k]; }).map(function (k) { return by[k]; }); return R.length ? '<tbody><tr class="cbfam"><td colspan="7">' + f[0] + "</td></tr>" + R.map(cbRow).join("") + "</tbody>" : ""; }).join("");
+    else body = "<tbody>" + L.slice().sort(function (a, b) { return (key(a) - key(b)) * CB.d; }).map(cbRow).join("") + "</tbody>";
+    /* 4 repères en haut : extrêmes et plus gros mouvements de la semaine */
+    var W = L.filter(function (r) { return r.x.prev_net !== null && r.x.prev_net !== undefined && r.x.oi; }), I = L.filter(function (r) { return r.x.idx3y !== null && r.x.idx3y !== undefined; });
+    var pick = function (A, f, s) { return A.length ? A.slice().sort(function (a, b) { return (f(b) - f(a)) * s; })[0] : null; };
+    var hi = pick(I, function (r) { return r.x.idx3y; }, 1), lo = pick(I, function (r) { return r.x.idx3y; }, -1), buy = pick(W, function (r) { return (r.x.net - r.x.prev_net) / r.x.oi; }, 1), sel = pick(W, function (r) { return (r.x.net - r.x.prev_net) / r.x.oi; }, -1);
+    var kpi = function (t, r, v, c) { return r ? '<button type="button" class="cbk" data-cqa="' + r.k + '"><small>' + t + "</small><b>" + esc(r.m[0]) + '</b><span class="num ' + c + '">' + v + "</span></button>" : ""; };
+    var dt = L.map(function (r) { return r.x.date; }).sort().pop();
+    return '<div class="cbkp">' + kpi("Fonds les plus acheteurs (3 ans)", hi, hi && hi.x.idx3y + "/100", "up") + kpi("Fonds les plus vendeurs (3 ans)", lo, lo && lo.x.idx3y + "/100", "down") +
+      kpi("Plus gros achats de la semaine", buy, buy && cqN(buy.x.net - buy.x.prev_net) + " contrats", "up") + kpi("Plus grosses ventes de la semaine", sel, sel && cqN(sel.x.net - sel.x.prev_net) + " contrats", "down") + "</div>" +
+      '<div class="tbl cbtbl"><table class="cbt">' + head + body + "</table></div>" +
+      '<p class="hint">Positions du mardi ' + shortD(dt) + ' (rapport CFTC). <b>Fonds</b> = spéculateurs (gérants, hedge funds) ; <b>commerciaux</b> = producteurs et banques qui se couvrent, souvent à l\'opposé. <b>Niveau sur 3 ans</b> : 0 = jamais aussi vendeurs, 100 = jamais aussi acheteurs depuis 3 ans ; le trait gris marque la semaine d\'avant. Touchez un titre de colonne pour trier, une ligne pour ouvrir la fiche du marché.</p>';
+  }
+  document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-cbs]"); if (!t) return; e.preventDefault(); var k = t.dataset.cbs; if (CB.s === k) CB.d = -CB.d; else { CB.s = k; CB.d = -1; } cqRender(); });
+  document.addEventListener("keydown", function (e) { if (e.key !== "Enter") return; var t = e.target.closest && e.target.closest("tr[data-cqa]"); if (t) t.click(); });
   /* ---------- Aspect du terminal, version 3 (7 déc. 2026) ----------
      Barre latérale refaite (logo, icônes, section active), bloc « état du terminal » (heure de Kinshasa, places ouvertes,
      âge des données, compte à rebours de la prochaine relecture automatique), barre de progression et effets d'entrée
@@ -15037,7 +15085,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-19T17:00:38"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-19T17:06:52"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

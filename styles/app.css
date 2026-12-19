@@ -3393,3 +3393,31 @@ p.hrfx { font: 600 11px var(--font-mono); letter-spacing: .1em; text-transform: 
   .hrcd { padding: 2px 0 0; text-align: right; font-size: 10.5px; } .hrcd:empty { display: none; }
   .hraxis span:nth-child(even) { display: none; } .hrbig { font-size: 38px; }
 }
+/* ================= Étape 3 « Trade Sider » (19 déc. 2026) : COT, vue d'ensemble ================= */
+.cbkp { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0 12px; }
+.cbk { text-align: left; background: #0d0c0a; border: 1px solid #2a2419; border-radius: 3px; padding: 10px 12px; cursor: pointer; color: #ddd7c9; transition: border-color .15s, transform .15s; }
+.cbk:hover { border-color: #f2b01e; transform: translateY(-1px); }
+.cbk small { display: block; font: 600 9.5px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: #8d877a; }
+.cbk b { display: block; font-size: 15px; margin: 4px 0 2px; color: #f6f1e6; } .cbk span { font-size: 13px; }
+.cbt { width: 100%; border-collapse: collapse; }
+.cbt th { font: 600 9.5px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: #6f6a5f; padding: 8px 8px; text-align: left; white-space: nowrap; cursor: pointer; border-bottom: 1px solid #2a2419; }
+.cbt th.r, .cbt td.r { text-align: right; } .cbt th:hover, .cbt th.on { color: #f2b01e; }
+.cbt td { padding: 8px 8px; border-bottom: 1px solid #16140f; vertical-align: middle; font-size: 13px; }
+.cbt tbody tr[data-cqa] { cursor: pointer; transition: background .12s; } .cbt tbody tr[data-cqa]:hover { background: rgba(242,176,30,.06); }
+.cbt tr.cbfam td { font: 600 10px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: #f2b01e; padding-top: 14px; border-bottom: 1px solid #2a2419; }
+.cbm b { display: block; color: #f6f1e6; } .cbm small, .cbsub { display: block; font-size: 10.5px; color: #6f6a5f; margin-top: 2px; }
+.cbls { display: flex; height: 8px; width: 150px; border-radius: 2px; overflow: hidden; background: #1a1712; } .cbls .l { background: #3fbf86; } .cbls .s { background: #e5586c; }
+.cbix { position: relative; height: 8px; width: 150px; border-radius: 2px; background: linear-gradient(90deg, rgba(229,88,108,.35) 0 10%, #1a1712 10% 90%, rgba(63,191,134,.35) 90%); }
+.cbix i { position: absolute; top: -3px; width: 4px; height: 14px; margin-left: -2px; border-radius: 1px; } .cbix i.p { background: #5d584c; width: 2px; margin-left: -1px; }
+.cbsp { width: 96px; height: 26px; display: block; } .cbsp polyline { fill: none; stroke-width: 1.6; } .cbsp .u { stroke: #3fbf86; fill: #3fbf86; } .cbsp polyline.u, .cbsp polyline.d { fill: none; } .cbsp .d { stroke: #e5586c; fill: #e5586c; }
+.cbsp line.z { stroke: #2a2419; stroke-dasharray: 2 2; }
+.cbtbl { overflow-x: auto; }
+@media (max-width: 900px) { .cbkp { grid-template-columns: 1fr 1fr; } .cbls, .cbix { width: 110px; } }
+@media (max-width: 640px) {
+  .cbtbl { overflow: visible; } .cbt, .cbt tbody { display: block; } .cbt thead { display: none; }
+  .cbt tr.cbfam { display: block; } .cbt tr.cbfam td { display: block; }
+  .cbt tr[data-cqa] { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; padding: 10px 2px; border-bottom: 1px solid #16140f; }
+  .cbt tr[data-cqa] td { padding: 0; border: 0; } .cbt tr[data-cqa] td:nth-child(4) { order: 3; } .cbt tr[data-cqa] td:nth-child(3) { order: 4; }
+  .cbt tr[data-cqa] td:nth-child(5) { order: 5; } .cbt tr[data-cqa] td:nth-child(6) { order: 6; align-self: center; justify-self: end; } .cbt tr[data-cqa] td:nth-child(7) { display: none; }
+  .cbls, .cbix { width: 100%; } .cbt tr[data-cqa] td:nth-child(6) { width: 96px; } .cbt .cbsp { min-width: 96px; }
+}

@@ -134,7 +134,8 @@
   /* ---------- COT (réécrit le 30 nov. 2026) : qui achète et qui vend sur les contrats à terme, en clair ---------- */
   var CQ = { tab: "vue", a: "XAU" };
   try { CQ.tab = localStorage.getItem("mf-cq-tab") || "tableau"; CQ.a = localStorage.getItem("mf-cq-a") || "XAU";
-    if (!localStorage.getItem("mf-cqt-vu")) { CQ.tab = "tableau"; localStorage.setItem("mf-cqt-vu", "1"); localStorage.setItem("mf-cq-tab", "tableau"); } } catch (x) { /* facultatif */ }   // 13 déc. 2026 : nouvelle vue « Tableau » montrée une première fois
+    if (!localStorage.getItem("mf-cqt-vu")) { CQ.tab = "tableau"; localStorage.setItem("mf-cqt-vu", "1"); localStorage.setItem("mf-cq-tab", "tableau"); }
+    if (!localStorage.getItem("mf-cqb-vu")) { CQ.tab = "board"; localStorage.setItem("mf-cqb-vu", "1"); localStorage.setItem("mf-cq-tab", "board"); } } catch (x) { /* facultatif */ }   // 19 déc. 2026 : vue d'ensemble façon Trade Sider montrée une première fois   // 13 déc. 2026 : nouvelle vue « Tableau » montrée une première fois
   /* marché COT → [nom, série de prix quotidienne du robot, sens (+1 : acheter le contrat = le prix affiché monte), nom du prix] */
   var CQ_M = { XAU: ["Or", "gold", 1, "Or (XAU/USD)"], XAG: ["Argent", "silver", 1, "Argent"], WTI: ["Pétrole WTI", "oil", 1, "Pétrole WTI"], EUR: ["Euro", "eur", 1, "EUR/USD"], GBP: ["Livre sterling", "gbp", 1, "GBP/USD"],
     JPY: ["Yen", "jpy", -1, "USD/JPY"], CHF: ["Franc suisse", "chf", -1, "USD/CHF"], AUD: ["Dollar australien", "aud", 1, "AUD/USD"], CAD: ["Dollar canadien", "cad", -1, "USD/CAD"], NZD: ["Dollar néo-zélandais", "nzd", 1, "NZD/USD"],
@@ -158,13 +159,13 @@
     var box = $("cqx"); if (!box) return;
     var L = cqAll(); if (!L.length) { box.innerHTML = '<section class="gxsec"><p class="hint">Rapport COT en attente du robot.</p></section>'; return; }
     var dt = L.map(function (r) { return r.x.date; }).sort().pop(), pub = iso(new Date(parseD(dt).getTime() + 3 * 864e5));
-    var tabs = [["tableau", "Tableau"], ["vue", "Résumé"], ["marche", "Un marché en détail"], ["banques", "Banques"], ["comprendre", "Comprendre"]];
+    var tabs = [["board", "Vue d'ensemble"], ["tableau", "Tableau"], ["vue", "Résumé"], ["marche", "Un marché en détail"], ["banques", "Banques"], ["comprendre", "Comprendre"]];
     var head = '<div class="gxhead"><div class="seg gxtabs" role="group" aria-label="Vue">' + tabs.map(function (t) { return '<button type="button" data-cqtab="' + t[0] + '" aria-pressed="' + (CQ.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + '</div><div class="gxfresh"><span>Positions du <b>' + shortD(dt) + "</b> " + badge(fresh(dt, "weekly")) + ' <small>CFTC, publiées le ' + shortD(pub) + '</small></span><span>' + cqNext(dt) + "</span></div></div>" +
       '<p class="cxclair"><b>En clair :</b> chaque vendredi, le régulateur américain (CFTC) publie qui achète et qui vend sur les contrats à terme (or, devises, indices…) au mardi précédent. On suit surtout les <b>spéculateurs</b> (fonds) : quand ils sont massivement acheteurs, beaucoup ont déjà acheté, et il reste peu d\'acheteurs pour pousser le prix ; au record, le risque de retournement augmente.</p>';
-    var T = CQ.tab, body = T === "tableau" ? cqtTab() : T === "marche" ? cqTabMkt() : T === "banques" ? cqTabBank() : T === "comprendre" ? cqTabLearn() : cqTabAll(L);
-    if (T !== "tableau" && T !== "comprendre") body = aipSec("cot", CQ.a) + body;   /* 13 déc. 2026 : analyse IA en haut de chaque onglet */
+    var T = CQ.tab, body = T === "board" ? cbBoard() : T === "tableau" ? cqtTab() : T === "marche" ? cqTabMkt() : T === "banques" ? cqTabBank() : T === "comprendre" ? cqTabLearn() : cqTabAll(L);
+    if (T !== "tableau" && T !== "comprendre" && T !== "board") body = aipSec("cot", CQ.a) + body;   /* 13 déc. 2026 : analyse IA en haut de chaque onglet */
     box.innerHTML = head + body + '<p class="gxfoot">Source : CFTC (rapports « Legacy », « Disaggregated » pour les métaux et le pétrole, « Traders in Financial Futures » pour les devises et les indices, « Bank Participation » mensuel), relevés par le robot. Contrats à terme américains seulement. Ce n\'est pas un conseil d\'investissement.</p>';
-    setTimeout(T === "tableau" ? cqtDraw : cqCharts, 60);
+    if (T !== "board") setTimeout(T === "tableau" ? cqtDraw : cqCharts, 60);
   }
   /* verdict en une phrase, pour un débutant : que font les fonds et qu'est-ce que ça veut dire pour le prix */
   var CQ_INV = { JPY: "USD/JPY", CHF: "USD/CHF", CAD: "USD/CAD", US10: "le taux à 10 ans" };
