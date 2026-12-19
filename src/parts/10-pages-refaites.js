@@ -1464,7 +1464,8 @@
     function () { if (curBr === "direct") { lvRender(); lvPollI(false); } },
     function () { if (curBr === "or") ogRender(); },
     function () { if (curBr === "banques") bcRender(); },
-    function () { laMerge(); if (curBr === "actus") nwAuto(); }, /* 18 déc. 2026 : les articles lus en direct restent après chaque relecture du robot */
+    function () { laMerge(); if (curBr === "actus") nwAuto(); },
+    function () { if (curBr === "recherche" && !document.querySelector(".rbwrap")) rbRender(); }, /* 19 déc. 2026 : page ouverte avant l'arrivée des données */ /* 18 déc. 2026 : les articles lus en direct restent après chaque relecture du robot */
     function () { if (curBr === "drivers" || curBr === "matin" || curBr === "geo") p6Render(curBr); },
     function () { if (curBr === "taux") tcRender(); },
     function () { if (curBr === "macro") mcxRender(); },
@@ -1626,4 +1627,95 @@
     if (t.dataset.chcat) { CH.cat = t.dataset.chcat; chSave(); chRender(); return; }
     if (t.dataset.chrg) { CH.rg = t.dataset.chrg; chSave(); Array.prototype.forEach.call(document.querySelectorAll("[data-chrg]"), function (b) { b.setAttribute("aria-pressed", String(b.dataset.chrg === CH.rg)); }); chDraw(); chLoad(false); return; }
     if (t.dataset.chk) { var k = CH.cat + "|" + t.dataset.chk; if (CH.off[k]) delete CH.off[k]; else CH.off[k] = 1; chSave(); chDraw(); }
+  });
+  /* ---------- Refonte « Trade Sider », étape 3 (19 déc. 2026) : page « Recherche des banques » ----------
+     Comme la page Bank Research de Trade Sider : notes et prévisions des banques à gauche, globe en pointillés avec le siège de
+     chaque banque citée au centre, liste des banques à droite. Rassemble ce que le robot relève déjà : notes publiques des banques
+     (analyses), articles d'ING THINK, prévisions chiffrées relevées dans la presse (consensus_auto) et phrases des avant-premières
+     d'investingLive qui citent une banque (bankcalls). Rien n'est ajouté ni recalculé. */
+  var RB_HQ = { "Goldman Sachs": [-74.01, 40.71, "New York"], "JPMorgan": [-74.0, 40.75, "New York"], "Morgan Stanley": [-73.98, 40.76, "New York"], "Citi": [-74.01, 40.72, "New York"], "Bank of America": [-80.84, 35.23, "Charlotte"],
+    "BlackRock": [-73.98, 40.74, "New York"], "Wells Fargo": [-122.4, 37.79, "San Francisco"], "Jefferies": [-73.97, 40.76, "New York"], "UBS": [8.54, 47.37, "Zurich"], "BRI": [7.59, 47.56, "Bâle"],
+    "ING": [4.9, 52.37, "Amsterdam"], "ABN Amro": [4.88, 52.34, "Amsterdam"], "Rabobank": [5.12, 52.09, "Utrecht"], "Saxo": [12.57, 55.68, "Copenhague"], "Danske Bank": [12.59, 55.68, "Copenhague"],
+    "HSBC": [-0.02, 51.5, "Londres"], "Barclays": [-0.02, 51.51, "Londres"], "Standard Chartered": [-0.09, 51.52, "Londres"], "Lloyds": [-0.09, 51.51, "Londres"], "NatWest": [-3.19, 55.95, "Édimbourg"],
+    "Deutsche Bank": [8.67, 50.11, "Francfort"], "Commerzbank": [8.68, 50.11, "Francfort"], "BNP Paribas": [2.33, 48.87, "Paris"], "Société Générale": [2.24, 48.89, "Paris"], "Natixis": [2.37, 48.83, "Paris"], "Crédit Agricole": [2.32, 48.82, "Montrouge"],
+    "MUFG": [139.76, 35.68, "Tokyo"], "Mizuho": [139.77, 35.69, "Tokyo"], "Nomura": [139.77, 35.68, "Tokyo"], "SMBC": [139.75, 35.68, "Tokyo"], "Daiwa": [139.77, 35.68, "Tokyo"],
+    "Westpac": [151.21, -33.87, "Sydney"], "Commonwealth Bank": [151.21, -33.88, "Sydney"], "Macquarie": [151.2, -33.86, "Sydney"], "NAB": [144.96, -37.81, "Melbourne"], "ANZ": [144.95, -37.82, "Melbourne"],
+    "RBC": [-79.38, 43.65, "Toronto"], "TD Securities": [-79.38, 43.65, "Toronto"], "BMO": [-79.38, 43.65, "Toronto"], "Scotiabank": [-79.38, 43.65, "Toronto"], "CIBC": [-79.38, 43.65, "Toronto"], "National Bank of Canada": [-73.57, 45.5, "Montréal"], "Desjardins": [-71.18, 46.81, "Lévis"],
+    "ASB": [174.76, -36.85, "Auckland"], "BNZ": [174.78, -41.29, "Wellington"], "Kiwibank": [174.78, -41.29, "Wellington"], "Nordea": [24.94, 60.17, "Helsinki"], "SEB": [18.07, 59.33, "Stockholm"], "Handelsbanken": [18.07, 59.33, "Stockholm"],
+    "UniCredit": [9.19, 45.46, "Milan"], "Intesa Sanpaolo": [7.69, 45.07, "Turin"], "BBVA": [-3.69, 40.47, "Madrid"], "Santander": [-3.7, 40.42, "Madrid"], "DBS": [103.85, 1.28, "Singapour"], "OCBC": [103.85, 1.29, "Singapour"] };
+  var RB_ALIAS = { "Goldman": "Goldman Sachs", "JP Morgan": "JPMorgan", "J.P. Morgan": "JPMorgan", "BofA": "Bank of America", "ING THINK": "ING" };
+  var RB = { f: "", k: "all", rot: [-10, -30], zoom: 1, drag: null, raf: 0, auto: true };
+  function rbBank(n) { n = String(n || "").trim(); return RB_ALIAS[n] || n; }
+  function rbItems() {
+    var out = [], add = function (b, t, l, d, kind, extra) { b = rbBank(b); if (!b || !RB_HQ[b] || !t || !l) return; out.push({ b: b, t: t, l: l, d: String(d || "").slice(0, 10), kind: kind, x: extra || "" }); };
+    ((AUTO && AUTO.analyses) || []).forEach(function (a) { add(a.bank || a.src, a.t, a.l, a.ts || a.d, "Note", a.x); });
+    ((AUTO && AUTO.articles) || []).forEach(function (a) { if (a.src === "ING THINK") add("ING", a.t, a.l, a.ts || a.d, "Note", a.x); });
+    ((AUTO && AUTO.consensus_auto) || []).forEach(function (c) { add(c.bank, String(c.t || "").replace(/ - [^-]+$/, ""), c.l, c.d, "Prévision", typeof c.v === "number" ? (c.asset === "gold" ? "Or : " + fmtN(c.v, 0) + " $" : (c.asset || "").toUpperCase() + " : " + fmtN(c.v, c.v < 10 ? 4 : 2)) : ""); });
+    ((AUTO && AUTO.bankcalls) || []).forEach(function (x) { (x.rows || []).forEach(function (r) { (r.b || []).forEach(function (b) { add(b, r.s, x.l, x.ts || x.d, "Citation", x.t); }); }); });
+    var seen = {}; out = out.filter(function (x) { var k = x.b + "|" + x.t; if (seen[k]) return false; seen[k] = 1; return true; });
+    return out.sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : 0; });
+  }
+  function rbHtml() {
+    var I = rbItems(), byB = {}; I.forEach(function (x) { (byB[x.b] = byB[x.b] || []).push(x); });
+    var banks = Object.keys(byB).sort(function (a, b) { return byB[b].length - byB[a].length || (a < b ? -1 : 1); });
+    var L = I.filter(function (x) { return (!RB.f || x.b === RB.f) && (RB.k === "all" || x.kind === RB.k); }).slice(0, 80);
+    var tabs = [["all", "Tout"], ["Note", "Notes"], ["Prévision", "Prévisions"], ["Citation", "Citations"]];
+    var left = '<section class="ovp-p rb-l"><h2 class="ovp-h">Recherche des banques</h2><div class="seg" role="group" aria-label="Type">' + tabs.map(function (t) { return '<button type="button" data-rbk="' + t[0] + '" aria-pressed="' + (RB.k === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div>" +
+      (RB.f ? '<p class="hint">Filtre : <b>' + esc(RB.f) + '</b> · <button type="button" class="gxlink" data-rbb="">tout afficher</button></p>' : "") +
+      '<ul class="rblist">' + (L.length ? L.map(function (x) { return '<li><a href="' + esc(x.l) + '" data-nwl="' + esc(x.l) + '"><span class="rbtag rb-' + (x.kind === "Note" ? "n" : x.kind === "Prévision" ? "p" : "c") + '">' + x.kind + '</span><b class="rbbk">' + esc(x.b) + '</b><span class="rbt">' + esc(x.t) + "</span>" + (x.x && x.kind !== "Note" ? '<small class="rbx">' + esc(x.x) + "</small>" : "") + '<small class="num rbd">' + (x.d ? shortD(x.d) : "") + "</small></a></li>"; }).join("") : '<li class="chnone">Rien pour ce choix.</li>') + "</ul></section>";
+    var mid = '<section class="ovp-p rb-g"><h2 class="ovp-h">Sièges des banques citées</h2><div class="rbgw"><canvas id="rbGlobe" aria-label="Globe des banques"></canvas></div><p class="hint">Point doré = banque avec au moins une note, prévision ou citation relevée. Touchez un point ou une banque pour filtrer. Faites glisser pour tourner le globe.</p></section>';
+    var right = '<section class="ovp-p rb-r"><h2 class="ovp-h">Banques · ' + banks.length + '</h2><ul class="rbbanks">' + banks.map(function (b) { var h = RB_HQ[b]; return '<li><button type="button" data-rbb="' + esc(b) + '" aria-pressed="' + (RB.f === b) + '"><span>' + esc(b) + "</span><small>" + esc(h[2]) + '</small><b class="num">' + byB[b].length + "</b></button></li>"; }).join("") + "</ul></section>";
+    return '<div class="rbwrap">' + left + mid + right + "</div>";
+  }
+  function rbDraw() {
+    var cv = $("rbGlobe"); if (!cv || !GLB.land || !window.d3) return;
+    var d3 = window.d3, dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth || 420, H = Math.min(W, 520);
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + "px"; }
+    var ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    var R = Math.min(W, H) / 2 - 8, pr = d3.geoOrthographic().scale(R * RB.zoom).translate([W / 2, H / 2]).rotate(RB.rot).clipAngle(90), path = d3.geoPath(pr, ctx), ctr = [-RB.rot[0], -RB.rot[1]];
+    var g = ctx.createRadialGradient(W / 2, H / 2, R * 0.2, W / 2, H / 2, R * 1.05); g.addColorStop(0, "rgba(242,176,30,.10)"); g.addColorStop(1, "rgba(242,176,30,0)");
+    ctx.beginPath(); path({ type: "Sphere" }); ctx.fillStyle = "#07070a"; ctx.fill(); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = "rgba(242,176,30,.35)"; ctx.lineWidth = 1; ctx.stroke();
+    ctx.save(); ctx.beginPath(); path(GLB.land); ctx.clip(); ctx.fillStyle = "rgba(242,176,30,.55)";
+    for (var y = 0; y < H; y += 5) for (var x = (y / 5) % 2 ? 2.5 : 0; x < W; x += 5) ctx.fillRect(x, y, 1.4, 1.4);
+    ctx.restore();
+    var I = rbItems(), cnt = {}; I.forEach(function (x) { cnt[x.b] = (cnt[x.b] || 0) + 1; }); RB.pts = [];
+    var cities = {}; Object.keys(cnt).forEach(function (b) { var h = RB_HQ[b]; (cities[h[2]] = cities[h[2]] || { ll: [h[0], h[1]], b: [], n: 0 }).b.push(b); cities[h[2]].n += cnt[b]; });
+    var lab = []; /* étiquettes sans chevauchement : la ville la plus citée d'abord, la banque choisie toujours */
+    Object.keys(cities).sort(function (a, b) { var fa = RB.f && cities[a].b.indexOf(RB.f) >= 0, fb = RB.f && cities[b].b.indexOf(RB.f) >= 0; return (fb - fa) || cities[b].n - cities[a].n; }).forEach(function (c) { var o = cities[c]; if (d3.geoDistance(o.ll, ctr) > Math.PI / 2 - 0.03) return; var p = pr(o.ll); if (!p) return;
+      var on = RB.f && o.b.indexOf(RB.f) >= 0, r = Math.min(9, 3 + Math.sqrt(o.n) * 1.4);
+      ctx.beginPath(); ctx.arc(p[0], p[1], r + 5, 0, 7); ctx.fillStyle = on ? "rgba(242,176,30,.35)" : "rgba(242,176,30,.15)"; ctx.fill();
+      ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.fillStyle = on ? "#ffd166" : "#f2b01e"; ctx.fill();
+      ctx.font = "600 10px 'IBM Plex Mono', monospace"; var tx = c + " · " + o.b.slice(0, 2).join(", ") + (o.b.length > 2 ? "…" : ""), tw = ctx.measureText(tx).width, bx = [p[0] + r + 3, p[1] - 8, tw + 8, 15];
+      if (!lab.some(function (q) { return bx[0] < q[0] + q[2] && q[0] < bx[0] + bx[2] && bx[1] < q[1] + q[3] && q[1] < bx[1] + bx[3]; })) { lab.push(bx); ctx.fillStyle = "rgba(8,7,6,.82)"; ctx.fillRect(bx[0], bx[1], bx[2], bx[3]); ctx.fillStyle = on ? "#ffd166" : "#f6f1e6"; ctx.fillText(tx, bx[0] + 4, p[1] + 3); }
+      RB.pts.push({ x: p[0], y: p[1], r: r + 6, b: o.b });
+    });
+  }
+  function rbLoop() {
+    cancelAnimationFrame(RB.raf); var last = 0;
+    var step = function (ts) { var cv = $("rbGlobe"); if (!cv || !cv.isConnected || curBr !== "recherche") return;
+      if (!ts || ts - last > 50) { last = ts || 0; if (RB.auto && !RB.drag && !document.hidden) RB.rot[0] += 0.25; rbDraw(); }
+      RB.raf = requestAnimationFrame(step); };
+    step();
+  }
+  function rbBind() {
+    var cv = $("rbGlobe"); if (!cv || cv.__rb) return; cv.__rb = 1;
+    cv.addEventListener("pointerdown", function (e) { RB.drag = { x: e.clientX, y: e.clientY, r: RB.rot.slice(), m: 0 }; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener("pointermove", function (e) { if (!RB.drag) return; var dx = e.clientX - RB.drag.x, dy = e.clientY - RB.drag.y; RB.drag.m = Math.max(RB.drag.m, Math.abs(dx) + Math.abs(dy)); RB.rot = [RB.drag.r[0] + dx * 0.35, Math.max(-80, Math.min(80, RB.drag.r[1] - dy * 0.35))]; rbDraw(); });
+    cv.addEventListener("pointerup", function (e) {
+      var d = RB.drag; RB.drag = null; if (!d || d.m > 6) { RB.auto = false; return; }
+      var b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, hit = (RB.pts || []).filter(function (p) { return Math.hypot(p.x - x, p.y - y) <= p.r; })[0];
+      if (hit) { RB.f = hit.b[0]; rbRender(); }
+    });
+  }
+  function rbRender() {
+    var box = $("rbx"); if (!box) return;
+    if (!AUTO) { box.innerHTML = '<p class="hint">Données du robot en attente.</p>'; return; }
+    box.innerHTML = rbHtml();
+    if (RB.f && RB_HQ[RB.f]) { RB.rot = [-RB_HQ[RB.f][0], -RB_HQ[RB.f][1] * 0.6]; RB.auto = false; }
+    gxGlobeLib().then(function () { rbBind(); rbLoop(); }).catch(function () { var w = document.querySelector(".rbgw"); if (w) w.innerHTML = '<p class="hint">Le globe n\'a pas pu être chargé (fond de carte injoignable).</p>'; });
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-rbb],[data-rbk]"); if (!t) return; e.preventDefault();
+    if (t.dataset.rbk) RB.k = t.dataset.rbk; else { RB.f = RB.f === t.dataset.rbb ? "" : t.dataset.rbb; if (!RB.f) RB.auto = true; }
+    rbRender();
   });

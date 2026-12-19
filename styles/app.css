@@ -3280,3 +3280,25 @@ a.ovsq-t:hover { color: #f6c65a; }
 .chtop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .chchart { min-height: 420px; }
 @media (max-width: 899px) { .chcats { flex-direction: row; flex-wrap: wrap; } .chcats button { padding: 6px 9px; gap: 6px; } .chchart { min-height: 340px; } }
+/* ================= Étape 3 « Trade Sider » (19 déc. 2026) : Recherche des banques ================= */
+.rbwrap { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1000px) { .rbwrap { grid-template-columns: minmax(280px, 360px) minmax(0, 1fr) minmax(220px, 260px); align-items: start; } }
+.rblist { list-style: none; margin: 0; padding: 0; max-height: 640px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #2a2419 transparent; }
+.rblist a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 3px 8px; padding: 9px 6px; border-bottom: 1px solid #17140f; color: #e9e3d6; text-decoration: none; transition: background .15s; }
+.rblist a:hover { background: rgba(242,176,30,.06); box-shadow: inset 2px 0 0 #f2b01e; }
+.rbtag { grid-row: 1; font: 600 9px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; padding: 2px 5px; border-radius: 2px; align-self: start; }
+.rb-n { color: #5aa9e6; border: 1px solid rgba(90,169,230,.45); } .rb-p { color: #f2b01e; border: 1px solid rgba(242,176,30,.5); } .rb-c { color: #3fbf86; border: 1px solid rgba(63,191,134,.45); }
+.rbbk { grid-row: 1; color: #f6c65a; font: 600 11px var(--font-mono); letter-spacing: .04em; text-transform: uppercase; }
+.rbd { grid-row: 1; color: #6f6a5f; font-size: 10.5px; text-align: right; }
+.rbt { grid-column: 1 / -1; font-size: 13px; line-height: 1.4; }
+.rbx { grid-column: 1 / -1; color: #8d877a; font-size: 11.5px; }
+.rbgw { position: relative; display: grid; place-items: center; }
+.rbgw canvas { width: 100%; max-width: 560px; touch-action: none; cursor: grab; }
+.rbgw canvas:active { cursor: grabbing; }
+.rbbanks { list-style: none; margin: 0; padding: 0; max-height: 640px; overflow-y: auto; }
+.rbbanks button { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; gap: 0 8px; padding: 7px 8px; border: 0; border-bottom: 1px solid #17140f; background: transparent; color: #e9e3d6; text-align: left; cursor: pointer; transition: background .15s; }
+.rbbanks button span { font-size: 13px; font-weight: 600; } .rbbanks button small { grid-row: 2; color: #6f6a5f; font: 500 10.5px var(--font-mono); }
+.rbbanks button b { grid-row: 1 / span 2; grid-column: 2; align-self: center; color: #f2b01e; font: 600 10.5px var(--font-mono); border: 1px solid rgba(242,176,30,.45); border-radius: 2px; padding: 1px 6px; }
+.rbbanks button:hover { background: rgba(242,176,30,.06); }
+.rbbanks button[aria-pressed="true"] { background: linear-gradient(90deg, rgba(242,176,30,.22), rgba(242,176,30,.04)); box-shadow: inset 2px 0 0 #f2b01e; }
+.rbt { font-family: var(--font-body); font-weight: 500; }
