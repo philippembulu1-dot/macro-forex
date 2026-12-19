@@ -3421,3 +3421,14 @@ p.hrfx { font: 600 11px var(--font-mono); letter-spacing: .1em; text-transform: 
   .cbt tr[data-cqa] td:nth-child(5) { order: 5; } .cbt tr[data-cqa] td:nth-child(6) { order: 6; align-self: center; justify-self: end; } .cbt tr[data-cqa] td:nth-child(7) { display: none; }
   .cbls, .cbix { width: 100%; } .cbt tr[data-cqa] td:nth-child(6) { width: 96px; } .cbt .cbsp { min-width: 96px; }
 }
+/* ================= Étape 3 « Trade Sider » (19 déc. 2026) : Particuliers, cartes de sentiment ================= */
+.pbseg { margin: 4px 0 12px; }
+.pbgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.pbc { text-align: left; background: #0d0c0a; border: 1px solid #2a2419; border-top: 2px solid var(--pbc); border-radius: 3px; padding: 10px 12px; cursor: pointer; color: #ddd7c9; transition: border-color .15s, transform .15s, box-shadow .15s; }
+.pbc:hover { border-color: #f2b01e; transform: translateY(-1px); box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+.pbh { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; } .pbh b { font: 700 14px var(--font-mono); color: #f6f1e6; }
+.pbsig { font-size: 11px; color: var(--pbc); white-space: nowrap; }
+.pbbar { display: flex; height: 10px; border-radius: 2px; overflow: hidden; background: #1a1712; } .pbbar .l { background: #3fbf86; } .pbbar .s { background: #e5586c; }
+.pbn { display: flex; justify-content: space-between; font-size: 11.5px; margin: 5px 0 4px; } .pbn small { color: #6f6a5f; }
+.pbsp { width: 100%; height: 30px; display: block; margin: 2px 0 4px; } .pbsp polyline { fill: none; stroke: #f2b01e; stroke-width: 1.5; } .pbsp line.z { stroke: #3a362f; stroke-dasharray: 2 2; }
+.pbf { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 10.5px; color: #8d877a; }

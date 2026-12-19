@@ -1975,3 +1975,46 @@
   }
   document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-cbs]"); if (!t) return; e.preventDefault(); var k = t.dataset.cbs; if (CB.s === k) CB.d = -CB.d; else { CB.s = k; CB.d = -1; } cqRender(); });
   document.addEventListener("keydown", function (e) { if (e.key !== "Enter") return; var t = e.target.closest && e.target.closest("tr[data-cqa]"); if (t) t.click(); });
+  /* ---------- Refonte « Trade Sider », étape 3 (19 déc. 2026) : Particuliers, onglet « Sentiment » ----------
+     Comme l'écran Retail Sentiment de Trade Sider : une carte par marché (part d'acheteurs et de vendeurs, variation sur 24 h,
+     courbe des 7 derniers jours, prix moyens d'entrée et gain ou perte moyen, lecture à contre-courant), triées de la plus
+     extrême à la plus équilibrée, avec un filtre par famille. Un clic sur une carte ouvre la fiche de la paire.
+     Uniquement les chiffres Myfxbook relevés par le robot (et le direct du relais quand il est là). */
+  var RTB = { f: "main" };
+  try { RTB.f = localStorage.getItem("mf-pb-f") || "main"; } catch (e) { /* facultatif */ }
+  var RTB_F = [["main", "Principales"], ["met", "Or et métaux"], ["cross", "Autres devises"], ["crypto", "Crypto"], ["all", "Toutes"]];
+  function pbIn(k, x) {
+    if (RTB.f === "all") return true;
+    if ((x.lpos || 0) + (x.spos || 0) < 100) return false;   /* moins de 100 positions : pourcentage sans valeur, montré seulement dans « Toutes » */
+    if (RTB.f === "met") return /^X(AU|AG|PT|PD)/.test(k);
+    if (RTB.f === "crypto") return /^(BTC|ETH|LTC|XRP|SOL|ADA|DOT|BCH|UNI|FIL|GRT|ICP|IMX|NEO|QTM|VET|YFI|ZEC|CHZ|AXS)/.test(k);
+    if (RTB.f === "main") return pqMain(k, x);
+    return !pqMain(k, x) && !/^X(AU|AG|PT|PD)/.test(k) && !/^(BTC|ETH|LTC|XRP|SOL|ADA|DOT|BCH|UNI|FIL|GRT|ICP|IMX|NEO|QTM|VET|YFI|ZEC|CHZ|AXS)/.test(k);
+  }
+  function pbSpark(k) {
+    var r = pqR(), H = r && r.h && r.h[k]; if (!H || H.length < 6) return "";
+    var lim = new Date(Date.parse(H[H.length - 1][0] + ":00Z") - 7 * 864e5).toISOString().slice(0, 13), P = H.filter(function (e) { return e[0] >= lim; }).map(function (e) { return e[1]; });
+    if (P.length < 4) return "";
+    var w = 120, h = 30, y = function (v) { return (h - 2 - v / 100 * (h - 4)).toFixed(1); };
+    return '<svg class="pbsp" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="' + w + '" y1="' + y(50) + '" y2="' + y(50) + '" class="z"/><polyline points="' + P.map(function (v, i) { return (i / (P.length - 1) * w).toFixed(1) + "," + y(v); }).join(" ") + '"/></svg>';
+  }
+  function pbCard(k, x) {
+    var n = (x.lpos || 0) + (x.spos || 0), rd = n >= 300 ? pqRead(x) : { s: 9, c: "#5d584c" }, ch = pqChg(k, 24), pl = pqPL(k, x), dec = pqDec(k);
+    return '<button type="button" class="pbc" data-pqa="' + k + '" style="--pbc:' + rd.c + '"><div class="pbh"><b>' + pqName(k) + '</b><span class="pbsig">' + esc(rd.s === 9 ? "échantillon faible" : rd.s <= -2 ? "▼ contraire : baisse" : rd.s >= 2 ? "▲ contraire : hausse" : rd.s === -1 ? "↘ penchant baisse" : rd.s === 1 ? "↗ penchant hausse" : "= pas de signal") + "</span></div>" +
+      '<div class="pbbar"><i class="l" style="width:' + x.long + '%"></i><i class="s" style="width:' + x.short + '%"></i></div>' +
+      '<div class="pbn num"><span class="up">' + Math.round(x.long) + " % achètent</span><span>" + pqCh(ch) + ' <small>24 h</small></span><span class="down">' + Math.round(x.short) + " % vendent</span></div>" + pbSpark(k) +
+      '<div class="pbf num">' + (x.alp && x.asp ? "<span>entrée moy. achat " + fmt(x.alp, dec) + (pl ? ' <b class="' + (pl.l >= 0 ? "up" : "down") + '">' + (pl.l >= 0 ? "+" : "−") + fmt(Math.abs(pl.l), 1) + " %</b>" : "") + "</span><span>vente " + fmt(x.asp, dec) + (pl ? ' <b class="' + (pl.s >= 0 ? "up" : "down") + '">' + (pl.s >= 0 ? "+" : "−") + fmt(Math.abs(pl.s), 1) + " %</b>" : "") + "</span>" : "") +
+      "<span>" + n.toLocaleString("fr-FR") + " positions</span></div></button>";
+  }
+  function pbBoard() {
+    var r = pqR(), S = (r && r.s) || {}, K = Object.keys(S).filter(function (k) { return pbIn(k, S[k]); }).sort(function (a, b) { return Math.abs(S[b].long - 50) - Math.abs(S[a].long - 50); });
+    var M = Object.keys(S).filter(function (k) { return pqMain(k, S[k]); }), up = M.filter(function (k) { return S[k].long >= 75; }), dn = M.filter(function (k) { return S[k].short >= 75; });
+    var most = M.slice().sort(function (a, b) { return S[b].long - S[a].long; })[0], least = M.slice().sort(function (a, b) { return S[a].long - S[b].long; })[0];
+    var kp = function (t, v, s, k) { return '<button type="button" class="cbk"' + (k ? ' data-pqa="' + k + '"' : "") + "><small>" + t + "</small><b>" + v + '</b><span class="num">' + s + "</span></button>"; };
+    return '<div class="cbkp">' + kp("Foule la plus acheteuse", most ? pqName(most) : "–", most ? Math.round(S[most].long) + " % achètent" : "", most) + kp("Foule la plus vendeuse", least ? pqName(least) : "–", least ? Math.round(S[least].short) + " % vendent" : "", least) +
+      kp("Signaux « plutôt baisse »", up.length + " paire" + (up.length > 1 ? "s" : ""), up.slice(0, 4).map(pqName).join(", ") || "aucune") + kp("Signaux « plutôt hausse »", dn.length + " paire" + (dn.length > 1 ? "s" : ""), dn.slice(0, 4).map(pqName).join(", ") || "aucune") + "</div>" +
+      '<div class="seg pbseg" role="group" aria-label="Famille">' + RTB_F.map(function (f) { return '<button type="button" data-pbf="' + f[0] + '" aria-pressed="' + (RTB.f === f[0]) + '">' + f[1] + "</button>"; }).join("") + "</div>" +
+      (K.length ? '<div class="pbgrid">' + K.map(function (k) { return pbCard(k, S[k]); }).join("") + "</div>" : '<p class="hint">Aucune paire dans cette famille.</p>') +
+      '<p class="hint">Relevé Myfxbook du ' + esc(iaWhen(r && r.asof)) + ". Cartes rangées de la plus déséquilibrée à la plus équilibrée. <b>Contre-courant</b> : à partir de 75 % du même côté, la foule se trompe souvent ; le signal pointe dans l'autre sens. Prix moyens d'entrée des acheteurs et des vendeurs, et leur gain ou perte moyen au dernier cours relevé. Moins de 300 positions : « échantillon faible », sans signal ; moins de 100 : seulement dans « Toutes ». Courbe = part d'acheteurs sur 7 jours (trait pointillé = 50 %). Touchez une carte pour la fiche de la paire.</p>";
+  }
+  document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-pbf]"); if (!t) return; e.preventDefault(); RTB.f = t.dataset.pbf; try { localStorage.setItem("mf-pb-f", RTB.f); } catch (x) { /* facultatif */ } pqRender(); });

@@ -5044,7 +5044,8 @@
   /* ---------- Particuliers (réécrit le 30 nov. 2026) : ce que font les traders particuliers, lu à contre-courant ---------- */
   var PQ = { tab: "vue", a: "XAUUSD", all: 0 };
   try { PQ.tab = localStorage.getItem("mf-pq-tab") || "vue"; PQ.a = localStorage.getItem("mf-pq-a") || "XAUUSD";
-    if (!localStorage.getItem("mf-pqt-vu")) { PQ.tab = "tableau"; localStorage.setItem("mf-pqt-vu", "1"); localStorage.setItem("mf-pq-tab", "tableau"); } } catch (x) { /* facultatif */ }   // 13 déc. 2026 : nouvelle vue « Tableau » montrée une première fois
+    if (!localStorage.getItem("mf-pqt-vu")) { PQ.tab = "tableau"; localStorage.setItem("mf-pqt-vu", "1"); localStorage.setItem("mf-pq-tab", "tableau"); }
+    if (!localStorage.getItem("mf-pqb-vu")) { PQ.tab = "board"; localStorage.setItem("mf-pqb-vu", "1"); localStorage.setItem("mf-pq-tab", "board"); } } catch (x) { /* facultatif */ }   // 19 déc. 2026 : cartes façon Trade Sider montrées une première fois   // 13 déc. 2026 : nouvelle vue « Tableau » montrée une première fois
   var PQ_ORDER = ["XAUUSD", "EURUSD", "GBPUSD", "USDJPY", "USDCHF", "AUDUSD", "USDCAD", "NZDUSD", "XAGUSD", "EURJPY", "GBPJPY", "AUDJPY", "EURGBP"];
   /* paire Myfxbook → clé des clôtures quotidiennes du robot (corrSeries calcule les paires croisées) */
   var PQ_PX = { XAUUSD: "gold", XAGUSD: "silver", EURUSD: "eur", GBPUSD: "gbp", USDJPY: "jpy", USDCHF: "chf", AUDUSD: "aud", USDCAD: "cad", NZDUSD: "nzd", EURJPY: "eurjpy", GBPJPY: "gbpjpy", AUDJPY: "audjpy", EURGBP: "eurgbp", EURCHF: "eurchf", GBPCHF: "gbpchf", AUDNZD: "audnzd", EURAUD: "euraud", NZDJPY: "nzdjpy", CADJPY: "cadjpy", CHFJPY: "chfjpy", EURCAD: "eurcad" };
@@ -5076,13 +5077,13 @@
     if (PQ_LIVE.j && AUTO && AUTO.retail && !AUTO.retail.live) pqApply(PQ_LIVE.j); /* le rechargement du fichier du robot ne doit pas effacer le direct */
     var r = pqR(), s = typeof srcOf === "function" ? srcOf("myfxbook") : null;
     if (!r || !r.s) { box.innerHTML = '<section class="gxsec"><p class="hint">Sentiment des particuliers en attente du robot (Myfxbook).</p></section>'; return; }
-    var a = r.asof ? r.asof.slice(0, 10) : null, tabs = [["tableau", "Tableau"], ["vue", "Vue d'ensemble"], ["paire", "Par paire"], ["comprendre", "Comprendre"]];
+    var a = r.asof ? r.asof.slice(0, 10) : null, tabs = [["board", "Sentiment"], ["tableau", "Tableau"], ["vue", "Vue d'ensemble"], ["paire", "Par paire"], ["comprendre", "Comprendre"]];
     var head = '<div class="gxhead"><div class="seg gxtabs" role="group" aria-label="Vue">' + tabs.map(function (t) { return '<button type="button" data-pqtab="' + t[0] + '" aria-pressed="' + (PQ.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + '</div><div class="gxfresh"><span>Relevé : <b>' + (r.asof ? gxWhen(Date.parse(r.asof.replace("Z", ":00Z"))) : "–") + "</b> " + badge(s && !s.ok ? "old" : a ? fresh(a, "daily") : "old") + ' <small>' + (r.live ? "en direct : Myfxbook via le relais, mis à jour chaque minute" : "Myfxbook, relevé du robot (toutes les 15 min)" + (PQ_LIVE.err ? " ; direct indisponible : " + esc(PQ_LIVE.err) : "")) + '</small></span>' + (s && !s.ok ? '<span class="down">Dernier relevé en échec : derniers chiffres valides affichés.</span>' : "") + "</div></div>" +
       '<p class="cxclair"><b>En clair :</b> on regarde ce que font les traders particuliers (des comptes réels reliés à Myfxbook). Ils perdent de l\'argent en majorité et ont tendance à acheter quand le prix baisse et à vendre quand il monte. On les lit donc <b>à l\'envers</b> : quand plus de 75 % sont acheteurs, c\'est plutôt un signe de baisse à venir, et inversement.</p>';
-    var T = PQ.tab, body = T === "tableau" ? pqtTab() : T === "paire" ? pqTabPair() : T === "comprendre" ? pqTabLearn() : pqTabAll();
-    if (T !== "tableau" && T !== "comprendre") body = aipSec("particuliers", pqtKey(pqR().s).k) + body;   /* 13 déc. 2026 : analyse IA en haut de chaque onglet */
+    var T = PQ.tab, body = T === "board" ? pbBoard() : T === "tableau" ? pqtTab() : T === "paire" ? pqTabPair() : T === "comprendre" ? pqTabLearn() : pqTabAll();
+    if (T !== "tableau" && T !== "comprendre" && T !== "board") body = aipSec("particuliers", pqtKey(pqR().s).k) + body;   /* 13 déc. 2026 : analyse IA en haut de chaque onglet */
     box.innerHTML = head + body + '<p class="gxfoot">Source : Myfxbook Community Outlook (comptes de particuliers reliés au site), relevé par le robot. Prix de référence : dernière clôture quotidienne relevée par le robot (Yahoo ; l\'or et l\'argent via le contrat à terme, proche du comptant). Ce n\'est pas un conseil d\'investissement.</p>';
-    setTimeout(T === "tableau" ? pqtDraw : pqCharts, 60);
+    if (T !== "board") setTimeout(T === "tableau" ? pqtDraw : pqCharts, 60);
   }
   /* verdict en une phrase pour un débutant */
   function pqVerdict(k, x) {
@@ -14801,6 +14802,49 @@
   }
   document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-cbs]"); if (!t) return; e.preventDefault(); var k = t.dataset.cbs; if (CB.s === k) CB.d = -CB.d; else { CB.s = k; CB.d = -1; } cqRender(); });
   document.addEventListener("keydown", function (e) { if (e.key !== "Enter") return; var t = e.target.closest && e.target.closest("tr[data-cqa]"); if (t) t.click(); });
+  /* ---------- Refonte « Trade Sider », étape 3 (19 déc. 2026) : Particuliers, onglet « Sentiment » ----------
+     Comme l'écran Retail Sentiment de Trade Sider : une carte par marché (part d'acheteurs et de vendeurs, variation sur 24 h,
+     courbe des 7 derniers jours, prix moyens d'entrée et gain ou perte moyen, lecture à contre-courant), triées de la plus
+     extrême à la plus équilibrée, avec un filtre par famille. Un clic sur une carte ouvre la fiche de la paire.
+     Uniquement les chiffres Myfxbook relevés par le robot (et le direct du relais quand il est là). */
+  var RTB = { f: "main" };
+  try { RTB.f = localStorage.getItem("mf-pb-f") || "main"; } catch (e) { /* facultatif */ }
+  var RTB_F = [["main", "Principales"], ["met", "Or et métaux"], ["cross", "Autres devises"], ["crypto", "Crypto"], ["all", "Toutes"]];
+  function pbIn(k, x) {
+    if (RTB.f === "all") return true;
+    if ((x.lpos || 0) + (x.spos || 0) < 100) return false;   /* moins de 100 positions : pourcentage sans valeur, montré seulement dans « Toutes » */
+    if (RTB.f === "met") return /^X(AU|AG|PT|PD)/.test(k);
+    if (RTB.f === "crypto") return /^(BTC|ETH|LTC|XRP|SOL|ADA|DOT|BCH|UNI|FIL|GRT|ICP|IMX|NEO|QTM|VET|YFI|ZEC|CHZ|AXS)/.test(k);
+    if (RTB.f === "main") return pqMain(k, x);
+    return !pqMain(k, x) && !/^X(AU|AG|PT|PD)/.test(k) && !/^(BTC|ETH|LTC|XRP|SOL|ADA|DOT|BCH|UNI|FIL|GRT|ICP|IMX|NEO|QTM|VET|YFI|ZEC|CHZ|AXS)/.test(k);
+  }
+  function pbSpark(k) {
+    var r = pqR(), H = r && r.h && r.h[k]; if (!H || H.length < 6) return "";
+    var lim = new Date(Date.parse(H[H.length - 1][0] + ":00Z") - 7 * 864e5).toISOString().slice(0, 13), P = H.filter(function (e) { return e[0] >= lim; }).map(function (e) { return e[1]; });
+    if (P.length < 4) return "";
+    var w = 120, h = 30, y = function (v) { return (h - 2 - v / 100 * (h - 4)).toFixed(1); };
+    return '<svg class="pbsp" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="' + w + '" y1="' + y(50) + '" y2="' + y(50) + '" class="z"/><polyline points="' + P.map(function (v, i) { return (i / (P.length - 1) * w).toFixed(1) + "," + y(v); }).join(" ") + '"/></svg>';
+  }
+  function pbCard(k, x) {
+    var n = (x.lpos || 0) + (x.spos || 0), rd = n >= 300 ? pqRead(x) : { s: 9, c: "#5d584c" }, ch = pqChg(k, 24), pl = pqPL(k, x), dec = pqDec(k);
+    return '<button type="button" class="pbc" data-pqa="' + k + '" style="--pbc:' + rd.c + '"><div class="pbh"><b>' + pqName(k) + '</b><span class="pbsig">' + esc(rd.s === 9 ? "échantillon faible" : rd.s <= -2 ? "▼ contraire : baisse" : rd.s >= 2 ? "▲ contraire : hausse" : rd.s === -1 ? "↘ penchant baisse" : rd.s === 1 ? "↗ penchant hausse" : "= pas de signal") + "</span></div>" +
+      '<div class="pbbar"><i class="l" style="width:' + x.long + '%"></i><i class="s" style="width:' + x.short + '%"></i></div>' +
+      '<div class="pbn num"><span class="up">' + Math.round(x.long) + " % achètent</span><span>" + pqCh(ch) + ' <small>24 h</small></span><span class="down">' + Math.round(x.short) + " % vendent</span></div>" + pbSpark(k) +
+      '<div class="pbf num">' + (x.alp && x.asp ? "<span>entrée moy. achat " + fmt(x.alp, dec) + (pl ? ' <b class="' + (pl.l >= 0 ? "up" : "down") + '">' + (pl.l >= 0 ? "+" : "−") + fmt(Math.abs(pl.l), 1) + " %</b>" : "") + "</span><span>vente " + fmt(x.asp, dec) + (pl ? ' <b class="' + (pl.s >= 0 ? "up" : "down") + '">' + (pl.s >= 0 ? "+" : "−") + fmt(Math.abs(pl.s), 1) + " %</b>" : "") + "</span>" : "") +
+      "<span>" + n.toLocaleString("fr-FR") + " positions</span></div></button>";
+  }
+  function pbBoard() {
+    var r = pqR(), S = (r && r.s) || {}, K = Object.keys(S).filter(function (k) { return pbIn(k, S[k]); }).sort(function (a, b) { return Math.abs(S[b].long - 50) - Math.abs(S[a].long - 50); });
+    var M = Object.keys(S).filter(function (k) { return pqMain(k, S[k]); }), up = M.filter(function (k) { return S[k].long >= 75; }), dn = M.filter(function (k) { return S[k].short >= 75; });
+    var most = M.slice().sort(function (a, b) { return S[b].long - S[a].long; })[0], least = M.slice().sort(function (a, b) { return S[a].long - S[b].long; })[0];
+    var kp = function (t, v, s, k) { return '<button type="button" class="cbk"' + (k ? ' data-pqa="' + k + '"' : "") + "><small>" + t + "</small><b>" + v + '</b><span class="num">' + s + "</span></button>"; };
+    return '<div class="cbkp">' + kp("Foule la plus acheteuse", most ? pqName(most) : "–", most ? Math.round(S[most].long) + " % achètent" : "", most) + kp("Foule la plus vendeuse", least ? pqName(least) : "–", least ? Math.round(S[least].short) + " % vendent" : "", least) +
+      kp("Signaux « plutôt baisse »", up.length + " paire" + (up.length > 1 ? "s" : ""), up.slice(0, 4).map(pqName).join(", ") || "aucune") + kp("Signaux « plutôt hausse »", dn.length + " paire" + (dn.length > 1 ? "s" : ""), dn.slice(0, 4).map(pqName).join(", ") || "aucune") + "</div>" +
+      '<div class="seg pbseg" role="group" aria-label="Famille">' + RTB_F.map(function (f) { return '<button type="button" data-pbf="' + f[0] + '" aria-pressed="' + (RTB.f === f[0]) + '">' + f[1] + "</button>"; }).join("") + "</div>" +
+      (K.length ? '<div class="pbgrid">' + K.map(function (k) { return pbCard(k, S[k]); }).join("") + "</div>" : '<p class="hint">Aucune paire dans cette famille.</p>') +
+      '<p class="hint">Relevé Myfxbook du ' + esc(iaWhen(r && r.asof)) + ". Cartes rangées de la plus déséquilibrée à la plus équilibrée. <b>Contre-courant</b> : à partir de 75 % du même côté, la foule se trompe souvent ; le signal pointe dans l'autre sens. Prix moyens d'entrée des acheteurs et des vendeurs, et leur gain ou perte moyen au dernier cours relevé. Moins de 300 positions : « échantillon faible », sans signal ; moins de 100 : seulement dans « Toutes ». Courbe = part d'acheteurs sur 7 jours (trait pointillé = 50 %). Touchez une carte pour la fiche de la paire.</p>";
+  }
+  document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-pbf]"); if (!t) return; e.preventDefault(); RTB.f = t.dataset.pbf; try { localStorage.setItem("mf-pb-f", RTB.f); } catch (x) { /* facultatif */ } pqRender(); });
   /* ---------- Aspect du terminal, version 3 (7 déc. 2026) ----------
      Barre latérale refaite (logo, icônes, section active), bloc « état du terminal » (heure de Kinshasa, places ouvertes,
      âge des données, compte à rebours de la prochaine relecture automatique), barre de progression et effets d'entrée
@@ -15085,7 +15129,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-19T17:06:52"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-19T21:12:45"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

@@ -687,7 +687,8 @@
   /* ---------- Particuliers (réécrit le 30 nov. 2026) : ce que font les traders particuliers, lu à contre-courant ---------- */
   var PQ = { tab: "vue", a: "XAUUSD", all: 0 };
   try { PQ.tab = localStorage.getItem("mf-pq-tab") || "vue"; PQ.a = localStorage.getItem("mf-pq-a") || "XAUUSD";
-    if (!localStorage.getItem("mf-pqt-vu")) { PQ.tab = "tableau"; localStorage.setItem("mf-pqt-vu", "1"); localStorage.setItem("mf-pq-tab", "tableau"); } } catch (x) { /* facultatif */ }   // 13 déc. 2026 : nouvelle vue « Tableau » montrée une première fois
+    if (!localStorage.getItem("mf-pqt-vu")) { PQ.tab = "tableau"; localStorage.setItem("mf-pqt-vu", "1"); localStorage.setItem("mf-pq-tab", "tableau"); }
+    if (!localStorage.getItem("mf-pqb-vu")) { PQ.tab = "board"; localStorage.setItem("mf-pqb-vu", "1"); localStorage.setItem("mf-pq-tab", "board"); } } catch (x) { /* facultatif */ }   // 19 déc. 2026 : cartes façon Trade Sider montrées une première fois   // 13 déc. 2026 : nouvelle vue « Tableau » montrée une première fois
   var PQ_ORDER = ["XAUUSD", "EURUSD", "GBPUSD", "USDJPY", "USDCHF", "AUDUSD", "USDCAD", "NZDUSD", "XAGUSD", "EURJPY", "GBPJPY", "AUDJPY", "EURGBP"];
   /* paire Myfxbook → clé des clôtures quotidiennes du robot (corrSeries calcule les paires croisées) */
   var PQ_PX = { XAUUSD: "gold", XAGUSD: "silver", EURUSD: "eur", GBPUSD: "gbp", USDJPY: "jpy", USDCHF: "chf", AUDUSD: "aud", USDCAD: "cad", NZDUSD: "nzd", EURJPY: "eurjpy", GBPJPY: "gbpjpy", AUDJPY: "audjpy", EURGBP: "eurgbp", EURCHF: "eurchf", GBPCHF: "gbpchf", AUDNZD: "audnzd", EURAUD: "euraud", NZDJPY: "nzdjpy", CADJPY: "cadjpy", CHFJPY: "chfjpy", EURCAD: "eurcad" };
@@ -719,13 +720,13 @@
     if (PQ_LIVE.j && AUTO && AUTO.retail && !AUTO.retail.live) pqApply(PQ_LIVE.j); /* le rechargement du fichier du robot ne doit pas effacer le direct */
     var r = pqR(), s = typeof srcOf === "function" ? srcOf("myfxbook") : null;
     if (!r || !r.s) { box.innerHTML = '<section class="gxsec"><p class="hint">Sentiment des particuliers en attente du robot (Myfxbook).</p></section>'; return; }
-    var a = r.asof ? r.asof.slice(0, 10) : null, tabs = [["tableau", "Tableau"], ["vue", "Vue d'ensemble"], ["paire", "Par paire"], ["comprendre", "Comprendre"]];
+    var a = r.asof ? r.asof.slice(0, 10) : null, tabs = [["board", "Sentiment"], ["tableau", "Tableau"], ["vue", "Vue d'ensemble"], ["paire", "Par paire"], ["comprendre", "Comprendre"]];
     var head = '<div class="gxhead"><div class="seg gxtabs" role="group" aria-label="Vue">' + tabs.map(function (t) { return '<button type="button" data-pqtab="' + t[0] + '" aria-pressed="' + (PQ.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + '</div><div class="gxfresh"><span>Relevé : <b>' + (r.asof ? gxWhen(Date.parse(r.asof.replace("Z", ":00Z"))) : "–") + "</b> " + badge(s && !s.ok ? "old" : a ? fresh(a, "daily") : "old") + ' <small>' + (r.live ? "en direct : Myfxbook via le relais, mis à jour chaque minute" : "Myfxbook, relevé du robot (toutes les 15 min)" + (PQ_LIVE.err ? " ; direct indisponible : " + esc(PQ_LIVE.err) : "")) + '</small></span>' + (s && !s.ok ? '<span class="down">Dernier relevé en échec : derniers chiffres valides affichés.</span>' : "") + "</div></div>" +
       '<p class="cxclair"><b>En clair :</b> on regarde ce que font les traders particuliers (des comptes réels reliés à Myfxbook). Ils perdent de l\'argent en majorité et ont tendance à acheter quand le prix baisse et à vendre quand il monte. On les lit donc <b>à l\'envers</b> : quand plus de 75 % sont acheteurs, c\'est plutôt un signe de baisse à venir, et inversement.</p>';
-    var T = PQ.tab, body = T === "tableau" ? pqtTab() : T === "paire" ? pqTabPair() : T === "comprendre" ? pqTabLearn() : pqTabAll();
-    if (T !== "tableau" && T !== "comprendre") body = aipSec("particuliers", pqtKey(pqR().s).k) + body;   /* 13 déc. 2026 : analyse IA en haut de chaque onglet */
+    var T = PQ.tab, body = T === "board" ? pbBoard() : T === "tableau" ? pqtTab() : T === "paire" ? pqTabPair() : T === "comprendre" ? pqTabLearn() : pqTabAll();
+    if (T !== "tableau" && T !== "comprendre" && T !== "board") body = aipSec("particuliers", pqtKey(pqR().s).k) + body;   /* 13 déc. 2026 : analyse IA en haut de chaque onglet */
     box.innerHTML = head + body + '<p class="gxfoot">Source : Myfxbook Community Outlook (comptes de particuliers reliés au site), relevé par le robot. Prix de référence : dernière clôture quotidienne relevée par le robot (Yahoo ; l\'or et l\'argent via le contrat à terme, proche du comptant). Ce n\'est pas un conseil d\'investissement.</p>';
-    setTimeout(T === "tableau" ? pqtDraw : pqCharts, 60);
+    if (T !== "board") setTimeout(T === "tableau" ? pqtDraw : pqCharts, 60);
   }
   /* verdict en une phrase pour un débutant */
   function pqVerdict(k, x) {
