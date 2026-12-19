@@ -3260,3 +3260,23 @@ a.ovsq-t:hover { color: #f6c65a; }
 .mpt-d { display: inline-flex; align-items: center; gap: 6px; color: #6f6a5f; font: 500 10.5px var(--font-mono); }
 .mpbig { min-height: 280px; }
 @media (max-width: 520px) { .mptitle { font-size: 22px; } .mpflag .calflag { width: 42px; height: 28px; } .mptiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mptile b { font-size: 18px; } }
+/* ================= Étape 3 « Trade Sider » (19 déc. 2026) : page Charts ================= */
+.chwrap { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .chwrap { grid-template-columns: 270px minmax(0, 1fr); align-items: start; } }
+.chside, .chmain { border: 1px solid #2a2419; border-radius: 3px; background: #0a0908; padding: 10px; min-width: 0; }
+.chcats { display: flex; flex-direction: column; gap: 2px; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid #2a2419; }
+.chcats button { display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; border: 0; border-radius: 2px; background: transparent; color: #b4ad9e; font: 600 11px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; text-align: left; cursor: pointer; transition: background .15s, color .15s; }
+.chcats button small { color: #5f5a50; font-size: 10px; }
+.chcats button:hover { background: #14120e; color: #f6f1e6; }
+.chcats button[aria-pressed="true"] { background: linear-gradient(90deg, rgba(242,176,30,.26), rgba(242,176,30,.06)); color: #f6c65a; box-shadow: inset 2px 0 0 #f2b01e; }
+.chlist { list-style: none; margin: 0; padding: 0; }
+.chlist button { width: 100%; display: grid; grid-template-columns: 8px minmax(0, 1fr) auto 64px; align-items: center; gap: 8px; padding: 7px 6px; border: 0; border-bottom: 1px solid #17140f; background: transparent; color: #e9e3d6; font-size: 12.5px; text-align: left; cursor: pointer; transition: background .15s, opacity .15s; }
+.chlist button:hover { background: rgba(242,176,30,.06); }
+.chlist button i { width: 8px; height: 8px; border-radius: 1px; }
+.chlist button.off { opacity: .38; }
+.chn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chv { color: #8d877a; font-size: 11.5px; } .chlist b { text-align: right; font-size: 12px; }
+.chnone { color: #8d877a; padding: 10px 6px; font-size: 13px; }
+.chtop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.chchart { min-height: 420px; }
+@media (max-width: 899px) { .chcats { flex-direction: row; flex-wrap: wrap; } .chcats button { padding: 6px 9px; gap: 6px; } .chchart { min-height: 340px; } }

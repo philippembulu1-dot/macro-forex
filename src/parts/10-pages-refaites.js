@@ -1547,3 +1547,83 @@
   initCmd(); initCal(); initCalViews(); initEz(); initMap(); initGeo(); initPop(); initConv(); initSearch(); initTaylor(); loadSurp(); loadReact();
   /* 7 déc. 2026 : barre TradingView (fond blanc) retirée à la demande de l'utilisateur, doublon de la bande des cours */ refreshGold(); renderAuto(); loadCalF(); loadAuto(); loadSeas(); loadMap(); setInterval(function () { if (!document.hidden) loadAuto(); }, 5 * 60 * 1000); pollLive(); setInterval(function () { if (!document.hidden) pollLive(); }, 60000); setTimeout(pollNews, 3000); setInterval(function () { if (!document.hidden) pollNews(); }, 60000); setInterval(function () { if (!document.hidden) renderTicker(); }, 60000); setInterval(function () { if (!document.hidden) renderBrStatus(); }, 15000);
   setInterval(function () { if (!document.hidden) refreshGold(); }, 30000);
+  /* ---------- Refonte « Trade Sider », étape 3 (19 déc. 2026) : page « Charts » ----------
+     Comme la page Charts de Trade Sider : liste des marchés à gauche (valeur, variation sur la période), courbes comparées à droite
+     (variation depuis le premier point de la période, étiquette au bout de chaque courbe), périodes 1 jour à 1 an.
+     Cours : Yahoo via le relais du terminal (route /i, bougies 5 min à 1 jour). « Devises » = indice de chaque devise contre
+     les 7 autres, calculé ici à partir des 7 paires contre le dollar (rien d'inventé : moyenne des variations). */
+  var CH_CATS = [
+    ["ccy", "Devises (indices)", ["EUR=", "GBP=", "JPY=", "CHF=", "AUD=", "CAD=", "NZD="]],
+    ["fx", "Paires", [".DXY", "EUR=", "GBP=", "JPY=", "CHF=", "AUD=", "CAD=", "NZD=", "AUDJPY="]],
+    ["idx", "Indices", [".SPX", ".NDX", ".GDAXI", ".FTSE", ".N225", ".SSMI", ".AXJO", ".GSPTSE", ".NZ50"]],
+    ["rates", "Taux US", ["US2Y", "US5Y", "US10Y", "US30Y"]],
+    ["cmd", "Matières premières", ["XAU=", "@SI.1", "@CL.1", "@LCO.1", "@NG.1"]],
+    ["vol", "Volatilité", [".VIX", ".MOVE", ".GVZ"]],
+    ["crypto", "Crypto", ["BTC.CM="]]];
+  var CH_NM = { ".SPX": "S&P 500", ".NDX": "Nasdaq 100", ".GDAXI": "DAX (Allemagne)", ".FTSE": "FTSE 100 (R.-U.)", ".N225": "Nikkei 225 (Japon)", ".SSMI": "SMI (Suisse)", ".AXJO": "ASX 200 (Australie)", ".GSPTSE": "TSX (Canada)", ".NZ50": "NZX 50 (N.-Zélande)", "US5Y": "Taux US 5 ans" };
+  var CH_PAL = ["#f2b01e", "#5aa9e6", "#e0607e", "#c084fc", "#34d399", "#fb923c", "#94a3b8", "#ef4444", "#22d3ee", "#a3e635"];
+  var CH_RG = [["1d", "1 jour"], ["5d", "5 jours"], ["1mo", "1 mois"], ["3mo", "3 mois"], ["1y", "1 an"]];
+  var CH = { cat: "ccy", rg: "5d", off: {}, D: {}, at: {}, busy: false };
+  try { var chs = JSON.parse(localStorage.getItem("mf-ch") || "{}"); if (chs.cat) CH.cat = chs.cat; if (chs.rg) CH.rg = chs.rg; if (chs.off) CH.off = chs.off; } catch (e) { /* facultatif */ }
+  function chSave() { try { localStorage.setItem("mf-ch", JSON.stringify({ cat: CH.cat, rg: CH.rg, off: CH.off })); } catch (e) { /* facultatif */ } }
+  function chName(k) { var r = LV_L.filter(function (x) { return x[0] === k; })[0]; return CH_NM[k] || (r ? r[1] : k); }
+  function chDec(k) { var r = LV_L.filter(function (x) { return x[0] === k; })[0]; return r ? r[3] : 2; }
+  function chCat() { return CH_CATS.filter(function (c) { return c[0] === CH.cat; })[0] || CH_CATS[0]; }
+  function chLoad(force) {
+    var cat = chCat(), key = function (k) { return CH.rg + "|" + k; }, need = cat[2].filter(function (k) { return force || !CH.D[key(k)] || Date.now() - (CH.at[key(k)] || 0) > 9e4; });
+    if (!need.length) { chDraw(); return; }
+    if (CH.busy) return; CH.busy = true;
+    var packs = []; for (var i = 0; i < need.length; i += 12) packs.push(need.slice(i, i + 12));
+    Promise.all(packs.map(function (p) { return lnGet(LIVE_RELAY.replace(/\/q$/, "/i") + "?r=" + CH.rg + "&s=" + p.map(encodeURIComponent).join(","), 15000).then(function (x) { return JSON.parse(x); }).catch(function () { return null; }); }))
+      .then(function (L) { var n = 0; L.forEach(function (j) { if (j && j.q) Object.keys(j.q).forEach(function (k) { CH.D[key(k)] = j.q[k]; CH.at[key(k)] = Date.now(); n++; }); }); CH.err = n ? "" : "relais injoignable"; CH.busy = false; chDraw(); });
+  }
+  /* séries alignées sur les mêmes instants (dernier cours connu reporté) */
+  function chAlign(codes) {
+    var S = {}, T = {}; codes.forEach(function (k) { var d = CH.D[CH.rg + "|" + k]; if (d && d.t && d.t.length > 1) { S[k] = d; d.t.forEach(function (t) { T[t] = 1; }); } });
+    var X = Object.keys(T).map(Number).sort(function (a, b) { return a - b; }), out = {};
+    Object.keys(S).forEach(function (k) { var d = S[k], j = 0, v = null, arr = []; X.forEach(function (t) { while (j < d.t.length && d.t[j] <= t) { v = d.c[j]; j++; } arr.push(v); }); out[k] = arr; });
+    return { X: X, V: out };
+  }
+  /* indice de chaque devise contre les 7 autres : valeur de la devise en dollars (EUR=, GBP=, AUD=, NZD= : dollars par devise ; JPY=, CHF=, CAD= : devise par dollar) */
+  function chCcy() {
+    var A = chAlign(["EUR=", "GBP=", "JPY=", "CHF=", "AUD=", "CAD=", "NZD="]), inv = { "JPY=": 1, "CHF=": 1, "CAD=": 1 }, map = { "EUR=": "EUR", "GBP=": "GBP", "JPY=": "JPY", "CHF=": "CHF", "AUD=": "AUD", "CAD=": "CAD", "NZD=": "NZD" };
+    var lv = { USD: A.X.map(function () { return 0; }) }; Object.keys(A.V).forEach(function (k) { lv[map[k]] = A.V[k].map(function (v) { return v ? Math.log(inv[k] ? 1 / v : v) : null; }); });
+    var cs = Object.keys(lv); if (cs.length < 8) return null;
+    var first = A.X.findIndex(function (t, i) { return cs.every(function (c) { return lv[c][i] !== null; }); }); if (first < 0) return null;
+    var out = {}; cs.forEach(function (c) { out[c] = A.X.map(function (t, i) { if (i < first || cs.some(function (y) { return lv[y][i] === null; })) return null; var s = 0; cs.forEach(function (y) { if (y !== c) s += (lv[c][i] - lv[c][first]) - (lv[y][i] - lv[y][first]); }); return (Math.exp(s / 7) - 1) * 100; }); });
+    return { X: A.X, V: out };
+  }
+  function chSeries() {
+    var cat = chCat(), isR = cat[0] === "rates", rows = [];
+    if (cat[0] === "ccy") { var C = chCcy(); if (!C) return { rows: [], X: [] }; ["USD", "EUR", "GBP", "JPY", "CHF", "AUD", "CAD", "NZD"].forEach(function (c) { var v = C.V[c]; rows.push({ k: c, n: c + " (indice)", col: ANA_COL[c], v: v, last: v[v.length - 1], chg: v[v.length - 1], u: " %" }); }); return { rows: rows, X: C.X, unit: " %" }; }
+    var A = chAlign(cat[2]);
+    cat[2].forEach(function (k, i) { var v = A.V[k]; if (!v) return; var f = null; for (var j = 0; j < v.length; j++) if (v[j] !== null) { f = v[j]; break; } if (f === null) return;
+      var s = v.map(function (x) { return x === null ? null : isR ? (x - f) * 100 : (x / f - 1) * 100; }), raw = CH.D[CH.rg + "|" + k];
+      rows.push({ k: k, n: chName(k), col: CH_PAL[i % CH_PAL.length], v: s, last: raw && typeof raw.v === "number" ? raw.v : v[v.length - 1], chg: s[s.length - 1], dec: chDec(k) }); });
+    return { rows: rows, X: A.X, unit: isR ? " pb" : " %" };
+  }
+  function chHtml() {
+    var cat = chCat();
+    return '<div class="chwrap"><aside class="chside"><div class="chcats">' + CH_CATS.map(function (c) { return '<button type="button" data-chcat="' + c[0] + '" aria-pressed="' + (c[0] === CH.cat) + '">' + c[1] + '<small class="num">' + (c[0] === "ccy" ? 8 : c[2].length) + "</small></button>"; }).join("") + '</div><ul class="chlist" id="chList"></ul></aside>' +
+      '<section class="chmain"><div class="chtop"><h2 class="ovp-h">' + esc(cat[1]) + '</h2><div class="seg" role="group" aria-label="Période">' + CH_RG.map(function (r) { return '<button type="button" data-chrg="' + r[0] + '" aria-pressed="' + (r[0] === CH.rg) + '">' + r[1] + "</button>"; }).join("") + '</div></div>' +
+      '<p class="hint" id="chHint"></p><div id="chChart" class="chchart"></div></section></div>';
+  }
+  function chDraw() {
+    var box = $("chChart"), list = $("chList"); if (!box || !list) return;
+    var S = chSeries(), isR = CH.cat === "rates";
+    $("chHint").textContent = (CH.cat === "ccy" ? "Chaque devise contre la moyenne des 7 autres, " : isR ? "Variation des taux en points de base (1 pb = 0,01 point), " : "Variation en % ") + "depuis le premier point de la période · " + (CH_RG.filter(function (r) { return r[0] === CH.rg; })[0] || [])[1] + (CH.err ? " · " + CH.err : "") + " · touchez une ligne de la liste pour la masquer ou l'afficher.";
+    var rows = S.rows.slice().sort(function (a, b) { return (b.chg || 0) - (a.chg || 0); });
+    list.innerHTML = rows.length ? rows.map(function (r) { var off = CH.off[CH.cat + "|" + r.k]; return '<li><button type="button" data-chk="' + esc(r.k) + '" class="' + (off ? "off" : "") + '"><i style="background:' + r.col + '"></i><span class="chn">' + esc(r.n) + '</span><span class="num chv">' + (CH.cat === "ccy" ? "" : fmtN(r.last, r.dec === undefined ? 2 : r.dec)) + '</span><b class="num ' + (r.chg > 0 ? "up" : r.chg < 0 ? "down" : "") + '">' + (r.chg === null || r.chg === undefined ? "–" : (r.chg > 0 ? "+" : "") + fmtN(r.chg, isR ? 1 : 2) + (isR ? " pb" : " %")) + "</b></button></li>"; }).join("") : '<li class="chnone">' + (CH.busy ? "Chargement des cours…" : "Cours indisponibles pour le moment.") + "</li>";
+    var vis = rows.filter(function (r) { return !CH.off[CH.cat + "|" + r.k]; });
+    if (!vis.length || !S.X.length) { box.innerHTML = '<p class="hint">' + (CH.busy ? "Chargement des cours…" : "Choisissez au moins une ligne.") + "</p>"; return; }
+    var iso = S.X.map(function (t) { return new Date(t * 1000).toISOString(); }), daily = CH.rg === "3mo" || CH.rg === "1y";
+    anaChart(box, vis.map(function (r) { return { label: CH.cat === "ccy" ? r.k : r.n, color: r.col, width: 1.6, pts: iso.map(function (d, i) { return [daily ? d.slice(0, 10) : d, r.v[i]]; }) }; }), { h: 420, dec: isR ? 1 : 2, unit: isR ? " pb" : " %", tags: true, price: true, hourly: !daily });
+  }
+  function chRender() { var box = $("chx"); if (!box) return; box.innerHTML = chHtml(); chDraw(); chLoad(false); }
+  setInterval(function () { if (curBr === "charts" && !document.hidden && (CH.rg === "1d" || CH.rg === "5d")) chLoad(true); }, 9e4);
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-chcat],[data-chrg],[data-chk]"); if (!t) return; e.preventDefault();
+    if (t.dataset.chcat) { CH.cat = t.dataset.chcat; chSave(); chRender(); return; }
+    if (t.dataset.chrg) { CH.rg = t.dataset.chrg; chSave(); Array.prototype.forEach.call(document.querySelectorAll("[data-chrg]"), function (b) { b.setAttribute("aria-pressed", String(b.dataset.chrg === CH.rg)); }); chDraw(); chLoad(false); return; }
+    if (t.dataset.chk) { var k = CH.cat + "|" + t.dataset.chk; if (CH.off[k]) delete CH.off[k]; else CH.off[k] = 1; chSave(); chDraw(); }
+  });

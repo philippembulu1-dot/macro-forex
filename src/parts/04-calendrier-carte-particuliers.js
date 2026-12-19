@@ -1150,6 +1150,7 @@
     { id: "guide", grp: "MON BIAIS", t: "Mon biais XAUUSD", ic: "◎", d: "Le guide en 8 parties : macro, Fed, marchés, positionnement, géopolitique, annonces et sentiment, États-Unis contre Europe, conclusion avec score S", blocks: ["guide"], p: [] },
     { id: "matin", grp: "MARCHÉ", t: "Briefing du matin", ic: "☀", d: "1. Résumé du jour et publications à l'heure de Kinshasa ; 2. veille fondamentale de l'IA (narratif, rapport de la semaine, fiches instruments) ; 3. ce qui s'est passé (faits vérifiés, séances, publications sorties) ; 4. biais du terminal comparé au biais de l'IA", p: ["bsum", "veille", "p6mat", "ia", "matin", "bcmp"], g: { bsum: "1. Résumé du jour", veille: "2. Analyse de fond", p6mat: "3. Ce qui s'est passé", bcmp: "4. Biais" } },
     { id: "direct", grp: "MARCHÉ", t: "En direct", ic: "◉", d: "Tous les marchés en direct, par catégorie : variation, graphique du jour, plage du jour, mouvement inhabituel, fiche détaillée ; Bloomberg TV, peur et avidité, multi-actifs, sessions", blocks: ["tv"], p: ["lvx", "marches", "multi", "sessions"], g: { marches: "Humeur des marchés", multi: "Multi-actifs et sessions" } },
+    { id: "charts", grp: "MARCHÉ", t: "Charts", ic: "∿", d: "Les marchés comparés sur un même graphique, comme un terminal : devises (indice de chaque devise), paires, indices des 8 économies, taux US, matières premières, volatilité ; de 1 jour à 1 an", blocks: [], p: ["chx"] },
     { id: "or", grp: "MARCHÉ", t: "Or", ic: "◆", d: "L'or maintenant : variations, graphique de 1 jour à tout l'historique, niveaux clés ; ce qui le fait bouger (6 piliers), flux (ETF, banques centrales, fonds), volatilité", p: ["ogx", "scorecard", "scenarios", "flux", "orvol"], g: { scorecard: "Ce qui fait bouger l'or", orvol: "Volatilité" } },
     { id: "drivers", grp: "MARCHÉ", t: "Drivers et devises", ic: "⇄", d: "Ce qui fait bouger le marché maintenant, régime de risque, drivers avec historique et composantes, force des devises, catalyseurs à venir", blocks: [], p: ["p6drv", "mkx", "moteurs", "fstr", "force", "heat", "paires", "selPanel", "~duo"], g: {} },
     { id: "analyse", grp: "MARCHÉ", t: "Analyse technique", ic: "∿", d: "Graphique TradingView de chaque paire, de l'or et des indices : indicateurs, outils de dessin, toutes les unités de temps", blocks: ["ta"], p: [] },
@@ -1173,6 +1174,7 @@
   /* Une phrase simple par branche : la question à laquelle elle répond et par où commencer */
   var EN_CLAIR = {
     matin: "le résumé à lire en premier chaque matin : ce qui a bougé, les publications du jour à l'heure de Kinshasa et le sens probable de l'or et des devises.",
+    charts: "plusieurs marchés sur un même graphique pour voir qui monte et qui baisse le plus sur la période choisie.",
     direct: "les prix qui bougent maintenant, Bloomberg TV et l'humeur des marchés (peur ou confiance).",
     or: "l'or est-il soutenu ou sous pression ? Commencez par le cours, puis le tableau à 6 piliers (vert = soutien, rouge = pression).",
     drivers: "ce qui fait bouger chaque marché et quelles devises sont fortes ou faibles. Les meilleurs écarts sont entre la plus forte et la plus faible.",
@@ -1258,7 +1260,7 @@
     /* 13 déc. 2026 : rubriques rangées dans l'ordre d'usage d'un trader (prix → agenda → banques centrales → macro → géopolitique),
        pages de Marchés rangées par famille : prix (direct, or, devises, technique) → positions (COT, particuliers) → statistiques */
     { id: "tableau", t: "Tableau de bord", ic: "▣", p: ["", "matin", "conf", "alertes"] },
-    { id: "marches", t: "Marchés", ic: "◆", p: ["direct", "or", "drivers", "analyse", "cot", "dmx", "correl", "saison"] },
+    { id: "marches", t: "Marchés", ic: "◆", p: ["direct", "charts", "or", "drivers", "analyse", "cot", "dmx", "correl", "saison"] },
     { id: "news", t: "Actualités et calendrier", ic: "▦", p: ["calendrier", "actus"] },
     { id: "bc", t: "Banques centrales et taux", ic: "⌂", p: ["banques", "taux"] },
     { id: "macro", t: "Macro", ic: "▤", p: ["macro", "courbes"] },
@@ -1347,6 +1349,7 @@
       if (id === "cot") cqRender();
       if (id === "dmx") { pqRender(); pqPoll(); }
       if (id === "direct") { lvRender(); lvPollI(true); }
+      if (id === "charts") chRender(); /* 19 déc. 2026 : page Charts (refonte Trade Sider) */
       if (id === "matin") loadIA(); /* l'analyse IA n'est téléchargée qu'à l'ouverture de cette branche : zéro coût au démarrage */
       var bb = BR.filter(function (x) { return x.id === id; })[0]; if (bb && bb.blocks) setTimeout(function () { bb.blocks.forEach(renderDashBlock); }, 0);
       if (id === "taux") renderPricing();
