@@ -4705,8 +4705,8 @@ def do_riskthermo(data):
 GN = "https://news.google.com/rss/search?hl=en-US&gl=US&ceid=US:en&q="
 OFFICIAL_FEEDS = [
     # (identifiant, nom affiché, catégorie, adresse, via)
-    ("eia", "EIA (énergie, États-Unis) : Today in Energy", "énergie", ["https://www.eia.gov/rss/todayinenergy.xml", "https://macro-agent.philippembulu1.workers.dev/eia?f=tie"], ""),  # 7 déc. 2026 : le flux des communiqués ne publie qu'une fois par mois
-    ("eiatie", "EIA : Today in Energy", "énergie", ["https://www.eia.gov/rss/todayinenergy.xml", "https://macro-agent.philippembulu1.workers.dev/eia?f=tie"], ""),
+    ("eia", "EIA (énergie, États-Unis) : Today in Energy", "énergie", ["https://www.eia.gov/rss/todayinenergy.xml", GN + "site:eia.gov/todayinenergy+when:30d"], ""),  # 19 déc. 2026 : eia.gov refuse tout le monde depuis le 18 déc. (403, même un navigateur à Kinshasa) : titres via Google Actualités  # 7 déc. 2026 : le flux des communiqués ne publie qu'une fois par mois
+    ("eiatie", "EIA : Today in Energy", "énergie", ["https://www.eia.gov/rss/todayinenergy.xml", GN + "site:eia.gov/todayinenergy+when:30d"], ""),  # 19 déc. 2026 : eia.gov refuse tout le monde depuis le 18 déc. (403, même un navigateur à Kinshasa) : titres via Google Actualités
     ("iea", "AIE (Agence internationale de l'énergie)", "énergie", GN + "site:iea.org+when:30d", "Google Actualités"),
     ("opec", "OPEP", "énergie", GN + "site:opec.org+when:30d", "Google Actualités"),
     ("iaea", "AIEA (énergie atomique, ONU)", "géopolitique", "https://www.iaea.org/feeds/topnews", ""),
@@ -4722,6 +4722,7 @@ def do_officials(data):
     for fid, name, cat, url, via in OFFICIAL_FEEDS:
         urls = url if isinstance(url, list) else [url]
         url = urls[0]
+        via_ = via
         try:
             raw = None
             for k_, u_ in enumerate(urls):  # adresse de secours si la première renvoie une page au lieu du flux
@@ -4733,26 +4734,27 @@ def do_officials(data):
                 except Exception:
                     if k_ == len(urls) - 1:
                         raise
+            via_ = via or ("Google Actualités" if "news.google.com" in url else "")  # 19 déc. 2026 : secours Google (EIA refuse tout le monde, 403)
             raw = re.sub(r"<pubDate>\s*(\d{2})-(\d{2})-(\d{2})\s+(\d{2}:\d{2})\s*</pubDate>", lambda m: "<pubDate>%s %s %s 20%s %s:00 +0100</pubDate>" % ("Mon", m.group(3), "JanFebMarAprMayJunJulAugSepOctNovDec"[3 * int(m.group(2)) - 3:3 * int(m.group(2))], m.group(1), m.group(4)), raw)  # AIEA : date « 26-12-03 06:55 » (heure de Vienne)
             got = parse_feed(raw)[:25]
             if not got:
                 raise ValueError("flux vide")
             n = 0
             for g in got:
-                t = re.sub(r"\s[-–]\s[^-–]{2,60}$", "", g.get("t") or "").strip() if via else (g.get("t") or "").strip()
+                t = re.sub(r"\s[-–]\s[^-–]{2,60}$", "", g.get("t") or "").strip() if via_ else (g.get("t") or "").strip()
                 if not t or not g.get("l"):
                     continue
                 l = g["l"]
-                if via and "news.google.com" in l and time.time() < end:
+                if via_ and "news.google.com" in l and time.time() < end:
                     real = gnews_resolve(l, end)
                     if real:
                         l = real
-                out.append({"t": t, "l": l, "d": g.get("d"), "ts": g.get("ts"), "x": (g.get("x") or "")[:400], "src": name, "fid": fid, "cat": cat, "lvl": 1, "via": via, "got": NOW.strftime("%Y-%m-%dT%H:%MZ")})
+                out.append({"t": t, "l": l, "d": g.get("d"), "ts": g.get("ts"), "x": (g.get("x") or "")[:400], "src": name, "fid": fid, "cat": cat, "lvl": 1, "via": via_, "got": NOW.strftime("%Y-%m-%dT%H:%MZ")})
                 n += 1
             newest = max((g.get("d") or "" for g in got), default=None)
-            note("off." + fid, name + (" (via " + via + ")" if via else ""), "cbrss" if fid in ("eia", "eiatie", "opec") else "news", True, newest, url=url)  # 16 déc. 2026 : l'EIA publie « Today in Energy » de façon irrégulière (pause du 9 déc.)
+            note("off." + fid, name + (" (via " + via_ + ")" if via_ else ""), "cbrss" if fid in ("eia", "eiatie", "opec") else "news", True, newest, url=url)  # 16 déc. 2026 : l'EIA publie « Today in Energy » de façon irrégulière (pause du 9 déc.)
         except Exception as e:
-            note("off." + fid, name + (" (via " + via + ")" if via else ""), "news", False, err=e, url=url)
+            note("off." + fid, name + (" (via " + via_ + ")" if via_ else ""), "news", False, err=e, url=url)
             out += [x for x in old if x.get("fid") == fid]  # une source en panne garde ses derniers titres
     # 7 déc. 2026 : les pages de l'OMC refusent le relais Cloudflare mais pas GitHub : le robot garde le texte des 8 derniers communiqués
     oldfull = {x.get("l"): x.get("full") for x in old if x.get("full")}
@@ -4830,6 +4832,17 @@ def do_eia_wpsr(data):
             DIAG["eia_dnav"] = fr_err(e2)[:100]
         if PREVIOUS.get("eia"):
             data["eia"] = PREVIOUS["eia"]
+            # 19 déc. 2026 : eia.gov refuse tout le monde (403) depuis le 18 déc. La dernière publication reste la plus récente
+            # tant que la suivante n'est pas due (semaine close le vendredi, publiée le mercredi suivant : asof + 12 jours).
+            # Panne signalée seulement si une publication attendue manque.
+            try:
+                due = datetime.strptime(PREVIOUS["eia"]["asof"], "%Y-%m-%d") + timedelta(days=12)
+            except Exception:
+                due = None
+            if due and NOW.replace(tzinfo=None) < due + timedelta(hours=20):
+                DIAG["eia_wpsr"] = "EIA injoignable (%s) : dernière publication gardée, la suivante est attendue le %s" % (fr_err(e)[:50], due.strftime("%Y-%m-%d"))
+                note("eia.wpsr", "Stocks pétroliers hebdomadaires américains (EIA) : site de l'EIA injoignable (403), chiffres de la dernière publication (semaine du %s) ; prochaine attendue le %s" % (PREVIOUS["eia"]["asof"], due.strftime("%d/%m")), "weekly", True, PREVIOUS["eia"]["asof"], url=url)
+                return
         note("eia.wpsr", "Stocks pétroliers hebdomadaires américains (EIA)", "weekly", False, err=e, url=url)
 
 
