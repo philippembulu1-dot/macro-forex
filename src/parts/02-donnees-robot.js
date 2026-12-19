@@ -1110,7 +1110,7 @@
   function tvEU(cc, rx) {
     /* séries du calendrier (pays|titre) : dernier chiffre réel, sinon le « précédent » de la prochaine publication */
     var T = (AUTO && AUTO.eu_guide && AUTO.eu_guide.tv) || {}, all = [];
-    Object.keys(T).forEach(function (k) { var p = k.split("|"); if (p[0] === cc && rx.test(p.slice(1).join("|"))) T[k].forEach(function (e) { all.push({ d: e.d, a: e.a, f: e.f, p: e.p, sc: e.sc, t: p.slice(1).join("|") }); }); });
+    Object.keys(T).forEach(function (k) { var p = k.split("|"); if (p[0] === cc && rx.test(p.slice(1).join("|"))) T[k].forEach(function (e) { all.push({ d: e.d, a: e.a !== null && e.a !== undefined && Date.parse(e.d) > Date.now() + 36e5 ? null : e.a, f: e.f, p: e.p, sc: e.sc, t: p.slice(1).join("|") }); }); /* chiffre daté dans le futur = pas encore publié */ });
     if (!all.length) return null;
     all.sort(function (a, b) { return a.d < b.d ? -1 : 1; });
     var done = all.filter(function (e) { return e.a !== null && e.a !== undefined; }), hist = [];
@@ -1323,7 +1323,9 @@
     else if (a && bb && Math.abs(a.v - bb.v) > 1e-9 && !a.since) { a.since = a.d; a.prev = bb.v; a.recent = true; } /* changement plus récent que la BRI */
     /* Décision annoncée dans la presse après la dernière donnée officielle (la BRI a environ une semaine de retard) */
     var nw = AUTO && AUTO.cb_news && AUTO.cb_news[m.c];
-    if (a && nw && nw.d > String(a.d).slice(0, 10) && Math.abs(nw.v - (m.c === "USD" ? a.v - 0.125 : a.v)) > 0.001) a = { v: nw.v, d: nw.d, s: "presse (" + nw.cb + ", à vérifier)", since: nw.d, prev: a.v, recent: true };
+    /* 19 déc. 2026 : comparée à la date du DERNIER CHANGEMENT (la série de la BCE reste à l'ancien taux jusqu'à l'entrée en vigueur,
+       quelques jours après la décision : le 2,75 % du 17 déc. n'apparaissait pas) */
+    if (a && nw && nw.d > String(a.since || a.d).slice(0, 10) && Math.abs(nw.v - (m.c === "USD" ? a.v - 0.125 : a.v)) > 0.001) a = { v: nw.v, d: nw.d, s: "décision du " + shortD(nw.d) + " annoncée dans la presse (" + nw.cb + ")", since: nw.d, prev: a.v, recent: true };
     if (a && ageDays(a.d) <= 60) return { v: a.v, d: a.d, src: a.s, auto: true, since: a.since || null, prev: a.prev === undefined ? null : a.prev, recent: !!a.recent };
     return { v: m.r, d: MANUAL[0].d, src: "saisie manuelle", auto: false };
   }

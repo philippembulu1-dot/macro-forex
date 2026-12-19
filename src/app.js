@@ -1074,7 +1074,7 @@
     wage: { main: { USD: /^Average Hourly Earnings YoY$/, CAD: /^Average Hourly Wages YoY$/, AUD: /^Wage Growth YoY$/, EUR: /^Wage Growth YoY$/ }, comps: [["Salaire horaire sur 1 mois", "tv:^Average Hourly Earnings MoM$"], ["Coût de l'emploi sur 1 trimestre", "tv:^Employment Cost Index QoQ$"]] },
     ahe: { main: { USD: /^Average Hourly Earnings YoY$/ }, comps: [["Sur 1 mois", "tv:^Average Hourly Earnings MoM$"], ["Coût de l'emploi : salaires, 1 trimestre", "tv:^Employment Cost - Wages QoQ$"]] },
     eci: { main: { USD: /^Employment Cost Index QoQ$/ }, comps: [["Salaires", "tv:^Employment Cost - Wages QoQ$"], ["Avantages sociaux", "tv:^Employment Cost - Benefits QoQ$"]] },
-    jolts: { main: { USD: /^JOLTs Job Openings$/ }, comps: [["Démissions", "tv:^JOLTs Job Quits$"], ["Taux de chômage", "tv:^Unemployment Rate$"]] },
+    jolts: { main: { USD: "fred:JTSJOL" }, /* 19 déc. 2026 : série officielle en milliers (le calendrier donnait des millions, affichés « 8 k ») */ comps: [["Démissions", "tv:^JOLTs Job Quits$"], ["Taux de chômage", "tv:^Unemployment Rate$"]] },
     claims: { main: { USD: /^Initial Jobless Claims$/ }, comps: [["Moyenne sur 4 semaines", "tv:^Jobless Claims 4-week Average$"], ["Inscriptions continues", "tv:^Continuing Jobless Claims$"]] },
     gdpq: { main: /^GDP Growth Rate QoQ( Adv| 2nd Est| 3rd Est| Final| Flash| Prel)?$/, comps: [["Prix PCE sur 1 trimestre", "tv:^PCE Prices QoQ (Adv|2nd Est|Final)$"]] },
     gdpy: { main: /^GDP Growth Rate YoY( Adv| 2nd Est| 3rd Est| Final| Flash| Prel)?$|^GDP YoY$/, comps: [] },
@@ -1158,7 +1158,13 @@
   }
   /* Relevés du calendrier : [{ d, a (réel), f (prévu), p (précédent), t }] triés par date de publication */
   function anaRows(c, rx) {
-    var out = [], push = function (t, arr) { arr.forEach(function (e) { out.push({ d: String(e.d).slice(0, 10), a: e.a, f: e.f, p: e.p, t: t }); }); };
+    /* 19 déc. 2026 : un chiffre daté dans le futur n'est pas publié (TradingView datait la confiance Westpac NZ du 20 déc.) ;
+       balance commerciale ramenée en milliards quand la source la donne en millions (Suisse : « 4089M ») */
+    var now_ = Date.now() + 36e5, tr_ = /Balance of Trade/i;
+    var out = [], push = function (t, arr) { arr.forEach(function (e) {
+      var a = e.a !== null && e.a !== undefined && Date.parse(e.d) > now_ ? null : e.a, f = e.f, pv = e.p;
+      if (tr_.test(t) && e.sc && e.sc !== "B") { var k_ = { K: 1e-6, M: 1e-3, T: 1e3 }[e.sc] || 1, r_ = function (v) { return typeof v === "number" ? Math.round(v * k_ * 1000) / 1000 : v; }; a = r_(a); f = r_(f); pv = r_(pv); }
+      out.push({ d: String(e.d).slice(0, 10), a: a, f: f, p: pv, t: t }); }); };
     if (c === "USD") { var S = (AUTO && AUTO.ism && AUTO.ism.series) || {}; Object.keys(S).forEach(function (k) { if (/^tv\./.test(k) && rx.test(k.slice(3))) push(k.slice(3), S[k]); }); }
     else { var T = (AUTO && AUTO.eu_guide && AUTO.eu_guide.tv) || {}, cc = ANA_CC[c]; Object.keys(T).forEach(function (k) { var p = k.split("|"); if (p[0] === cc && rx.test(p.slice(1).join("|"))) push(p.slice(1).join("|"), T[k]); }); }
     out.sort(function (a, b) { return a.d < b.d ? -1 : 1; });
@@ -2975,7 +2981,7 @@
   function tvEU(cc, rx) {
     /* séries du calendrier (pays|titre) : dernier chiffre réel, sinon le « précédent » de la prochaine publication */
     var T = (AUTO && AUTO.eu_guide && AUTO.eu_guide.tv) || {}, all = [];
-    Object.keys(T).forEach(function (k) { var p = k.split("|"); if (p[0] === cc && rx.test(p.slice(1).join("|"))) T[k].forEach(function (e) { all.push({ d: e.d, a: e.a, f: e.f, p: e.p, sc: e.sc, t: p.slice(1).join("|") }); }); });
+    Object.keys(T).forEach(function (k) { var p = k.split("|"); if (p[0] === cc && rx.test(p.slice(1).join("|"))) T[k].forEach(function (e) { all.push({ d: e.d, a: e.a !== null && e.a !== undefined && Date.parse(e.d) > Date.now() + 36e5 ? null : e.a, f: e.f, p: e.p, sc: e.sc, t: p.slice(1).join("|") }); }); /* chiffre daté dans le futur = pas encore publié */ });
     if (!all.length) return null;
     all.sort(function (a, b) { return a.d < b.d ? -1 : 1; });
     var done = all.filter(function (e) { return e.a !== null && e.a !== undefined; }), hist = [];
@@ -3188,7 +3194,9 @@
     else if (a && bb && Math.abs(a.v - bb.v) > 1e-9 && !a.since) { a.since = a.d; a.prev = bb.v; a.recent = true; } /* changement plus récent que la BRI */
     /* Décision annoncée dans la presse après la dernière donnée officielle (la BRI a environ une semaine de retard) */
     var nw = AUTO && AUTO.cb_news && AUTO.cb_news[m.c];
-    if (a && nw && nw.d > String(a.d).slice(0, 10) && Math.abs(nw.v - (m.c === "USD" ? a.v - 0.125 : a.v)) > 0.001) a = { v: nw.v, d: nw.d, s: "presse (" + nw.cb + ", à vérifier)", since: nw.d, prev: a.v, recent: true };
+    /* 19 déc. 2026 : comparée à la date du DERNIER CHANGEMENT (la série de la BCE reste à l'ancien taux jusqu'à l'entrée en vigueur,
+       quelques jours après la décision : le 2,75 % du 17 déc. n'apparaissait pas) */
+    if (a && nw && nw.d > String(a.since || a.d).slice(0, 10) && Math.abs(nw.v - (m.c === "USD" ? a.v - 0.125 : a.v)) > 0.001) a = { v: nw.v, d: nw.d, s: "décision du " + shortD(nw.d) + " annoncée dans la presse (" + nw.cb + ")", since: nw.d, prev: a.v, recent: true };
     if (a && ageDays(a.d) <= 60) return { v: a.v, d: a.d, src: a.s, auto: true, since: a.since || null, prev: a.prev === undefined ? null : a.prev, recent: !!a.recent };
     return { v: m.r, d: MANUAL[0].d, src: "saisie manuelle", auto: false };
   }
@@ -10853,9 +10861,28 @@
     if (now - TVL.last < (hot ? 10e3 : 30e3)) return; TVL.last = now; TVL.busy = 1;
     var iso = function (t) { return new Date(t).toISOString().slice(0, 19) + ".000Z"; };
     fetch("https://macro-agent.philippembulu1.workers.dev/tvc?from=" + iso(now - 4 * 3600e3) + "&to=" + iso(now + 3 * 3600e3), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
+      try { tvMergeAuto((j && j.rows) || []); } catch (x) { /* facultatif */ }
       var n = 0; pend.forEach(function (e) { var a = tvMatch(e, (j && j.rows) || []); if (a) { TVL.got[tvKey(e)] = a; n++; } });
       if (n && tvApply()) { try { renderCal(); } catch (x) { /* calendrier pas construit */ } try { renderDashBlock("next"); renderDashBlock("rel"); } catch (x) { /* tableau de bord */ } }
     }).catch(function () { /* relais injoignable : le robot prendra le relais */ }).then(function () { TVL.busy = 0; });
+  }
+  /* 19 déc. 2026 (demande : « quand les nouvelles données sortent, qu'elles soient établies ») : le chiffre lu en direct sur
+     TradingView est aussi ajouté aux séries des indicateurs (fiche pays, comparateur, tableau des indicateurs) sans attendre le
+     robot. Seulement pour une série que le robot suit déjà (même source, même titre, même pays), seulement si le chiffre est
+     publié (heure passée) et seulement s'il manquait : le robot le confirme ou le remplace à son passage suivant. */
+  function tvMergeAuto(rows) {
+    if (!AUTO) return 0; var n = 0, now = Date.now();
+    rows.forEach(function (r) {
+      if (r.a === null || r.a === undefined || !r.t || !r.c || Date.parse(r.d) > now + 6e4) return;
+      var k16 = String(r.d).slice(0, 16), us = r.c === "US";
+      var arr = us ? AUTO.ism && AUTO.ism.series && AUTO.ism.series["tv." + r.t] : AUTO.eu_guide && AUTO.eu_guide.tv && AUTO.eu_guide.tv[r.c + "|" + r.t]; if (!arr || !arr.length) return;
+      var ex = arr.filter(function (e) { return String(e.d).slice(0, 16) === k16; })[0];
+      if (ex) { if (ex.a === null || ex.a === undefined) { ex.a = r.a; if (r.f !== null && r.f !== undefined) ex.f = r.f; ex.live = 1; n++; } return; }
+      var last = arr[arr.length - 1];
+      if (String(last.d).slice(0, 16) < k16) { arr.push(us ? { d: k16 + ":00Z", a: r.a, f: r.f, p: r.p, t: r.t, live: 1 } : { d: k16 + ":00Z", a: r.a, f: r.f, p: r.p, u: r.u || "", sc: r.s || "", live: 1 }); n++; }
+    });
+    if (n) { mcxAv = null; mcxKey = ""; try { if (curBr === "macro") mcxRender(true); if (!curBr) renderHub(); } catch (x) { /* page non construite */ } }
+    return n;
   }
   setInterval(tvLivePoll, 5000);
   function KX() { var m = (AUTO && AUTO.markets) || {}; return { open: (CALF && CALF.kx) || m.eco || [], last: (CALF && CALF.kx_last) || m.eco_last || {} }; }
@@ -14695,7 +14722,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-19T16:12:37"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-19T16:24:10"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

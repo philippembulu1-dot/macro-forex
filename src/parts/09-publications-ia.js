@@ -102,9 +102,28 @@
     if (now - TVL.last < (hot ? 10e3 : 30e3)) return; TVL.last = now; TVL.busy = 1;
     var iso = function (t) { return new Date(t).toISOString().slice(0, 19) + ".000Z"; };
     fetch("https://macro-agent.philippembulu1.workers.dev/tvc?from=" + iso(now - 4 * 3600e3) + "&to=" + iso(now + 3 * 3600e3), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
+      try { tvMergeAuto((j && j.rows) || []); } catch (x) { /* facultatif */ }
       var n = 0; pend.forEach(function (e) { var a = tvMatch(e, (j && j.rows) || []); if (a) { TVL.got[tvKey(e)] = a; n++; } });
       if (n && tvApply()) { try { renderCal(); } catch (x) { /* calendrier pas construit */ } try { renderDashBlock("next"); renderDashBlock("rel"); } catch (x) { /* tableau de bord */ } }
     }).catch(function () { /* relais injoignable : le robot prendra le relais */ }).then(function () { TVL.busy = 0; });
+  }
+  /* 19 déc. 2026 (demande : « quand les nouvelles données sortent, qu'elles soient établies ») : le chiffre lu en direct sur
+     TradingView est aussi ajouté aux séries des indicateurs (fiche pays, comparateur, tableau des indicateurs) sans attendre le
+     robot. Seulement pour une série que le robot suit déjà (même source, même titre, même pays), seulement si le chiffre est
+     publié (heure passée) et seulement s'il manquait : le robot le confirme ou le remplace à son passage suivant. */
+  function tvMergeAuto(rows) {
+    if (!AUTO) return 0; var n = 0, now = Date.now();
+    rows.forEach(function (r) {
+      if (r.a === null || r.a === undefined || !r.t || !r.c || Date.parse(r.d) > now + 6e4) return;
+      var k16 = String(r.d).slice(0, 16), us = r.c === "US";
+      var arr = us ? AUTO.ism && AUTO.ism.series && AUTO.ism.series["tv." + r.t] : AUTO.eu_guide && AUTO.eu_guide.tv && AUTO.eu_guide.tv[r.c + "|" + r.t]; if (!arr || !arr.length) return;
+      var ex = arr.filter(function (e) { return String(e.d).slice(0, 16) === k16; })[0];
+      if (ex) { if (ex.a === null || ex.a === undefined) { ex.a = r.a; if (r.f !== null && r.f !== undefined) ex.f = r.f; ex.live = 1; n++; } return; }
+      var last = arr[arr.length - 1];
+      if (String(last.d).slice(0, 16) < k16) { arr.push(us ? { d: k16 + ":00Z", a: r.a, f: r.f, p: r.p, t: r.t, live: 1 } : { d: k16 + ":00Z", a: r.a, f: r.f, p: r.p, u: r.u || "", sc: r.s || "", live: 1 }); n++; }
+    });
+    if (n) { mcxAv = null; mcxKey = ""; try { if (curBr === "macro") mcxRender(true); if (!curBr) renderHub(); } catch (x) { /* page non construite */ } }
+    return n;
   }
   setInterval(tvLivePoll, 5000);
   function KX() { var m = (AUTO && AUTO.markets) || {}; return { open: (CALF && CALF.kx) || m.eco || [], last: (CALF && CALF.kx_last) || m.eco_last || {} }; }

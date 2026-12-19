@@ -2897,7 +2897,8 @@ def do_ffmem(data):
 
 CB_NEWS = [("AUD", "RBA", r"\bRBA\b|Reserve Bank of Australia", "RBA cash rate decision"), ("NZD", "RBNZ", r"\bRBNZ\b|Reserve Bank of New Zealand", "RBNZ official cash rate decision"),
            ("JPY", "BoJ", r"\bBOJ\b|\bBoJ\b|Bank of Japan", "Bank of Japan interest rate decision"), ("CHF", "BNS", r"\bSNB\b|Swiss National Bank", "Swiss National Bank interest rate decision"),
-           ("GBP", "BoE", r"\bBoE\b|Bank of England", "Bank of England interest rate decision"), ("CAD", "BoC", r"Bank of Canada|\bBoC\b", "Bank of Canada interest rate decision")]
+           ("GBP", "BoE", r"\bBoE\b|Bank of England", "Bank of England interest rate decision"), ("CAD", "BoC", r"Bank of Canada|\bBoC\b", "Bank of Canada interest rate decision"),
+           ("EUR", "BCE", r"\bECB\b|European Central Bank", "ECB interest rate decision deposit rate")]  # 19 déc. 2026 : la BCE manquait (hausse à 2,75 % du 17 déc. non vue)
 
 
 def do_cb_news(data):

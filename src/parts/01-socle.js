@@ -1074,7 +1074,7 @@
     wage: { main: { USD: /^Average Hourly Earnings YoY$/, CAD: /^Average Hourly Wages YoY$/, AUD: /^Wage Growth YoY$/, EUR: /^Wage Growth YoY$/ }, comps: [["Salaire horaire sur 1 mois", "tv:^Average Hourly Earnings MoM$"], ["Coût de l'emploi sur 1 trimestre", "tv:^Employment Cost Index QoQ$"]] },
     ahe: { main: { USD: /^Average Hourly Earnings YoY$/ }, comps: [["Sur 1 mois", "tv:^Average Hourly Earnings MoM$"], ["Coût de l'emploi : salaires, 1 trimestre", "tv:^Employment Cost - Wages QoQ$"]] },
     eci: { main: { USD: /^Employment Cost Index QoQ$/ }, comps: [["Salaires", "tv:^Employment Cost - Wages QoQ$"], ["Avantages sociaux", "tv:^Employment Cost - Benefits QoQ$"]] },
-    jolts: { main: { USD: /^JOLTs Job Openings$/ }, comps: [["Démissions", "tv:^JOLTs Job Quits$"], ["Taux de chômage", "tv:^Unemployment Rate$"]] },
+    jolts: { main: { USD: "fred:JTSJOL" }, /* 19 déc. 2026 : série officielle en milliers (le calendrier donnait des millions, affichés « 8 k ») */ comps: [["Démissions", "tv:^JOLTs Job Quits$"], ["Taux de chômage", "tv:^Unemployment Rate$"]] },
     claims: { main: { USD: /^Initial Jobless Claims$/ }, comps: [["Moyenne sur 4 semaines", "tv:^Jobless Claims 4-week Average$"], ["Inscriptions continues", "tv:^Continuing Jobless Claims$"]] },
     gdpq: { main: /^GDP Growth Rate QoQ( Adv| 2nd Est| 3rd Est| Final| Flash| Prel)?$/, comps: [["Prix PCE sur 1 trimestre", "tv:^PCE Prices QoQ (Adv|2nd Est|Final)$"]] },
     gdpy: { main: /^GDP Growth Rate YoY( Adv| 2nd Est| 3rd Est| Final| Flash| Prel)?$|^GDP YoY$/, comps: [] },
@@ -1158,7 +1158,13 @@
   }
   /* Relevés du calendrier : [{ d, a (réel), f (prévu), p (précédent), t }] triés par date de publication */
   function anaRows(c, rx) {
-    var out = [], push = function (t, arr) { arr.forEach(function (e) { out.push({ d: String(e.d).slice(0, 10), a: e.a, f: e.f, p: e.p, t: t }); }); };
+    /* 19 déc. 2026 : un chiffre daté dans le futur n'est pas publié (TradingView datait la confiance Westpac NZ du 20 déc.) ;
+       balance commerciale ramenée en milliards quand la source la donne en millions (Suisse : « 4089M ») */
+    var now_ = Date.now() + 36e5, tr_ = /Balance of Trade/i;
+    var out = [], push = function (t, arr) { arr.forEach(function (e) {
+      var a = e.a !== null && e.a !== undefined && Date.parse(e.d) > now_ ? null : e.a, f = e.f, pv = e.p;
+      if (tr_.test(t) && e.sc && e.sc !== "B") { var k_ = { K: 1e-6, M: 1e-3, T: 1e3 }[e.sc] || 1, r_ = function (v) { return typeof v === "number" ? Math.round(v * k_ * 1000) / 1000 : v; }; a = r_(a); f = r_(f); pv = r_(pv); }
+      out.push({ d: String(e.d).slice(0, 10), a: a, f: f, p: pv, t: t }); }); };
     if (c === "USD") { var S = (AUTO && AUTO.ism && AUTO.ism.series) || {}; Object.keys(S).forEach(function (k) { if (/^tv\./.test(k) && rx.test(k.slice(3))) push(k.slice(3), S[k]); }); }
     else { var T = (AUTO && AUTO.eu_guide && AUTO.eu_guide.tv) || {}, cc = ANA_CC[c]; Object.keys(T).forEach(function (k) { var p = k.split("|"); if (p[0] === cc && rx.test(p.slice(1).join("|"))) push(p.slice(1).join("|"), T[k]); }); }
     out.sort(function (a, b) { return a.d < b.d ? -1 : 1; });
