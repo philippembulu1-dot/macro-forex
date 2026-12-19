@@ -36,7 +36,8 @@ jobs:
           python-version: "3.12"
       - name: Reprendre les dernières données publiées (branche data)
         run: |
-          if git fetch -q origin data; then git checkout -q FETCH_HEAD -- data/ && git reset -q && echo "Données reprises de la branche data"; else echo "Pas encore de branche data"; fi
+          ok=0; for i in 1 2 3 4; do if git fetch -q origin data; then ok=1; break; fi; sleep $((i * 10)); done  # 19 déc. 2026 : jamais repartir des vieux fichiers de main
+          if [ "$ok" = 1 ]; then git checkout -q FETCH_HEAD -- data/ && git reset -q && echo "Données reprises de la branche data"; else echo "::error::Branche data illisible : passage arrêté"; exit 1; fi
       - name: Analyser (un appel à l'IA seulement si une tâche est due)
         env:
           PYTHONUNBUFFERED: "1"

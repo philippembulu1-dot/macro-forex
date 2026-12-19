@@ -38,7 +38,13 @@ jobs:
       - name: Reprendre les dernières données publiées (branche data)
         run: |
           # le robot part de sa dernière publication : mémoires, historiques et horaires des blocs
-          if git fetch -q origin data; then git checkout -q FETCH_HEAD -- data/ && git reset -q && echo "Données reprises de la branche data"; else echo "Pas encore de branche data : on part des fichiers de main"; fi
+          # 19 déc. 2026 : le 18 déc. à 22 h 21 UTC, une coupure réseau a fait échouer cette lecture ; le robot est reparti des vieux
+          # fichiers de main (28 nov.) et a publié par-dessus 3 semaines d'historique (ETF or, surprises, géopolitique…).
+          # Désormais : 4 essais, puis arrêt du passage SANS rien publier (le passage suivant reprend normalement).
+          ok=0
+          for i in 1 2 3 4; do if git fetch -q origin data; then ok=1; break; fi; echo "Lecture de la branche data impossible (essai $i), nouvel essai"; sleep $((i * 10)); done
+          if [ "$ok" = 1 ]; then git checkout -q FETCH_HEAD -- data/ && git reset -q && echo "Données reprises de la branche data"
+          else echo "::error::Branche data illisible : passage arrêté sans rien publier pour ne pas écraser l'historique"; exit 1; fi
       - name: Récupérer les données
         env:
           PYTHONUNBUFFERED: "1"
