@@ -38,6 +38,25 @@ try:  # fichier précédent : sert à conserver les dernières données valides 
         PREVIOUS = json.load(_f)
 except Exception:
     PREVIOUS = {}
+# 19 déc. 2026 : restauration UNIQUE de l'historique écrasé le 18 déc. à 22 h 21 UTC (coupure réseau : le robot était reparti des
+# fichiers de main du 28 nov.). Copie du 18 déc. 21 h 39 UTC dans data-restore/ (main). Le repère « restored » de macro.json
+# empêche de la rejouer ; le robot 2 (relance partielle) n'y touche pas.
+RESTORE_TAG = "2026-12-19-historique"
+RESTORED = list(PREVIOUS.get("restored") or [])
+if RESTORE_TAG not in RESTORED and not os.environ.get("MF_REPAIR_OUT") and datetime.now(timezone.utc) < datetime(2026, 12, 20, 12, tzinfo=timezone.utc):  # fenêtre courte : jamais rejouée plus tard
+    _rd = os.path.join(ROOT, "data-restore")
+    if os.path.isdir(_rd):
+        import shutil as _sh
+        for _fn in sorted(os.listdir(_rd)):
+            if _fn.endswith(".json"):
+                try:
+                    with open(os.path.join(_rd, _fn), encoding="utf-8") as _f:
+                        json.load(_f)  # fichier lisible avant de remplacer quoi que ce soit
+                    _sh.copyfile(os.path.join(_rd, _fn), os.path.join(os.path.dirname(os.path.abspath(OUT)), _fn))
+                    print("Historique restauré :", _fn)
+                except Exception as _e:
+                    print("Restauration impossible :", _fn, _e)
+        RESTORED.append(RESTORE_TAG)
 # Mémoires internes du robot (adresses d'articles, équivalents publics) : gardées dans un fichier à part, JAMAIS dans macro.json,
 # car le site ne les lit pas et elles pesaient plus de la moitié du fichier téléchargé par chaque visiteur (nov. 2026).
 OUT_CACHE = os.environ.get("MF_OUT_CACHE", os.path.join(os.path.dirname(os.path.abspath(OUT)), "robot-cache.json"))
@@ -9466,7 +9485,7 @@ def main():
             do_access()
         except Exception as e:
             DIAG["acces"] = fr_err(e)[:120]
-    data = {"fred": {}, "derived": {}, "oecd": {}, "national": {}, "cot": {}, "news": []}
+    data = {"fred": {}, "derived": {}, "oecd": {}, "national": {}, "cot": {}, "news": [], "restored": RESTORED}
     steps = [("fred", do_fred), ("oecd", do_oecd), ("national", do_national), ("cot", do_cot), ("fng", do_fng),
              ("rss", do_rss), ("articles", do_articles), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("ais", do_ais), ("tradereg", do_trade_reg), ("officials", do_officials), ("goldx", do_gold_extra), ("boc", do_boc_valet), ("nbs", do_nbs), ("wgc", do_wgc), ("spgpmi", do_spg_pmi), ("ukho", do_ukho), ("keyed", do_keyed), ("navwarn", do_navwarn), ("eiawpsr", do_eia_wpsr), ("ustfiscal", do_treasury_fiscal), ("entsog", do_entsog), ("comtrade", do_comtrade), ("sdnv", do_sdn_vessels), ("usni", do_usni), ("riskthermo", do_riskthermo), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("tic", do_tic), ("jgb", do_jgb), ("dossiers", do_dossiers), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
              ("wgcproj", lambda d: (do_wgc(d), do_wgc_figures(d))), ("ecbproj", lambda d: (do_projections(d), do_ecb_proj_table(d))), ("geo", do_geo), ("euro", do_euro), ("deficits", do_deficits), ("move", do_move), ("ism", do_ism), ("blsinfl", do_bls_infl), ("bankcot", do_bank_cot), ("euguide", do_euro_guide), ("guideauto", do_guide_auto)]
