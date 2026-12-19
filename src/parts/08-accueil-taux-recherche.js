@@ -578,7 +578,7 @@
     if (type === "ph4") return detPhase(id);
     if (type === "fw") return detFedWatch(id);
     if (type === "drv") return detDriver(id);
-    if (type === "ev") { var ev_ = CAL() && CAL().events[+id]; if (ev_) evAnalysis(ev_); return; }
+    if (type === "ev") { var ev_ = CAL() && CAL().events[+id]; if (ev_) { evAnalysis(ev_); evDeco(+id); } return; } /* 20 déc. 2026 : en-tête et navigation façon Trade Sider */
     if (type === "evspec" || type === "evhist") { var e2 = CAL() && CAL().events[+id]; if (!e2) return; var tt = new Date(e2.d);
       return openDetail({ t: frEvent(e2.t).t + " · " + e2.c, val: type === "evspec" ? "Détails de l'indicateur" : "Historique : réel contre prévu", sub: tt.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) + " " + tt.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) + ' · <span class="more" data-det="ev:' + id + '" style="cursor:pointer">Analyse complète ›</span>',
         extra: type === "evspec" ? evSpecHtml(e2) + '<h3>Historique récent</h3>' + evHistHtml(e2) : evHistHtml(e2) + '<h3>Détails</h3>' + evSpecHtml(e2) }); }

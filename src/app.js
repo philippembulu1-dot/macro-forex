@@ -10292,7 +10292,7 @@
     if (type === "ph4") return detPhase(id);
     if (type === "fw") return detFedWatch(id);
     if (type === "drv") return detDriver(id);
-    if (type === "ev") { var ev_ = CAL() && CAL().events[+id]; if (ev_) evAnalysis(ev_); return; }
+    if (type === "ev") { var ev_ = CAL() && CAL().events[+id]; if (ev_) { evAnalysis(ev_); evDeco(+id); } return; } /* 20 déc. 2026 : en-tête et navigation façon Trade Sider */
     if (type === "evspec" || type === "evhist") { var e2 = CAL() && CAL().events[+id]; if (!e2) return; var tt = new Date(e2.d);
       return openDetail({ t: frEvent(e2.t).t + " · " + e2.c, val: type === "evspec" ? "Détails de l'indicateur" : "Historique : réel contre prévu", sub: tt.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) + " " + tt.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) + ' · <span class="more" data-det="ev:' + id + '" style="cursor:pointer">Analyse complète ›</span>',
         extra: type === "evspec" ? evSpecHtml(e2) + '<h3>Historique récent</h3>' + evHistHtml(e2) : evHistHtml(e2) + '<h3>Détails</h3>' + evSpecHtml(e2) }); }
@@ -14845,6 +14845,33 @@
       '<p class="hint">Relevé Myfxbook du ' + esc(iaWhen(r && r.asof)) + ". Cartes rangées de la plus déséquilibrée à la plus équilibrée. <b>Contre-courant</b> : à partir de 75 % du même côté, la foule se trompe souvent ; le signal pointe dans l'autre sens. Prix moyens d'entrée des acheteurs et des vendeurs, et leur gain ou perte moyen au dernier cours relevé. Moins de 300 positions : « échantillon faible », sans signal ; moins de 100 : seulement dans « Toutes ». Courbe = part d'acheteurs sur 7 jours (trait pointillé = 50 %). Touchez une carte pour la fiche de la paire.</p>";
   }
   document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-pbf]"); if (!t) return; e.preventDefault(); RTB.f = t.dataset.pbf; try { localStorage.setItem("mf-pb-f", RTB.f); } catch (x) { /* facultatif */ } pqRender(); });
+  /* ---------- Refonte « Trade Sider », étape 3 (20 déc. 2026) : calendrier, fiche d'une annonce ----------
+     Comme le panneau de Trade Sider : en tête de la fiche, drapeau, devise, impact et, selon le moment, un compte à rebours
+     qui défile à la seconde ou le verdict du chiffre publié (meilleur / moins bon que prévu pour la devise) ; boutons
+     « précédente / suivante » (et flèches du clavier) pour passer d'une annonce à l'autre dans l'ordre du calendrier affiché. */
+  var EVD = { ix: null, iv: 0 };
+  function evList() { return [].slice.call(document.querySelectorAll('#calendrier tr[data-det^="ev:"]')).map(function (r) { return +r.getAttribute("data-det").slice(3); }); }
+  function evLeft(t) { var s = Math.max(0, Math.round((t - Date.now()) / 1e3)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (d ? d + " j " : "") + (d || h ? h + " h " : "") + String(m).padStart(2, "0") + " min " + (d ? "" : String(x).padStart(2, "0") + " s"); }
+  function evDeco(ix) {
+    var e = CAL() && CAL().events[ix], dr = $("drawer"); if (!e || !dr || !dr.classList.contains("on")) return;
+    EVD.ix = ix; clearInterval(EVD.iv);
+    var t = Date.parse(e.d), ie = calImpOf(e), IL = { High: ["fort", 3], Medium: ["moyen", 2], Low: ["faible", 1] }[ie] || ["faible", 1];
+    var a = numOf(e.a), f = numOf(e.f), p = numOf(e.p), g = a !== null && f !== null ? calGood(e, a, f) : null, st;
+    if (t > Date.now()) st = '<div class="evst wait"><small>publication dans</small><b class="num" id="evLeft">' + evLeft(t) + "</b></div>";
+    else if (a !== null) st = '<div class="evst ' + (g > 0 ? "good" : g < 0 ? "bad" : "flat") + '"><small>' + (f === null ? "chiffre publié" : g > 0 ? "meilleur que prévu pour " + esc(e.c) : g < 0 ? "moins bon que prévu pour " + esc(e.c) : "conforme à la prévision") + '</small><b class="num">' + esc(String(e.a).replace(/(\d)\.(\d)/g, "$1,$2")) + (f !== null ? ' <span>contre ' + esc(String(e.f).replace(/(\d)\.(\d)/g, "$1,$2")) + " prévu</span>" : "") + "</b></div>";
+    else st = '<div class="evst flat"><small>publié</small><b>chiffre réel en attente</b></div>';
+    var L = evList(), k = L.indexOf(ix), nav = k >= 0 && L.length > 1 ? '<div class="evnav"><button type="button" data-evgo="' + (k > 0 ? L[k - 1] : "") + '"' + (k > 0 ? "" : " disabled") + '>◀ précédente</button><span class="num">' + (k + 1) + " / " + L.length + '</span><button type="button" data-evgo="' + (k < L.length - 1 ? L[k + 1] : "") + '"' + (k < L.length - 1 ? "" : " disabled") + ">suivante ▶</button></div>" : "";
+    var hd = document.createElement("div"); hd.className = "evhd";
+    hd.innerHTML = '<div class="evid">' + calFlag(e.c) + "<b>" + esc(e.c) + '</b><span class="evimp i' + IL[1] + '" title="Impact ' + IL[0] + '"><i></i><i></i><i></i></span><small>impact ' + IL[0] + "</small></div>" + st + nav;
+    var top = dr.querySelector(".dtop"); if (top) top.parentNode.insertBefore(hd, top.nextSibling);
+    if (t > Date.now()) EVD.iv = setInterval(function () { var el = $("evLeft"); if (!el || !dr.classList.contains("on")) { clearInterval(EVD.iv); return; } if (Date.now() >= t) { clearInterval(EVD.iv); el.textContent = "maintenant"; return; } el.textContent = evLeft(t); }, 1000);
+  }
+  function evGo(ix) { var e = CAL() && CAL().events[ix]; if (!e) return; var dr = $("drawer"), y = dr ? dr.scrollTop : 0; evAnalysis(e); evDeco(ix); if (dr) dr.scrollTop = 0; var row = document.querySelector('#calendrier tr[data-det="ev:' + ix + '"]'); if (row) { document.querySelectorAll("#calendrier tr.evsel").forEach(function (r) { r.classList.remove("evsel"); }); row.classList.add("evsel"); } }
+  document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-evgo]"); if (!b || b.disabled || b.dataset.evgo === "") return; e.preventDefault(); evGo(+b.dataset.evgo); });
+  document.addEventListener("keydown", function (e) {
+    var dr = $("drawer"); if (!dr || !dr.classList.contains("on") || !dr.querySelector(".evnav") || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+    var b = dr.querySelectorAll(".evnav [data-evgo]")[e.key === "ArrowLeft" ? 0 : 1]; if (b && !b.disabled) { e.preventDefault(); b.click(); }
+  });
   /* ---------- Aspect du terminal, version 3 (7 déc. 2026) ----------
      Barre latérale refaite (logo, icônes, section active), bloc « état du terminal » (heure de Kinshasa, places ouvertes,
      âge des données, compte à rebours de la prochaine relecture automatique), barre de progression et effets d'entrée
@@ -15129,7 +15156,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-19T21:12:45"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-19T21:22:21"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
