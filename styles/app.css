@@ -3446,3 +3446,22 @@ p.hrfx { font: 600 11px var(--font-mono); letter-spacing: .1em; text-transform: 
 .evnav button:hover:not(:disabled) { border-color: #f2b01e; color: #f6c65a; } .evnav button:disabled { opacity: .35; cursor: default; } .evnav span { font-size: 11px; color: #8d877a; }
 #calendrier tr.evsel td { background: rgba(242,176,30,.08); } #calendrier tr.evsel td:first-child { box-shadow: inset 2px 0 0 #f2b01e; }
 @media (max-width: 600px) { .evhd { grid-template-columns: 1fr; } .evst { justify-self: start; text-align: left; } }
+/* ================= Étape 3 « Trade Sider » (20 déc. 2026) : page Or, tableau de bord ================= */
+.obtop { display: grid; grid-template-columns: minmax(200px, 260px) 1fr; gap: 10px; margin-bottom: 6px; }
+.obsc, .obcor, .obd, .obf { background: #0d0c0a; border: 1px solid #2a2419; border-radius: 3px; padding: 10px 12px; color: #ddd7c9; text-align: left; text-decoration: none; display: flex; flex-direction: column; gap: 3px; }
+.obsc, .obd, .obf { cursor: pointer; transition: border-color .15s, transform .15s; } .obsc:hover, .obd:hover, .obf:hover { border-color: #f2b01e; transform: translateY(-1px); }
+.obsc small, .obcor > small, .obd small, .obf small { font: 600 9.5px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: #8d877a; }
+.obsc b { font-size: 30px; color: #f6f1e6; } .obsc b i { font-size: 14px; color: #8d877a; font-style: normal; } .obsc span { font-size: 12px; }
+.obsc.p { border-top: 2px solid #3fbf86; } .obsc.n { border-top: 2px solid #e5586c; } .obsc.z { border-top: 2px solid #f2b01e; }
+.obsc.p span { color: #3fbf86; } .obsc.n span { color: #e5586c; }
+.obc { display: grid; grid-template-columns: 110px 1fr 46px; gap: 8px; align-items: center; font-size: 12px; } .obc b { text-align: right; font-size: 12px; }
+.obcb { position: relative; height: 8px; background: #1a1712; border-radius: 2px; } .obcb::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: #5d584c; } .obcb i { position: absolute; top: 0; bottom: 0; border-radius: 2px; }
+.obcor p { margin: 2px 0 0; font-size: 10.5px; color: #6f6a5f; }
+.obh { margin: 14px 0 8px; font: 600 11px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: #f2b01e; }
+.obgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; } .obflux { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.obd b, .obf b { font-size: 19px; color: #f6f1e6; } .obd span, .obf span { font-size: 11.5px; color: #b9b2a3; } .obd span i { color: #6f6a5f; font-style: normal; }
+.obd em { font-style: normal; font-size: 11px; } .obd.p em { color: #3fbf86; } .obd.n em { color: #e5586c; } .obd.z em { color: #b9b2a3; }
+.obd.p, .obf.p { border-left: 2px solid #3fbf86; } .obd.n, .obf.n { border-left: 2px solid #e5586c; }
+.obd u, .obf u { text-decoration: none; font-size: 10px; color: #6f6a5f; }
+.obsp { width: 100%; height: 34px; margin: 2px 0; } .obsp polyline { fill: none; stroke: #f2b01e; stroke-width: 1.5; }
+@media (max-width: 640px) { .obtop { grid-template-columns: 1fr; } .obgrid { grid-template-columns: 1fr 1fr; } .obflux { grid-template-columns: 1fr; } .obc { grid-template-columns: 90px 1fr 42px; } }

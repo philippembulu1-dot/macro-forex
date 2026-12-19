@@ -1154,7 +1154,7 @@
     { id: "direct", grp: "MARCHÉ", t: "En direct", ic: "◉", d: "Tous les marchés en direct, par catégorie : variation, graphique du jour, plage du jour, mouvement inhabituel, fiche détaillée ; Bloomberg TV, peur et avidité, multi-actifs, sessions", blocks: ["tv"], p: ["lvx", "marches", "multi", "sessions"], g: { marches: "Humeur des marchés", multi: "Multi-actifs et sessions" } },
     { id: "charts", grp: "MARCHÉ", t: "Charts", ic: "∿", d: "Les marchés comparés sur un même graphique, comme un terminal : devises (indice de chaque devise), paires, indices des 8 économies, taux US, matières premières, volatilité ; de 1 jour à 1 an", blocks: [], p: ["chx"] },
     { id: "heures", grp: "MARCHÉ", t: "Heures des marchés", ic: "◷", d: "Quand chaque marché est ouvert, en heure de Kinshasa : séances du forex, grandes bourses, chevauchements, compte à rebours, jours fériés et heures où l'or et l'euro bougent le plus", blocks: [], p: ["hrx"] },
-    { id: "or", grp: "MARCHÉ", t: "Or", ic: "◆", d: "L'or maintenant : variations, graphique de 1 jour à tout l'historique, niveaux clés ; ce qui le fait bouger (6 piliers), flux (ETF, banques centrales, fonds), volatilité", p: ["ogx", "scorecard", "scenarios", "flux", "orvol"], g: { scorecard: "Ce qui fait bouger l'or", orvol: "Volatilité" } },
+    { id: "or", grp: "MARCHÉ", t: "Or", ic: "◆", d: "L'or maintenant : variations, graphique de 1 jour à tout l'historique, niveaux clés ; ce qui le fait bouger (6 piliers), flux (ETF, banques centrales, fonds), volatilité", p: ["ogx", "obx", "scorecard", "scenarios", "flux", "orvol"], g: { scorecard: "Ce qui fait bouger l'or", orvol: "Volatilité" } },
     { id: "drivers", grp: "MARCHÉ", t: "Drivers et devises", ic: "⇄", d: "Ce qui fait bouger le marché maintenant, régime de risque, drivers avec historique et composantes, force des devises, catalyseurs à venir", blocks: [], p: ["p6drv", "mkx", "moteurs", "fstr", "force", "heat", "paires", "selPanel", "~duo"], g: {} },
     { id: "analyse", grp: "MARCHÉ", t: "Analyse technique", ic: "∿", d: "Graphique TradingView de chaque paire, de l'or et des indices : indicateurs, outils de dessin, toutes les unités de temps", blocks: ["ta"], p: [] },
     { id: "heatmap", grp: "MARCHÉ", t: "Heatmaps", ic: "▦", d: "Les 8 devises et les grands marchés en couleurs : heatmap fondamentale (chiffres macro de chaque économie) et heatmap technique (tendance sur 1 h, 4 h et 1 jour)", blocks: [], p: ["hmx"] },
@@ -1218,7 +1218,7 @@
     var b = e.target.closest && e.target.closest(".foldbtn"); if (b) { var el = b.closest(".panel"); setFold(el, !el.classList.contains("fold")); return; }
     var h = e.target.closest && e.target.closest(".panel.fold > .ph"); if (h && !e.target.closest("a,button,select,input")) setFold(h.parentNode, false);
   });
-  var WIDE = { chx: 1, rbx: 1, hmx: 1, alx: 1, hrx: 1, bsum: 1, veille: 1, bcmp: 1, ia: 1, bce: 1, e19: 1, consensus: 1, ezone: 1, deficits: 1, scenarios: 1, fstr: 1, flux: 1, multi: 1, regime: 1, moteurs: 1, matin: 1, reactions: 1, dotplot: 1, bceproj: 1, cycle: 1, orvol: 1, reserves: 1, force: 1, courbes: 1, indicateurs: 1, calendrier: 1, monde: 1, geopol: 1, maritime: 1, marches: 1, pricing: 1, analyses: 1, videos: 1, robot: 1, saison: 1, heat: 1, or: 1, banques: 1 };
+  var WIDE = { obx: 1, chx: 1, rbx: 1, hmx: 1, alx: 1, hrx: 1, bsum: 1, veille: 1, bcmp: 1, ia: 1, bce: 1, e19: 1, consensus: 1, ezone: 1, deficits: 1, scenarios: 1, fstr: 1, flux: 1, multi: 1, regime: 1, moteurs: 1, matin: 1, reactions: 1, dotplot: 1, bceproj: 1, cycle: 1, orvol: 1, reserves: 1, force: 1, courbes: 1, indicateurs: 1, calendrier: 1, monde: 1, geopol: 1, maritime: 1, marches: 1, pricing: 1, analyses: 1, videos: 1, robot: 1, saison: 1, heat: 1, or: 1, banques: 1 };
   var PANEL_BR = {}, curBr = "", rateMinisDone = false;
   /* Nature des données de chaque panneau (demandée par l'audit) : EN DIRECT, DIFFÉRÉ, QUOTIDIEN, HEBDO, MENSUEL, ANNUEL, MANUEL, CALCUL */
   var NATURE = {
@@ -1343,7 +1343,7 @@
       renderSecNav(id); /* étape 3c : sous-pages de la section ouverte, section active dans la barre latérale */
       var cur = document.querySelector('#bnav a[aria-current="page"]'); if (cur && cur.scrollIntoView) { cur.scrollIntoView({ block: "nearest", inline: "center" }); var ss_ = document.querySelector("#bnav .secsel"), nv_ = $("bnav"); if (ss_ && nv_ && ss_.offsetWidth) { var gap_ = ss_.getBoundingClientRect().right + 6 - cur.getBoundingClientRect().left; if (gap_ > 0) nv_.scrollLeft -= gap_; } } /* 16 déc. 2026 : la page en cours ne passe plus sous le choix de section (téléphone) */
       if (id === "taux" && !rateMinisDone) { rateMinisDone = true; initRateMinis(); }
-      if (id === "or") { initGoldSilver(); renderOrVol(); ogRender(); }
+      if (id === "or") { initGoldSilver(); renderOrVol(); ogRender(); obRender(); }
       if (id === "banques") bcRender();
       if (id === "actus") nwRender();
       if (id === "recherche") rbRender(); /* 19 déc. 2026 : recherche des banques (refonte Trade Sider) */

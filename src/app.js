@@ -5511,7 +5511,7 @@
     { id: "direct", grp: "MARCHÉ", t: "En direct", ic: "◉", d: "Tous les marchés en direct, par catégorie : variation, graphique du jour, plage du jour, mouvement inhabituel, fiche détaillée ; Bloomberg TV, peur et avidité, multi-actifs, sessions", blocks: ["tv"], p: ["lvx", "marches", "multi", "sessions"], g: { marches: "Humeur des marchés", multi: "Multi-actifs et sessions" } },
     { id: "charts", grp: "MARCHÉ", t: "Charts", ic: "∿", d: "Les marchés comparés sur un même graphique, comme un terminal : devises (indice de chaque devise), paires, indices des 8 économies, taux US, matières premières, volatilité ; de 1 jour à 1 an", blocks: [], p: ["chx"] },
     { id: "heures", grp: "MARCHÉ", t: "Heures des marchés", ic: "◷", d: "Quand chaque marché est ouvert, en heure de Kinshasa : séances du forex, grandes bourses, chevauchements, compte à rebours, jours fériés et heures où l'or et l'euro bougent le plus", blocks: [], p: ["hrx"] },
-    { id: "or", grp: "MARCHÉ", t: "Or", ic: "◆", d: "L'or maintenant : variations, graphique de 1 jour à tout l'historique, niveaux clés ; ce qui le fait bouger (6 piliers), flux (ETF, banques centrales, fonds), volatilité", p: ["ogx", "scorecard", "scenarios", "flux", "orvol"], g: { scorecard: "Ce qui fait bouger l'or", orvol: "Volatilité" } },
+    { id: "or", grp: "MARCHÉ", t: "Or", ic: "◆", d: "L'or maintenant : variations, graphique de 1 jour à tout l'historique, niveaux clés ; ce qui le fait bouger (6 piliers), flux (ETF, banques centrales, fonds), volatilité", p: ["ogx", "obx", "scorecard", "scenarios", "flux", "orvol"], g: { scorecard: "Ce qui fait bouger l'or", orvol: "Volatilité" } },
     { id: "drivers", grp: "MARCHÉ", t: "Drivers et devises", ic: "⇄", d: "Ce qui fait bouger le marché maintenant, régime de risque, drivers avec historique et composantes, force des devises, catalyseurs à venir", blocks: [], p: ["p6drv", "mkx", "moteurs", "fstr", "force", "heat", "paires", "selPanel", "~duo"], g: {} },
     { id: "analyse", grp: "MARCHÉ", t: "Analyse technique", ic: "∿", d: "Graphique TradingView de chaque paire, de l'or et des indices : indicateurs, outils de dessin, toutes les unités de temps", blocks: ["ta"], p: [] },
     { id: "heatmap", grp: "MARCHÉ", t: "Heatmaps", ic: "▦", d: "Les 8 devises et les grands marchés en couleurs : heatmap fondamentale (chiffres macro de chaque économie) et heatmap technique (tendance sur 1 h, 4 h et 1 jour)", blocks: [], p: ["hmx"] },
@@ -5575,7 +5575,7 @@
     var b = e.target.closest && e.target.closest(".foldbtn"); if (b) { var el = b.closest(".panel"); setFold(el, !el.classList.contains("fold")); return; }
     var h = e.target.closest && e.target.closest(".panel.fold > .ph"); if (h && !e.target.closest("a,button,select,input")) setFold(h.parentNode, false);
   });
-  var WIDE = { chx: 1, rbx: 1, hmx: 1, alx: 1, hrx: 1, bsum: 1, veille: 1, bcmp: 1, ia: 1, bce: 1, e19: 1, consensus: 1, ezone: 1, deficits: 1, scenarios: 1, fstr: 1, flux: 1, multi: 1, regime: 1, moteurs: 1, matin: 1, reactions: 1, dotplot: 1, bceproj: 1, cycle: 1, orvol: 1, reserves: 1, force: 1, courbes: 1, indicateurs: 1, calendrier: 1, monde: 1, geopol: 1, maritime: 1, marches: 1, pricing: 1, analyses: 1, videos: 1, robot: 1, saison: 1, heat: 1, or: 1, banques: 1 };
+  var WIDE = { obx: 1, chx: 1, rbx: 1, hmx: 1, alx: 1, hrx: 1, bsum: 1, veille: 1, bcmp: 1, ia: 1, bce: 1, e19: 1, consensus: 1, ezone: 1, deficits: 1, scenarios: 1, fstr: 1, flux: 1, multi: 1, regime: 1, moteurs: 1, matin: 1, reactions: 1, dotplot: 1, bceproj: 1, cycle: 1, orvol: 1, reserves: 1, force: 1, courbes: 1, indicateurs: 1, calendrier: 1, monde: 1, geopol: 1, maritime: 1, marches: 1, pricing: 1, analyses: 1, videos: 1, robot: 1, saison: 1, heat: 1, or: 1, banques: 1 };
   var PANEL_BR = {}, curBr = "", rateMinisDone = false;
   /* Nature des données de chaque panneau (demandée par l'audit) : EN DIRECT, DIFFÉRÉ, QUOTIDIEN, HEBDO, MENSUEL, ANNUEL, MANUEL, CALCUL */
   var NATURE = {
@@ -5700,7 +5700,7 @@
       renderSecNav(id); /* étape 3c : sous-pages de la section ouverte, section active dans la barre latérale */
       var cur = document.querySelector('#bnav a[aria-current="page"]'); if (cur && cur.scrollIntoView) { cur.scrollIntoView({ block: "nearest", inline: "center" }); var ss_ = document.querySelector("#bnav .secsel"), nv_ = $("bnav"); if (ss_ && nv_ && ss_.offsetWidth) { var gap_ = ss_.getBoundingClientRect().right + 6 - cur.getBoundingClientRect().left; if (gap_ > 0) nv_.scrollLeft -= gap_; } } /* 16 déc. 2026 : la page en cours ne passe plus sous le choix de section (téléphone) */
       if (id === "taux" && !rateMinisDone) { rateMinisDone = true; initRateMinis(); }
-      if (id === "or") { initGoldSilver(); renderOrVol(); ogRender(); }
+      if (id === "or") { initGoldSilver(); renderOrVol(); ogRender(); obRender(); }
       if (id === "banques") bcRender();
       if (id === "actus") nwRender();
       if (id === "recherche") rbRender(); /* 19 déc. 2026 : recherche des banques (refonte Trade Sider) */
@@ -14295,7 +14295,7 @@
     function () { if (curBr === "recherche" && !document.querySelector(".rbwrap")) rbRender(); },
     function () { if (curBr === "heatmap") hmRender(); },
     function () { if (curBr === "alfred") alRefresh(); },
-    function () { if (curBr === "heures") hrRender(); }, /* 19 déc. 2026 : page ouverte avant l'arrivée des données */ /* 18 déc. 2026 : les articles lus en direct restent après chaque relecture du robot */
+    function () { if (curBr === "heures") hrRender(); }, function () { if (curBr === "or") obRender(); }, /* 20 déc. 2026 : tableau de bord de l'or */ /* 19 déc. 2026 : page ouverte avant l'arrivée des données */ /* 18 déc. 2026 : les articles lus en direct restent après chaque relecture du robot */
     function () { if (curBr === "drivers" || curBr === "matin" || curBr === "geo") p6Render(curBr); },
     function () { if (curBr === "taux") tcRender(); },
     function () { if (curBr === "macro") mcxRender(); },
@@ -14872,6 +14872,59 @@
     var dr = $("drawer"); if (!dr || !dr.classList.contains("on") || !dr.querySelector(".evnav") || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
     var b = dr.querySelectorAll(".evnav [data-evgo]")[e.key === "ArrowLeft" ? 0 : 1]; if (b && !b.disabled) { e.preventDefault(); b.click(); }
   });
+  /* ---------- Refonte « Trade Sider », étape 3 (20 déc. 2026) : page Or, tableau de bord ----------
+     Sous le cours : le bilan des 6 piliers, les moteurs de l'or (taux réels, 2 ans, dollar, inflation attendue, volatilité de l'or)
+     avec leur courbe sur 3 mois et leur effet (favorable / défavorable), puis les flux (ETF, fonds COT, particuliers, banques
+     centrales) et les corrélations sur 60 séances. Uniquement des chiffres déjà relevés par le robot ; un clic ouvre le détail. */
+  function obSpark(h, n) {
+    if (!h || h.length < 5) return ""; var P = h.slice(-n).map(function (p) { return p[1]; }).filter(function (v) { return v !== null && isFinite(v); }); if (P.length < 5) return "";
+    var lo = Math.min.apply(null, P), hi = Math.max.apply(null, P), w = 140, ht = 34, y = function (v) { return (ht - 3 - (hi > lo ? (v - lo) / (hi - lo) : .5) * (ht - 6)).toFixed(1); };
+    return '<svg class="obsp" viewBox="0 0 ' + w + " " + ht + '" preserveAspectRatio="none" aria-hidden="true"><polyline points="' + P.map(function (v, i) { return (i / (P.length - 1) * w).toFixed(1) + "," + y(v); }).join(" ") + '"/></svg>';
+  }
+  function obCorr(a, b) {
+    var A = maRets(a), B = maRets(b); if (!A || !B) return null;
+    var K = Object.keys(A).filter(function (k) { return B[k] !== undefined && isFinite(A[k]) && isFinite(B[k]); }).sort().slice(-60); if (K.length < 30) return null;
+    var x = K.map(function (k) { return A[k]; }), y = K.map(function (k) { return B[k]; }), mx = mean(x), my = mean(y), sxy = 0, sx = 0, sy = 0;
+    for (var i = 0; i < K.length; i++) { sxy += (x[i] - mx) * (y[i] - my); sx += Math.pow(x[i] - mx, 2); sy += Math.pow(y[i] - my, 2); }
+    return sx && sy ? { r: sxy / Math.sqrt(sx * sy), n: K.length, d: K[K.length - 1] } : null;
+  }
+  function obBoard() {
+    if (!AUTO || !AUTO.fred) return '<p class="hint">En attente des données du robot.</p>';
+    var sgn = function (v, d) { return (v >= 0 ? "+" : "−") + (d ? fmt(Math.abs(v), d) : Math.round(Math.abs(v)).toLocaleString("fr-FR")); };
+    var drv = [
+      ["DFII10", "Taux réels 10 ans", " %", 2, "pt", -1, "Taux d'intérêt après inflation : quand il baisse, garder de l'or (qui ne rapporte rien) coûte moins cher."],
+      ["DGS2", "Taux américain 2 ans", " %", 2, "pt", -1, "Reflète les baisses ou hausses de taux attendues de la Fed."],
+      [fred("DTWEXBGS") ? "DTWEXBGS" : "DXY", "Dollar", "", 2, "%", -1, "L'or est coté en dollars : un dollar plus faible le rend moins cher pour le reste du monde."],
+      ["T10YIE", "Inflation attendue 10 ans", " %", 2, "pt", 1, "Inflation que le marché anticipe : quand elle monte, l'or sert de protection."],
+      ["GVZCLS", "Volatilité de l'or (GVZ)", "", 1, "pt", 0, "Amplitude des mouvements attendue par les options sur l'or : élevée = marché nerveux."]
+    ].map(function (D) {
+      var f = fred(D[0]), c = chgN(D[0], 20); if (!f) return "";
+      var mv = c ? (D[4] === "%" ? c.p : c.d) : null, eff = mv === null || !D[5] ? 0 : (Math.abs(mv) < (D[4] === "%" ? 0.5 : 0.05) ? 0 : (mv > 0 ? D[5] : -D[5]));
+      return '<button type="button" class="obd ' + (eff > 0 ? "p" : eff < 0 ? "n" : "z") + '" data-det="fred:' + D[0] + '" title="' + esc(D[6]) + '"><small>' + D[1] + '</small><b class="num">' + fmt(f.v, D[3]) + D[2] + "</b>" +
+        '<span class="num">' + (mv === null ? "–" : sgn(mv, 2) + (D[4] === "%" ? " %" : " pt")) + " <i>20 séances</i></span>" + obSpark(f.hist, 65) +
+        '<em>' + (D[5] ? (eff > 0 ? "▲ favorable à l'or" : eff < 0 ? "▼ défavorable à l'or" : "= sans effet net") : (f.v > 25 ? "marché nerveux" : f.v < 15 ? "marché calme" : "nervosité normale")) + "</em><u>" + shortD(f.asof) + "</u></button>";
+    }).join("");
+    var fl = [], g = AUTO.cot && AUTO.cot.XAU, rt = AUTO.retail && AUTO.retail.s && AUTO.retail.s.XAUUSD, cg = cbGold();
+    var ef = ["GLD", "IAU"].map(etfFlows).filter(Boolean), efs = 0, efd = null, efn = 0;
+    ef.forEach(function (e) { var L = e.flows, lim = new Date(Date.parse(e.last.d) - 28 * 864e5).toISOString().slice(0, 10); L.forEach(function (p) { if (p[0] > lim) { efs += p[1]; efn++; } }); efd = e.last.d; });
+    if (ef.length) fl.push('<a class="obf ' + (efs > 0.3 ? "p" : efs < -0.3 ? "n" : "z") + '" href="#/or" data-obgo="gdBody"><small>ETF or (GLD + IAU), 4 semaines</small><b class="num">' + sgn(efs, 2) + " Md $</b><span>" + (efs > 0.3 ? "entrées d'argent : soutien" : efs < -0.3 ? "sorties d'argent : pression" : "flux faibles") + "</span><u>" + shortD(efd) + "</u></a>");
+    if (g) fl.push('<button type="button" class="obf ' + (g.idx3y > 85 ? "n" : g.idx3y < 15 ? "p" : "z") + '" data-det="cot:XAU"><small>Fonds (COT), position nette</small><b class="num">' + sgn(g.net, 0) + " contrats</b><span>niveau sur 3 ans : " + g.idx3y + "/100 · semaine " + sgn(g.net - g.prev_net, 0) + "</span><u>" + shortD(g.date) + "</u></button>");
+    if (rt) { var rd = pqRead(rt); fl.push('<a class="obf ' + (rd.s < 0 ? "n" : rd.s > 0 ? "p" : "z") + '" href="#/dmx"><small>Particuliers (Myfxbook)</small><b class="num">' + Math.round(rt.long) + " % acheteurs</b><span>" + esc(rd.t) + "</span><u>" + shortD(String(AUTO.retail.asof).slice(0, 10)) + "</u></a>"); }
+    if (cg) fl.push('<a class="obf ' + (cg.m3 > 5 ? "p" : cg.m3 < -5 ? "n" : "z") + '" href="#/or" data-obgo="cbgBody"><small>Banques centrales (' + cg.n + " pays déclarants)</small><b class=\"num\">" + sgn(cg.m3, 0) + " t sur 3 mois</b><span>sur 12 mois : " + sgn(cg.m12, 0) + " t" + (cg.top.length ? " · " + cg.top.map(function (r) { return esc(r.n); }).join(", ") : "") + "</span><u>FMI, " + esc(/^\d{4}-\d{2}$/.test(cg.asof || "") ? MOIS[+cg.asof.slice(5, 7) - 1] + " " + cg.asof.slice(0, 4) : cg.asof || "") + "</u></a>");
+    var co = [["dxy", "Dollar"], ["us10", "Taux 10 ans"], ["es", "S&P 500"], ["silver", "Argent"]].map(function (k) {
+      var c = obCorr("gold", k[0]); if (!c) return "";
+      var r = c.r, w = Math.round(Math.abs(r) * 50);
+      return '<div class="obc"><span>Or – ' + k[1] + '</span><div class="obcb"><i style="' + (r >= 0 ? "left:50%" : "right:50%") + ";width:" + w + "%;background:" + (r >= 0 ? "#3fbf86" : "#e5586c") + '"></i></div><b class="num">' + (r >= 0 ? "+" : "−") + fmt(Math.abs(r), 2) + "</b></div>";
+    }).join("");
+    var S = SCORE_OR, st = S && S.n ? (S.tot >= 3 ? ["plutôt porteur", "p"] : S.tot <= -3 ? ["plutôt défavorable", "n"] : ["mitigé", "z"]) : null;
+    return '<div class="obtop"><a class="obsc ' + (st ? st[1] : "z") + '" href="#/or" data-obgo="scBody"><small>Bilan des 6 piliers</small><b class="num">' + (S && S.n ? (S.tot > 0 ? "+" : S.tot < 0 ? "−" : "") + Math.abs(S.tot) + "<i> / " + S.n + "</i>" : "–") + "</b><span>" + (st ? "contexte " + st[0] + " pour l'or" : "en calcul") + "</span></a>" +
+      '<div class="obcor"><small>Corrélation sur 60 séances</small>' + (co || '<span class="hint">historique insuffisant</span>') + '<p>+1 = bougent ensemble, −1 = en sens inverse.</p></div></div>' +
+      '<h4 class="obh">• Moteurs de l\'or</h4><div class="obgrid">' + drv + "</div>" +
+      '<h4 class="obh">• Flux et positionnement</h4><div class="obgrid obflux">' + fl.join("") + "</div>" +
+      '<p class="hint">Moteurs : niveau, variation sur 20 séances, courbe sur 3 mois et effet habituel sur l\'or (vert = favorable, rouge = défavorable). Touchez une carte pour le détail. Règles fixes et éducatives, pas un conseil d\'investissement.</p>';
+  }
+  function obRender() { var b = $("obx"); if (!b) return; b.innerHTML = '<div class="gxsec"><h3>Or · tableau de bord</h3>' + obBoard() + "</div>"; }
+  document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-obgo]"); if (!t) return; var el = $(t.dataset.obgo); if (!el) return; e.preventDefault(); (el.closest("section") || el).scrollIntoView({ behavior: "smooth", block: "start" }); });
   /* ---------- Aspect du terminal, version 3 (7 déc. 2026) ----------
      Barre latérale refaite (logo, icônes, section active), bloc « état du terminal » (heure de Kinshasa, places ouvertes,
      âge des données, compte à rebours de la prochaine relecture automatique), barre de progression et effets d'entrée
@@ -15156,7 +15209,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-19T21:22:21"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-19T21:29:24"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
