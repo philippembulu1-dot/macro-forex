@@ -53,6 +53,16 @@
   function calFlag(c) {
     if (c === "USD") { var st = ""; for (var i = 0; i < 7; i++) st += '<rect y="' + (i * 12 / 6.5).toFixed(2) + '" width="18" height="' + (12 / 13).toFixed(2) + '" fill="#b22234"/>'; return '<svg class="calflag" viewBox="0 0 18 12" aria-hidden="true"><rect width="18" height="12" fill="#fff"/>' + st + '<rect width="7.6" height="6.5" fill="#3c3b6e"/></svg>'; }
     if (c === "EUR") { var d = ""; for (var k = 0; k < 12; k++) { var an = k * Math.PI / 6; d += '<circle cx="' + (9 + 3.6 * Math.cos(an)).toFixed(2) + '" cy="' + (6 + 3.6 * Math.sin(an)).toFixed(2) + '" r=".55" fill="#ffcc00"/>'; } return '<svg class="calflag" viewBox="0 0 18 12" aria-hidden="true"><rect width="18" height="12" fill="#003399"/>' + d + "</svg>"; }
+    /* 19 déc. 2026 : drapeaux simplifiés des 6 autres devises (avant : carré gris) */
+    var sv = function (x) { return '<svg class="calflag" viewBox="0 0 18 12" aria-hidden="true">' + x + "</svg>"; };
+    var uj = function (w, h) { return '<rect width="' + w + '" height="' + h + '" fill="#012169"/><path d="M0 0L' + w + " " + h + "M" + w + ' 0L0 ' + h + '" stroke="#fff" stroke-width="' + (h / 5).toFixed(2) + '"/><path d="M0 0L' + w + " " + h + "M" + w + ' 0L0 ' + h + '" stroke="#c8102e" stroke-width="' + (h / 12).toFixed(2) + '"/><path d="M' + w / 2 + " 0V" + h + "M0 " + h / 2 + "H" + w + '" stroke="#fff" stroke-width="' + (h / 3).toFixed(2) + '"/><path d="M' + w / 2 + " 0V" + h + "M0 " + h / 2 + "H" + w + '" stroke="#c8102e" stroke-width="' + (h / 5).toFixed(2) + '"/>'; };
+    if (c === "GBP") return sv(uj(18, 12));
+    if (c === "JPY") return sv('<rect width="18" height="12" fill="#fff"/><circle cx="9" cy="6" r="3.6" fill="#bc002d"/>');
+    if (c === "CHF") return sv('<rect width="18" height="12" fill="#d52b1e"/><path d="M9 2.6V9.4M5.6 6H12.4" stroke="#fff" stroke-width="2.2"/>');
+    if (c === "CAD") return sv('<rect width="18" height="12" fill="#fff"/><rect width="4.5" height="12" fill="#d52b1e"/><rect x="13.5" width="4.5" height="12" fill="#d52b1e"/><path d="M9 2.4l1 2 1.6-.6-.6 2.2 1.4.4-2 1.2.3 1.4H9.4V10h-.8V9.0H7.3l.3-1.4-2-1.2 1.4-.4-.6-2.2 1.6.6z" fill="#d52b1e"/>');
+    if (c === "AUD" || c === "NZD") { var st2 = c === "AUD" ? [[13.5, 3, .9], [15.6, 5.6, .7], [13.5, 9.2, .9], [11.6, 6, .7], [4.5, 9.3, 1.1]] : [[13.5, 2.8, .8], [15.4, 5.4, .8], [11.7, 5.8, .7], [13.5, 9.3, .9]];
+      return sv('<rect width="18" height="12" fill="#012169"/><g>' + uj(9, 6).replace('<rect width="9" height="6" fill="#012169"/>', "") + "</g>" + st2.map(function (q) { return '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="' + q[2] + '" fill="' + (c === "AUD" ? "#fff" : "#c8102e") + '"' + (c === "NZD" ? ' stroke="#fff" stroke-width=".35"' : "") + "/>"; }).join("")); }
+    if (c === "CNY") return sv('<rect width="18" height="12" fill="#de2910"/><circle cx="3.6" cy="3.2" r="1.6" fill="#ffde00"/>');
     return '<span class="calflag calflag-x"></span>';
   }
   /* jours fériés et séances courtes aux États-Unis : les 6 prochains (calcul des règles officielles de la Bourse de New York) */

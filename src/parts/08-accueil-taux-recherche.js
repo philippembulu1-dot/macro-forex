@@ -186,10 +186,12 @@
     var calE = (AUTO && AUTO.calendar && AUTO.calendar.events) || [], nT = calE.filter(function (e) { var d = new Date(e.d); return !isNaN(d) && kinDay(d) === kinDay() && e.i === "High"; }).length;
     var gS = dSeries("gold"); T.matin = [nT ? nT + " publication" + (nT > 1 ? "s" : "") + " forte" + (nT > 1 ? "s" : "") : "Pas de publication forte",  gS ? 'or hier <span class="' + cls(gS.last[1] - gS.prev[1]) + '">' + pct((gS.last[1] / gS.prev[1] - 1) * 100) + "</span> · résumé en un écran" : "résumé en un écran"];
     if (AUTO && AUTO.sources) { var tl = srcTally(); T.donnees = [tl.ok + " / " + tl.tot, "sources à jour" + (tl.old + tl.st + tl.ko ? " · " + (tl.old + tl.st + tl.ko) + " à surveiller" : "")]; }
-    hub.innerHTML = '<div class="dash dk" style="grid-column:1/-1">' + dashHtml() + '</div><div class="dk-rub" style="grid-column:1/-1"><div class="dk-rh"><h2>Toutes les rubriques</h2><p>Touchez une rubrique pour le détail, ou cherchez en haut (ex. zone euro, Ormuz, inflation).</p></div>' + SECT.map(function (s) {
+    var ovH = ""; try { ovH = typeof tsOvHtml === "function" ? tsOvHtml() : ""; } catch (e) { ovH = ""; } /* 19 déc. 2026 : vue d'ensemble façon Trade Sider */
+    hub.innerHTML = (ovH ? '<div class="ovwrap" style="grid-column:1/-1">' + ovH + "</div>" : "") + '<div class="dash dk" style="grid-column:1/-1">' + dashHtml() + '</div><div class="dk-rub" style="grid-column:1/-1"><div class="dk-rh"><h2>Toutes les rubriques</h2><p>Touchez une rubrique pour le détail, ou cherchez en haut (ex. zone euro, Ormuz, inflation).</p></div>' + SECT.map(function (s) {
       var L = s.p.filter(function (id) { return id; }).map(function (id) { return BR.filter(function (x) { return x.id === id; })[0]; }).filter(Boolean); if (!L.length) return "";
       return '<section class="dk-sec"><h3><i>' + s.ic + "</i>" + s.t + '</h3><div class="dk-tiles">' + L.map(function (b) { var x = T[b.id]; return '<a class="dk-t" href="#/' + b.id + '"><span class="dk-tn">' + b.t + "</span>" + (x ? '<b class="num">' + x[0] + "</b><small>" + x[1] + "</small>" : "<small>" + b.d + "</small>") + "</a>"; }).join("") + "</div></section>";
     }).join("") + "</div>";
+    if (ovH && typeof tsOvDraw === "function") setTimeout(tsOvDraw, 30);
   }
 
   /* ---------- Taux & pricing ---------- */

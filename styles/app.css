@@ -3181,3 +3181,60 @@ html.ts :is(.ph h2, .gxsec > h3, .dblk > h2, .nwsec-h h3, .dk-b > h2, .dk-b > h3
 .bclist span { color: #ddd7c9; }
 .pill.bcpill { background: rgba(242,176,30,.12); color: #f2b01e; border: 1px solid rgba(242,176,30,.45); }
 @media (max-width: 520px) { .bclist li { grid-template-columns: 1fr; gap: 2px; } }
+/* ================= Étape 2 « Trade Sider » (19 déc. 2026) : vue d'ensemble en haut de Mon tableau de bord ================= */
+.tsov { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); margin-bottom: 14px; }
+@media (min-width: 900px) { .tsov { grid-template-columns: minmax(280px, 330px) minmax(0, 1fr); grid-template-areas: "sq rk" "sq fx" "sq cb" "rg rg"; } .ov-sq { grid-area: sq; } .ov-rk { grid-area: rk; } .ov-fx { grid-area: fx; } .ov-cb { grid-area: cb; } .ov-rg { grid-area: rg; } }
+@media (min-width: 1400px) { .tsov { grid-template-columns: minmax(300px, 340px) minmax(0, 1fr) minmax(260px, 300px); grid-template-areas: "sq rk rg" "sq fx rg" "sq cb rg"; } }
+.ovp-p { min-width: 0; padding: 12px 14px; border: 1px solid #2a2419; border-radius: 3px; display: flex; flex-direction: column; gap: 8px;
+  background: linear-gradient(rgba(242,176,30,.55), rgba(242,176,30,.55)) left top / 9px 1px no-repeat, linear-gradient(rgba(242,176,30,.55), rgba(242,176,30,.55)) left top / 1px 9px no-repeat,
+    linear-gradient(rgba(242,176,30,.55), rgba(242,176,30,.55)) right top / 9px 1px no-repeat, linear-gradient(rgba(242,176,30,.55), rgba(242,176,30,.55)) right top / 1px 9px no-repeat,
+    linear-gradient(rgba(242,176,30,.55), rgba(242,176,30,.55)) left bottom / 9px 1px no-repeat, linear-gradient(rgba(242,176,30,.55), rgba(242,176,30,.55)) left bottom / 1px 9px no-repeat,
+    linear-gradient(rgba(242,176,30,.55), rgba(242,176,30,.55)) right bottom / 9px 1px no-repeat, linear-gradient(rgba(242,176,30,.55), rgba(242,176,30,.55)) right bottom / 1px 9px no-repeat, #0a0908; transition: border-color .25s; }
+.ovp-p:hover { border-color: #3d3322; }
+.ovp-h { margin: 0; font: 600 11.5px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: #f2b01e; display: flex; align-items: center; gap: 9px; }
+.ovp-h::before { content: ""; width: 6px; height: 6px; background: #f2b01e; box-shadow: 0 0 8px rgba(242,176,30,.6); }
+/* fil Squawk */
+.ovsq-tabs { align-self: flex-start; flex-wrap: wrap; }
+.ovsq-l { list-style: none; margin: 0; padding: 0; overflow-y: auto; max-height: 420px; scrollbar-width: thin; scrollbar-color: #2a2419 transparent; }
+@media (min-width: 900px) { .ov-sq .ovsq-l { max-height: none; flex: 1 1 0; min-height: 520px; } }
+.ovsq-i { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; padding: 8px 4px 8px 6px; border-bottom: 1px solid #17140f; transition: background .15s; }
+.ovsq-i:hover { background: rgba(242,176,30,.05); box-shadow: inset 2px 0 0 #f2b01e; }
+.ovsq-i time { color: #8d877a; font-size: 11px; padding-top: 2px; }
+.ovsq-i.u time { color: #e5586c; }
+.ovsq-t { display: block; color: #e9e3d6; font-size: 13px; line-height: 1.38; text-decoration: none; }
+a.ovsq-t:hover { color: #f6c65a; }
+.ovsq-i small { display: block; margin-top: 3px; color: #6f6a5f; font: 500 10.5px var(--font-mono); letter-spacing: .03em; }
+.ovsq-i .calflag { vertical-align: -1px; }
+.ovsq-e { color: #8d877a; padding: 12px 6px; font-size: 13px; }
+/* sentiment du risque */
+.ovrisk { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 640px) { .ovrisk { grid-template-columns: 230px minmax(0, 1fr); } .ovfng { grid-column: 1 / -1; } }
+.ovrisk-g { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.ovgauge { width: 220px; max-width: 100%; }
+.ovg-v { font: 600 34px var(--font-mono); } .ovg-l { font: 500 9.5px var(--font-mono); fill: #6f6a5f; letter-spacing: .1em; text-transform: uppercase; }
+.ovrisk-lab { margin: 2px 0 0; color: #f6f1e6; font-weight: 600; font-size: 13px; }
+.ovrisk-s { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-content: start; }
+.ovk { border: 1px solid #241f16; border-radius: 3px; background: #0d0c0a; padding: 9px 10px; transition: border-color .2s; }
+.ovk:hover { border-color: #f2b01e; }
+.ovk small { display: block; color: #8d877a; font: 500 9.5px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; }
+.ovk b { display: block; margin: 4px 0 2px; color: #f6f1e6; font-size: 22px; font-weight: 600; } .ovk b i { font-style: normal; font-size: 12px; color: #6f6a5f; }
+.ovk span { color: #8d877a; font-size: 11px; }
+/* force des devises */
+.ovfx-w { align-self: flex-start; }
+.ovfx-c { min-height: 290px; }
+/* banques centrales */
+.ovcb tbody tr { cursor: pointer; }
+.ovcb td, .ovcb th { padding: 7px 8px; white-space: nowrap; }
+.ovcb .calflag { vertical-align: -1px; }
+.ovp.hi { font-weight: 700; } .ovp.dn.hi { color: #3fbf86; } .ovp.up.hi { color: #e5586c; } .ovp.eq.hi { color: #f6f1e6; }
+.ovcb tbody tr:hover td { background: rgba(242,176,30,.06); } .ovcb tbody tr:hover td:first-child { box-shadow: inset 2px 0 0 #f2b01e; }
+.ovcb tbody tr:focus-visible td { outline: 1px solid #f2b01e; }
+/* registre des économies */
+.ovreg { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.ovreg a { display: grid; grid-template-columns: 22px 20px minmax(0, 1fr) 56px 50px 38px; align-items: center; gap: 6px; padding: 7px 6px; border-bottom: 1px solid #17140f; color: #e9e3d6; text-decoration: none; font-size: 13px; transition: background .15s; }
+.ovreg a:hover { background: rgba(242,176,30,.06); box-shadow: inset 2px 0 0 #f2b01e; }
+.ovreg-n { color: #5f5a50; font-size: 10.5px; } .ovreg-c { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ovreg-v { text-align: right; font-size: 12px; color: #b4ad9e; }
+.ovreg-tag { font: normal 600 9.5px var(--font-mono); letter-spacing: .06em; color: #f2b01e; border: 1px solid rgba(242,176,30,.45); border-radius: 2px; padding: 1px 4px; text-align: center; }
+.ovreg a { grid-template-columns: 20px minmax(0, 1fr) 54px 46px 36px; }
+.tsov .calflag { width: 18px; height: 12px; }

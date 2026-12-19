@@ -4341,6 +4341,16 @@
   function calFlag(c) {
     if (c === "USD") { var st = ""; for (var i = 0; i < 7; i++) st += '<rect y="' + (i * 12 / 6.5).toFixed(2) + '" width="18" height="' + (12 / 13).toFixed(2) + '" fill="#b22234"/>'; return '<svg class="calflag" viewBox="0 0 18 12" aria-hidden="true"><rect width="18" height="12" fill="#fff"/>' + st + '<rect width="7.6" height="6.5" fill="#3c3b6e"/></svg>'; }
     if (c === "EUR") { var d = ""; for (var k = 0; k < 12; k++) { var an = k * Math.PI / 6; d += '<circle cx="' + (9 + 3.6 * Math.cos(an)).toFixed(2) + '" cy="' + (6 + 3.6 * Math.sin(an)).toFixed(2) + '" r=".55" fill="#ffcc00"/>'; } return '<svg class="calflag" viewBox="0 0 18 12" aria-hidden="true"><rect width="18" height="12" fill="#003399"/>' + d + "</svg>"; }
+    /* 19 déc. 2026 : drapeaux simplifiés des 6 autres devises (avant : carré gris) */
+    var sv = function (x) { return '<svg class="calflag" viewBox="0 0 18 12" aria-hidden="true">' + x + "</svg>"; };
+    var uj = function (w, h) { return '<rect width="' + w + '" height="' + h + '" fill="#012169"/><path d="M0 0L' + w + " " + h + "M" + w + ' 0L0 ' + h + '" stroke="#fff" stroke-width="' + (h / 5).toFixed(2) + '"/><path d="M0 0L' + w + " " + h + "M" + w + ' 0L0 ' + h + '" stroke="#c8102e" stroke-width="' + (h / 12).toFixed(2) + '"/><path d="M' + w / 2 + " 0V" + h + "M0 " + h / 2 + "H" + w + '" stroke="#fff" stroke-width="' + (h / 3).toFixed(2) + '"/><path d="M' + w / 2 + " 0V" + h + "M0 " + h / 2 + "H" + w + '" stroke="#c8102e" stroke-width="' + (h / 5).toFixed(2) + '"/>'; };
+    if (c === "GBP") return sv(uj(18, 12));
+    if (c === "JPY") return sv('<rect width="18" height="12" fill="#fff"/><circle cx="9" cy="6" r="3.6" fill="#bc002d"/>');
+    if (c === "CHF") return sv('<rect width="18" height="12" fill="#d52b1e"/><path d="M9 2.6V9.4M5.6 6H12.4" stroke="#fff" stroke-width="2.2"/>');
+    if (c === "CAD") return sv('<rect width="18" height="12" fill="#fff"/><rect width="4.5" height="12" fill="#d52b1e"/><rect x="13.5" width="4.5" height="12" fill="#d52b1e"/><path d="M9 2.4l1 2 1.6-.6-.6 2.2 1.4.4-2 1.2.3 1.4H9.4V10h-.8V9.0H7.3l.3-1.4-2-1.2 1.4-.4-.6-2.2 1.6.6z" fill="#d52b1e"/>');
+    if (c === "AUD" || c === "NZD") { var st2 = c === "AUD" ? [[13.5, 3, .9], [15.6, 5.6, .7], [13.5, 9.2, .9], [11.6, 6, .7], [4.5, 9.3, 1.1]] : [[13.5, 2.8, .8], [15.4, 5.4, .8], [11.7, 5.8, .7], [13.5, 9.3, .9]];
+      return sv('<rect width="18" height="12" fill="#012169"/><g>' + uj(9, 6).replace('<rect width="9" height="6" fill="#012169"/>', "") + "</g>" + st2.map(function (q) { return '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="' + q[2] + '" fill="' + (c === "AUD" ? "#fff" : "#c8102e") + '"' + (c === "NZD" ? ' stroke="#fff" stroke-width=".35"' : "") + "/>"; }).join("")); }
+    if (c === "CNY") return sv('<rect width="18" height="12" fill="#de2910"/><circle cx="3.6" cy="3.2" r="1.6" fill="#ffde00"/>');
     return '<span class="calflag calflag-x"></span>';
   }
   /* jours fériés et séances courtes aux États-Unis : les 6 prochains (calcul des règles officielles de la Bourse de New York) */
@@ -9805,10 +9815,12 @@
     var calE = (AUTO && AUTO.calendar && AUTO.calendar.events) || [], nT = calE.filter(function (e) { var d = new Date(e.d); return !isNaN(d) && kinDay(d) === kinDay() && e.i === "High"; }).length;
     var gS = dSeries("gold"); T.matin = [nT ? nT + " publication" + (nT > 1 ? "s" : "") + " forte" + (nT > 1 ? "s" : "") : "Pas de publication forte",  gS ? 'or hier <span class="' + cls(gS.last[1] - gS.prev[1]) + '">' + pct((gS.last[1] / gS.prev[1] - 1) * 100) + "</span> · résumé en un écran" : "résumé en un écran"];
     if (AUTO && AUTO.sources) { var tl = srcTally(); T.donnees = [tl.ok + " / " + tl.tot, "sources à jour" + (tl.old + tl.st + tl.ko ? " · " + (tl.old + tl.st + tl.ko) + " à surveiller" : "")]; }
-    hub.innerHTML = '<div class="dash dk" style="grid-column:1/-1">' + dashHtml() + '</div><div class="dk-rub" style="grid-column:1/-1"><div class="dk-rh"><h2>Toutes les rubriques</h2><p>Touchez une rubrique pour le détail, ou cherchez en haut (ex. zone euro, Ormuz, inflation).</p></div>' + SECT.map(function (s) {
+    var ovH = ""; try { ovH = typeof tsOvHtml === "function" ? tsOvHtml() : ""; } catch (e) { ovH = ""; } /* 19 déc. 2026 : vue d'ensemble façon Trade Sider */
+    hub.innerHTML = (ovH ? '<div class="ovwrap" style="grid-column:1/-1">' + ovH + "</div>" : "") + '<div class="dash dk" style="grid-column:1/-1">' + dashHtml() + '</div><div class="dk-rub" style="grid-column:1/-1"><div class="dk-rh"><h2>Toutes les rubriques</h2><p>Touchez une rubrique pour le détail, ou cherchez en haut (ex. zone euro, Ormuz, inflation).</p></div>' + SECT.map(function (s) {
       var L = s.p.filter(function (id) { return id; }).map(function (id) { return BR.filter(function (x) { return x.id === id; })[0]; }).filter(Boolean); if (!L.length) return "";
       return '<section class="dk-sec"><h3><i>' + s.ic + "</i>" + s.t + '</h3><div class="dk-tiles">' + L.map(function (b) { var x = T[b.id]; return '<a class="dk-t" href="#/' + b.id + '"><span class="dk-tn">' + b.t + "</span>" + (x ? '<b class="num">' + x[0] + "</b><small>" + x[1] + "</small>" : "<small>" + b.d + "</small>") + "</a>"; }).join("") + "</div></section>";
     }).join("") + "</div>";
+    if (ovH && typeof tsOvDraw === "function") setTimeout(tsOvDraw, 30);
   }
 
   /* ---------- Taux & pricing ---------- */
@@ -14444,6 +14456,94 @@
     el.classList.remove("tshit"); void el.offsetWidth; el.classList.add("tshit");
     clearTimeout(el.__tsT); el.__tsT = setTimeout(function () { el.classList.remove("tshit"); }, 520);
   }, { passive: true });
+  /* ---------- Refonte « Trade Sider », étape 2 (19 déc. 2026) : « Vue d'ensemble » en haut de Mon tableau de bord ----------
+     Comme l'écran Overview de Trade Sider : fil des nouvelles à gauche (onglets Tout / Urgent / Chiffres / Banques centrales),
+     sentiment du risque (cadran + peur et avidité), force des 8 devises en courbes, banques centrales (taux, prochaine réunion,
+     probabilités du marché), registre des 8 économies. Uniquement des données déjà relevées (aucun chiffre ajouté). */
+  var OV = { sq: "all", fx: 30 };
+  try { var ovs = JSON.parse(localStorage.getItem("mf-ov") || "{}"); if (ovs.sq) OV.sq = ovs.sq; if (ovs.fx) OV.fx = ovs.fx; } catch (e) { /* facultatif */ }
+  function ovSave() { try { localStorage.setItem("mf-ov", JSON.stringify(OV)); } catch (e) { /* facultatif */ } }
+  var OV_PAYS = { USD: "États-Unis", EUR: "Zone euro", GBP: "Royaume-Uni", JPY: "Japon", CHF: "Suisse", AUD: "Australie", CAD: "Canada", NZD: "Nouvelle-Zélande" };
+  function ovTime(t) { return isNaN(t) ? "–" : new Date(t).toLocaleTimeString("fr-FR", { timeZone: KIN, hour: "2-digit", minute: "2-digit" }); }
+  function ovSquawk() {
+    var tabs = [["all", "Tout"], ["urg", "Urgent"], ["data", "Chiffres"], ["cb", "Banques centrales"]], L = [];
+    if (OV.sq === "data") {
+      var E = (AUTO && AUTO.calendar && AUTO.calendar.events) || [], lim = Date.now() - 36 * 36e5;
+      L = E.filter(function (e) { var t = Date.parse(e.d); return e.a && t >= lim && t <= Date.now() + 6e4; }).sort(function (a, b) { return Date.parse(b.d) - Date.parse(a.d); }).slice(0, 40).map(function (e) {
+        var a = numOf(e.a), f = numOf(e.f), g = a !== null && f !== null && typeof calGood === "function" ? calGood(e, a, f) : 0;
+        return '<li class="ovsq-i"><time class="num">' + ovTime(Date.parse(e.d)) + '</time><div><span class="ovsq-t">' + calFlag(e.c) + " " + esc(frEvent(e.t).t) + '</span><small><b class="num ' + (g > 0 ? "up" : g < 0 ? "down" : "") + '">' + esc(String(e.a)) + "</b> publié · prévu " + esc(String(e.f || "–")) + " · précédent " + esc(String(e.p || "–")) + "</small></div></li>";
+      });
+    } else {
+      var N = OV.sq === "cb" ? ((AUTO && AUTO.news) || []).map(function (x) { return Object.assign({}, x, { u: false }); }) : allNews();
+      if (OV.sq === "urg") N = N.filter(function (x) { return x.u; });
+      L = N.filter(function (x) { return x.t && x.l; }).sort(function (a, b) { return (flashTime(b) || 0) - (flashTime(a) || 0); }).slice(0, 60).map(function (x) {
+        return '<li class="ovsq-i' + (x.u ? " u" : "") + '"><time class="num">' + ovTime(flashTime(x)) + '</time><div><a class="ovsq-t" href="' + esc(x.l) + '" data-nwl="' + esc(x.l) + '">' + esc(x.t) + "</a><small>" + esc(x.src || x.bank || "") + (x.u ? ' · <b class="down">urgent</b>' : "") + "</small></div></li>";
+      });
+    }
+    return '<div class="seg ovsq-tabs" role="group" aria-label="Fil">' + tabs.map(function (t) { return '<button type="button" data-ovsq="' + t[0] + '" aria-pressed="' + (OV.sq === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div>" +
+      '<ul class="ovsq-l" id="ovSqL">' + (L.join("") || '<li class="ovsq-e">Rien pour le moment.</li>') + "</ul>";
+  }
+  function ovGauge(v) {
+    if (v === null || v === undefined || isNaN(v)) return '<p class="hint">Calcul en attente des cours.</p>';
+    var a = Math.PI * (1 - v / 100), cx = 110, cy = 104, r = 84, x = cx + r * Math.cos(a), y = cy - r * Math.sin(a), arc = function (f0, f1, col) { var a0 = Math.PI * (1 - f0), a1 = Math.PI * (1 - f1); return '<path d="M' + (cx + r * Math.cos(a0)).toFixed(1) + " " + (cy - r * Math.sin(a0)).toFixed(1) + " A" + r + " " + r + " 0 0 1 " + (cx + r * Math.cos(a1)).toFixed(1) + " " + (cy - r * Math.sin(a1)).toFixed(1) + '" stroke="' + col + '" stroke-width="12" fill="none"/>'; };
+    var col = v < 40 ? "#e5586c" : v > 60 ? "#3fbf86" : "#f2b01e";
+    return '<svg class="ovgauge" viewBox="0 0 220 124" role="img" aria-label="Appétit pour le risque ' + v + ' sur 100">' + arc(0, .4, "#5a2229") + arc(.4, .6, "#4a3b14") + arc(.6, 1, "#17402e") + arc(0, v / 100, col) +
+      '<line x1="' + cx + '" y1="' + cy + '" x2="' + x.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="#f6f1e6" stroke-width="2.5" stroke-linecap="round"/><circle cx="' + cx + '" cy="' + cy + '" r="5" fill="#f6f1e6"/>' +
+      '<text x="' + cx + '" y="' + (cy - 26) + '" text-anchor="middle" class="ovg-v" fill="' + col + '">' + v + '</text><text x="14" y="122" class="ovg-l">aversion</text><text x="206" y="122" text-anchor="end" class="ovg-l">appétit</text></svg>';
+  }
+  function ovRisk() {
+    var rs = null; try { rs = riskScore(windowDates(30)); } catch (e) { rs = null; }
+    var fg = AUTO && AUTO.fng, rt = AUTO && AUTO.risk_thermo;
+    var lab = rs === null ? "" : rs < 40 ? "aversion au risque (risk off)" : rs > 60 ? "appétit pour le risque (risk on)" : "neutre";
+    return '<div class="ovrisk"><div class="ovrisk-g">' + ovGauge(rs) + '<p class="ovrisk-lab">' + lab + '</p><small class="hint">Devises « risque » (AUD, NZD, CAD) contre refuges (JPY, CHF), 30 jours, fixings BCE</small></div>' +
+      '<div class="ovrisk-s"><div class="ovk"><small>Peur et avidité (CNN)</small><b class="num">' + (fg ? Math.round(fg.score) : "–") + '</b><span>' + (fg ? esc({ "extreme fear": "peur extrême", fear: "peur", neutral: "neutre", greed: "avidité", "extreme greed": "avidité extrême" }[fg.rating] || fg.rating) + " · " + shortD(fg.asof) : "") + "</span></div>" +
+      '<div class="ovk"><small>Risque géopolitique</small><b class="num">' + (rt ? rt.score : "–") + '<i>/100</i></b><span>' + (rt ? esc(rt.lv || "") : "") + "</span></div>" +
+      '<div class="ovk"><small>VIX</small><b class="num">' + (fred("VIXCLS") ? fmt(fred("VIXCLS").v, 1) : "–") + '</b><span>' + (fred("VIXCLS") ? shortD(fred("VIXCLS").asof) : "") + '</span></div></div><div class="ovfng" id="ovFng"></div></div>';
+  }
+  function ovFx() {
+    var W = [[30, "1 mois"], [90, "3 mois"], [182, "6 mois"], [365, "1 an"]];
+    return '<div class="seg ovfx-w" role="group" aria-label="Période">' + W.map(function (w) { return '<button type="button" data-ovfx="' + w[0] + '" aria-pressed="' + (OV.fx === w[0]) + '">' + w[1] + "</button>"; }).join("") + '</div><div id="ovFxC" class="ovfx-c"></div><p class="hint">Variation de chaque devise contre la moyenne des 7 autres depuis le début de la période (fixings BCE, quotidiens). Touchez une courbe pour lire un jour.</p>';
+  }
+  function ovCb() {
+    var rows = CUR.slice().sort(function (a, b) { return ["USD", "EUR", "GBP", "JPY", "CHF", "AUD", "CAD", "NZD"].indexOf(a) - ["USD", "EUR", "GBP", "JPY", "CHF", "AUD", "CAD", "NZD"].indexOf(b); }).map(function (c) {
+      var L = BC_L[c] || [c], r = bcRate(c), nx = bcNext(c), m = bcMkt(c).b, p0 = m && m.path && m.path[0];
+      var cell = function (v, k) { return '<td class="r num ovp ' + k + (v !== null && v !== undefined && v >= 50 ? " hi" : "") + '">' + (v === null || v === undefined ? "–" : Math.round(v) + " %") + "</td>"; };
+      return '<tr data-tsbc="' + c + '" tabindex="0"><td>' + calFlag(c) + " <b>" + esc(L[0]) + '</b> <small class="muted">' + c + '</small></td><td class="r num">' + (r ? fmt(r.v, 2) + " %" : "–") + "</td><td class=\"num\">" + (nx ? shortD(nx.d) : "–") + "</td>" +
+        cell(p0 ? p0.down : null, "dn") + cell(p0 ? p0.same : null, "eq") + cell(p0 ? p0.up : null, "up") + "</tr>";
+    }).join("");
+    return '<div class="tbl"><table class="ovcb"><thead><tr><th>Banque</th><th class="r">Taux</th><th>Prochaine réunion</th><th class="r">Baisse</th><th class="r">Statu quo</th><th class="r">Hausse</th></tr></thead><tbody>' + rows + '</tbody></table></div><p class="hint">Probabilités pour la prochaine réunion, calculées sur les contrats à terme de taux courts (Central Bank Watch). Touchez une banque pour sa fiche.</p>';
+  }
+  function ovReg() {
+    return '<ul class="ovreg">' + ["USD", "EUR", "GBP", "JPY", "CHF", "AUD", "CAD", "NZD"].map(function (c, i) {
+      var ci = bcCpi(c), r = bcRate(c);
+      return '<li><a href="#/macro" data-tsreg="' + c + '">' + calFlag(c) + '<span class="ovreg-c">' + OV_PAYS[c] + '</span><span class="ovreg-v num">' + (r ? fmt(r.v, 2) + " %" : "–") + "</span><span class=\"ovreg-v num\">" + (ci ? fmt(ci.v, 1) + " %" : "–") + '</span><i class="ovreg-tag">' + c + "</i></a></li>";
+    }).join("") + '</ul><p class="hint">Taux directeur · inflation sur un an (dernier chiffre officiel). Touchez un pays pour ses indicateurs.</p>';
+  }
+  function tsOvHtml() {
+    if (!AUTO) return "";
+    var P = function (id, t, body, cls) { return '<section class="ovp-p ' + (cls || "") + '" id="' + id + '"><h2 class="ovp-h">' + t + "</h2>" + body + "</section>"; };
+    var sq = ""; try { sq = ovSquawk(); } catch (e) { sq = '<p class="hint">Fil indisponible.</p>'; }
+    var rk = ""; try { rk = ovRisk(); } catch (e) { rk = ""; }
+    var cb = ""; try { cb = ovCb(); } catch (e) { cb = '<p class="hint">Données des banques centrales en attente.</p>'; }
+    var rg = ""; try { rg = ovReg(); } catch (e) { rg = ""; }
+    return '<div class="tsov">' + P("ovSq", "Squawk · fil en direct", sq, "ov-sq") + P("ovRk", "Sentiment du risque", rk, "ov-rk") + P("ovFx", "Force des devises · non pondérée", ovFx(), "ov-fx") + P("ovCb", "Banques centrales", cb, "ov-cb") + P("ovRg", "Registre des économies", rg, "ov-rg") + "</div>";
+  }
+  function tsOvDraw() {
+    var box = $("ovFxC");
+    if (box) { try { var ds = windowDates(OV.fx), S = strengthOver(ds), ord = CUR.slice().sort(function (a, b) { return S[b][S[b].length - 1] - S[a][S[a].length - 1]; });
+      anaChart(box, ord.map(function (c) { return { label: c, color: ANA_COL[c], width: 1.6, pts: ds.map(function (d, i) { return [d, S[c][i]]; }) }; }), { h: 290, dec: 2, unit: " %", tags: true, price: true }); } catch (e) { box.innerHTML = '<p class="hint">Cours en attente.</p>'; } }
+    var fb = $("ovFng"), fg = AUTO && AUTO.fng;
+    if (fb && fg && fg.hist && fg.hist.length > 5) anaChart(fb, [{ label: "Peur et avidité", color: "#f2b01e", width: 1.6, main: true, pts: fg.hist.slice(-120) }], { h: 120, dec: 0, unit: "", tags: true, price: true });
+  }
+  function ovSqRefresh() { var el = $("ovSq"); if (!el || !el.offsetParent) return; var y = $("ovSqL") ? $("ovSqL").scrollTop : 0; el.innerHTML = '<h2 class="ovp-h">Squawk · fil en direct</h2>' + ovSquawk(); if ($("ovSqL")) $("ovSqL").scrollTop = y; }
+  setInterval(function () { if (!document.hidden && !curBr) ovSqRefresh(); }, 30000);
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-ovsq],[data-ovfx],[data-tsbc],[data-tsreg]"); if (!t) return;
+    if (t.dataset.ovsq) { e.preventDefault(); OV.sq = t.dataset.ovsq; ovSave(); ovSqRefresh(); return; }
+    if (t.dataset.ovfx) { e.preventDefault(); OV.fx = +t.dataset.ovfx; ovSave(); Array.prototype.forEach.call(document.querySelectorAll("[data-ovfx]"), function (b) { b.setAttribute("aria-pressed", String(+b.dataset.ovfx === OV.fx)); }); tsOvDraw(); return; }
+    if (t.dataset.tsbc) { e.preventDefault(); BC.c = t.dataset.tsbc; BC.tab = "banque"; bcSave(); location.hash = "#/banques"; return; }
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target && e.target.dataset && e.target.dataset.tsbc) e.target.click(); });
   try {
     document.documentElement.classList.add("ts");
     tsSide(); tsMenuBtn(); tsStrip();
@@ -14454,7 +14554,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-19T10:36:12"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-19T10:49:22"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
