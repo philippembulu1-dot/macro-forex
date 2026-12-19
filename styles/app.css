@@ -3238,3 +3238,25 @@ a.ovsq-t:hover { color: #f6c65a; }
 .ovreg-tag { font: normal 600 9.5px var(--font-mono); letter-spacing: .06em; color: #f2b01e; border: 1px solid rgba(242,176,30,.45); border-radius: 2px; padding: 1px 4px; text-align: center; }
 .ovreg a { grid-template-columns: 20px minmax(0, 1fr) 54px 46px 36px; }
 .tsov .calflag { width: 18px; height: 12px; }
+/* ================= Étape 3 « Trade Sider » (19 déc. 2026) : fiche pays de Données macro ================= */
+.mpcc { display: flex; flex-wrap: wrap; gap: 6px; }
+.mpcc button { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border: 1px solid #2a2419; border-radius: 3px; background: #0d0c0a; color: #b4ad9e; font: 500 12px var(--font-body); cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
+.mpcc button:hover { border-color: #f2b01e; color: #f6f1e6; }
+.mpcc button[aria-pressed="true"] { background: rgba(242,176,30,.16); border-color: #f2b01e; color: #f6c65a; }
+.mphead { display: flex; align-items: center; gap: 14px; margin: 14px 0 6px; padding-bottom: 12px; border-bottom: 1px solid #2a2419; }
+.mpflag .calflag { width: 54px; height: 36px; border-radius: 3px; box-shadow: 0 0 0 1px rgba(255,255,255,.12), 0 8px 24px -10px rgba(0,0,0,.8); }
+.mpkick { color: #f2b01e; font: 600 10.5px var(--font-mono); letter-spacing: .16em; text-transform: uppercase; }
+.mptitle { margin: 2px 0 0; font: 700 30px/1.1 var(--font-body); letter-spacing: .01em; text-transform: uppercase; color: #f6f1e6; }
+.mpsub { margin: 4px 0 0; color: #8d877a; font-size: 13px; }
+.mptabs { align-self: flex-start; margin: 4px 0 10px; }
+.mptiles { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
+.mptile { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 10px 12px 9px; border: 1px solid #241f16; border-radius: 3px; background: #0d0c0a; color: inherit; text-align: left; cursor: pointer; transition: border-color .2s, background .2s, transform .15s; }
+.mptile:hover { border-color: #f2b01e; background: #13110c; }
+.mptile.on { border-color: #f2b01e; background: linear-gradient(180deg, rgba(242,176,30,.12), rgba(242,176,30,.03)); box-shadow: inset 0 2px 0 #f2b01e; }
+.mpt-l { color: #8d877a; font: 600 10px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; }
+.mptile b { color: #f6f1e6; font-size: 22px; font-weight: 600; }
+.mpt-ch { font-size: 11.5px; color: #b4ad9e; }
+.mpspk { width: 100%; height: 30px; margin-top: 2px; }
+.mpt-d { display: inline-flex; align-items: center; gap: 6px; color: #6f6a5f; font: 500 10.5px var(--font-mono); }
+.mpbig { min-height: 280px; }
+@media (max-width: 520px) { .mptitle { font-size: 22px; } .mpflag .calflag { width: 42px; height: 28px; } .mptiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mptile b { font-size: 18px; } }

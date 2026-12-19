@@ -3989,7 +3989,7 @@
     var br = $("br-macro"); if (!br) return null;
     if (!$("mcx")) {
       var bar = document.createElement("div"); bar.className = "mcxbar wide"; bar.id = "mcxbar";
-      bar.innerHTML = '<div class="seg gxtabs" role="group" aria-label="Onglets des données macro">' + [["vue", "Vue d'ensemble"], ["cmp", "Comparateur"], ["res", "Réserves et or"], ["qe", "QE / QT"], ["bud", "Budgets et dettes"]].map(function (t) { return '<button type="button" data-mcxtab="' + t[0] + '" aria-pressed="false">' + t[1] + "</button>"; }).join("") + "</div>";
+      bar.innerHTML = '<div class="seg gxtabs" role="group" aria-label="Onglets des données macro">' + [["vue", "Vue d'ensemble"], ["pays", "Pays"], ["cmp", "Comparateur"], ["res", "Réserves et or"], ["qe", "QE / QT"], ["bud", "Budgets et dettes"]].map(function (t) { return '<button type="button" data-mcxtab="' + t[0] + '" aria-pressed="false">' + t[1] + "</button>"; }).join("") + "</div>";
       var head = br.querySelector(":scope > .bhead"); br.insertBefore(bar, head ? head.nextSibling : br.firstChild);
       var sec = document.createElement("section"); sec.className = "mcx wide"; sec.id = "mcx"; sec.setAttribute("aria-label", "Comparateur d'indicateurs");
       br.insertBefore(sec, bar.nextSibling);
@@ -3997,7 +3997,7 @@
       sec.addEventListener("click", mcxClick); sec.addEventListener("change", mcxChange);
       var sec2 = document.createElement("section"); sec2.className = "mcx wide"; sec2.id = "mcx2"; sec2.setAttribute("aria-label", "Articles du dossier"); br.appendChild(sec2); sec2.addEventListener("click", mcxClick);
     }
-    if (["vue", "cmp", "res", "qe", "bud"].indexOf(MCX.tab) < 0) MCX.tab = "vue";
+    if (["vue", "pays", "cmp", "res", "qe", "bud"].indexOf(MCX.tab) < 0) MCX.tab = "vue";
     br.classList.toggle("mcxon", MCX.tab !== "vue"); br.classList.toggle("mcxbud", MCX.tab === "bud"); /* Budgets : le panneau détaillé « déficits » reste affiché */
     Array.prototype.forEach.call(document.querySelectorAll("#mcxbar [data-mcxtab]"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-mcxtab") === MCX.tab)); });
     return br;
@@ -4010,7 +4010,8 @@
     if (!force && key === mcxKey && box.firstChild) return; mcxKey = key;
     var y = window.scrollY;
     try {
-      if (MCX.tab === "cmp") { box.innerHTML = mcxHtml(); if (box2) box2.innerHTML = ""; mcxDraw(); }
+      if (MCX.tab === "pays") { box.innerHTML = mpHtml(); if (box2) box2.innerHTML = ""; setTimeout(mpDraw, 20); }
+      else if (MCX.tab === "cmp") { box.innerHTML = mcxHtml(); if (box2) box2.innerHTML = ""; mcxDraw(); }
       else { box.innerHTML = dosHtml(MCX.tab); if (box2) box2.innerHTML = dosArtHtml(MCX.tab); dosDraw(MCX.tab); }
     } catch (e) { box.innerHTML = '<section class="gxsec"><p class="hint">Onglet indisponible (' + esc(e && e.message) + ").</p></section>"; if (window.console) console.error("mcx", e); }
     if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y);
@@ -4030,6 +4031,63 @@
     else return;
     mcxSave(); mcxRender(true);
   }
+  /* ---------- Refonte « Trade Sider », étape 3 (19 déc. 2026) : onglet « Pays » de Données macro ----------
+     Comme la page pays de Trade Sider : grand titre avec drapeau, sous-onglets (indicateurs principaux, prix, croissance, emploi),
+     tuiles chiffrées avec mini-courbe (dernier chiffre, écart au précédent, date), grand graphique de l'indicateur choisi et
+     « politique monétaire » (taux directeur contre inflation). Uniquement les séries déjà relevées par le robot (mcxSer). */
+  var MP_PAYS = { USD: ["États-Unis", "Fed", "dollar américain"], EUR: ["Zone euro", "BCE", "euro"], GBP: ["Royaume-Uni", "Banque d'Angleterre", "livre sterling"], JPY: ["Japon", "Banque du Japon", "yen"],
+    CHF: ["Suisse", "Banque nationale suisse", "franc suisse"], AUD: ["Australie", "Banque de réserve d'Australie", "dollar australien"], CAD: ["Canada", "Banque du Canada", "dollar canadien"], NZD: ["Nouvelle-Zélande", "Banque de réserve de Nouvelle-Zélande", "dollar néo-zélandais"] };
+  var MP_GRP = [["main", "Indicateurs principaux", ["rate", "cpi", "core", "unemp", "gdpq", "gdpy", "ismm", "pmim", "retail", "trade"]],
+    ["prix", "Prix", ["cpi", "core", "pce", "pcec", "supercore", "shelter", "ppi", "impp", "mich1", "mich5"]],
+    ["croiss", "Croissance", ["gdpq", "gdpy", "ismm", "pmim", "isms", "pmis", "retail", "conf", "trade"]],
+    ["emploi", "Emploi", ["unemp", "nfp", "wage", "ahe", "eci", "jolts", "claims"]]];
+  if (!MCX.cc) MCX.cc = "USD"; if (!MCX.pg) MCX.pg = "main";
+  function mpDir(k) { var r = IND.filter(function (x) { return x.k === k; })[0]; return k === "rate" ? 0 : r ? r.dir || 0 : 0; }
+  function mpSpark(rows) {
+    var P = rows.slice(-24).map(function (e) { return e.a; }).filter(function (v) { return typeof v === "number"; }); if (P.length < 2) return "";
+    var mn = Math.min.apply(null, P), mx = Math.max.apply(null, P), w = 120, h = 30, sp = mx - mn || 1;
+    var pts = P.map(function (v, i) { return (i * w / (P.length - 1)).toFixed(1) + "," + (h - 2 - (v - mn) / sp * (h - 4)).toFixed(1); }).join(" ");
+    var up = P[P.length - 1] >= P[0];
+    return '<svg class="mpspk" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="' + (up ? "#f2b01e" : "#8d877a") + '" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>';
+  }
+  function mpTiles() {
+    var g = MP_GRP.filter(function (x) { return x[0] === MCX.pg; })[0] || MP_GRP[0], out = [];
+    g[2].forEach(function (k) { var S = null; try { S = mcxSer(k, MCX.cc); } catch (e) { S = null; } if (S && S.rows.length >= 2) out.push(S); });
+    return out;
+  }
+  function mpHtml() {
+    var c = MCX.cc, P = MP_PAYS[c], T = mpTiles();
+    if (!MCX.mk || !T.some(function (S) { return S.k === MCX.mk; })) MCX.mk = T.length ? T[0].k : "";
+    var pick = '<div class="mpcc" role="group" aria-label="Pays">' + IND_C.map(function (x) { return '<button type="button" data-mpcc="' + x + '" aria-pressed="' + (x === c) + '">' + calFlag(x) + "<span>" + MP_PAYS[x][0] + "</span></button>"; }).join("") + "</div>";
+    var head = '<div class="mphead"><span class="mpflag">' + calFlag(c) + '</span><div><small class="mpkick">Fiche pays · ' + c + '</small><h2 class="mptitle">' + P[0] + '</h2><p class="mpsub">' + P[2] + " · " + P[1] + "</p></div></div>";
+    var tabs = '<div class="seg mptabs" role="group" aria-label="Thème">' + MP_GRP.map(function (g) { return '<button type="button" data-mppg="' + g[0] + '" aria-pressed="' + (MCX.pg === g[0]) + '">' + g[1] + "</button>"; }).join("") + "</div>";
+    var tiles = T.length ? '<div class="mptiles">' + T.map(function (S) {
+      var R = S.rows, l = R[R.length - 1], p = R[R.length - 2], ch = typeof l.a === "number" && typeof p.a === "number" ? l.a - p.a : null, dr = mpDir(S.k), good = ch === null || dr === 0 ? 0 : ch * dr;
+      var fr = mcxFresh(S);
+      return '<button type="button" class="mptile' + (MCX.mk === S.k ? " on" : "") + '" data-mpk="' + S.k + '"><span class="mpt-l">' + esc(MCX_SH[S.k] || S.l) + '</span><b class="num">' + mcxNum(S, l.a) + '</b><span class="mpt-ch num ' + (good > 0 ? "up" : good < 0 ? "down" : "") + '">' + (ch === null ? "–" : (ch > 0 ? "▲ " : ch < 0 ? "▼ " : "= ") + fmtN(Math.abs(ch), S.dec) + (S.k === "trade" ? "" : mcxGU(S))) + '</span>' + mpSpark(R) +
+        '<small class="mpt-d"><i class="mfd ' + fr.st + '"></i>' + mcxDate(l.d) + "</small></button>";
+    }).join("") + "</div>" : '<p class="hint">Aucun indicateur de ce thème n\'est relevé pour ce pays.</p>';
+    var S0 = T.filter(function (S) { return S.k === MCX.mk; })[0];
+    var big = S0 ? '<section class="gxsec"><h3>' + esc(S0.l) + " · " + P[0] + '</h3><p class="hint">Source : ' + esc(S0.src) + ". Dernier chiffre : " + mcxDate(S0.asof) + (S0.next ? " · prochain : " + mcxDate(S0.next) : "") + '.</p><div id="mpBig" class="mpbig"></div></section>' : "";
+    var cpi = null, rate = null; try { cpi = mcxSer("cpi", c); rate = mcxSer("rate", c); } catch (e) { /* séries absentes */ }
+    var mon = cpi && rate ? '<section class="gxsec"><h3>Politique monétaire · taux directeur contre inflation</h3><p class="hint">Quand le taux directeur est au-dessus de l\'inflation, la politique est restrictive (taux réel positif) ; en dessous, elle reste accommodante. Dernier écart : <b class="num">' +
+      fmtN(rate.rows[rate.rows.length - 1].a - cpi.rows[cpi.rows.length - 1].a, 2) + ' pt</b>.</p><div id="mpMon" class="mpbig"></div></section>' : "";
+    return '<section class="gxsec mpbox">' + pick + head + tabs + tiles + "</section>" + big + mon;
+  }
+  function mpDraw() {
+    var c = MCX.cc, lim = new Date(Date.now() - 1827 * 864e5).toISOString().slice(0, 10);
+    var S0 = null; try { S0 = mcxSer(MCX.mk, c); } catch (e) { S0 = null; }
+    if (S0 && $("mpBig")) anaChart($("mpBig"), [{ label: MCX_SH[S0.k] || S0.l, color: ANA_COL[c] || "#f2b01e", width: 2, main: true, pts: mcxPts(S0, lim) }], { h: 300, dec: S0.dec, unit: S0.u, tags: true });
+    var cpi = null, rate = null; try { cpi = mcxSer("cpi", c); rate = mcxSer("rate", c); } catch (e) { /* séries absentes */ }
+    if (cpi && rate && $("mpMon")) anaChart($("mpMon"), [{ label: "Taux directeur", color: "#f2b01e", width: 2, main: true, pts: mcxPts(rate, lim) }, { label: "Inflation", color: "#e5586c", width: 1.6, pts: mcxPts(cpi, lim) }], { h: 280, dec: 2, unit: " %", tags: true });
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-mpcc],[data-mppg],[data-mpk],[data-tsreg]"); if (!t) return;
+    if (t.dataset.tsreg) { MCX.tab = "pays"; MCX.cc = t.dataset.tsreg; mcxSave(); if (location.hash === "#/macro") mcxRender(true); return; } /* registre de la vue d'ensemble : fiche du pays */
+    e.preventDefault();
+    if (t.dataset.mpcc) { MCX.cc = t.dataset.mpcc; MCX.mk = ""; } else if (t.dataset.mppg) { MCX.pg = t.dataset.mppg; MCX.mk = ""; } else if (t.dataset.mpk) MCX.mk = t.dataset.mpk;
+    mcxSave(); mcxRender(true);
+  });
   function mcxChange(e) { var t = e.target; if (t && t.hasAttribute && t.hasAttribute("data-mcxk")) { mcxAddK = t.value; mcxRender(true); } }
 
   /* =====================================================================
@@ -14554,7 +14612,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-19T10:49:22"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-19T16:07:08"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
