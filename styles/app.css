@@ -3360,3 +3360,36 @@ a.ovsq-t:hover { color: #f6c65a; }
 #alSlot .iam.e { align-self: flex-start; border: 1px solid #6b2a24; background: rgba(255,92,79,.07); }
 #alSlot .iaag-code div { display: flex; gap: 8px; margin: 6px 0 10px; } #alSlot .iaag-code input { flex: 1; min-width: 0; padding: 9px 10px; background: #0d0c0a; color: #f6f1e6; border: 1px solid #2a2419; }
 #alSlot .iaag-code button { padding: 9px 14px; background: transparent; color: #f2b01e; border: 1px solid #6b5214; cursor: pointer; }
+/* ================= Étape 3 « Trade Sider » (19 déc. 2026) : Heures des marchés ================= */
+.hrgrid { display: grid; grid-template-columns: 260px 1fr; gap: 12px; }
+.hrgrid .hrmain { grid-column: 2; grid-row: 1 / span 2; }
+.hrbig { font-size: 46px; font-weight: 700; color: #f6c65a; text-shadow: 0 0 18px rgba(242,176,30,.35); line-height: 1.1; margin: 6px 0; }
+p.hrfx { font: 600 11px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; margin: 4px 0 8px; } p.hrfx.on { color: #3fbf86; } p.hrfx.off { color: #8d877a; }
+.hrtl { --hrl: 210px; --hrc: 128px; position: relative; margin-top: 8px; }
+.hrrow { display: grid; grid-template-columns: var(--hrl) 1fr var(--hrc); align-items: center; gap: 0; min-height: 34px; border-bottom: 1px solid #16140f; }
+.hrrow.on .hrl span { color: #f6f1e6; }
+.hrl { padding-right: 10px; min-width: 0; } .hrl span { display: block; font-size: 12.5px; color: #b4ad9e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .hrl small { font-size: 10.5px; color: #6f6a5f; }
+.hron { color: #3fbf86; font-weight: 600; } .hroff { color: #6f6a5f; font-weight: 500; } .hrps { color: #d9a441; font-weight: 600; }
+.hrtrk { position: relative; height: 14px; background: repeating-linear-gradient(90deg, #12100c 0 calc(100% / 24 - 1px), #1b1913 calc(100% / 24 - 1px) calc(100% / 24)); border-radius: 2px; }
+.hrtrk i { position: absolute; top: 0; bottom: 0; border-radius: 2px; transition: filter .15s; }
+.hrtrk i:hover { filter: brightness(1.3); }
+.hrtrk .hrfx { background: linear-gradient(90deg, #2f7ea8, #47a7d8); }
+.hrtrk .hrbx { background: #4a4538; }
+.hrrow.on .hrtrk .hrbx { background: #8a7a52; }
+.hrtrk .hrcme { background: #3d5a46; }
+.hrtrk .hrp { background: repeating-linear-gradient(45deg, #3a3426 0 3px, transparent 3px 6px); }
+.hrtrk .hrov1 { background: rgba(242,176,30,.35); } .hrtrk .hrov2 { background: #f2b01e; }
+.hrheat i { background: #e5586c; border-radius: 0; }
+.hrcd { padding-left: 10px; font-size: 11px; color: #8d877a; white-space: nowrap; }
+.hraxis { background: none; height: 16px; } .hraxis span { position: absolute; transform: translateX(-50%); font: 10px var(--font-mono); color: #6f6a5f; }
+.hraxis span:first-child { transform: none; } .hraxis span:last-child { transform: translateX(-100%); }
+.hrnow { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px solid #f2b01e; pointer-events: none; box-shadow: 0 0 8px rgba(242,176,30,.6); }
+.hrnow span { position: absolute; top: -2px; left: 4px; font-size: 10px; color: #0d0c0a; background: #f2b01e; padding: 0 4px; border-radius: 2px; }
+.hrhl { list-style: none; margin: 6px 0; padding: 0; } .hrhl li { padding: 6px 0; border-bottom: 1px solid #16140f; font-size: 12.5px; } .hrhl small { display: block; color: #6f6a5f; font-size: 11px; margin-left: 24px; }
+@media (max-width: 900px) {
+  .hrgrid { grid-template-columns: 1fr; } .hrgrid .hrmain { grid-column: auto; grid-row: auto; }
+  .hrtl { --hrl: 0px; --hrc: 0px; } .hrrow { grid-template-columns: 1fr; padding: 4px 0; } .hrrow.hrax .hrl, .hrrow.hrax .hrcd { display: none; }
+  .hrl { display: flex; justify-content: space-between; gap: 8px; } .hrl span { font-size: 12px; } .hrl small { white-space: nowrap; }
+  .hrcd { padding: 2px 0 0; text-align: right; font-size: 10.5px; } .hrcd:empty { display: none; }
+  .hraxis span:nth-child(even) { display: none; } .hrbig { font-size: 38px; }
+}

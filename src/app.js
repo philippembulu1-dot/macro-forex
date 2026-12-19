@@ -5508,6 +5508,7 @@
     { id: "matin", grp: "MARCHÉ", t: "Briefing du matin", ic: "☀", d: "1. Résumé du jour et publications à l'heure de Kinshasa ; 2. veille fondamentale de l'IA (narratif, rapport de la semaine, fiches instruments) ; 3. ce qui s'est passé (faits vérifiés, séances, publications sorties) ; 4. biais du terminal comparé au biais de l'IA", p: ["bsum", "veille", "p6mat", "ia", "matin", "bcmp"], g: { bsum: "1. Résumé du jour", veille: "2. Analyse de fond", p6mat: "3. Ce qui s'est passé", bcmp: "4. Biais" } },
     { id: "direct", grp: "MARCHÉ", t: "En direct", ic: "◉", d: "Tous les marchés en direct, par catégorie : variation, graphique du jour, plage du jour, mouvement inhabituel, fiche détaillée ; Bloomberg TV, peur et avidité, multi-actifs, sessions", blocks: ["tv"], p: ["lvx", "marches", "multi", "sessions"], g: { marches: "Humeur des marchés", multi: "Multi-actifs et sessions" } },
     { id: "charts", grp: "MARCHÉ", t: "Charts", ic: "∿", d: "Les marchés comparés sur un même graphique, comme un terminal : devises (indice de chaque devise), paires, indices des 8 économies, taux US, matières premières, volatilité ; de 1 jour à 1 an", blocks: [], p: ["chx"] },
+    { id: "heures", grp: "MARCHÉ", t: "Heures des marchés", ic: "◷", d: "Quand chaque marché est ouvert, en heure de Kinshasa : séances du forex, grandes bourses, chevauchements, compte à rebours, jours fériés et heures où l'or et l'euro bougent le plus", blocks: [], p: ["hrx"] },
     { id: "or", grp: "MARCHÉ", t: "Or", ic: "◆", d: "L'or maintenant : variations, graphique de 1 jour à tout l'historique, niveaux clés ; ce qui le fait bouger (6 piliers), flux (ETF, banques centrales, fonds), volatilité", p: ["ogx", "scorecard", "scenarios", "flux", "orvol"], g: { scorecard: "Ce qui fait bouger l'or", orvol: "Volatilité" } },
     { id: "drivers", grp: "MARCHÉ", t: "Drivers et devises", ic: "⇄", d: "Ce qui fait bouger le marché maintenant, régime de risque, drivers avec historique et composantes, force des devises, catalyseurs à venir", blocks: [], p: ["p6drv", "mkx", "moteurs", "fstr", "force", "heat", "paires", "selPanel", "~duo"], g: {} },
     { id: "analyse", grp: "MARCHÉ", t: "Analyse technique", ic: "∿", d: "Graphique TradingView de chaque paire, de l'or et des indices : indicateurs, outils de dessin, toutes les unités de temps", blocks: ["ta"], p: [] },
@@ -5533,6 +5534,7 @@
   /* Une phrase simple par branche : la question à laquelle elle répond et par où commencer */
   var EN_CLAIR = {
     matin: "le résumé à lire en premier chaque matin : ce qui a bougé, les publications du jour à l'heure de Kinshasa et le sens probable de l'or et des devises.",
+    heures: "à quelle heure de Kinshasa chaque marché ouvre et ferme, et quand ça bouge le plus.",
     alfred: "un assistant à qui poser vos questions sur les marchés ; il ne répond qu'avec les chiffres du terminal.",
     heatmap: "un tableau de couleurs pour voir d'un coup d'œil quelles devises ont les meilleurs chiffres et quels marchés sont en tendance.",
     recherche: "ce que les grandes banques écrivent et prévoient, rassemblé au même endroit, avec le siège de chacune sur le globe.",
@@ -5571,7 +5573,7 @@
     var b = e.target.closest && e.target.closest(".foldbtn"); if (b) { var el = b.closest(".panel"); setFold(el, !el.classList.contains("fold")); return; }
     var h = e.target.closest && e.target.closest(".panel.fold > .ph"); if (h && !e.target.closest("a,button,select,input")) setFold(h.parentNode, false);
   });
-  var WIDE = { chx: 1, rbx: 1, hmx: 1, alx: 1, bsum: 1, veille: 1, bcmp: 1, ia: 1, bce: 1, e19: 1, consensus: 1, ezone: 1, deficits: 1, scenarios: 1, fstr: 1, flux: 1, multi: 1, regime: 1, moteurs: 1, matin: 1, reactions: 1, dotplot: 1, bceproj: 1, cycle: 1, orvol: 1, reserves: 1, force: 1, courbes: 1, indicateurs: 1, calendrier: 1, monde: 1, geopol: 1, maritime: 1, marches: 1, pricing: 1, analyses: 1, videos: 1, robot: 1, saison: 1, heat: 1, or: 1, banques: 1 };
+  var WIDE = { chx: 1, rbx: 1, hmx: 1, alx: 1, hrx: 1, bsum: 1, veille: 1, bcmp: 1, ia: 1, bce: 1, e19: 1, consensus: 1, ezone: 1, deficits: 1, scenarios: 1, fstr: 1, flux: 1, multi: 1, regime: 1, moteurs: 1, matin: 1, reactions: 1, dotplot: 1, bceproj: 1, cycle: 1, orvol: 1, reserves: 1, force: 1, courbes: 1, indicateurs: 1, calendrier: 1, monde: 1, geopol: 1, maritime: 1, marches: 1, pricing: 1, analyses: 1, videos: 1, robot: 1, saison: 1, heat: 1, or: 1, banques: 1 };
   var PANEL_BR = {}, curBr = "", rateMinisDone = false;
   /* Nature des données de chaque panneau (demandée par l'audit) : EN DIRECT, DIFFÉRÉ, QUOTIDIEN, HEBDO, MENSUEL, ANNUEL, MANUEL, CALCUL */
   var NATURE = {
@@ -5622,7 +5624,7 @@
     /* 13 déc. 2026 : rubriques rangées dans l'ordre d'usage d'un trader (prix → agenda → banques centrales → macro → géopolitique),
        pages de Marchés rangées par famille : prix (direct, or, devises, technique) → positions (COT, particuliers) → statistiques */
     { id: "tableau", t: "Tableau de bord", ic: "▣", p: ["", "matin", "conf", "alertes"] },
-    { id: "marches", t: "Marchés", ic: "◆", p: ["direct", "charts", "or", "drivers", "analyse", "heatmap", "cot", "dmx", "correl", "saison"] },
+    { id: "marches", t: "Marchés", ic: "◆", p: ["direct", "charts", "heures", "or", "drivers", "analyse", "heatmap", "cot", "dmx", "correl", "saison"] },
     { id: "news", t: "Actualités et calendrier", ic: "▦", p: ["calendrier", "actus", "recherche"] },
     { id: "bc", t: "Banques centrales et taux", ic: "⌂", p: ["banques", "taux"] },
     { id: "macro", t: "Macro", ic: "▤", p: ["macro", "courbes"] },
@@ -5704,7 +5706,8 @@
       if (id === "taux") tcRender();
       if (id === "analyse") loadTa();
       if (id === "heatmap") { loadTa(); hmRender(); }
-      if (id === "alfred") alRender(); /* 19 déc. 2026 : Alfred (refonte Trade Sider) */ /* 19 déc. 2026 : heatmaps (refonte Trade Sider) */
+      if (id === "alfred") alRender();
+      if (id === "heures") hrRender(); /* 19 déc. 2026 : heures des marchés (refonte Trade Sider) */ /* 19 déc. 2026 : Alfred (refonte Trade Sider) */ /* 19 déc. 2026 : heatmaps (refonte Trade Sider) */
       if (id === "courbes") renderCourbes();
       if (id === "macro") mcxRender(true); /* 14 déc. 2026 : onglets Vue d'ensemble / Comparateur */
       if (id === "geo") { loadGJ(); loadAIS(); renderGeoX(); }
@@ -14289,7 +14292,8 @@
     function () { laMerge(); if (curBr === "actus") nwAuto(); },
     function () { if (curBr === "recherche" && !document.querySelector(".rbwrap")) rbRender(); },
     function () { if (curBr === "heatmap") hmRender(); },
-    function () { if (curBr === "alfred") alRefresh(); }, /* 19 déc. 2026 : page ouverte avant l'arrivée des données */ /* 18 déc. 2026 : les articles lus en direct restent après chaque relecture du robot */
+    function () { if (curBr === "alfred") alRefresh(); },
+    function () { if (curBr === "heures") hrRender(); }, /* 19 déc. 2026 : page ouverte avant l'arrivée des données */ /* 18 déc. 2026 : les articles lus en direct restent après chaque relecture du robot */
     function () { if (curBr === "drivers" || curBr === "matin" || curBr === "geo") p6Render(curBr); },
     function () { if (curBr === "taux") tcRender(); },
     function () { if (curBr === "macro") mcxRender(); },
@@ -14648,6 +14652,107 @@
     var t = e.target.closest && e.target.closest("[data-alq]"); if (!t) return; e.preventDefault();
     var q = $("iaagQ"); if (!q) return; q.value = t.dataset.alq; if (!q.disabled) { var f = $("iaagForm"); if (f) f.requestSubmit ? f.requestSubmit() : f.dispatchEvent(new Event("submit", { cancelable: true })); } else q.focus();
   });
+  /* ---------- Refonte « Trade Sider », étape 3 (19 déc. 2026) : page « Heures des marchés » ----------
+     Comme l'écran Market Hours de Trade Sider : horloge de Kinshasa, frise de la journée (heure de Kinshasa) avec les 4 séances
+     du forex et les grandes bourses, chevauchements, compte à rebours avant chaque ouverture / fermeture, jours fériés à venir,
+     et l'agitation moyenne de l'or et de l'euro heure par heure (calculée sur les bougies d'une heure relevées par le robot).
+     Horaires officiels en heure locale de chaque place : changements d'heure d'été gérés par le navigateur (Intl). */
+  var HR_M = [
+    ["fx", "Forex · Sydney", "Australia/Sydney", 420, 960],
+    ["fx", "Forex · Tokyo", "Asia/Tokyo", 540, 1080],
+    ["fx", "Forex · Londres", "Europe/London", 480, 1020],
+    ["fx", "Forex · New York", "America/New_York", 480, 1020],
+    ["bx", "Bourse de Sydney (ASX)", "Australia/Sydney", 600, 960],
+    ["bx", "Bourse de Tokyo (TSE)", "Asia/Tokyo", 540, 930, [690, 750]],
+    ["bx", "Bourse de Francfort (Xetra)", "Europe/Berlin", 540, 1050],
+    ["bx", "Bourse de Londres (LSE)", "Europe/London", 480, 990],
+    ["bx", "Bourse de New York (NYSE)", "America/New_York", 570, 960, null, "USD"],
+    ["cme", "Or et indices · CME Globex", "America/Chicago", 1020, 960]
+  ];
+  var HR_F = {};
+  function hrLoc(tz, t) {
+    var f = HR_F[tz] || (HR_F[tz] = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hourCycle: "h23", weekday: "short", hour: "2-digit", minute: "2-digit", year: "numeric", month: "2-digit", day: "2-digit" }));
+    var o = {}; f.formatToParts(new Date(t)).forEach(function (x) { o[x.type] = x.value; });
+    return { wd: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(o.weekday), mn: parseInt(o.hour, 10) * 60 + parseInt(o.minute, 10), d: o.year + "-" + o.month + "-" + o.day };
+  }
+  var HR_HOL = null;
+  function hrHol() { if (HR_HOL) return HR_HOL; HR_HOL = {}; var y = new Date().getUTCFullYear(); try { holidays(y).concat(holidays(y + 1)).forEach(function (h) { var m = /ferm\u00e9e? \u00e0 (\d+) h/i.exec(h.w); if (m) HR_HOL[h.c + "|" + h.d] = { c: parseInt(m[1], 10) * 60 }; else if (/ferm\u00e9/i.test(h.w)) HR_HOL[h.c + "|" + h.d] = { full: 1 }; }); } catch (e) { /* facultatif */ } return HR_HOL; }
+  /* 1 = ouvert, 0 = fermé, 2 = pause de midi */
+  function hrSt(m, t) {
+    var p = hrLoc(m[2], t);
+    if (m[0] === "cme") { /* dimanche 17 h → vendredi 16 h (Chicago), pause chaque jour de 16 h à 17 h */
+      if (p.wd === 6 || (p.wd === 0 && p.mn < 1020) || (p.wd === 5 && p.mn >= 960)) return 0;
+      return p.mn >= 960 && p.mn < 1020 ? 2 : 1;
+    }
+    if (p.wd === 0 || p.wd === 6 || p.mn < m[3] || p.mn >= m[4]) return 0;
+    var ho = m[6] && hrHol()[m[6] + "|" + p.d]; if (ho && (ho.full || p.mn >= ho.c)) return 0; /* jour férié ou séance courte */
+    return m[5] && p.mn >= m[5][0] && p.mn < m[5][1] ? 2 : 1;
+  }
+  var HR_NX = { at: 0, v: [] };
+  /* prochain changement d'état de chaque place : pas de 30 min alignés sur l'heure UTC (toutes les places ouvrent à l'heure ou à la demie) */
+  function hrNext(now) {
+    if (now - HR_NX.at < 60e3 && HR_NX.v.length) return HR_NX.v;
+    var t0 = Math.floor(now / 18e5) * 18e5;
+    HR_NX.v = HR_M.map(function (m) { var s = hrSt(m, now); for (var k = 1; k <= 300; k++) { var t = t0 + k * 18e5, x = hrSt(m, t); if (x !== s) return { t: t, to: x }; } return null; });
+    HR_NX.at = now; return HR_NX.v;
+  }
+  function hrDur(ms) { var mn = Math.max(0, Math.round(ms / 6e4)), d = Math.floor(mn / 1440), h = Math.floor((mn % 1440) / 60), r = mn % 60; return (d ? d + " j " : "") + (d || h ? h + " h " : "") + (d ? "" : String(r).padStart(2, "0") + " min"); }
+  function hrDay0() { var p = hrLoc(KIN, Date.now()); return Date.now() - p.mn * 6e4 - (Date.now() % 6e4); }
+  /* le week-end, la frise montre la prochaine journée de cotation (sinon elle serait vide) */
+  function hrShowDay() { var d0 = hrDay0(); for (var k = 0; k < 4; k++) { var t = d0 + k * 864e5; for (var i = 0; i < 48; i++) if (hrSt(HR_M[3], t + i * 18e5 + 9e5) === 1 || hrSt(HR_M[2], t + i * 18e5 + 9e5) === 1) return { d0: t, k: k }; } return { d0: d0, k: 0 }; }
+  /* agitation moyenne par heure de Kinshasa : moyenne des écarts absolus d'une heure à l'autre, en % */
+  function hrVol(k) {
+    var x = AUTO && AUTO.intraday && AUTO.intraday[k], c = x && x.c; if (!c || c.length < 48) return null;
+    var S = [], N = [], days = {};
+    for (var i = 0; i < 24; i++) { S.push(0); N.push(0); }
+    for (var j = 1; j < c.length; j++) {
+      var t = Date.parse(c[j][0]), tp = Date.parse(c[j - 1][0]); if (t - tp !== 36e5 || !(c[j][1] > 0) || !(c[j - 1][1] > 0)) continue;
+      var h = Math.floor(hrLoc(KIN, tp).mn / 60); S[h] += Math.abs(Math.log(c[j][1] / c[j - 1][1])) * 100; N[h]++; days[c[j][0].slice(0, 10)] = 1;
+    }
+    return { v: S.map(function (s, i) { return N[i] >= 3 ? s / N[i] : null; }), days: Object.keys(days).length, sym: x.sym || k };
+  }
+  function hrHtml() {
+    var now = Date.now(), SD = hrShowDay(), d0 = SD.d0, nx = hrNext(now), pos = (now - d0) / 864e5 * 100, kin = hrLoc(KIN, now);
+    var d = new Date(), w = d.getUTCDay(), uh = d.getUTCHours(), wk = w === 6 || (w === 5 && uh >= 22) || (w === 0 && uh < 22);
+    var slots = function (m) { var out = [], cur = null; for (var i = 0; i < 48; i++) { var s = hrSt(m, d0 + i * 18e5 + 9e5); if (cur && cur.s === s) cur.n++; else { cur = { s: s, a: i, n: 1 }; out.push(cur); } } return out; };
+    var bar = function (sl, cls) { return sl.filter(function (x) { return x.s; }).map(function (x) { return '<i class="' + (x.s === 2 ? "hrp" : cls) + '" style="left:' + (x.a / 48 * 100).toFixed(3) + "%;width:" + (x.n / 48 * 100).toFixed(3) + '%"></i>'; }).join(""); };
+    var rows = HR_M.map(function (m, i) {
+      var s = hrSt(m, now), n = nx[i], loc = hrLoc(m[2], now), hh = String(Math.floor(loc.mn / 60)).padStart(2, "0") + ":" + String(loc.mn % 60).padStart(2, "0");
+      var st = s === 1 ? '<b class="hron">● ouvert</b>' : s === 2 ? '<b class="hrps">◐ pause</b>' : '<b class="hroff">○ fermé</b>';
+      var cd = n ? (n.to === 1 ? "ouvre dans " : n.to === 2 ? "pause dans " : "ferme dans ") + hrDur(n.t - now) : "";
+      return '<div class="hrrow' + (s === 1 ? " on" : "") + '"><div class="hrl"><span>' + esc(m[1]) + '</span><small class="num">' + hh + " sur place · " + st + "</small></div>" +
+        '<div class="hrtrk' + (m[0] === "fx" ? " fx" : "") + '">' + bar(slots(m), m[0] === "fx" ? "hrfx" : m[0] === "cme" ? "hrcme" : "hrbx") + '</div><div class="hrcd num">' + cd + "</div></div>";
+    });
+    var lon = slots(HR_M[2]), ny = slots(HR_M[3]), ov = [];
+    for (var i = 0; i < 48; i++) { var a = hrSt(HR_M[2], d0 + i * 18e5 + 9e5) === 1 && hrSt(HR_M[3], d0 + i * 18e5 + 9e5) === 1, b = hrSt(HR_M[1], d0 + i * 18e5 + 9e5) === 1 && hrSt(HR_M[2], d0 + i * 18e5 + 9e5) === 1; ov.push(a ? 2 : b ? 1 : 0); }
+    var ovb = ov.map(function (v, i) { return v ? '<i class="' + (v === 2 ? "hrov2" : "hrov1") + '" style="left:' + (i / 48 * 100).toFixed(3) + "%;width:" + (100 / 48).toFixed(3) + '%"></i>' : ""; }).join("");
+    var axis = ""; for (var h = 0; h <= 24; h += 3) axis += '<span style="left:' + (h / 24 * 100) + '%">' + String(h).padStart(2, "0") + "h</span>";
+    var vol = function (k, lab) {
+      var V = hrVol(k); if (!V) return "";
+      var mx = Math.max.apply(null, V.v.filter(function (x) { return x !== null; }));
+      return '<div class="hrrow hrvol"><div class="hrl"><span>' + lab + '</span><small>agitation moyenne · ' + V.days + ' jours</small></div><div class="hrtrk hrheat">' +
+        V.v.map(function (x, i) { return '<i title="' + String(i).padStart(2, "0") + " h – " + String(i + 1).padStart(2, "0") + " h (Kinshasa) : " + (x === null ? "pas assez de bougies" : "± " + fmtN(x, 3) + " % en moyenne") + '" style="left:' + (i / 24 * 100).toFixed(3) + "%;width:" + (100 / 24).toFixed(3) + "%;opacity:" + (x === null ? 0.06 : (0.12 + 0.88 * x / mx).toFixed(2)) + '"></i>'; }).join("") +
+        '</div><div class="hrcd num">pic ' + String(V.v.indexOf(mx)).padStart(2, "0") + " h</div></div>";
+    };
+    var hol = []; try { var t0 = new Date().toISOString().slice(0, 10), y = new Date().getUTCFullYear(); hol = holidays(y).concat(holidays(y + 1)).filter(function (h) { return h.d >= t0; }).sort(function (a, b) { return a.d < b.d ? -1 : 1; }).slice(0, 8); } catch (e) { hol = []; }
+    var fxNext = wk ? "Le forex rouvre dimanche soir vers 23:00 (heure de Kinshasa) ; Sydney ouvre un peu avant, avec très peu d'échanges." : "Le forex ferme vendredi vers 23:00 (heure de Kinshasa ; 22:00 l'été), à la fermeture de New York.";
+    return '<div class="hrgrid"><section class="ovp-p hrclock"><h2 class="ovp-h">Heure de Kinshasa</h2><div class="hrbig num">' + String(Math.floor(kin.mn / 60)).padStart(2, "0") + ":" + String(kin.mn % 60).padStart(2, "0") + "</div>" +
+      '<p class="hrfx ' + (wk ? "off" : "on") + '">' + (wk ? "○ Forex fermé (week-end)" : "● Forex ouvert") + "</p><p class=\"hint\">" + fxNext + "</p>" +
+      '<p class="hint">Les meilleurs moments pour l\'or et les devises : le chevauchement <b>Londres + New York</b> (en doré sur la frise), où l\'on trouve le plus d\'échanges et les grands chiffres américains (14:30 à Kinshasa).</p></section>' +
+      '<section class="ovp-p hrmain"><div class="chtop"><h2 class="ovp-h">' + (SD.k ? "Prochaine journée de cotation" : "La journée en heure de Kinshasa") + '</h2><span class="hint">' + new Date(d0 + 432e5).toLocaleDateString("fr-FR", { timeZone: KIN, weekday: "long", day: "numeric", month: "long" }) + " · heure de Kinshasa</span></div>" +
+      '<div class="hrtl"><div class="hrrow hrax"><div class="hrl"></div><div class="hrtrk hraxis">' + axis + '</div><div class="hrcd"></div></div>' + rows.join("") +
+      '<div class="hrrow"><div class="hrl"><span>Chevauchements</span><small>Tokyo + Londres · Londres + New York</small></div><div class="hrtrk">' + ovb + '</div><div class="hrcd"></div></div>' +
+      vol("gold", "Or (XAU/USD)") + vol("EURUSD", "Euro / dollar") +
+      (SD.k ? "" : '<div class="hrnow" style="left:calc(var(--hrl) + (100% - var(--hrl) - var(--hrc)) * ' + (pos / 100).toFixed(4) + ')"><span class="num">' + String(Math.floor(kin.mn / 60)).padStart(2, "0") + ":" + String(kin.mn % 60).padStart(2, "0") + "</span></div>") + "</div>" +
+      '<p class="hint">' + (SD.k ? "Marchés fermés aujourd'hui : la frise montre la prochaine journée de cotation. " : "") + 'Barres = heures d\'ouverture officielles de chaque place, en heure locale converties à l\'heure de Kinshasa (heure d\'été comprise) ; hachures = pause de midi ou pause quotidienne. « Agitation » = écart moyen d\'une heure à l\'autre sur les bougies d\'une heure relevées par le robot (Yahoo Finance, non officiel) : plus la case est claire, plus le marché bouge à cette heure. Fermetures de New York les jours fériés américains comprises.</p></section>' +
+      '<section class="ovp-p hrhol"><h2 class="ovp-h">Jours fériés à venir</h2>' + (hol.length ? '<ul class="hrhl">' + hol.map(function (h) { return "<li>" + calFlag(h.c) + ' <b class="num">' + new Date(h.d + "T12:00:00Z").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) + "</b> " + esc(h.t) + "<small>" + esc(h.w) + "</small></li>"; }).join("") + "</ul>" : '<p class="hint">Aucun jour férié calculé.</p>') +
+      '<p class="hint">États-Unis : règles officielles de la Bourse de New York ; zone euro : jours de fermeture du système de paiement TARGET. Liquidité faible et écarts plus larges ces jours-là.</p></section></div>';
+  }
+  function hrRender() {
+    var box = $("hrx"); if (!box) return;
+    box.innerHTML = hrHtml();
+    clearInterval(hrRender.iv); hrRender.iv = setInterval(function () { if (curBr !== "heures" || !$("hrx")) { clearInterval(hrRender.iv); return; } var y = window.scrollY; $("hrx").innerHTML = hrHtml(); if (window.scrollY !== y) window.scrollTo(0, y); }, 30e3);
+  }
   /* ---------- Aspect du terminal, version 3 (7 déc. 2026) ----------
      Barre latérale refaite (logo, icônes, section active), bloc « état du terminal » (heure de Kinshasa, places ouvertes,
      âge des données, compte à rebours de la prochaine relecture automatique), barre de progression et effets d'entrée
@@ -14932,7 +15037,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-19T16:53:34"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-19T17:00:38"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
