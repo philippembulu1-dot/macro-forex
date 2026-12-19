@@ -3465,3 +3465,47 @@ p.hrfx { font: 600 11px var(--font-mono); letter-spacing: .1em; text-transform: 
 .obd u, .obf u { text-decoration: none; font-size: 10px; color: #6f6a5f; }
 .obsp { width: 100%; height: 34px; margin: 2px 0; } .obsp polyline { fill: none; stroke: #f2b01e; stroke-width: 1.5; }
 @media (max-width: 640px) { .obtop { grid-template-columns: 1fr; } .obgrid { grid-template-columns: 1fr 1fr; } .obflux { grid-template-columns: 1fr; } .obc { grid-template-columns: 90px 1fr 42px; } }
+/* ================= Étape 3 « Trade Sider » (20 déc. 2026) : fiche d'une banque centrale, en-tête ================= */
+.bchero { margin: 4px 0 14px; } .bchid { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; } .bchid .flag, .bchid img, .bchid svg { transform: scale(1.6); transform-origin: left center; margin-right: 10px; }
+.bchid h2 { margin: 0; font: 700 22px var(--font-mono); letter-spacing: .04em; text-transform: uppercase; color: #f6f1e6; } .bchid small { color: #8d877a; font-size: 11.5px; }
+.bchgrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+.bch { background: #0d0c0a; border: 1px solid #2a2419; border-top: 2px solid #3a3428; border-radius: 3px; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; }
+.bch small { font: 600 9.5px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: #8d877a; } .bch b { font-size: 21px; color: #f6f1e6; } .bch span { font-size: 11.5px; color: #b9b2a3; }
+.bch.p { border-top-color: #3fbf86; } .bch.p b { color: #3fbf86; } .bch.n { border-top-color: #e5586c; } .bch.n b { color: #e5586c; } .bch.g { border-top-color: #f2b01e; } .bch.g b { color: #f6c65a; }
+@media (max-width: 1100px) { .bchgrid { grid-template-columns: repeat(3, 1fr); } } @media (max-width: 600px) { .bchgrid { grid-template-columns: 1fr 1fr; } .bchid h2 { font-size: 17px; } }
+/* Démo animée de l'en-tête des banques centrales (20 déc. 2026) */
+.bch { position: relative; overflow: hidden; animation: bcIn .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 80ms); transition: transform .18s, border-color .18s, box-shadow .18s; }
+.bch:hover { transform: translateY(-2px); border-color: #f2b01e; box-shadow: 0 8px 22px rgba(0,0,0,.45), 0 0 0 1px rgba(242,176,30,.25); }
+@keyframes bcIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.bcdraw polyline { fill: none; stroke: #f2b01e; stroke-width: 1.6; stroke-dasharray: 1; stroke-dashoffset: 1; animation: bcDraw 1.2s .35s ease-out forwards; } .bcdraw line.z { stroke: #3a362f; stroke-dasharray: 2 2; }
+@keyframes bcDraw { to { stroke-dashoffset: 0; } }
+.bcring { position: absolute; right: 10px; top: 26px; width: 54px; height: 54px; transform: rotate(-90deg); } .bcring text { transform: rotate(90deg); transform-origin: 27px 27px; font: 700 11px var(--font-mono); fill: #f6f1e6; }
+.bcring circle { fill: none; stroke-width: 5; } .bcring .bk { stroke: #1d1a14; } .bcring .fg { stroke: #f2b01e; stroke-linecap: round; animation: bcRing 1.3s .3s cubic-bezier(.2,.8,.2,1) forwards; }
+.bch.n .bcring .fg { stroke: #e5586c; } .bch.p .bcring .fg { stroke: #3fbf86; }
+@keyframes bcRing { to { stroke-dashoffset: var(--off); } }
+.bcinf { position: relative; height: 8px; background: #1a1712; border-radius: 2px; margin-top: 8px; } .bcinf i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, #f2b01e, #e5586c); border-radius: 2px; animation: bcGrow 1.1s .4s ease-out forwards; }
+.bcinf em { position: absolute; top: -4px; bottom: -4px; width: 2px; background: #f6f1e6; } @keyframes bcGrow { to { width: var(--w); } }
+.bcarrow { position: absolute; right: 12px; top: 30px; font-size: 22px; opacity: .85; animation: bcBob 1.8s ease-in-out infinite; } .bcarrow.up { color: #e5586c; } .bcarrow.dn { color: #3fbf86; } .bcarrow:not(.up):not(.dn) { color: #8d877a; animation: none; }
+@keyframes bcBob { 50% { transform: translateY(-4px); } }
+.bcpulse { position: absolute; right: 16px; top: 34px; } .bcpulse i { display: block; width: 9px; height: 9px; border-radius: 50%; background: #f2b01e; box-shadow: 0 0 0 0 rgba(242,176,30,.6); animation: bcPulse 1.6s infinite; }
+@keyframes bcPulse { 70% { box-shadow: 0 0 0 10px rgba(242,176,30,0); } 100% { box-shadow: 0 0 0 0 rgba(242,176,30,0); } }
+.bclive { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #3fbf86; margin-right: 6px; vertical-align: 1px; animation: bcPulse 1.6s infinite; box-shadow: 0 0 0 0 rgba(63,191,134,.6); }
+.bch::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(242,176,30,.08) 50%, transparent 70%); transform: translateX(-100%); animation: bcShine 1.4s calc(var(--i, 0) * 80ms + .3s) ease-out 1; pointer-events: none; }
+@keyframes bcShine { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .bch, .bch::after, .bcdraw polyline, .bcring .fg, .bcinf i, .bcarrow, .bcpulse i, .bclive { animation: none !important; } .bcdraw polyline { stroke-dashoffset: 0; } .bcring .fg { stroke-dashoffset: var(--off); } .bcinf i { width: var(--w); } }
+.bch { align-items: stretch; text-align: left; } .bch b { padding-right: 34px; } .bcring { top: auto; bottom: 10px; width: 48px; height: 48px; } .bch .bcinf { margin-top: auto; } .bcinf { background: #2a2419; }
+.bch:has(.bcring) span { padding-right: 52px; }
+/* En-tête des banques centrales : tuiles manipulables (20 déc. 2026) */
+.bch.go { cursor: pointer; } .bch small .more { font-style: normal; color: #f2b01e; opacity: 0; transition: opacity .15s; } .bch.go:hover small .more, .bch.go:focus-visible small .more { opacity: 1; }
+.bch:focus-visible { outline: 1px solid #f2b01e; outline-offset: 2px; }
+.bcdraw { cursor: crosshair; touch-action: pan-y; } .bcdraw .bcx { stroke: #f6c65a; stroke-width: 1; stroke-dasharray: 2 2; }
+.bch.hov .bchv { color: #f6c65a; }
+.bccd { font-size: 11.5px; color: #f6c65a; }
+.bcnav { display: flex; align-items: center; gap: 6px; margin-top: auto; padding-top: 6px; } .bcnav span { font-size: 10.5px; color: #8d877a; min-width: 34px; text-align: center; }
+.bcnav button { background: #15130f; border: 1px solid #2a2419; color: #ddd7c9; width: 26px; height: 22px; border-radius: 3px; cursor: pointer; font-size: 10px; line-height: 1; } .bcnav button:hover:not(:disabled) { border-color: #f2b01e; color: #f6c65a; } .bcnav button:disabled { opacity: .3; cursor: default; }
+.bcpari.flip b, .bcpari.flip .bchv, .bcpari.flip > span { animation: bcFlip .35s ease-out; } @keyframes bcFlip { from { opacity: 0; transform: translateY(-6px); } }
+.bcpari.flip { animation: none; }
+.bcflash { animation: bcFlash 1.2s ease-out; } @keyframes bcFlash { 0% { box-shadow: 0 0 0 2px rgba(242,176,30,.7); } 100% { box-shadow: 0 0 0 2px rgba(242,176,30,0); } }
+@media (prefers-reduced-motion: reduce) { .bcpari.flip b, .bcpari.flip > span, .bcflash { animation: none !important; } }
+.bcnav span { white-space: nowrap; padding-right: 0 !important; }
+@media (max-width: 600px) { .bcring { top: 24px; bottom: auto; right: 8px; width: 40px; height: 40px; } .bch:has(.bcring) span.num { padding-right: 0; } }

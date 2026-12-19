@@ -12935,7 +12935,7 @@
       '<p class="cxclair"><b>En clair :</b> une banque centrale fixe le taux d\'intérêt de sa monnaie. Quand elle monte ses taux (ou que le marché s\'attend à ce qu\'elle les monte), sa monnaie devient plus attirante et a tendance à monter ; quand elle les baisse, sa monnaie a tendance à baisser, et l\'or à monter. Ce qui compte surtout : ce que le marché <b>attend</b>, et la comparaison avec la Fed.</p>';
     var TB = { banque: bcTabBank, fed: bcTabFed, pari: bcTabPari, proj: bcTabProj, neutre: bcTabNeutre, liq: bcTabLiq, votes: bcTabVotes, ze: bcTabZe, jp: bcTabJp, comprendre: bcTabLearn };
     box.innerHTML = head + (TB[BC.tab] || bcTabAll)() + '<p class="gxfoot">Sources : taux directeurs (sources officielles, BRI), anticipations (Central Bank Watch, calculées sur les contrats à terme de taux courts), inflation (BLS, Eurostat, offices nationaux), calendriers officiels. Ce n\'est pas un conseil d\'investissement.</p>';
-    if (BC.tab === "banque") setTimeout(bcCharts, 40); else if (/^(proj|neutre|liq|ze)$/.test(BC.tab)) setTimeout(bcCharts2, 40);
+    if (BC.tab === "banque") { setTimeout(bcCharts, 40); bcCount(box.querySelector(".bchero")); } else if (/^(proj|neutre|liq|ze)$/.test(BC.tab)) setTimeout(bcCharts2, 40);
   }
   function bcTabAll() {
     var fedP = bcPath("USD"), rows = Object.keys(BC_L).map(function (c) { var p = bcPath(c); return { c: c, r: bcRate(c), n: bcNextTxt(c), nx: bcNext(c), p: p, cpi: bcCpi(c), d: p && fedP ? p.pb - fedP.pb : null }; });
@@ -12954,7 +12954,7 @@
   function bcTabBank() {
     var c = BC_L[BC.c] ? BC.c : "USD", L = BC_L[c], r = bcRate(c), M = bcMkt(c), n = bcNextTxt(c), nx = bcNext(c), p = bcPath(c), fedP = bcPath("USD"), cpi = bcCpi(c), pol = AUTO.policy && AUTO.policy[c];
     var chips = '<div class="gxfil"><div class="seg" role="group">' + Object.keys(BC_L).map(function (k) { return '<button type="button" data-bcc="' + k + '" aria-pressed="' + (k === c) + '">' + BC_L[k][0] + "</button>"; }).join("") + "</div></div>";
-    var dec = pol && pol.dec ? pol.dec.slice(-1)[0] : null;
+    var LDt = bcLastDec(c), dec = LDt.dec;   /* 20 déc. 2026 : tient compte d'une décision annoncée dans la presse */
     var txt = "<b>" + L[1] + "</b> : taux directeur à <b class=\"num\">" + (r ? fmt(r.v, 2) + " %" : "–") + "</b>" + (dec ? ", dernière décision le " + shortD(dec[0]) + " (" + (dec[2] > 0 ? '<span class="down">hausse de ' + fmt(dec[2], 2) + " pt</span>" : dec[2] < 0 ? '<span class="up">baisse de ' + fmt(-dec[2], 2) + " pt</span>" : "maintien") + ")" : "") + "." +
       (nx ? " Prochaine réunion le <b>" + shortD(nx.d) + "</b>" + (n ? " : " + n.t : "") + "." : "") + (p ? " Sur " + p.h + ", le marché attend " + (Math.abs(p.pb) < 10 ? "des taux à peu près stables" : (p.pb > 0 ? "<b>" + cqPb(p.pb) + "</b> de hausses" : "<b>" + cqPb(p.pb).replace("−", "") + "</b> de baisses")) + " (vers " + fmt(p.to, 2) + " %)." : "") +
       (c !== "USD" && p && fedP ? " Face à la Fed (" + cqPb(fedP.pb) + " sur la même période selon son propre horizon) : " + (p.pb - fedP.pb > 15 ? '<b class="up">favorable ' + BC_TO[c] + "</b>" : p.pb - fedP.pb < -15 ? '<b class="down">défavorable ' + BC_TO[c] + "</b>" : "pas d'avantage net") + "." : "") +
@@ -12969,7 +12969,7 @@
     nh += fl.map(function (q) { return '<p><small class="muted">' + esc(q.src || "") + (q.ts ? " · " + gxWhen(Date.parse(q.ts)) : "") + "</small><br>" + (typeof gxFI === "function" ? gxFI({ t: q.t, l: q.l, src: q.src, ts: q.ts }) : esc(q.t)) + "</p>"; }).join("");
     if (c === "USD" && AUTO.fedspeak && AUTO.fedspeak.m) { var it = []; AUTO.fedspeak.m.forEach(function (mm) { (mm.items || []).slice(0, 1).forEach(function (q) { it.push({ n: mm.n, t: q.t, l: q.l, d: q.d || q.ts || "" }); }); }); it.sort(function (a, b) { return String(b.d).localeCompare(String(a.d)); });
       nh += it.slice(0, 5).map(function (q) { return '<p><small class="muted">' + esc(q.n) + (q.d ? " · " + shortD(String(q.d).slice(0, 10)) : "") + "</small><br>" + (typeof gxFI === "function" ? gxFI({ t: q.t, l: q.l, ts: q.d }) : esc(q.t)) + "</p>"; }).join(""); }
-    return chips + '<section class="gxsec"><h3>' + L[1] + "</h3><p>" + txt + "</p></section>" +
+    return chips + bcHero(c) + '<section class="gxsec"><h3>' + L[1] + "</h3><p>" + txt + "</p></section>" +
       '<section class="gxsec"><h3>Ce que le marché attend, réunion par réunion</h3><p class="hint">Calculé sur les contrats à terme de taux courts (Central Bank Watch' + (M.b && M.b.asof ? ", relevé du " + shortD(M.b.asof) : "") + '). Orange : probabilité de hausse ; gris : maintien ; bleu : baisse.</p>' + pathT + "</section>" +
       '<section class="gxsec"><h3>Le taux directeur depuis 2024</h3><div class="uchart" id="bcRate"></div><p class="hint">Chaque marche = une décision (BRI et sources officielles).</p></section>' +
       (M.H.filter(function (q) { return q.r12 != null || q.r6 != null || q.rate != null; }).length >= 2 ? '<section class="gxsec"><h3>Comment les attentes ont évolué</h3><div class="uchart" id="bcExp"></div><p class="hint">Taux attendu dans 6 et 12 mois, relevé chaque jour depuis le ' + shortD(M.H[0].d) + " : une courbe qui monte = le marché attend de plus en plus de hausses.</p></section>" : "") +
@@ -14925,6 +14925,98 @@
   }
   function obRender() { var b = $("obx"); if (!b) return; b.innerHTML = '<div class="gxsec"><h3>Or · tableau de bord</h3>' + obBoard() + "</div>"; }
   document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-obgo]"); if (!t) return; var el = $(t.dataset.obgo); if (!el) return; e.preventDefault(); (el.closest("section") || el).scrollIntoView({ behavior: "smooth", block: "start" }); });
+  /* ---------- Refonte « Trade Sider », étape 3 (20 déc. 2026) : fiche d'une banque centrale, en-tête animé et manipulable ----------
+     Grand titre avec drapeau, puis 6 tuiles : taux directeur (marches des décisions), dernière décision, prochaine réunion
+     (compte à rebours à la seconde), pari du marché (jauge, réunion par réunion avec ◀ ▶), taux attendu (trajectoire),
+     inflation contre la cible. Glisser sur une courbe affiche la valeur ; toucher une tuile descend au graphique détaillé ;
+     flèches ← → du clavier : banque précédente / suivante. Chiffres déjà affichés plus bas dans la fiche. */
+  var BCH = { k: 0, c: null };
+  function bcLastDec(c) {
+    var r = bcRate(c), pol = AUTO && AUTO.policy && AUTO.policy[c], dec = pol && pol.dec ? pol.dec.slice(-1)[0] : null, press = false;
+    if (r && r.recent && r.prev !== null && r.prev !== undefined && r.since && (!dec || r.since > dec[0])) { dec = [r.since, r.v, Math.round((r.v - r.prev) * 100) / 100]; press = true; }   /* annoncée dans la presse, pas encore dans la série officielle */
+    return { dec: dec, press: press };
+  }
+  function bcSvg(V, w, h, pts, extra) {   /* V : valeurs, pts : [[x 0..1, libellé]] pour le survol */
+    return '<svg class="obsp bcdraw" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none" data-bcpts="' + esc(JSON.stringify(pts)) + '" aria-hidden="true">' + (extra || "") + '<polyline pathLength="1" points="' + V + '"/><line class="bcx" x1="-5" x2="-5" y1="0" y2="' + h + '"/></svg>';
+  }
+  function bcSteps(c) {
+    var pol = AUTO && AUTO.policy && AUTO.policy[c], D = pol && (pol.dall || pol.dec); if (!D || D.length < 2) return "";
+    if (c === "USD") D = D.map(function (d) { return [d[0], d[1] + 0.125, d[2]]; });   /* série BRI = milieu de la fourchette de la Fed ; la tuile affiche le haut de la fourchette */
+    var t0 = Date.parse("2024-01-01"), t1 = Date.now(), P = D.filter(function (d) { return Date.parse(d[0]) >= t0; }), LD = bcLastDec(c);
+    if (LD.press) P = P.concat([LD.dec]); if (!P.length) return "";
+    var first = D.filter(function (d) { return Date.parse(d[0]) < t0; }).pop(), v0 = first ? first[1] : P[0][1] - P[0][2], V = [v0].concat(P.map(function (d) { return d[1]; }));
+    var lo = Math.min.apply(null, V), hi = Math.max.apply(null, V), w = 160, h = 36, xf = function (t) { return (t - t0) / (t1 - t0); }, y = function (v) { return (h - 3 - (hi > lo ? (v - lo) / (hi - lo) : .5) * (h - 6)).toFixed(1); };
+    var pts = "0," + y(v0), cur = v0, hv = [[0, "janv. 2024 : " + fmt(v0, 2) + " %"]];
+    P.forEach(function (d) { var x = (xf(Date.parse(d[0])) * w).toFixed(1); pts += " " + x + "," + y(cur) + " " + x + "," + y(d[1]); cur = d[1]; hv.push([xf(Date.parse(d[0])), shortD(d[0]) + " " + String(d[0]).slice(0, 4) + " : " + fmt(d[1], 2) + " % (" + (d[2] > 0 ? "+" : d[2] < 0 ? "−" : "") + fmt(Math.abs(d[2]) * 100, 0) + " pb)"]); });
+    pts += " " + w + "," + y(cur);
+    return bcSvg(pts, w, h, hv);
+  }
+  function bcPari(c, k) {
+    var M = bcMkt(c), P = M.b && M.b.path || [], q = P[k];
+    if (!q) { var n = bcNextTxt(c); return n && n.p !== null && n.p !== undefined ? { s: n.s, p: n.p, d: n.d, lab: n.s > 0 ? "hausse" : n.s < 0 ? "baisse" : "maintien", N: 0 } : null; }
+    var mv = Math.round(q.pmove || 0), dir = q.step > 0 ? 1 : q.step < 0 ? -1 : 0, s = mv >= 50 ? dir : 0;
+    return { s: s, p: s ? mv : 100 - mv, d: q.d, lab: s > 0 ? "hausse" : s < 0 ? "baisse" : "maintien", N: P.length, rate: q.rate };
+  }
+  function bcPariHtml(c, k) {
+    var x = bcPari(c, k), C = 2 * Math.PI * 22; if (!x) return '<small>Pari du marché</small><b class="num">–</b><span>pas de relevé</span>';
+    return '<small>Pari du marché</small><b class="num">' + x.lab + "</b><span>" + (x.N ? "réunion du " + shortD(x.d) + (x.rate !== undefined ? "<br>taux attendu " + fmt(x.rate, 2) + " %" : "") : "à la prochaine réunion") + "</span>" +
+      '<svg class="bcring" viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="22" class="bk"/><circle cx="27" cy="27" r="22" class="fg" style="--off:' + (C * (1 - Math.max(0, Math.min(100, x.p)) / 100)).toFixed(1) + ";stroke-dasharray:" + C.toFixed(1) + ";stroke-dashoffset:" + C.toFixed(1) + '"/><text x="27" y="31" text-anchor="middle">' + Math.round(x.p) + "%</text></svg>" +
+      (x.N > 1 ? '<div class="bcnav"><button type="button" data-bcpm="-1" aria-label="Réunion précédente"' + (k > 0 ? "" : " disabled") + '>◀</button><span class="num">' + (k + 1) + " / " + x.N + '</span><button type="button" data-bcpm="1" aria-label="Réunion suivante"' + (k < x.N - 1 ? "" : " disabled") + ">▶</button></div>" : "");
+  }
+  function bcHero(c) {
+    var L = BC_L[c], r = bcRate(c), pol = AUTO.policy && AUTO.policy[c], LD = bcLastDec(c), dec = LD.dec, nx = bcNext(c), p = bcPath(c), cpi = bcCpi(c), M = bcMkt(c);
+    if (BCH.c !== c) { BCH.c = c; BCH.k = 0; }
+    var real = r && cpi ? r.v - cpi.v : null, i = 0, px = bcPari(c, BCH.k);
+    var tile = function (cl, lab, val, sub, extra, go) { return '<div class="bch ' + cl + (go ? " go" : "") + '" style="--i:' + (i++) + '"' + (go ? ' data-bcgo="' + go + '" role="button" tabindex="0"' : "") + "><small>" + lab + (go ? ' <em class="more">›</em>' : "") + '</small><b class="num">' + val + '</b><span class="bchv" data-def="' + esc(sub) + '">' + sub + "</span>" + (extra || "") + "</div>"; };
+    var P = M.b && M.b.path || [], traj = "";
+    if (r && P.length > 1) { var V = [r.v].concat(P.map(function (q) { return q.rate; })), lo = Math.min.apply(null, V), hi = Math.max.apply(null, V), w = 160, h = 36, y = function (v) { return (h - 4 - (hi > lo ? (v - lo) / (hi - lo) : .5) * (h - 8)).toFixed(1); };
+      traj = bcSvg(V.map(function (v, k) { return (k / (V.length - 1) * w).toFixed(1) + "," + y(v); }).join(" "), w, h, V.map(function (v, k) { return [k / (V.length - 1), (k ? shortD(P[k - 1].d) : "aujourd'hui") + " : " + fmt(v, 2) + " %"]; }), '<line x1="0" x2="' + w + '" y1="' + y(r.v) + '" y2="' + y(r.v) + '" class="z"/>'); }
+    var ib = cpi ? (function () { var mx = Math.max(6, cpi.v + 1, L[4] * 2), f = Math.max(0, cpi.v) / mx * 100, t = L[4] / mx * 100; return '<div class="bcinf" title="trait blanc = cible"><i style="--w:' + f.toFixed(1) + '%"></i><em style="left:' + t.toFixed(1) + '%"></em></div>'; })() : "";
+    var nT = nx ? parseD(nx.d).getTime() : null;
+    return '<div class="bchero"><div class="bchid">' + calFlag(c) + "<div><h2>" + esc(L[1]) + '</h2><small><span class="bclive"></span>' + esc(L[0]) + " · " + esc(L[2]) + (r ? " · relevé " + shortD(r.asof || (pol && pol.asof) || "") : "") + ' · <span class="muted">← → pour changer de banque</span></small></div></div>' +
+      '<div class="bchgrid">' +
+      tile("", "Taux directeur", r ? fmt(r.v, 2) + " %" : "–", "marches des décisions depuis 2024", bcSteps(c), "Le taux directeur depuis") +
+      tile(dec ? (dec[2] > 0 ? "n" : dec[2] < 0 ? "p" : "") : "", "Dernière décision", dec ? (dec[2] > 0 ? "+" : dec[2] < 0 ? "−" : "") + fmt(Math.abs(dec[2]) * 100, 0) + " pb" : "–", dec ? (dec[2] > 0 ? "hausse" : dec[2] < 0 ? "baisse" : "maintien") + " le " + shortD(dec[0]) + (LD.press ? " (presse)" : "") : "", dec ? '<div class="bcarrow ' + (dec[2] > 0 ? "up" : dec[2] < 0 ? "dn" : "") + '">' + (dec[2] > 0 ? "▲" : dec[2] < 0 ? "▼" : "■") + "</div>" : "", "Le taux directeur depuis") +
+      tile("g", "Prochaine réunion", nx ? shortD(nx.d) : "–", nT ? "compte à rebours" : "date non publiée", nT ? '<span class="num bccd" data-bccd="' + nT + '">' + bcCd(nT) + '</span><div class="bcpulse"><i></i></div>' : "", "Ce que le marché attend") +
+      '<div class="bch bcpari ' + (px ? (px.s > 0 ? "n" : px.s < 0 ? "p" : "") : "") + '" style="--i:' + (i++) + '" data-bcpc="' + c + '">' + bcPariHtml(c, BCH.k) + "</div>" +
+      tile(p ? (p.pb > 10 ? "n" : p.pb < -10 ? "p" : "") : "", "Dans " + (p ? p.h : "12 mois"), p ? fmt(p.to, 2) + " %" : "–", p ? cqPb(p.pb) + " attendus" : "pas de relevé", traj, "Comment les attentes") +
+      tile(cpi ? (cpi.v > L[4] + 0.5 ? "n" : "") : "", "Inflation / cible", cpi ? fmt(cpi.v, 1) + " %" : "–", "cible " + fmt(L[4], 1).replace(",0", "") + " %" + (real !== null ? " · taux réel " + (real >= 0 ? "+" : "−") + fmt(Math.abs(real), 2) + " pt" : ""), ib) +
+      "</div></div>";
+  }
+  function bcCd(t) { var s = Math.max(0, Math.round((t - Date.now()) / 1e3)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), x = s % 60, z = function (v) { return String(v).padStart(2, "0"); }; return s ? "dans " + (d ? d + " j " : "") + z(h) + " h " + z(m) + " min " + z(x) + " s" : "aujourd'hui"; }
+  var BCH_IV = setInterval(function () { var L = document.querySelectorAll("[data-bccd]"); for (var k = 0; k < L.length; k++) L[k].textContent = bcCd(+L[k].getAttribute("data-bccd")); }, 1000);
+  function bcCount(root) {
+    if (CALM || !root) return;
+    Array.prototype.forEach.call(root.querySelectorAll(".bch b.num"), function (el) {
+      var txt = el.textContent, m = /-?\d+(?:,\d+)?/.exec(txt); if (!m) return; var v = parseFloat(m[0].replace(",", ".")), dec = (m[0].split(",")[1] || "").length, t0 = performance.now();
+      (function step(t) { var k = Math.min(1, (t - t0) / 900), e = 1 - Math.pow(1 - k, 3); el.textContent = txt.replace(m[0], (v * e).toFixed(dec).replace(".", ",")); if (k < 1) requestAnimationFrame(step); else el.textContent = txt; })(t0);
+    });
+  }
+  /* survol ou glissement du doigt sur une courbe : valeur à cette date */
+  function bcHover(e) {
+    var s = e.target.closest && e.target.closest("svg[data-bcpts]"); if (!s) return;
+    var R = s.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - R.left) / R.width)), P = JSON.parse(s.getAttribute("data-bcpts")), best = P[0];
+    P.forEach(function (p) { if (p[0] <= f + 0.02) best = p; });
+    if (s.closest(".bch") && s.closest(".bch").querySelector(".bchv")) { var t = s.closest(".bch"), cell = t.querySelector(".bchv"); cell.textContent = best[1]; t.classList.add("hov"); }
+    var ln = s.querySelector(".bcx"), vb = s.viewBox.baseVal, x = (best[0] * vb.width).toFixed(1); ln.setAttribute("x1", x); ln.setAttribute("x2", x);
+  }
+  function bcHoverOut(e) { var s = e.target.closest && e.target.closest("svg[data-bcpts]"); if (!s || (e.relatedTarget && s.contains(e.relatedTarget))) return; var t = s.closest(".bch"); if (t) { t.classList.remove("hov"); var c = t.querySelector(".bchv"); if (c) c.innerHTML = c.getAttribute("data-def"); } var ln = s.querySelector(".bcx"); if (ln) { ln.setAttribute("x1", -5); ln.setAttribute("x2", -5); } }
+  document.addEventListener("pointermove", bcHover); document.addEventListener("pointerdown", bcHover); document.addEventListener("pointerout", bcHoverOut);
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-bcpm]");
+    if (b) { e.preventDefault(); e.stopPropagation(); var t = b.closest(".bcpari"), c = t.getAttribute("data-bcpc"), x0 = bcPari(c, BCH.k); BCH.k = Math.max(0, Math.min(((x0 && x0.N) || 1) - 1, BCH.k + (+b.dataset.bcpm))); var x = bcPari(c, BCH.k); t.className = "bch bcpari " + (x ? (x.s > 0 ? "n" : x.s < 0 ? "p" : "") : "") + " flip"; t.innerHTML = bcPariHtml(c, BCH.k); var nb = t.querySelector('[data-bcpm="' + b.dataset.bcpm + '"]'); if (nb && !nb.disabled) nb.focus(); return; }
+    var g = e.target.closest && e.target.closest("[data-bcgo]"); if (!g || (e.target.closest && e.target.closest("svg[data-bcpts]") && e.pointerType === "touch")) return;
+    var h = [].slice.call(document.querySelectorAll("#bcx h3")).filter(function (x) { return x.textContent.indexOf(g.dataset.bcgo) === 0; })[0];
+    if (h) { var sec = h.closest("section") || h; sec.scrollIntoView({ behavior: CALM ? "auto" : "smooth", block: "start" }); sec.classList.remove("bcflash"); void sec.offsetWidth; sec.classList.add("bcflash"); }
+  });
+  document.addEventListener("keydown", function (e) {
+    var t = e.target; if (curBr !== "banques" || BC.tab !== "banque" || (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "Enter") || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === "Enter") { if (t && t.getAttribute && t.getAttribute("data-bcgo")) { e.preventDefault(); t.click(); } return; }
+    if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable) || ($("drawer") && $("drawer").classList.contains("on"))) return;
+    if (t && t.closest && t.closest(".bcpari")) return;
+    var K = Object.keys(BC_L), k = K.indexOf(BC.c); if (k < 0) return; e.preventDefault();
+    BC.c = K[(k + (e.key === "ArrowRight" ? 1 : K.length - 1)) % K.length]; bcSave(); bcRender();
+  });
   /* ---------- Aspect du terminal, version 3 (7 déc. 2026) ----------
      Barre latérale refaite (logo, icônes, section active), bloc « état du terminal » (heure de Kinshasa, places ouvertes,
      âge des données, compte à rebours de la prochaine relecture automatique), barre de progression et effets d'entrée
@@ -15209,7 +15301,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-19T21:29:24"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-19T21:50:03"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
