@@ -1466,7 +1466,8 @@
     function () { if (curBr === "banques") bcRender(); },
     function () { laMerge(); if (curBr === "actus") nwAuto(); },
     function () { if (curBr === "recherche" && !document.querySelector(".rbwrap")) rbRender(); },
-    function () { if (curBr === "heatmap") hmRender(); }, /* 19 déc. 2026 : page ouverte avant l'arrivée des données */ /* 18 déc. 2026 : les articles lus en direct restent après chaque relecture du robot */
+    function () { if (curBr === "heatmap") hmRender(); },
+    function () { if (curBr === "alfred") alRefresh(); }, /* 19 déc. 2026 : page ouverte avant l'arrivée des données */ /* 18 déc. 2026 : les articles lus en direct restent après chaque relecture du robot */
     function () { if (curBr === "drivers" || curBr === "matin" || curBr === "geo") p6Render(curBr); },
     function () { if (curBr === "taux") tcRender(); },
     function () { if (curBr === "macro") mcxRender(); },
@@ -1772,3 +1773,56 @@
     box.innerHTML = '<section class="ovp-p"><div class="chtop"><h2 class="ovp-h">' + (HM.tab === "tech" ? "Heatmap technique" : "Heatmap fondamentale") + '</h2><div class="seg" role="group" aria-label="Heatmap"><button type="button" data-hmt="fond" aria-pressed="' + (HM.tab === "fond") + '">Fondamentale</button><button type="button" data-hmt="tech" aria-pressed="' + (HM.tab === "tech") + '">Technique</button></div></div>' + body + "</section>";
   }
   document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-hmt]"); if (!t) return; e.preventDefault(); HM.tab = t.dataset.hmt; try { localStorage.setItem("mf-hm", JSON.stringify(HM)); } catch (x) { /* facultatif */ } if (HM.tab === "tech") loadTa(); hmRender(); });
+  /* ---------- Refonte « Trade Sider », étape 3 (19 déc. 2026) : page « Alfred » (analyste IA) ----------
+     Comme l'écran Alfred de Trade Sider : anneau doré avec le nom de l'agent, lignes de démarrage qui s'affichent une à une, barre
+     de progression, puis la discussion. Les lignes sont de VRAIS contrôles (âge des données du robot, sources à jour, calendrier,
+     cours en direct, relais de l'agent, dernier débriefing IA), jamais un décor. La discussion est celle de l'agent existant
+     (#iaAgent, relais Cloudflare, code d'accès gardé sur l'appareil) : déplacée ici, remise dans le Briefing du matin ensuite. */
+  var AL = { at: 0, mark: null };
+  var AL_Q = ["Pourquoi l'or bouge aujourd'hui ?", "Résume ce qu'attendent les banques centrales", "Que dois-je surveiller cette semaine ?", "Quelle devise est la plus forte en ce moment, et pourquoi ?", "Quels chiffres sortent aujourd'hui et lesquels comptent ?"];
+  function alName() { var n = typeof agName === "function" ? agName() : "Agent IA"; return n === "Agent IA" ? "Alfred" : n; }
+  function alChecks() {
+    var L = [], age = AUTO && AUTO.generated ? Math.round((Date.now() - Date.parse(AUTO.generated)) / 6e4) : null;
+    L.push(["Données du robot", age === null ? "en attente" : "relevées il y a " + age + " min", age !== null && age < 45]);
+    try { var tl = srcTally(); L.push(["Sources contrôlées", tl.ok + " / " + tl.tot + " à jour", tl.ok / Math.max(1, tl.tot) > 0.9]); } catch (e) { L.push(["Sources contrôlées", "en attente", false]); }
+    var E = (AUTO && AUTO.calendar && AUTO.calendar.events) || []; L.push(["Calendrier économique", E.length + " annonces chargées", E.length > 0]);
+    var lq = typeof LIVE !== "undefined" && LIVE && LIVE.at ? Math.round((Date.now() - LIVE.at) / 1e3) : null, wk = typeof fxWeekend === "function" && fxWeekend();
+    L.push(["Cours en direct", lq === null ? (wk ? "marchés fermés (week-end)" : "en attente") : wk ? "marchés fermés (week-end)" : "relus il y a " + lq + " s", lq !== null && lq < 180 && !wk ? true : wk ? null : false]);
+    L.push(["Relais de l'analyste", IAG.url ? "en ligne" : "désactivé", !!IAG.url]);
+    var ia = typeof IAD !== "undefined" && IAD && IAD.generated; L.push(["Dernier débriefing IA", ia ? iaWhen(ia) : "en attente", !!ia]);
+    return L;
+  }
+  function alHtml(boot) {
+    var nm = alName();
+    return '<section class="ovp-p alwrap"><div class="alstage' + (boot ? " boot" : " done") + '" id="alStage"><div class="alring"><i></i><i></i><b>' + esc(nm.toUpperCase()) + '</b></div>' +
+      '<ul class="alboot" id="alBoot">' + alChecks().map(function (c, i) { return '<li style="--i:' + i + '"><span>' + esc(c[0]) + '</span><span class="aldots"></span><span class="alv">' + esc(c[1]) + '</span><b class="' + (c[2] === true ? "ok" : c[2] === null ? "nt" : "ko") + '">' + (c[2] === true ? "OK" : c[2] === null ? "—" : "!") + "</b></li>"; }).join("") + '</ul><div class="albar"><i></i></div></div>' +
+      '<div class="alchat" id="alChat"><div class="alsug">' + AL_Q.map(function (q) { return '<button type="button" class="chip" data-alq="' + esc(q) + '">' + esc(q) + "</button>"; }).join("") + '</div><div id="alSlot"></div>' +
+      '<p class="hint">' + esc(nm) + " répond à partir des données du terminal (robot, calendrier, banques centrales, actualités), sans inventer de chiffre. Analyse indicative, pas un conseil financier. Le nom se change avec le crayon ✎.</p></div></section>";
+  }
+  /* met à jour les lignes de contrôle sans relancer l'animation (données du robot arrivées, débriefing lu…) */
+  function alRefresh() {
+    var ul = $("alBoot"); if (!ul) return;
+    alChecks().forEach(function (c, i) { var li = ul.children[i]; if (!li) return; li.querySelector(".alv").textContent = c[1]; var bb = li.querySelector("b"); bb.className = c[2] === true ? "ok" : c[2] === null ? "nt" : "ko"; bb.textContent = c[2] === true ? "OK" : c[2] === null ? "—" : "!"; });
+  }
+  function alRender() {
+    var box = $("alx"); if (!box) return;
+    if ($("alStage") && $("alSlot") && $("alSlot").querySelector("#iaAgent")) { alRefresh(); return; }
+    var boot = Date.now() - AL.at > 10 * 6e4; AL.at = Date.now();
+    box.innerHTML = alHtml(boot);
+    var ag = $("iaAgent"), slot = $("alSlot");
+    if (ag && slot) { if (!AL.mark && ag.parentNode) { AL.mark = document.createComment("iaAgent"); ag.parentNode.insertBefore(AL.mark, ag); } slot.appendChild(ag); }
+    try { iaagLoadCfg(); iaagReady(); } catch (e) { /* relais non configuré */ }
+    /* le débriefing IA n'est chargé qu'avec le Briefing du matin : on le lit ici aussi, puis on met la ligne à jour */
+    if (!IAD) try { loadIA(true); var tries = 0, iv = setInterval(function () { tries++; if (IAD || tries > 20 || !$("alBoot")) { clearInterval(iv); alRefresh(); } }, 500); } catch (e) { /* facultatif */ }
+    var lg = $("iaagLog"); if (lg && !lg.children.length) { var w = document.createElement("div"); w.className = "iam a alhi"; w.textContent = "Bonjour, je suis " + alName() + ". Posez-moi une question sur l'or, les devises, les indices, les banques centrales ou les chiffres du jour : je réponds avec les données du terminal. Touchez une suggestion ci-dessus pour commencer."; lg.appendChild(w); }
+    if (boot) setTimeout(function () { var s = $("alStage"); if (s) { s.classList.remove("boot"); s.classList.add("done"); } }, 2600);
+  }
+  /* en quittant la page, la discussion retourne dans le Briefing du matin (même élément, même historique) */
+  window.addEventListener("hashchange", function () {
+    if (/^#\/alfred\b/.test(location.hash)) return;
+    var ag = $("iaAgent"); if (ag && AL.mark && AL.mark.parentNode && ag.parentNode !== AL.mark.parentNode) AL.mark.parentNode.insertBefore(ag, AL.mark.nextSibling);
+  });
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-alq]"); if (!t) return; e.preventDefault();
+    var q = $("iaagQ"); if (!q) return; q.value = t.dataset.alq; if (!q.disabled) { var f = $("iaagForm"); if (f) f.requestSubmit ? f.requestSubmit() : f.dispatchEvent(new Event("submit", { cancelable: true })); } else q.focus();
+  });

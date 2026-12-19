@@ -1147,6 +1147,7 @@
      BRANCHES : accueil en tuiles, chaque outil dans sa branche (31 oct. 2026)
      ===================================================================== */
   var BR = [
+    { id: "alfred", grp: "MON BIAIS", t: "Alfred (analyste IA)", ic: "◉", d: "Posez vos questions à l'analyste IA : il répond à partir des données du terminal (robot, calendrier, banques centrales, actualités), sans inventer de chiffre", blocks: [], p: ["alx"] },
     { id: "guide", grp: "MON BIAIS", t: "Mon biais XAUUSD", ic: "◎", d: "Le guide en 8 parties : macro, Fed, marchés, positionnement, géopolitique, annonces et sentiment, États-Unis contre Europe, conclusion avec score S", blocks: ["guide"], p: [] },
     { id: "matin", grp: "MARCHÉ", t: "Briefing du matin", ic: "☀", d: "1. Résumé du jour et publications à l'heure de Kinshasa ; 2. veille fondamentale de l'IA (narratif, rapport de la semaine, fiches instruments) ; 3. ce qui s'est passé (faits vérifiés, séances, publications sorties) ; 4. biais du terminal comparé au biais de l'IA", p: ["bsum", "veille", "p6mat", "ia", "matin", "bcmp"], g: { bsum: "1. Résumé du jour", veille: "2. Analyse de fond", p6mat: "3. Ce qui s'est passé", bcmp: "4. Biais" } },
     { id: "direct", grp: "MARCHÉ", t: "En direct", ic: "◉", d: "Tous les marchés en direct, par catégorie : variation, graphique du jour, plage du jour, mouvement inhabituel, fiche détaillée ; Bloomberg TV, peur et avidité, multi-actifs, sessions", blocks: ["tv"], p: ["lvx", "marches", "multi", "sessions"], g: { marches: "Humeur des marchés", multi: "Multi-actifs et sessions" } },
@@ -1176,6 +1177,7 @@
   /* Une phrase simple par branche : la question à laquelle elle répond et par où commencer */
   var EN_CLAIR = {
     matin: "le résumé à lire en premier chaque matin : ce qui a bougé, les publications du jour à l'heure de Kinshasa et le sens probable de l'or et des devises.",
+    alfred: "un assistant à qui poser vos questions sur les marchés ; il ne répond qu'avec les chiffres du terminal.",
     heatmap: "un tableau de couleurs pour voir d'un coup d'œil quelles devises ont les meilleurs chiffres et quels marchés sont en tendance.",
     recherche: "ce que les grandes banques écrivent et prévoient, rassemblé au même endroit, avec le siège de chacune sur le globe.",
     charts: "plusieurs marchés sur un même graphique pour voir qui monte et qui baisse le plus sur la période choisie.",
@@ -1213,7 +1215,7 @@
     var b = e.target.closest && e.target.closest(".foldbtn"); if (b) { var el = b.closest(".panel"); setFold(el, !el.classList.contains("fold")); return; }
     var h = e.target.closest && e.target.closest(".panel.fold > .ph"); if (h && !e.target.closest("a,button,select,input")) setFold(h.parentNode, false);
   });
-  var WIDE = { chx: 1, rbx: 1, hmx: 1, bsum: 1, veille: 1, bcmp: 1, ia: 1, bce: 1, e19: 1, consensus: 1, ezone: 1, deficits: 1, scenarios: 1, fstr: 1, flux: 1, multi: 1, regime: 1, moteurs: 1, matin: 1, reactions: 1, dotplot: 1, bceproj: 1, cycle: 1, orvol: 1, reserves: 1, force: 1, courbes: 1, indicateurs: 1, calendrier: 1, monde: 1, geopol: 1, maritime: 1, marches: 1, pricing: 1, analyses: 1, videos: 1, robot: 1, saison: 1, heat: 1, or: 1, banques: 1 };
+  var WIDE = { chx: 1, rbx: 1, hmx: 1, alx: 1, bsum: 1, veille: 1, bcmp: 1, ia: 1, bce: 1, e19: 1, consensus: 1, ezone: 1, deficits: 1, scenarios: 1, fstr: 1, flux: 1, multi: 1, regime: 1, moteurs: 1, matin: 1, reactions: 1, dotplot: 1, bceproj: 1, cycle: 1, orvol: 1, reserves: 1, force: 1, courbes: 1, indicateurs: 1, calendrier: 1, monde: 1, geopol: 1, maritime: 1, marches: 1, pricing: 1, analyses: 1, videos: 1, robot: 1, saison: 1, heat: 1, or: 1, banques: 1 };
   var PANEL_BR = {}, curBr = "", rateMinisDone = false;
   /* Nature des données de chaque panneau (demandée par l'audit) : EN DIRECT, DIFFÉRÉ, QUOTIDIEN, HEBDO, MENSUEL, ANNUEL, MANUEL, CALCUL */
   var NATURE = {
@@ -1269,7 +1271,7 @@
     { id: "bc", t: "Banques centrales et taux", ic: "⌂", p: ["banques", "taux"] },
     { id: "macro", t: "Macro", ic: "▤", p: ["macro", "courbes"] },
     { id: "geo", t: "Géopolitique", ic: "⚑", p: ["geo"] },
-    { id: "analyses", t: "Analyses et outils", ic: "◎", p: ["guide", "outils"] },
+    { id: "analyses", t: "Analyses et outils", ic: "◎", p: ["alfred", "guide", "outils"] },
     { id: "sources", t: "Sources et qualité", ic: "✓", p: ["donnees"] }
   ];
   function secOf(id) { return SECT.filter(function (s) { return s.p.indexOf(id) >= 0; })[0] || SECT[0]; }
@@ -1345,7 +1347,8 @@
       if (id === "drivers" || id === "matin" || id === "geo") p6Render(id);
       if (id === "taux") tcRender();
       if (id === "analyse") loadTa();
-      if (id === "heatmap") { loadTa(); hmRender(); } /* 19 déc. 2026 : heatmaps (refonte Trade Sider) */
+      if (id === "heatmap") { loadTa(); hmRender(); }
+      if (id === "alfred") alRender(); /* 19 déc. 2026 : Alfred (refonte Trade Sider) */ /* 19 déc. 2026 : heatmaps (refonte Trade Sider) */
       if (id === "courbes") renderCourbes();
       if (id === "macro") mcxRender(true); /* 14 déc. 2026 : onglets Vue d'ensemble / Comparateur */
       if (id === "geo") { loadGJ(); loadAIS(); renderGeoX(); }

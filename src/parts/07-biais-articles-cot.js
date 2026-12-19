@@ -805,7 +805,7 @@
     document.documentElement.classList.toggle("theme-clair", on);
     var b = $("thBtn"); if (b) { b.textContent = on ? "☾" : "☀"; b.setAttribute("aria-pressed", on ? "true" : "false"); b.title = on ? "Revenir au thème sombre" : "Passer au thème clair"; }
   }
-  function agName() { var n = ""; try { n = localStorage.getItem("mf-agent-nom") || ""; } catch (e) { /* stockage indisponible */ } return n.trim() || "Agent IA"; }
+  function agName() { var n = ""; try { n = localStorage.getItem("mf-agent-nom") || ""; } catch (e) { /* stockage indisponible */ } return n.trim() || "Alfred"; } /* 19 déc. 2026 : nom par défaut de l'analyste, comme sur Trade Sider */
   function agApply() { var s = $("iaagName"); if (s) s.textContent = agName(); }
   thApply(); agApply();
   document.addEventListener("click", function (e) {

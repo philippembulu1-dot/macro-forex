@@ -5503,6 +5503,7 @@
      BRANCHES : accueil en tuiles, chaque outil dans sa branche (31 oct. 2026)
      ===================================================================== */
   var BR = [
+    { id: "alfred", grp: "MON BIAIS", t: "Alfred (analyste IA)", ic: "◉", d: "Posez vos questions à l'analyste IA : il répond à partir des données du terminal (robot, calendrier, banques centrales, actualités), sans inventer de chiffre", blocks: [], p: ["alx"] },
     { id: "guide", grp: "MON BIAIS", t: "Mon biais XAUUSD", ic: "◎", d: "Le guide en 8 parties : macro, Fed, marchés, positionnement, géopolitique, annonces et sentiment, États-Unis contre Europe, conclusion avec score S", blocks: ["guide"], p: [] },
     { id: "matin", grp: "MARCHÉ", t: "Briefing du matin", ic: "☀", d: "1. Résumé du jour et publications à l'heure de Kinshasa ; 2. veille fondamentale de l'IA (narratif, rapport de la semaine, fiches instruments) ; 3. ce qui s'est passé (faits vérifiés, séances, publications sorties) ; 4. biais du terminal comparé au biais de l'IA", p: ["bsum", "veille", "p6mat", "ia", "matin", "bcmp"], g: { bsum: "1. Résumé du jour", veille: "2. Analyse de fond", p6mat: "3. Ce qui s'est passé", bcmp: "4. Biais" } },
     { id: "direct", grp: "MARCHÉ", t: "En direct", ic: "◉", d: "Tous les marchés en direct, par catégorie : variation, graphique du jour, plage du jour, mouvement inhabituel, fiche détaillée ; Bloomberg TV, peur et avidité, multi-actifs, sessions", blocks: ["tv"], p: ["lvx", "marches", "multi", "sessions"], g: { marches: "Humeur des marchés", multi: "Multi-actifs et sessions" } },
@@ -5532,6 +5533,7 @@
   /* Une phrase simple par branche : la question à laquelle elle répond et par où commencer */
   var EN_CLAIR = {
     matin: "le résumé à lire en premier chaque matin : ce qui a bougé, les publications du jour à l'heure de Kinshasa et le sens probable de l'or et des devises.",
+    alfred: "un assistant à qui poser vos questions sur les marchés ; il ne répond qu'avec les chiffres du terminal.",
     heatmap: "un tableau de couleurs pour voir d'un coup d'œil quelles devises ont les meilleurs chiffres et quels marchés sont en tendance.",
     recherche: "ce que les grandes banques écrivent et prévoient, rassemblé au même endroit, avec le siège de chacune sur le globe.",
     charts: "plusieurs marchés sur un même graphique pour voir qui monte et qui baisse le plus sur la période choisie.",
@@ -5569,7 +5571,7 @@
     var b = e.target.closest && e.target.closest(".foldbtn"); if (b) { var el = b.closest(".panel"); setFold(el, !el.classList.contains("fold")); return; }
     var h = e.target.closest && e.target.closest(".panel.fold > .ph"); if (h && !e.target.closest("a,button,select,input")) setFold(h.parentNode, false);
   });
-  var WIDE = { chx: 1, rbx: 1, hmx: 1, bsum: 1, veille: 1, bcmp: 1, ia: 1, bce: 1, e19: 1, consensus: 1, ezone: 1, deficits: 1, scenarios: 1, fstr: 1, flux: 1, multi: 1, regime: 1, moteurs: 1, matin: 1, reactions: 1, dotplot: 1, bceproj: 1, cycle: 1, orvol: 1, reserves: 1, force: 1, courbes: 1, indicateurs: 1, calendrier: 1, monde: 1, geopol: 1, maritime: 1, marches: 1, pricing: 1, analyses: 1, videos: 1, robot: 1, saison: 1, heat: 1, or: 1, banques: 1 };
+  var WIDE = { chx: 1, rbx: 1, hmx: 1, alx: 1, bsum: 1, veille: 1, bcmp: 1, ia: 1, bce: 1, e19: 1, consensus: 1, ezone: 1, deficits: 1, scenarios: 1, fstr: 1, flux: 1, multi: 1, regime: 1, moteurs: 1, matin: 1, reactions: 1, dotplot: 1, bceproj: 1, cycle: 1, orvol: 1, reserves: 1, force: 1, courbes: 1, indicateurs: 1, calendrier: 1, monde: 1, geopol: 1, maritime: 1, marches: 1, pricing: 1, analyses: 1, videos: 1, robot: 1, saison: 1, heat: 1, or: 1, banques: 1 };
   var PANEL_BR = {}, curBr = "", rateMinisDone = false;
   /* Nature des données de chaque panneau (demandée par l'audit) : EN DIRECT, DIFFÉRÉ, QUOTIDIEN, HEBDO, MENSUEL, ANNUEL, MANUEL, CALCUL */
   var NATURE = {
@@ -5625,7 +5627,7 @@
     { id: "bc", t: "Banques centrales et taux", ic: "⌂", p: ["banques", "taux"] },
     { id: "macro", t: "Macro", ic: "▤", p: ["macro", "courbes"] },
     { id: "geo", t: "Géopolitique", ic: "⚑", p: ["geo"] },
-    { id: "analyses", t: "Analyses et outils", ic: "◎", p: ["guide", "outils"] },
+    { id: "analyses", t: "Analyses et outils", ic: "◎", p: ["alfred", "guide", "outils"] },
     { id: "sources", t: "Sources et qualité", ic: "✓", p: ["donnees"] }
   ];
   function secOf(id) { return SECT.filter(function (s) { return s.p.indexOf(id) >= 0; })[0] || SECT[0]; }
@@ -5701,7 +5703,8 @@
       if (id === "drivers" || id === "matin" || id === "geo") p6Render(id);
       if (id === "taux") tcRender();
       if (id === "analyse") loadTa();
-      if (id === "heatmap") { loadTa(); hmRender(); } /* 19 déc. 2026 : heatmaps (refonte Trade Sider) */
+      if (id === "heatmap") { loadTa(); hmRender(); }
+      if (id === "alfred") alRender(); /* 19 déc. 2026 : Alfred (refonte Trade Sider) */ /* 19 déc. 2026 : heatmaps (refonte Trade Sider) */
       if (id === "courbes") renderCourbes();
       if (id === "macro") mcxRender(true); /* 14 déc. 2026 : onglets Vue d'ensemble / Comparateur */
       if (id === "geo") { loadGJ(); loadAIS(); renderGeoX(); }
@@ -9477,7 +9480,7 @@
     document.documentElement.classList.toggle("theme-clair", on);
     var b = $("thBtn"); if (b) { b.textContent = on ? "☾" : "☀"; b.setAttribute("aria-pressed", on ? "true" : "false"); b.title = on ? "Revenir au thème sombre" : "Passer au thème clair"; }
   }
-  function agName() { var n = ""; try { n = localStorage.getItem("mf-agent-nom") || ""; } catch (e) { /* stockage indisponible */ } return n.trim() || "Agent IA"; }
+  function agName() { var n = ""; try { n = localStorage.getItem("mf-agent-nom") || ""; } catch (e) { /* stockage indisponible */ } return n.trim() || "Alfred"; } /* 19 déc. 2026 : nom par défaut de l'analyste, comme sur Trade Sider */
   function agApply() { var s = $("iaagName"); if (s) s.textContent = agName(); }
   thApply(); agApply();
   document.addEventListener("click", function (e) {
@@ -14285,7 +14288,8 @@
     function () { if (curBr === "banques") bcRender(); },
     function () { laMerge(); if (curBr === "actus") nwAuto(); },
     function () { if (curBr === "recherche" && !document.querySelector(".rbwrap")) rbRender(); },
-    function () { if (curBr === "heatmap") hmRender(); }, /* 19 déc. 2026 : page ouverte avant l'arrivée des données */ /* 18 déc. 2026 : les articles lus en direct restent après chaque relecture du robot */
+    function () { if (curBr === "heatmap") hmRender(); },
+    function () { if (curBr === "alfred") alRefresh(); }, /* 19 déc. 2026 : page ouverte avant l'arrivée des données */ /* 18 déc. 2026 : les articles lus en direct restent après chaque relecture du robot */
     function () { if (curBr === "drivers" || curBr === "matin" || curBr === "geo") p6Render(curBr); },
     function () { if (curBr === "taux") tcRender(); },
     function () { if (curBr === "macro") mcxRender(); },
@@ -14591,6 +14595,59 @@
     box.innerHTML = '<section class="ovp-p"><div class="chtop"><h2 class="ovp-h">' + (HM.tab === "tech" ? "Heatmap technique" : "Heatmap fondamentale") + '</h2><div class="seg" role="group" aria-label="Heatmap"><button type="button" data-hmt="fond" aria-pressed="' + (HM.tab === "fond") + '">Fondamentale</button><button type="button" data-hmt="tech" aria-pressed="' + (HM.tab === "tech") + '">Technique</button></div></div>' + body + "</section>";
   }
   document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-hmt]"); if (!t) return; e.preventDefault(); HM.tab = t.dataset.hmt; try { localStorage.setItem("mf-hm", JSON.stringify(HM)); } catch (x) { /* facultatif */ } if (HM.tab === "tech") loadTa(); hmRender(); });
+  /* ---------- Refonte « Trade Sider », étape 3 (19 déc. 2026) : page « Alfred » (analyste IA) ----------
+     Comme l'écran Alfred de Trade Sider : anneau doré avec le nom de l'agent, lignes de démarrage qui s'affichent une à une, barre
+     de progression, puis la discussion. Les lignes sont de VRAIS contrôles (âge des données du robot, sources à jour, calendrier,
+     cours en direct, relais de l'agent, dernier débriefing IA), jamais un décor. La discussion est celle de l'agent existant
+     (#iaAgent, relais Cloudflare, code d'accès gardé sur l'appareil) : déplacée ici, remise dans le Briefing du matin ensuite. */
+  var AL = { at: 0, mark: null };
+  var AL_Q = ["Pourquoi l'or bouge aujourd'hui ?", "Résume ce qu'attendent les banques centrales", "Que dois-je surveiller cette semaine ?", "Quelle devise est la plus forte en ce moment, et pourquoi ?", "Quels chiffres sortent aujourd'hui et lesquels comptent ?"];
+  function alName() { var n = typeof agName === "function" ? agName() : "Agent IA"; return n === "Agent IA" ? "Alfred" : n; }
+  function alChecks() {
+    var L = [], age = AUTO && AUTO.generated ? Math.round((Date.now() - Date.parse(AUTO.generated)) / 6e4) : null;
+    L.push(["Données du robot", age === null ? "en attente" : "relevées il y a " + age + " min", age !== null && age < 45]);
+    try { var tl = srcTally(); L.push(["Sources contrôlées", tl.ok + " / " + tl.tot + " à jour", tl.ok / Math.max(1, tl.tot) > 0.9]); } catch (e) { L.push(["Sources contrôlées", "en attente", false]); }
+    var E = (AUTO && AUTO.calendar && AUTO.calendar.events) || []; L.push(["Calendrier économique", E.length + " annonces chargées", E.length > 0]);
+    var lq = typeof LIVE !== "undefined" && LIVE && LIVE.at ? Math.round((Date.now() - LIVE.at) / 1e3) : null, wk = typeof fxWeekend === "function" && fxWeekend();
+    L.push(["Cours en direct", lq === null ? (wk ? "marchés fermés (week-end)" : "en attente") : wk ? "marchés fermés (week-end)" : "relus il y a " + lq + " s", lq !== null && lq < 180 && !wk ? true : wk ? null : false]);
+    L.push(["Relais de l'analyste", IAG.url ? "en ligne" : "désactivé", !!IAG.url]);
+    var ia = typeof IAD !== "undefined" && IAD && IAD.generated; L.push(["Dernier débriefing IA", ia ? iaWhen(ia) : "en attente", !!ia]);
+    return L;
+  }
+  function alHtml(boot) {
+    var nm = alName();
+    return '<section class="ovp-p alwrap"><div class="alstage' + (boot ? " boot" : " done") + '" id="alStage"><div class="alring"><i></i><i></i><b>' + esc(nm.toUpperCase()) + '</b></div>' +
+      '<ul class="alboot" id="alBoot">' + alChecks().map(function (c, i) { return '<li style="--i:' + i + '"><span>' + esc(c[0]) + '</span><span class="aldots"></span><span class="alv">' + esc(c[1]) + '</span><b class="' + (c[2] === true ? "ok" : c[2] === null ? "nt" : "ko") + '">' + (c[2] === true ? "OK" : c[2] === null ? "—" : "!") + "</b></li>"; }).join("") + '</ul><div class="albar"><i></i></div></div>' +
+      '<div class="alchat" id="alChat"><div class="alsug">' + AL_Q.map(function (q) { return '<button type="button" class="chip" data-alq="' + esc(q) + '">' + esc(q) + "</button>"; }).join("") + '</div><div id="alSlot"></div>' +
+      '<p class="hint">' + esc(nm) + " répond à partir des données du terminal (robot, calendrier, banques centrales, actualités), sans inventer de chiffre. Analyse indicative, pas un conseil financier. Le nom se change avec le crayon ✎.</p></div></section>";
+  }
+  /* met à jour les lignes de contrôle sans relancer l'animation (données du robot arrivées, débriefing lu…) */
+  function alRefresh() {
+    var ul = $("alBoot"); if (!ul) return;
+    alChecks().forEach(function (c, i) { var li = ul.children[i]; if (!li) return; li.querySelector(".alv").textContent = c[1]; var bb = li.querySelector("b"); bb.className = c[2] === true ? "ok" : c[2] === null ? "nt" : "ko"; bb.textContent = c[2] === true ? "OK" : c[2] === null ? "—" : "!"; });
+  }
+  function alRender() {
+    var box = $("alx"); if (!box) return;
+    if ($("alStage") && $("alSlot") && $("alSlot").querySelector("#iaAgent")) { alRefresh(); return; }
+    var boot = Date.now() - AL.at > 10 * 6e4; AL.at = Date.now();
+    box.innerHTML = alHtml(boot);
+    var ag = $("iaAgent"), slot = $("alSlot");
+    if (ag && slot) { if (!AL.mark && ag.parentNode) { AL.mark = document.createComment("iaAgent"); ag.parentNode.insertBefore(AL.mark, ag); } slot.appendChild(ag); }
+    try { iaagLoadCfg(); iaagReady(); } catch (e) { /* relais non configuré */ }
+    /* le débriefing IA n'est chargé qu'avec le Briefing du matin : on le lit ici aussi, puis on met la ligne à jour */
+    if (!IAD) try { loadIA(true); var tries = 0, iv = setInterval(function () { tries++; if (IAD || tries > 20 || !$("alBoot")) { clearInterval(iv); alRefresh(); } }, 500); } catch (e) { /* facultatif */ }
+    var lg = $("iaagLog"); if (lg && !lg.children.length) { var w = document.createElement("div"); w.className = "iam a alhi"; w.textContent = "Bonjour, je suis " + alName() + ". Posez-moi une question sur l'or, les devises, les indices, les banques centrales ou les chiffres du jour : je réponds avec les données du terminal. Touchez une suggestion ci-dessus pour commencer."; lg.appendChild(w); }
+    if (boot) setTimeout(function () { var s = $("alStage"); if (s) { s.classList.remove("boot"); s.classList.add("done"); } }, 2600);
+  }
+  /* en quittant la page, la discussion retourne dans le Briefing du matin (même élément, même historique) */
+  window.addEventListener("hashchange", function () {
+    if (/^#\/alfred\b/.test(location.hash)) return;
+    var ag = $("iaAgent"); if (ag && AL.mark && AL.mark.parentNode && ag.parentNode !== AL.mark.parentNode) AL.mark.parentNode.insertBefore(ag, AL.mark.nextSibling);
+  });
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-alq]"); if (!t) return; e.preventDefault();
+    var q = $("iaagQ"); if (!q) return; q.value = t.dataset.alq; if (!q.disabled) { var f = $("iaagForm"); if (f) f.requestSubmit ? f.requestSubmit() : f.dispatchEvent(new Event("submit", { cancelable: true })); } else q.focus();
+  });
   /* ---------- Aspect du terminal, version 3 (7 déc. 2026) ----------
      Barre latérale refaite (logo, icônes, section active), bloc « état du terminal » (heure de Kinshasa, places ouvertes,
      âge des données, compte à rebours de la prochaine relecture automatique), barre de progression et effets d'entrée
@@ -14875,7 +14932,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-19T16:45:55"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-19T16:53:34"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
