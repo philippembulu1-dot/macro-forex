@@ -2916,8 +2916,11 @@ def do_cb_news(data):
             if not re.search(rx, t):
                 continue
             m = re.search(r"\b(raises?|hikes?|lifts?|increases?|cuts?|lowers?|reduces?|holds?|keeps?|leaves?|maintains?|stays?|unchanged)\b.{0,70}?(-?\d{1,2}(?:\.\d{1,2})?)\s?(?:%|per ?cent)", t, re.I)
-            if not m or re.search(r"\b(expect|expected|seen|likely|could|may|might|forecast|poll|preview|bets?|odds|will|set to|ahead|eyes|weighs|to (?:hold|raise|hike|cut|keep))\b", t, re.I):
+            if not m or re.search(r"\b(expect|expected|seen|likely|could|may|might|forecast|poll|preview|bets?|odds|will|set to|ahead|eyes|weighs|to (?:hold|raise|hike|cut|keep|pause)|signal|pause|economists|analysts?|says?|should)\b", t, re.I):
                 continue  # on ne garde que les décisions annoncées, pas les prévisions
+            # 19 déc. 2026 : le chiffre doit être le taux, pas l'inflation (« … pause rate hikes as inflation cools to 2.4% » lu à tort)
+            if re.search(r"\b(inflation|CPI|prices?|GDP|growth|unemployment|jobless|wages?|yields?)\b", t[m.start(1):m.end(2)], re.I):
+                continue
             try:
                 d = datetime.strptime((it.findtext("pubDate") or "")[:25], "%a, %d %b %Y %H:%M:%S").strftime("%Y-%m-%d")
             except Exception:

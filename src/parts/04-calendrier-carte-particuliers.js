@@ -1154,6 +1154,7 @@
     { id: "or", grp: "MARCHÉ", t: "Or", ic: "◆", d: "L'or maintenant : variations, graphique de 1 jour à tout l'historique, niveaux clés ; ce qui le fait bouger (6 piliers), flux (ETF, banques centrales, fonds), volatilité", p: ["ogx", "scorecard", "scenarios", "flux", "orvol"], g: { scorecard: "Ce qui fait bouger l'or", orvol: "Volatilité" } },
     { id: "drivers", grp: "MARCHÉ", t: "Drivers et devises", ic: "⇄", d: "Ce qui fait bouger le marché maintenant, régime de risque, drivers avec historique et composantes, force des devises, catalyseurs à venir", blocks: [], p: ["p6drv", "mkx", "moteurs", "fstr", "force", "heat", "paires", "selPanel", "~duo"], g: {} },
     { id: "analyse", grp: "MARCHÉ", t: "Analyse technique", ic: "∿", d: "Graphique TradingView de chaque paire, de l'or et des indices : indicateurs, outils de dessin, toutes les unités de temps", blocks: ["ta"], p: [] },
+    { id: "heatmap", grp: "MARCHÉ", t: "Heatmaps", ic: "▦", d: "Les 8 devises et les grands marchés en couleurs : heatmap fondamentale (chiffres macro de chaque économie) et heatmap technique (tendance sur 1 h, 4 h et 1 jour)", blocks: [], p: ["hmx"] },
     { id: "calendrier", grp: "MARCHÉ", t: "Calendrier économique", ic: "▦", d: "Prochaines annonces avec compte à rebours, chiffres réels contre prévus, semaine passée", blocks: ["next", "rel"], p: ["calendrier", "semaine"], g: { calendrier: "Calendrier complet" } }, /* 19 déc. 2026 : « Surprises économiques » et « Mémoire des réactions » retirés de la page à la demande de l'utilisateur */
     { id: "actus", grp: "MARCHÉ", t: "Actualités et analyses", ic: "✎", d: "L'essentiel du jour, le fil en direct, les notes des banques, les articles à lire, les vidéos et d'où viennent les articles", p: ["nwx"] },
     { id: "recherche", grp: "MARCHÉ", t: "Recherche des banques", ic: "◍", d: "Notes, prévisions et citations des grandes banques, sur un globe et banque par banque : ce que disent Goldman, UBS, ING, JPMorgan, Westpac et les autres", blocks: [], p: ["rbx"] },
@@ -1175,6 +1176,7 @@
   /* Une phrase simple par branche : la question à laquelle elle répond et par où commencer */
   var EN_CLAIR = {
     matin: "le résumé à lire en premier chaque matin : ce qui a bougé, les publications du jour à l'heure de Kinshasa et le sens probable de l'or et des devises.",
+    heatmap: "un tableau de couleurs pour voir d'un coup d'œil quelles devises ont les meilleurs chiffres et quels marchés sont en tendance.",
     recherche: "ce que les grandes banques écrivent et prévoient, rassemblé au même endroit, avec le siège de chacune sur le globe.",
     charts: "plusieurs marchés sur un même graphique pour voir qui monte et qui baisse le plus sur la période choisie.",
     direct: "les prix qui bougent maintenant, Bloomberg TV et l'humeur des marchés (peur ou confiance).",
@@ -1211,7 +1213,7 @@
     var b = e.target.closest && e.target.closest(".foldbtn"); if (b) { var el = b.closest(".panel"); setFold(el, !el.classList.contains("fold")); return; }
     var h = e.target.closest && e.target.closest(".panel.fold > .ph"); if (h && !e.target.closest("a,button,select,input")) setFold(h.parentNode, false);
   });
-  var WIDE = { chx: 1, rbx: 1, bsum: 1, veille: 1, bcmp: 1, ia: 1, bce: 1, e19: 1, consensus: 1, ezone: 1, deficits: 1, scenarios: 1, fstr: 1, flux: 1, multi: 1, regime: 1, moteurs: 1, matin: 1, reactions: 1, dotplot: 1, bceproj: 1, cycle: 1, orvol: 1, reserves: 1, force: 1, courbes: 1, indicateurs: 1, calendrier: 1, monde: 1, geopol: 1, maritime: 1, marches: 1, pricing: 1, analyses: 1, videos: 1, robot: 1, saison: 1, heat: 1, or: 1, banques: 1 };
+  var WIDE = { chx: 1, rbx: 1, hmx: 1, bsum: 1, veille: 1, bcmp: 1, ia: 1, bce: 1, e19: 1, consensus: 1, ezone: 1, deficits: 1, scenarios: 1, fstr: 1, flux: 1, multi: 1, regime: 1, moteurs: 1, matin: 1, reactions: 1, dotplot: 1, bceproj: 1, cycle: 1, orvol: 1, reserves: 1, force: 1, courbes: 1, indicateurs: 1, calendrier: 1, monde: 1, geopol: 1, maritime: 1, marches: 1, pricing: 1, analyses: 1, videos: 1, robot: 1, saison: 1, heat: 1, or: 1, banques: 1 };
   var PANEL_BR = {}, curBr = "", rateMinisDone = false;
   /* Nature des données de chaque panneau (demandée par l'audit) : EN DIRECT, DIFFÉRÉ, QUOTIDIEN, HEBDO, MENSUEL, ANNUEL, MANUEL, CALCUL */
   var NATURE = {
@@ -1262,7 +1264,7 @@
     /* 13 déc. 2026 : rubriques rangées dans l'ordre d'usage d'un trader (prix → agenda → banques centrales → macro → géopolitique),
        pages de Marchés rangées par famille : prix (direct, or, devises, technique) → positions (COT, particuliers) → statistiques */
     { id: "tableau", t: "Tableau de bord", ic: "▣", p: ["", "matin", "conf", "alertes"] },
-    { id: "marches", t: "Marchés", ic: "◆", p: ["direct", "charts", "or", "drivers", "analyse", "cot", "dmx", "correl", "saison"] },
+    { id: "marches", t: "Marchés", ic: "◆", p: ["direct", "charts", "or", "drivers", "analyse", "heatmap", "cot", "dmx", "correl", "saison"] },
     { id: "news", t: "Actualités et calendrier", ic: "▦", p: ["calendrier", "actus", "recherche"] },
     { id: "bc", t: "Banques centrales et taux", ic: "⌂", p: ["banques", "taux"] },
     { id: "macro", t: "Macro", ic: "▤", p: ["macro", "courbes"] },
@@ -1343,6 +1345,7 @@
       if (id === "drivers" || id === "matin" || id === "geo") p6Render(id);
       if (id === "taux") tcRender();
       if (id === "analyse") loadTa();
+      if (id === "heatmap") { loadTa(); hmRender(); } /* 19 déc. 2026 : heatmaps (refonte Trade Sider) */
       if (id === "courbes") renderCourbes();
       if (id === "macro") mcxRender(true); /* 14 déc. 2026 : onglets Vue d'ensemble / Comparateur */
       if (id === "geo") { loadGJ(); loadAIS(); renderGeoX(); }

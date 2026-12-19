@@ -3196,7 +3196,9 @@
     var nw = AUTO && AUTO.cb_news && AUTO.cb_news[m.c];
     /* 19 déc. 2026 : comparée à la date du DERNIER CHANGEMENT (la série de la BCE reste à l'ancien taux jusqu'à l'entrée en vigueur,
        quelques jours après la décision : le 2,75 % du 17 déc. n'apparaissait pas) */
-    if (a && nw && nw.d > String(a.since || a.d).slice(0, 10) && Math.abs(nw.v - (m.c === "USD" ? a.v - 0.125 : a.v)) > 0.001) a = { v: nw.v, d: nw.d, s: "décision du " + shortD(nw.d) + " annoncée dans la presse (" + nw.cb + ")", since: nw.d, prev: a.v, recent: true };
+    var nwD = nw ? nw.v - (m.c === "USD" ? a.v - 0.125 : a.v) : 0, nwStep = Math.abs(nwD / 0.25 - Math.round(nwD / 0.25)) < 0.01 && Math.abs(nwD) <= 1.0001, nwDir = !nw || nw.act === "maintien" || (nw.act === "hausse" ? nwD > 0 : nwD < 0);
+    /* garde-fous : un changement de taux se fait par paliers de 0,25 point, d'un point au plus, et dans le sens annoncé */
+    if (a && nw && nwStep && nwDir && nw.d > String(a.since || a.d).slice(0, 10) && Math.abs(nwD) > 0.001) a = { v: nw.v, d: nw.d, s: "décision du " + shortD(nw.d) + " annoncée dans la presse (" + nw.cb + ")", since: nw.d, prev: a.v, recent: true };
     if (a && ageDays(a.d) <= 60) return { v: a.v, d: a.d, src: a.s, auto: true, since: a.since || null, prev: a.prev === undefined ? null : a.prev, recent: !!a.recent };
     return { v: m.r, d: MANUAL[0].d, src: "saisie manuelle", auto: false };
   }
@@ -5508,6 +5510,7 @@
     { id: "or", grp: "MARCHÉ", t: "Or", ic: "◆", d: "L'or maintenant : variations, graphique de 1 jour à tout l'historique, niveaux clés ; ce qui le fait bouger (6 piliers), flux (ETF, banques centrales, fonds), volatilité", p: ["ogx", "scorecard", "scenarios", "flux", "orvol"], g: { scorecard: "Ce qui fait bouger l'or", orvol: "Volatilité" } },
     { id: "drivers", grp: "MARCHÉ", t: "Drivers et devises", ic: "⇄", d: "Ce qui fait bouger le marché maintenant, régime de risque, drivers avec historique et composantes, force des devises, catalyseurs à venir", blocks: [], p: ["p6drv", "mkx", "moteurs", "fstr", "force", "heat", "paires", "selPanel", "~duo"], g: {} },
     { id: "analyse", grp: "MARCHÉ", t: "Analyse technique", ic: "∿", d: "Graphique TradingView de chaque paire, de l'or et des indices : indicateurs, outils de dessin, toutes les unités de temps", blocks: ["ta"], p: [] },
+    { id: "heatmap", grp: "MARCHÉ", t: "Heatmaps", ic: "▦", d: "Les 8 devises et les grands marchés en couleurs : heatmap fondamentale (chiffres macro de chaque économie) et heatmap technique (tendance sur 1 h, 4 h et 1 jour)", blocks: [], p: ["hmx"] },
     { id: "calendrier", grp: "MARCHÉ", t: "Calendrier économique", ic: "▦", d: "Prochaines annonces avec compte à rebours, chiffres réels contre prévus, semaine passée", blocks: ["next", "rel"], p: ["calendrier", "semaine"], g: { calendrier: "Calendrier complet" } }, /* 19 déc. 2026 : « Surprises économiques » et « Mémoire des réactions » retirés de la page à la demande de l'utilisateur */
     { id: "actus", grp: "MARCHÉ", t: "Actualités et analyses", ic: "✎", d: "L'essentiel du jour, le fil en direct, les notes des banques, les articles à lire, les vidéos et d'où viennent les articles", p: ["nwx"] },
     { id: "recherche", grp: "MARCHÉ", t: "Recherche des banques", ic: "◍", d: "Notes, prévisions et citations des grandes banques, sur un globe et banque par banque : ce que disent Goldman, UBS, ING, JPMorgan, Westpac et les autres", blocks: [], p: ["rbx"] },
@@ -5529,6 +5532,7 @@
   /* Une phrase simple par branche : la question à laquelle elle répond et par où commencer */
   var EN_CLAIR = {
     matin: "le résumé à lire en premier chaque matin : ce qui a bougé, les publications du jour à l'heure de Kinshasa et le sens probable de l'or et des devises.",
+    heatmap: "un tableau de couleurs pour voir d'un coup d'œil quelles devises ont les meilleurs chiffres et quels marchés sont en tendance.",
     recherche: "ce que les grandes banques écrivent et prévoient, rassemblé au même endroit, avec le siège de chacune sur le globe.",
     charts: "plusieurs marchés sur un même graphique pour voir qui monte et qui baisse le plus sur la période choisie.",
     direct: "les prix qui bougent maintenant, Bloomberg TV et l'humeur des marchés (peur ou confiance).",
@@ -5565,7 +5569,7 @@
     var b = e.target.closest && e.target.closest(".foldbtn"); if (b) { var el = b.closest(".panel"); setFold(el, !el.classList.contains("fold")); return; }
     var h = e.target.closest && e.target.closest(".panel.fold > .ph"); if (h && !e.target.closest("a,button,select,input")) setFold(h.parentNode, false);
   });
-  var WIDE = { chx: 1, rbx: 1, bsum: 1, veille: 1, bcmp: 1, ia: 1, bce: 1, e19: 1, consensus: 1, ezone: 1, deficits: 1, scenarios: 1, fstr: 1, flux: 1, multi: 1, regime: 1, moteurs: 1, matin: 1, reactions: 1, dotplot: 1, bceproj: 1, cycle: 1, orvol: 1, reserves: 1, force: 1, courbes: 1, indicateurs: 1, calendrier: 1, monde: 1, geopol: 1, maritime: 1, marches: 1, pricing: 1, analyses: 1, videos: 1, robot: 1, saison: 1, heat: 1, or: 1, banques: 1 };
+  var WIDE = { chx: 1, rbx: 1, hmx: 1, bsum: 1, veille: 1, bcmp: 1, ia: 1, bce: 1, e19: 1, consensus: 1, ezone: 1, deficits: 1, scenarios: 1, fstr: 1, flux: 1, multi: 1, regime: 1, moteurs: 1, matin: 1, reactions: 1, dotplot: 1, bceproj: 1, cycle: 1, orvol: 1, reserves: 1, force: 1, courbes: 1, indicateurs: 1, calendrier: 1, monde: 1, geopol: 1, maritime: 1, marches: 1, pricing: 1, analyses: 1, videos: 1, robot: 1, saison: 1, heat: 1, or: 1, banques: 1 };
   var PANEL_BR = {}, curBr = "", rateMinisDone = false;
   /* Nature des données de chaque panneau (demandée par l'audit) : EN DIRECT, DIFFÉRÉ, QUOTIDIEN, HEBDO, MENSUEL, ANNUEL, MANUEL, CALCUL */
   var NATURE = {
@@ -5616,7 +5620,7 @@
     /* 13 déc. 2026 : rubriques rangées dans l'ordre d'usage d'un trader (prix → agenda → banques centrales → macro → géopolitique),
        pages de Marchés rangées par famille : prix (direct, or, devises, technique) → positions (COT, particuliers) → statistiques */
     { id: "tableau", t: "Tableau de bord", ic: "▣", p: ["", "matin", "conf", "alertes"] },
-    { id: "marches", t: "Marchés", ic: "◆", p: ["direct", "charts", "or", "drivers", "analyse", "cot", "dmx", "correl", "saison"] },
+    { id: "marches", t: "Marchés", ic: "◆", p: ["direct", "charts", "or", "drivers", "analyse", "heatmap", "cot", "dmx", "correl", "saison"] },
     { id: "news", t: "Actualités et calendrier", ic: "▦", p: ["calendrier", "actus", "recherche"] },
     { id: "bc", t: "Banques centrales et taux", ic: "⌂", p: ["banques", "taux"] },
     { id: "macro", t: "Macro", ic: "▤", p: ["macro", "courbes"] },
@@ -5697,6 +5701,7 @@
       if (id === "drivers" || id === "matin" || id === "geo") p6Render(id);
       if (id === "taux") tcRender();
       if (id === "analyse") loadTa();
+      if (id === "heatmap") { loadTa(); hmRender(); } /* 19 déc. 2026 : heatmaps (refonte Trade Sider) */
       if (id === "courbes") renderCourbes();
       if (id === "macro") mcxRender(true); /* 14 déc. 2026 : onglets Vue d'ensemble / Comparateur */
       if (id === "geo") { loadGJ(); loadAIS(); renderGeoX(); }
@@ -14279,7 +14284,8 @@
     function () { if (curBr === "or") ogRender(); },
     function () { if (curBr === "banques") bcRender(); },
     function () { laMerge(); if (curBr === "actus") nwAuto(); },
-    function () { if (curBr === "recherche" && !document.querySelector(".rbwrap")) rbRender(); }, /* 19 déc. 2026 : page ouverte avant l'arrivée des données */ /* 18 déc. 2026 : les articles lus en direct restent après chaque relecture du robot */
+    function () { if (curBr === "recherche" && !document.querySelector(".rbwrap")) rbRender(); },
+    function () { if (curBr === "heatmap") hmRender(); }, /* 19 déc. 2026 : page ouverte avant l'arrivée des données */ /* 18 déc. 2026 : les articles lus en direct restent après chaque relecture du robot */
     function () { if (curBr === "drivers" || curBr === "matin" || curBr === "geo") p6Render(curBr); },
     function () { if (curBr === "taux") tcRender(); },
     function () { if (curBr === "macro") mcxRender(); },
@@ -14533,6 +14539,58 @@
     if (t.dataset.rbk) RB.k = t.dataset.rbk; else { RB.f = RB.f === t.dataset.rbb ? "" : t.dataset.rbb; if (!RB.f) RB.auto = true; }
     rbRender();
   });
+  /* ---------- Refonte « Trade Sider », étape 3 (19 déc. 2026) : page « Heatmaps » (fondamentale et technique) ----------
+     Fondamentale : les 8 devises en lignes, les indicateurs en colonnes. Chaque case = dernier chiffre publié ; sa couleur dit si
+     ce chiffre soutient la devise (vert) ou la pèse (rouge), selon sa place dans l'historique relevé (rang 0-100 %) et le sens
+     favorable de l'indicateur. Score = moyenne des cases. Technique : chaque marché sur 1 h, 4 h, 1 jour : position contre les
+     moyennes 20 et 50, MACD, RSI. Tout est calculé ici sur les séries déjà relevées : aucun chiffre ajouté. */
+  var HM = { tab: "fond" };
+  try { var hms = JSON.parse(localStorage.getItem("mf-hm") || "{}"); if (hms.tab) HM.tab = hms.tab; } catch (e) { /* facultatif */ }
+  var HM_COLS = [["rate", "Taux"], ["cpi", "Inflation"], ["core", "Sous-jac."], ["gdpy", "PIB a/a"], ["gdpq", "PIB t/t"], ["unemp", "Chômage"], ["pmim", "PMI / ISM", "ismm"], ["retail", "Ventes"], ["trade", "Balance"], ["conf", "Confiance"], ["wage", "Salaires"]];
+  function hmCol(v) { if (v === null || v === undefined || isNaN(v)) return "transparent"; var a = Math.min(1, Math.abs(v)); return v > 0 ? "rgba(63,191,134," + (0.12 + a * 0.55).toFixed(2) + ")" : "rgba(229,88,108," + (0.12 + a * 0.55).toFixed(2) + ")"; }
+  function hmFond() {
+    var rows = IND_C.map(function (c) {
+      var cells = HM_COLS.map(function (col) {
+        var S = null; try { S = mcxSer(col[0], c) || (col[2] ? mcxSer(col[2], c) : null); } catch (e) { S = null; }
+        if (!S || S.rows.length < 2) return { s: null };
+        var R = S.rows, l = R[R.length - 1], vals = R.map(function (e) { return e.a; }).filter(function (v) { return typeof v === "number"; });
+        var rk = vals.filter(function (v) { return v <= l.a; }).length / vals.length, dir = col[0] === "rate" ? 1 : mpDir(S.k), p = R[R.length - 2];
+        /* taux : place dans l'historique + sens du dernier mouvement ; autres : place dans l'historique selon le sens favorable */
+        var sc = col[0] === "rate" ? Math.max(-1, Math.min(1, (rk - 0.5) * 2 * 0.5 + (l.a > p.a ? 0.5 : l.a < p.a ? -0.5 : 0))) : dir ? (rk - 0.5) * 2 * dir : 0;
+        return { s: sc, v: mcxNum(S, l.a).replace(/ %$/, " %"), d: l.d, k: S.k, l: S.l, fresh: mcxFresh(S).st };
+      });
+      var ok = cells.filter(function (x) { return x.s !== null; }), tot = ok.length ? ok.reduce(function (a, x) { return a + x.s; }, 0) / ok.length : null;
+      return { c: c, cells: cells, tot: tot, n: ok.length };
+    }).sort(function (a, b) { return (b.tot || -9) - (a.tot || -9); });
+    return '<div class="tbl hmtbl"><table class="hm"><thead><tr><th>Devise</th><th class="c">Score</th>' + HM_COLS.map(function (c) { return '<th class="c">' + c[1] + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      rows.map(function (r, i) { return '<tr><td class="hmc"><span class="num hmrk">' + (i + 1) + "</span>" + calFlag(r.c) + " <b>" + r.c + '</b></td><td class="c num hmtot" style="background:' + hmCol(r.tot) + '">' + (r.tot === null ? "–" : (r.tot > 0 ? "+" : "") + fmtN(r.tot * 100, 0)) + "</td>" +
+        r.cells.map(function (x) { return x.s === null ? '<td class="c hmna">–</td>' : '<td class="c num hmcell" style="background:' + hmCol(x.s) + '" title="' + esc(x.l) + " · " + mcxDate(x.d) + '">' + esc(x.v) + "</td>"; }).join("") + "</tr>"; }).join("") +
+      '</tbody></table></div><p class="hint">Vert = le dernier chiffre soutient la devise (haut dans son historique pour un indicateur où « plus haut » aide la devise, bas pour le chômage) ; rouge = il la pèse ; plus la couleur est franche, plus le chiffre est extrême. Taux : niveau dans l\'historique et sens de la dernière décision. Score = moyenne des cases, de −100 à +100. Survolez une case pour le nom exact et la date. Ce n\'est pas un signal de trading.</p>';
+  }
+  var HM_MK = TA_PAIRS.slice(0, 7).concat(["XAUUSD", "DXY", "NAS100", "SPX500"]).concat(TA_PAIRS.slice(7));
+  function hmTech() {
+    var TF = [["H1", "1 heure"], ["H4", "4 heures"], ["D", "1 jour"]];
+    var rows = HM_MK.map(function (m) {
+      var cells = TF.map(function (tf) {
+        var R = null; try { R = taCalc(m, tf[0]); } catch (e) { R = null; } if (!R) return null;
+        var n = R.v.length - 1, px = R.v[n], a20 = R.ma20[n], a50 = R.ma50[n], rsi = R.rsi[n], mh = R.macd && R.macd.m ? R.macd.m[n] : null; /* ligne MACD (moyenne 12 − moyenne 26) */
+        var s = 0, k = 0; if (a20 !== null && a20 !== undefined) { s += px > a20 ? 1 : -1; k++; } if (a20 && a50) { s += a20 > a50 ? 1 : -1; k++; } if (mh !== null && mh !== undefined) { s += mh > 0 ? 1 : -1; k++; }
+        return { s: k ? s / k : null, rsi: rsi };
+      });
+      return { m: m, cells: cells };
+    }).filter(function (r) { return r.cells.some(Boolean); });
+    var lab = function (s) { return s === null ? "–" : s >= 0.99 ? "▲▲ haussier" : s > 0 ? "▲ plutôt haussier" : s <= -0.99 ? "▼▼ baissier" : s < 0 ? "▼ plutôt baissier" : "= neutre"; };
+    return '<div class="tbl hmtbl"><table class="hm"><thead><tr><th>Marché</th>' + TF.map(function (t) { return '<th class="c">' + t[1] + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      rows.map(function (r) { return "<tr><td class=\"hmc\"><b>" + esc(TA_OTHER[r.m] ? TA_OTHER[r.m][2] : r.m.slice(0, 3) + "/" + r.m.slice(3)) + "</b></td>" + r.cells.map(function (x) { return !x || x.s === null ? '<td class="c hmna">–</td>' : '<td class="c hmcell" style="background:' + hmCol(x.s) + '"><span>' + lab(x.s) + '</span><small class="num">RSI ' + (x.rsi === null || x.rsi === undefined ? "–" : Math.round(x.rsi)) + (x.rsi >= 70 ? " · suracheté" : x.rsi <= 30 && x.rsi !== null ? " · survendu" : "") + "</small></td>"; }).join("") + "</tr>"; }).join("") +
+      '</tbody></table></div><p class="hint">Pour chaque unité de temps : cours au-dessus de sa moyenne 20, moyenne 20 au-dessus de la 50, MACD positif ; 3 sur 3 = haussier, 0 sur 3 = baissier. RSI au-dessus de 70 = suracheté, sous 30 = survendu. Bougies Yahoo relevées par le robot (paires croisées recalculées) : en différé, pas en temps réel. Ce n\'est pas un signal de trading.</p>';
+  }
+  function hmRender() {
+    var box = $("hmx"); if (!box) return;
+    if (!AUTO) { box.innerHTML = '<p class="hint">Données du robot en attente.</p>'; return; }
+    var body = ""; try { body = HM.tab === "tech" ? hmTech() : hmFond(); } catch (e) { body = '<p class="hint">Tableau indisponible (' + esc(e && e.message) + ").</p>"; }
+    box.innerHTML = '<section class="ovp-p"><div class="chtop"><h2 class="ovp-h">' + (HM.tab === "tech" ? "Heatmap technique" : "Heatmap fondamentale") + '</h2><div class="seg" role="group" aria-label="Heatmap"><button type="button" data-hmt="fond" aria-pressed="' + (HM.tab === "fond") + '">Fondamentale</button><button type="button" data-hmt="tech" aria-pressed="' + (HM.tab === "tech") + '">Technique</button></div></div>' + body + "</section>";
+  }
+  document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-hmt]"); if (!t) return; e.preventDefault(); HM.tab = t.dataset.hmt; try { localStorage.setItem("mf-hm", JSON.stringify(HM)); } catch (x) { /* facultatif */ } if (HM.tab === "tech") loadTa(); hmRender(); });
   /* ---------- Aspect du terminal, version 3 (7 déc. 2026) ----------
      Barre latérale refaite (logo, icônes, section active), bloc « état du terminal » (heure de Kinshasa, places ouvertes,
      âge des données, compte à rebours de la prochaine relecture automatique), barre de progression et effets d'entrée
@@ -14817,7 +14875,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-19T16:32:50"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-19T16:45:55"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

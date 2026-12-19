@@ -1465,7 +1465,8 @@
     function () { if (curBr === "or") ogRender(); },
     function () { if (curBr === "banques") bcRender(); },
     function () { laMerge(); if (curBr === "actus") nwAuto(); },
-    function () { if (curBr === "recherche" && !document.querySelector(".rbwrap")) rbRender(); }, /* 19 déc. 2026 : page ouverte avant l'arrivée des données */ /* 18 déc. 2026 : les articles lus en direct restent après chaque relecture du robot */
+    function () { if (curBr === "recherche" && !document.querySelector(".rbwrap")) rbRender(); },
+    function () { if (curBr === "heatmap") hmRender(); }, /* 19 déc. 2026 : page ouverte avant l'arrivée des données */ /* 18 déc. 2026 : les articles lus en direct restent après chaque relecture du robot */
     function () { if (curBr === "drivers" || curBr === "matin" || curBr === "geo") p6Render(curBr); },
     function () { if (curBr === "taux") tcRender(); },
     function () { if (curBr === "macro") mcxRender(); },
@@ -1719,3 +1720,55 @@
     if (t.dataset.rbk) RB.k = t.dataset.rbk; else { RB.f = RB.f === t.dataset.rbb ? "" : t.dataset.rbb; if (!RB.f) RB.auto = true; }
     rbRender();
   });
+  /* ---------- Refonte « Trade Sider », étape 3 (19 déc. 2026) : page « Heatmaps » (fondamentale et technique) ----------
+     Fondamentale : les 8 devises en lignes, les indicateurs en colonnes. Chaque case = dernier chiffre publié ; sa couleur dit si
+     ce chiffre soutient la devise (vert) ou la pèse (rouge), selon sa place dans l'historique relevé (rang 0-100 %) et le sens
+     favorable de l'indicateur. Score = moyenne des cases. Technique : chaque marché sur 1 h, 4 h, 1 jour : position contre les
+     moyennes 20 et 50, MACD, RSI. Tout est calculé ici sur les séries déjà relevées : aucun chiffre ajouté. */
+  var HM = { tab: "fond" };
+  try { var hms = JSON.parse(localStorage.getItem("mf-hm") || "{}"); if (hms.tab) HM.tab = hms.tab; } catch (e) { /* facultatif */ }
+  var HM_COLS = [["rate", "Taux"], ["cpi", "Inflation"], ["core", "Sous-jac."], ["gdpy", "PIB a/a"], ["gdpq", "PIB t/t"], ["unemp", "Chômage"], ["pmim", "PMI / ISM", "ismm"], ["retail", "Ventes"], ["trade", "Balance"], ["conf", "Confiance"], ["wage", "Salaires"]];
+  function hmCol(v) { if (v === null || v === undefined || isNaN(v)) return "transparent"; var a = Math.min(1, Math.abs(v)); return v > 0 ? "rgba(63,191,134," + (0.12 + a * 0.55).toFixed(2) + ")" : "rgba(229,88,108," + (0.12 + a * 0.55).toFixed(2) + ")"; }
+  function hmFond() {
+    var rows = IND_C.map(function (c) {
+      var cells = HM_COLS.map(function (col) {
+        var S = null; try { S = mcxSer(col[0], c) || (col[2] ? mcxSer(col[2], c) : null); } catch (e) { S = null; }
+        if (!S || S.rows.length < 2) return { s: null };
+        var R = S.rows, l = R[R.length - 1], vals = R.map(function (e) { return e.a; }).filter(function (v) { return typeof v === "number"; });
+        var rk = vals.filter(function (v) { return v <= l.a; }).length / vals.length, dir = col[0] === "rate" ? 1 : mpDir(S.k), p = R[R.length - 2];
+        /* taux : place dans l'historique + sens du dernier mouvement ; autres : place dans l'historique selon le sens favorable */
+        var sc = col[0] === "rate" ? Math.max(-1, Math.min(1, (rk - 0.5) * 2 * 0.5 + (l.a > p.a ? 0.5 : l.a < p.a ? -0.5 : 0))) : dir ? (rk - 0.5) * 2 * dir : 0;
+        return { s: sc, v: mcxNum(S, l.a).replace(/ %$/, " %"), d: l.d, k: S.k, l: S.l, fresh: mcxFresh(S).st };
+      });
+      var ok = cells.filter(function (x) { return x.s !== null; }), tot = ok.length ? ok.reduce(function (a, x) { return a + x.s; }, 0) / ok.length : null;
+      return { c: c, cells: cells, tot: tot, n: ok.length };
+    }).sort(function (a, b) { return (b.tot || -9) - (a.tot || -9); });
+    return '<div class="tbl hmtbl"><table class="hm"><thead><tr><th>Devise</th><th class="c">Score</th>' + HM_COLS.map(function (c) { return '<th class="c">' + c[1] + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      rows.map(function (r, i) { return '<tr><td class="hmc"><span class="num hmrk">' + (i + 1) + "</span>" + calFlag(r.c) + " <b>" + r.c + '</b></td><td class="c num hmtot" style="background:' + hmCol(r.tot) + '">' + (r.tot === null ? "–" : (r.tot > 0 ? "+" : "") + fmtN(r.tot * 100, 0)) + "</td>" +
+        r.cells.map(function (x) { return x.s === null ? '<td class="c hmna">–</td>' : '<td class="c num hmcell" style="background:' + hmCol(x.s) + '" title="' + esc(x.l) + " · " + mcxDate(x.d) + '">' + esc(x.v) + "</td>"; }).join("") + "</tr>"; }).join("") +
+      '</tbody></table></div><p class="hint">Vert = le dernier chiffre soutient la devise (haut dans son historique pour un indicateur où « plus haut » aide la devise, bas pour le chômage) ; rouge = il la pèse ; plus la couleur est franche, plus le chiffre est extrême. Taux : niveau dans l\'historique et sens de la dernière décision. Score = moyenne des cases, de −100 à +100. Survolez une case pour le nom exact et la date. Ce n\'est pas un signal de trading.</p>';
+  }
+  var HM_MK = TA_PAIRS.slice(0, 7).concat(["XAUUSD", "DXY", "NAS100", "SPX500"]).concat(TA_PAIRS.slice(7));
+  function hmTech() {
+    var TF = [["H1", "1 heure"], ["H4", "4 heures"], ["D", "1 jour"]];
+    var rows = HM_MK.map(function (m) {
+      var cells = TF.map(function (tf) {
+        var R = null; try { R = taCalc(m, tf[0]); } catch (e) { R = null; } if (!R) return null;
+        var n = R.v.length - 1, px = R.v[n], a20 = R.ma20[n], a50 = R.ma50[n], rsi = R.rsi[n], mh = R.macd && R.macd.m ? R.macd.m[n] : null; /* ligne MACD (moyenne 12 − moyenne 26) */
+        var s = 0, k = 0; if (a20 !== null && a20 !== undefined) { s += px > a20 ? 1 : -1; k++; } if (a20 && a50) { s += a20 > a50 ? 1 : -1; k++; } if (mh !== null && mh !== undefined) { s += mh > 0 ? 1 : -1; k++; }
+        return { s: k ? s / k : null, rsi: rsi };
+      });
+      return { m: m, cells: cells };
+    }).filter(function (r) { return r.cells.some(Boolean); });
+    var lab = function (s) { return s === null ? "–" : s >= 0.99 ? "▲▲ haussier" : s > 0 ? "▲ plutôt haussier" : s <= -0.99 ? "▼▼ baissier" : s < 0 ? "▼ plutôt baissier" : "= neutre"; };
+    return '<div class="tbl hmtbl"><table class="hm"><thead><tr><th>Marché</th>' + TF.map(function (t) { return '<th class="c">' + t[1] + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      rows.map(function (r) { return "<tr><td class=\"hmc\"><b>" + esc(TA_OTHER[r.m] ? TA_OTHER[r.m][2] : r.m.slice(0, 3) + "/" + r.m.slice(3)) + "</b></td>" + r.cells.map(function (x) { return !x || x.s === null ? '<td class="c hmna">–</td>' : '<td class="c hmcell" style="background:' + hmCol(x.s) + '"><span>' + lab(x.s) + '</span><small class="num">RSI ' + (x.rsi === null || x.rsi === undefined ? "–" : Math.round(x.rsi)) + (x.rsi >= 70 ? " · suracheté" : x.rsi <= 30 && x.rsi !== null ? " · survendu" : "") + "</small></td>"; }).join("") + "</tr>"; }).join("") +
+      '</tbody></table></div><p class="hint">Pour chaque unité de temps : cours au-dessus de sa moyenne 20, moyenne 20 au-dessus de la 50, MACD positif ; 3 sur 3 = haussier, 0 sur 3 = baissier. RSI au-dessus de 70 = suracheté, sous 30 = survendu. Bougies Yahoo relevées par le robot (paires croisées recalculées) : en différé, pas en temps réel. Ce n\'est pas un signal de trading.</p>';
+  }
+  function hmRender() {
+    var box = $("hmx"); if (!box) return;
+    if (!AUTO) { box.innerHTML = '<p class="hint">Données du robot en attente.</p>'; return; }
+    var body = ""; try { body = HM.tab === "tech" ? hmTech() : hmFond(); } catch (e) { body = '<p class="hint">Tableau indisponible (' + esc(e && e.message) + ").</p>"; }
+    box.innerHTML = '<section class="ovp-p"><div class="chtop"><h2 class="ovp-h">' + (HM.tab === "tech" ? "Heatmap technique" : "Heatmap fondamentale") + '</h2><div class="seg" role="group" aria-label="Heatmap"><button type="button" data-hmt="fond" aria-pressed="' + (HM.tab === "fond") + '">Fondamentale</button><button type="button" data-hmt="tech" aria-pressed="' + (HM.tab === "tech") + '">Technique</button></div></div>' + body + "</section>";
+  }
+  document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-hmt]"); if (!t) return; e.preventDefault(); HM.tab = t.dataset.hmt; try { localStorage.setItem("mf-hm", JSON.stringify(HM)); } catch (x) { /* facultatif */ } if (HM.tab === "tech") loadTa(); hmRender(); });

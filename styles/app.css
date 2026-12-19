@@ -3302,3 +3302,16 @@ a.ovsq-t:hover { color: #f6c65a; }
 .rbbanks button:hover { background: rgba(242,176,30,.06); }
 .rbbanks button[aria-pressed="true"] { background: linear-gradient(90deg, rgba(242,176,30,.22), rgba(242,176,30,.04)); box-shadow: inset 2px 0 0 #f2b01e; }
 .rbt { font-family: var(--font-body); font-weight: 500; }
+/* ================= Étape 3 « Trade Sider » (19 déc. 2026) : Heatmaps ================= */
+.hm { border-collapse: separate; border-spacing: 2px; width: 100%; }
+.hm th { font: 600 9.5px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: #6f6a5f; padding: 6px 4px; white-space: nowrap; }
+.hm td { padding: 8px 6px; border-radius: 2px; font-size: 12.5px; white-space: nowrap; transition: transform .12s, box-shadow .12s; }
+.hm td.hmcell:hover { box-shadow: inset 0 0 0 1px #f2b01e; transform: scale(1.03); }
+.hm .hmc { background: #0d0c0a; }
+.hmrk { display: inline-block; width: 18px; color: #6f6a5f; font-size: 10.5px; }
+.hm .hmtot { font-weight: 700; color: #f6f1e6; font-size: 13.5px; }
+.hm .hmna { color: #3a362f; background: #0d0c0a; }
+.hm .hmcell { color: #f6f1e6; }
+.hm .hmcell span { display: block; font-size: 12px; font-weight: 600; }
+.hm .hmcell small { display: block; color: rgba(246,241,230,.7); font-size: 10.5px; }
+.hmtbl { overflow-x: auto; }
