@@ -217,16 +217,30 @@
     var col = v < 40 ? "#e5586c" : v > 60 ? "#3fbf86" : "#f2b01e";
     return '<svg class="ovgauge" viewBox="0 0 220 124" role="img" aria-label="Appétit pour le risque ' + v + ' sur 100">' + arc(0, .4, "#5a2229") + arc(.4, .6, "#4a3b14") + arc(.6, 1, "#17402e") + arc(0, v / 100, col) +
       '<line x1="' + cx + '" y1="' + cy + '" x2="' + x.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="#f6f1e6" stroke-width="2.5" stroke-linecap="round"/><circle cx="' + cx + '" cy="' + cy + '" r="5" fill="#f6f1e6"/>' +
-      '<text x="' + cx + '" y="' + (cy - 26) + '" text-anchor="middle" class="ovg-v" fill="' + col + '">' + v + '</text><text x="14" y="122" class="ovg-l">aversion</text><text x="206" y="122" text-anchor="end" class="ovg-l">appétit</text></svg>';
+      '<text x="' + cx + '" y="' + (cy - 26) + '" text-anchor="middle" class="ovg-v" fill="' + col + '">' + v + '</text><text x="14" y="122" class="ovg-l">aversion</text><text x="206" y="122" text-anchor="end" class="ovg-l">appétit</text>' + [0, 40, 60, 100].map(function (t) { var b = Math.PI * (1 - t / 100); return '<text x="' + (cx + (r + 11) * Math.cos(b)).toFixed(1) + '" y="' + (cy - (r + 11) * Math.sin(b) + 3).toFixed(1) + '" text-anchor="middle" class="ovg-t">' + t + "</text>"; }).join("") + '</svg>';
   }
   function ovRisk() {
     var rs = null; try { rs = riskScore(windowDates(30)); } catch (e) { rs = null; }
     var fg = AUTO && AUTO.fng, rt = AUTO && AUTO.risk_thermo;
     var lab = rs === null ? "" : rs < 40 ? "aversion au risque (risk off)" : rs > 60 ? "appétit pour le risque (risk on)" : "neutre";
     return '<div class="ovrisk"><div class="ovrisk-g">' + ovGauge(rs) + '<p class="ovrisk-lab">' + lab + '</p><small class="hint">Devises « risque » (AUD, NZD, CAD) contre refuges (JPY, CHF), 30 jours, fixings BCE</small></div>' +
-      '<div class="ovrisk-s"><div class="ovk"><small>Peur et avidité (CNN)</small><b class="num">' + (fg ? Math.round(fg.score) : "–") + '</b><span>' + (fg ? esc({ "extreme fear": "peur extrême", fear: "peur", neutral: "neutre", greed: "avidité", "extreme greed": "avidité extrême" }[fg.rating] || fg.rating) + " · " + shortD(fg.asof) : "") + "</span></div>" +
-      '<div class="ovk"><small>Risque géopolitique</small><b class="num">' + (rt ? rt.score : "–") + '<i>/100</i></b><span>' + (rt ? esc(rt.lv || "") : "") + "</span></div>" +
-      '<div class="ovk"><small>VIX</small><b class="num">' + (fred("VIXCLS") ? fmt(fred("VIXCLS").v, 1) : "–") + '</b><span>' + (fred("VIXCLS") ? shortD(fred("VIXCLS").asof) : "") + '</span></div></div><div class="ovfng" id="ovFng"></div></div>';
+      '<div class="ovrisk-s">' + ovFgK(fg) + ovGeoK(rt) + ovVixK() + '</div>' + (fg ? fgChart(fg.hist, fg.score, fg.asof, 300, 90, "Peur et avidité, 3 derniers mois") : "") + '<p class="hint ovrisk-n">Seuils : jauge sous 40 aversion, au-dessus de 60 appétit ; peur et avidité selon les bandes de CNN (25, 45, 55, 75) ; VIX selon les repères usuels (15, 20, 30).</p></div>';
+  }
+  function ovFgK(fg) {
+    if (!fg || typeof fg.score !== "number") return '<div class="ovk"><small>Peur et avidité (CNN)</small><b class="num">–</b></div>';
+    var z = fgZone(fg.score), d = function (v) { return typeof v === "number" ? Math.round(v) : "–"; };
+    return '<div class="ovk"><small>Peur et avidité (CNN)</small><b class="num" style="color:' + z[3] + '">' + Math.round(fg.score) + '</b><span style="color:' + z[3] + '">' + z[2] + "</span>" + zBar(FG_Z, fg.score, 0, 100, [25, 45, 55, 75]) +
+      '<span class="num ovk-h">veille ' + d(fg.prev_close) + " · sem. " + d(fg.week) + " · mois " + d(fg.month) + '</span><span class="num ovk-h">' + shortD(fg.asof) + "</span></div>";
+  }
+  function ovGeoK(rt) {
+    if (!rt || typeof rt.score !== "number") return '<div class="ovk"><small>Risque géopolitique</small><b class="num">–</b></div>';
+    return '<div class="ovk"><small>Risque géopolitique</small><b class="num">' + rt.score + '<i>/100</i></b><span>' + esc(rt.lv || "") + "</span>" + zBar([[0, 100, "", "#4a4436"]], rt.score, 0, 100, [0, 50, 100]) + (rt.asof ? '<span class="num ovk-h">' + shortD(String(rt.asof).slice(0, 10)) + "</span>" : "") + "</div>";
+  }
+  function ovVixK() {
+    var v = fred("VIXCLS"); if (!v || typeof v.v !== "number") return '<div class="ovk"><small>VIX</small><b class="num">–</b></div>';
+    var z = vixZone(v.v), m = chgN("VIXCLS", 20);
+    return '<div class="ovk"><small>VIX</small><b class="num" style="color:' + z[3] + '">' + fmt(v.v, 1) + '</b><span style="color:' + z[3] + '">' + z[2] + "</span>" + zBar(VIX_Z, v.v, 10, 45, [15, 20, 30]) +
+      (m && typeof m.d === "number" ? '<span class="num ovk-h">' + (m.d >= 0 ? "+" : "−") + fmt(Math.abs(m.d), 1) + " pt sur 20 séances</span>" : "") + '<span class="num ovk-h">' + shortD(v.asof) + "</span></div>";
   }
   function ovFx() {
     var W = [[30, "1 mois"], [90, "3 mois"], [182, "6 mois"], [365, "1 an"]];
@@ -282,7 +296,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-19T22:09:52"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-19T22:21:29"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

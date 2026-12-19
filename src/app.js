@@ -14997,10 +14997,10 @@
     var s = e.target.closest && e.target.closest("svg[data-bcpts]"); if (!s) return;
     var R = s.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - R.left) / R.width)), P = JSON.parse(s.getAttribute("data-bcpts")), best = P[0];
     P.forEach(function (p) { if (p[0] <= f + 0.02) best = p; });
-    if (s.closest(".bch") && s.closest(".bch").querySelector(".bchv")) { var t = s.closest(".bch"), cell = t.querySelector(".bchv"); cell.textContent = best[1]; t.classList.add("hov"); }
+    if (s.closest(".bch, .mbt, .mbfgsp") && s.closest(".bch, .mbt, .mbfgsp").querySelector(".bchv")) { var t = s.closest(".bch, .mbt, .mbfgsp"), cell = t.querySelector(".bchv"); cell.textContent = best[1]; t.classList.add("hov"); }
     var ln = s.querySelector(".bcx"), vb = s.viewBox.baseVal, x = (best[0] * vb.width).toFixed(1); ln.setAttribute("x1", x); ln.setAttribute("x2", x);
   }
-  function bcHoverOut(e) { var s = e.target.closest && e.target.closest("svg[data-bcpts]"); if (!s || (e.relatedTarget && s.contains(e.relatedTarget))) return; var t = s.closest(".bch"); if (t) { t.classList.remove("hov"); var c = t.querySelector(".bchv"); if (c) c.innerHTML = c.getAttribute("data-def"); } var ln = s.querySelector(".bcx"); if (ln) { ln.setAttribute("x1", -5); ln.setAttribute("x2", -5); } }
+  function bcHoverOut(e) { var s = e.target.closest && e.target.closest("svg[data-bcpts]"); if (!s || (e.relatedTarget && s.contains(e.relatedTarget))) return; var t = s.closest(".bch, .mbt, .mbfgsp"); if (t) { t.classList.remove("hov"); var c = t.querySelector(".bchv"); if (c) c.innerHTML = c.getAttribute("data-def"); } var ln = s.querySelector(".bcx"); if (ln) { ln.setAttribute("x1", -5); ln.setAttribute("x2", -5); } }
   document.addEventListener("pointermove", bcHover); document.addEventListener("pointerdown", bcHover); document.addEventListener("pointerout", bcHoverOut);
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("[data-bcpm]");
@@ -15022,14 +15022,68 @@
      en jauge, VIX) et la frise des publications de la journée à l'heure de Kinshasa (ou de la prochaine journée qui en a),
      avec le trait « maintenant ». Toucher une publication ouvre sa fiche. Uniquement des chiffres déjà relevés par le robot. */
   var MB_K = [["gold", "Or", 2, " $"], ["dxy", "Dollar (DXY)", 2, ""], ["eur", "EUR/USD", 4, ""], ["us10", "US 10 ans", 3, " %"], ["es", "S&P 500", 0, ""], ["vix", "VIX", 2, ""]];
+  var MB = (function () { try { return JSON.parse(localStorage.getItem("mf-mb")) || { p: "1m" }; } catch (e) { return { p: "1m" }; } })();
+  var MB_P = [["10j", "10 séances", 11], ["1m", "1 mois", 22], ["3m", "3 mois", 64], ["1a", "1 an", 253]];
+  function mbF(v, d) { return v.toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d }); }
+  /* repères usuels du VIX (pas des chiffres de marché) : sous 15 calme, 15-20 normal, 20-30 nervosité, au-dessus de 30 panique */
+  var VIX_Z = [[0, 15, "calme", "#3fbf86"], [15, 20, "normal", "#8d877a"], [20, 30, "nervosité", "#f29a90"], [30, 99, "panique", "#e5586c"]];
+  function vixZone(v) { return VIX_Z.filter(function (z) { return v >= z[0] && v < z[1]; })[0] || VIX_Z[3]; }
   function mbTile(K, i) {
     var d = AUTO && AUTO.daily && AUTO.daily[K[0]], C = d && d.c && d.c.filter(function (p) { return p[1] !== null; }); if (!C || C.length < 3) return "";
-    var a = C[C.length - 1], b = C[C.length - 2], lvl = K[0] === "us10", ch = lvl ? (a[1] - b[1]) * 100 : (a[1] / b[1] - 1) * 100, up = ch >= 0;
-    var S = C.slice(-11), lo = Math.min.apply(null, S.map(function (p) { return p[1]; })), hi = Math.max.apply(null, S.map(function (p) { return p[1]; })), w = 120, h = 30;
-    var pts = S.map(function (p, k) { return (k / (S.length - 1) * w).toFixed(1) + "," + (h - 3 - (hi > lo ? (p[1] - lo) / (hi - lo) : .5) * (h - 6)).toFixed(1); }).join(" ");
-    var hv = S.map(function (p, k) { return [k / (S.length - 1), shortD(p[0]) + " : " + fmt(p[1], K[2]) + K[3]]; });
-    return '<div class="mbt ' + (Math.abs(ch) < (lvl ? 1 : 0.05) ? "" : up ? "u" : "d") + '" style="--i:' + i + '"><small>' + K[1] + '</small><b class="num">' + fmt(a[1], K[2]) + K[3] + '</b><span class="bchv num" data-def="' + esc((up ? "+" : "−") + fmt(Math.abs(ch), 2) + (lvl ? " pb" : " %") + " · " + shortD(a[0])) + '">' + (up ? "+" : "−") + fmt(Math.abs(ch), 2) + (lvl ? " pb" : " %") + " · " + shortD(a[0]) + "</span>" +
-      bcSvg(pts, w, h, hv) + "</div>";
+    var P = MB_P.filter(function (p) { return p[0] === MB.p; })[0] || MB_P[1], lvl = K[0] === "us10";
+    var dif = function (x, y) { return lvl ? (x - y) * 100 : (x / y - 1) * 100; }, sg = function (x) { return (x >= 0 ? "+" : "−") + mbF(Math.abs(x), 2) + (lvl ? " pb" : " %"); };
+    var a = C[C.length - 1], b = C[C.length - 2], ch = dif(a[1], b[1]), S = C.slice(-P[2]), f0 = S[0][1], chP = dif(a[1], f0);
+    var V = S.map(function (p) { return p[1]; }), lo = Math.min.apply(null, V), hi = Math.max.apply(null, V), w = 160, h = 50, pad = 5;
+    var y = function (v) { return (h - pad - (hi > lo ? (v - lo) / (hi - lo) : .5) * (h - 2 * pad)).toFixed(1); }, x = function (k) { return (k / (S.length - 1) * w).toFixed(1); };
+    var pts = S.map(function (p, k) { return x(k) + "," + y(p[1]); }).join(" ");
+    var extra = '<polygon class="mbar ' + (chP >= 0 ? "u" : "d") + '" points="0,' + h + " " + pts + " " + w + "," + h + '"/><line class="mbref" x1="0" x2="' + w + '" y1="' + y(f0) + '" y2="' + y(f0) + '"/>';
+    if (K[0] === "vix") [15, 20, 30].forEach(function (t) { if (t > lo && t < hi) extra += '<line class="mbthr" x1="0" x2="' + w + '" y1="' + y(t) + '" y2="' + y(t) + '"/>'; });
+    var ki = V.indexOf(hi), kl = V.indexOf(lo);
+    extra += '<circle class="mbhl" cx="' + x(ki) + '" cy="' + y(hi) + '" r="2"/><circle class="mbhl lo" cx="' + x(kl) + '" cy="' + y(lo) + '" r="2"/>';
+    var hv = S.map(function (p, k) { return [k / (S.length - 1), shortD(p[0]) + " : " + mbF(p[1], K[2]) + K[3] + " (" + sg(dif(p[1], f0)) + ")"]; });
+    var svg = bcSvg(pts, w, h, hv, extra).replace("</svg>", '<circle class="mblast" cx="' + w + '" cy="' + y(a[1]) + '" r="2.6"/></svg>');
+    var pos = hi > lo ? Math.round((a[1] - lo) / (hi - lo) * 100) : 50, def = sg(ch) + " · séance du " + shortD(a[0]);
+    var zone = K[0] === "vix" ? vixZone(a[1]) : null;
+    return '<div class="mbt ' + (Math.abs(ch) < (lvl ? 1 : 0.05) ? "" : ch >= 0 ? "u" : "d") + '" style="--i:' + i + '"><small>' + K[1] + (zone ? ' <em style="color:' + zone[3] + '">' + zone[2] + "</em>" : "") + '</small><b class="num">' + mbF(a[1], K[2]) + K[3] + '</b><span class="bchv num" data-def="' + esc(def) + '">' + def + "</span>" + svg +
+      '<div class="mbper num"><span>' + P[1] + '</span><span class="' + (chP >= 0 ? "u" : "d") + '">' + sg(chP) + "</span></div>" +
+      '<div class="mbrg" title="Position du dernier cours dans la fourchette ' + esc(P[1]) + ' : ' + pos + ' %"><span class="num">' + mbF(lo, K[2]) + '</span><i><b style="left:' + pos + '%"></b></i><span class="num">' + mbF(hi, K[2]) + "</span></div></div>";
+  }
+  /* bandes officielles de l'indice de CNN : 0-25 peur extrême, 25-45 peur, 45-55 neutre, 55-75 avidité, 75-100 avidité extrême */
+  var FG_Z = [[0, 25, "peur extrême", "#e5586c"], [25, 45, "peur", "#f29a90"], [45, 55, "neutre", "#c9b98f"], [55, 75, "avidité", "#8fd9a8"], [75, 100, "avidité extrême", "#3fbf86"]];
+  function fgZone(v) { return FG_Z.filter(function (z) { return v >= z[0] && v < z[1]; })[0] || FG_Z[4]; }
+  /* courbe peur et avidité à bandes (seuils CNN 25 / 45 / 55 / 75), partagée par le Briefing et la vue d'ensemble */
+  function fgChart(Hs, sc, asof, w, h, title) {
+    Hs = (Hs || []).filter(function (p) { return typeof p[1] === "number"; }); if (Hs.length < 6) return "";
+    var yy = function (v) { return (h - 2 - v / 100 * (h - 4)).toFixed(1); }, xx = function (k) { return (k / (Hs.length - 1) * w).toFixed(1); };
+    var bands = FG_Z.map(function (z) { return '<rect x="0" width="' + w + '" y="' + yy(z[1]) + '" height="' + (yy(z[0]) - yy(z[1])).toFixed(1) + '" fill="' + z[3] + '" class="bd"/>'; }).join("") + [25, 45, 55, 75].map(function (t) { return '<line class="mbthr" x1="0" x2="' + w + '" y1="' + yy(t) + '" y2="' + yy(t) + '"/>'; }).join("");
+    var svg = bcSvg(Hs.map(function (p, k) { return xx(k) + "," + yy(p[1]); }).join(" "), w, h, Hs.map(function (p, k) { return [k / (Hs.length - 1), shortD(p[0]) + " : " + Math.round(p[1]) + " (" + fgZone(p[1])[2] + ")"]; }), bands).replace("</svg>", '<circle class="mblast" cx="' + w + '" cy="' + yy(sc) + '" r="2.6"/></svg>');
+    var lab = [[87.5, "avidité extrême"], [65, "avidité"], [50, "neutre"], [35, "peur"], [12.5, "peur extrême"]].map(function (q) { return '<span style="top:' + (100 - q[0]) + '%;color:' + fgZone(q[0])[3] + '">' + q[1] + "</span>"; }).join("");
+    var def = "le " + shortD(asof) + " : " + Math.round(sc) + " (" + fgZone(sc)[2] + ")";
+    return '<div class="mbfgsp"><small>' + title + '</small><div class="fgc">' + svg + '<div class="fgcl">' + lab + '</div></div><span class="bchv num" data-def="' + esc(def) + '">' + def + "</span></div>";
+  }
+  function zBar(Z, v, lo, hi, ticks) {
+    var pc = function (t) { return Math.max(0, Math.min(100, (t - lo) / (hi - lo) * 100)).toFixed(1); };
+    return '<div class="zbar">' + Z.map(function (z) { return '<i style="left:' + pc(Math.max(z[0], lo)) + "%;width:" + (pc(Math.min(z[1], hi)) - pc(Math.max(z[0], lo))).toFixed(1) + "%;background:" + z[3] + '"></i>'; }).join("") + '<b style="left:' + pc(v) + '%"></b></div>' +
+      (ticks ? '<div class="zbarl num">' + ticks.map(function (t) { return '<span style="left:' + pc(t) + '%">' + t + "</span>"; }).join("") + "</div>" : "");
+  }
+  function mbFg() {
+    var f = AUTO && AUTO.fng; if (!f || typeof f.score !== "number") return '<div class="mbsent"><p class="hint">Peur et avidité : en attente du robot.</p></div>';
+    var sc = f.score, Z = fgZone(sc), R = 78, cx = 100, cy = 96, P = function (v, r) { var a = Math.PI * (1 - v / 100); return (cx + r * Math.cos(a)).toFixed(1) + "," + (cy - r * Math.sin(a)).toFixed(1); };
+    var arcs = FG_Z.map(function (z) { return '<path d="M' + P(z[0] + .8, R) + " A" + R + " " + R + " 0 0 1 " + P(z[1] - .8, R) + '" stroke="' + z[3] + '" class="' + (z === Z ? "on" : "") + '"/>'; }).join("");
+    var ticks = [0, 25, 45, 55, 75, 100].map(function (v) { var p = P(v, R + 13).split(","); return '<text x="' + p[0] + '" y="' + (+p[1] + 3) + '" text-anchor="middle">' + v + "</text>"; }).join("");
+    var H = [["veille", f.prev_close], ["1 sem.", f.week], ["1 mois", f.month], ["1 an", f.year]].filter(function (q) { return typeof q[1] === "number"; });
+    var marks = H.map(function (q) { var p = P(q[1], R - 13).split(","); return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3" class="mk"><title>' + q[0] + " : " + Math.round(q[1]) + "</title></circle>"; }).join("");
+    var gauge = '<svg class="mbgauge" viewBox="0 0 200 112" aria-hidden="true">' + arcs + ticks + '<g class="mbneedle" style="--a:' + (sc / 100 * 180 - 90).toFixed(1) + 'deg"><line x1="' + cx + '" y1="' + cy + '" x2="' + cx + '" y2="' + (cy - R + 20) + '"/><circle cx="' + cx + '" cy="' + cy + '" r="5"/></g></svg>';
+    var hist = H.map(function (q) { var z = fgZone(q[1]); return '<li><span>' + q[0] + '</span><b class="num" style="color:' + z[3] + '">' + Math.round(q[1]) + "</b><em>" + z[2] + "</em></li>"; }).join("");
+    var sp = fgChart(f.hist, sc, f.asof, 300, 64, "3 derniers mois");
+    var v = fred("VIXCLS"), vx = "";
+    if (v && typeof v.v === "number") {
+      var vz = vixZone(v.v), lo = 10, hi = 45, pc = function (t) { return Math.max(0, Math.min(100, (t - lo) / (hi - lo) * 100)).toFixed(1); };
+      vx = '<div class="mbvix"><div class="mbvixh"><small>VIX, peur des actions</small><b class="num" style="color:' + vz[3] + '">' + mbF(v.v, 1) + "</b><em>" + vz[2] + '</em><span class="num">' + shortD(v.asof) + '</span></div><div class="mbvixbar">' +
+        VIX_Z.map(function (z) { return '<i style="left:' + pc(z[0]) + "%;width:" + (pc(Math.min(z[1], hi)) - pc(z[0])).toFixed(1) + "%;background:" + z[3] + '"></i>'; }).join("") + '<b style="left:' + pc(v.v) + '%"></b></div><div class="mbvixl num"><span style="left:' + pc(15) + '%">15</span><span style="left:' + pc(20) + '%">20</span><span style="left:' + pc(30) + '%">30</span></div><p class="hint">Repères usuels : sous 15 calme, 15 à 20 normal, 20 à 30 nervosité, plus de 30 panique.</p></div>';
+    }
+    return '<div class="mbsent"><div class="mbfgh"><small>Peur et avidité (CNN)</small><span class="num">' + shortD(f.asof) + '</span></div><div class="mbfgtop"><div class="mbfgg">' + gauge + '<div class="mbfgv"><b class="num" style="color:' + Z[3] + '">' + Math.round(sc) + '</b><em style="color:' + Z[3] + '">' + Z[2] + '</em></div></div><ul class="mbfgl">' + hist + "</ul></div>" +
+      '<div class="mbfgleg">' + FG_Z.map(function (z) { return '<span><i style="background:' + z[3] + '"></i>' + z[2] + " " + z[0] + "–" + z[1] + "</span>"; }).join("") + "</div>" + sp + vx + "</div>";
   }
   function mbAgenda() {
     var c = CAL(); if (!c || !c.events) return "";
@@ -15050,15 +15104,14 @@
   }
   function mbHero() {
     if (!AUTO || !AUTO.daily) return '<p class="hint">En attente des données du robot.</p>';
-    var f = AUTO.fng, v = fred("VIXCLS"), C = 2 * Math.PI * 30, sc = f && typeof f.score === "number" ? f.score : null;
-    var FR = { "extreme fear": "peur extrême", fear: "peur", neutral: "neutre", greed: "avidité", "extreme greed": "avidité extrême" };
-    var gauge = sc === null ? "" : '<div class="mbfg"><svg viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="30" class="bk"/><circle cx="38" cy="38" r="30" class="fg" style="--off:' + (C * (1 - sc / 100)).toFixed(1) + ";stroke-dasharray:" + C.toFixed(1) + ";stroke-dashoffset:" + C.toFixed(1) + ";stroke:" + (sc < 25 ? "#e5586c" : sc < 45 ? "#f29a90" : sc <= 55 ? "#f2b01e" : sc <= 75 ? "#8fd9a8" : "#3fbf86") + '"/><text x="38" y="43" text-anchor="middle">' + Math.round(sc) + "</text></svg><div><small>Peur et avidité (CNN)</small><b>" + esc(FR[f.rating] || f.rating || "") + "</b><span class=\"num\">veille " + Math.round(f.prev_close) + " · semaine " + Math.round(f.week) + " · mois " + Math.round(f.month) + "</span>" + (v ? '<span class="num">VIX ' + fmt(v.v, 1) + " · " + shortD(v.asof) + "</span>" : "") + "</div></div>";
     var d = new Date().toLocaleDateString("fr-FR", { timeZone: KIN, weekday: "long", day: "numeric", month: "long" });
-    return '<div class="mbhero"><div class="mbhead"><h2>Briefing · ' + d + '</h2><small><span class="bclive"></span>la séance en un coup d\'œil · heure de Kinshasa</small></div>' +
+    return '<div class="mbhero"><div class="mbhead"><div><h2>Briefing · ' + d + '</h2><small><span class="bclive"></span>la séance en un coup d\'œil · heure de Kinshasa · glissez sur une courbe pour lire un jour</small></div>' +
+      '<div class="mbps" role="group" aria-label="Période des courbes">' + MB_P.map(function (p) { return '<button type="button" data-mbp="' + p[0] + '"' + (p[0] === MB.p ? ' class="on"' : "") + ">" + p[1] + "</button>"; }).join("") + "</div></div>" +
       '<div class="mbgrid">' + MB_K.map(mbTile).join("") + "</div>" +
-      '<div class="mbrow">' + gauge + mbAgenda() + "</div></div>";
+      '<div class="mbrow">' + mbFg() + mbAgenda() + "</div></div>";
   }
   function mbRender() { var b = $("mbx"); if (!b) return; b.innerHTML = mbHero(); bcCount(b.querySelector(".mbgrid")); }
+  document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-mbp]"); if (!b) return; MB.p = b.dataset.mbp; try { localStorage.setItem("mf-mb", JSON.stringify(MB)); } catch (x) {} var g = $("mbx") && $("mbx").querySelector(".mbgrid"); if (!g) return mbRender(); g.innerHTML = MB_K.map(mbTile).join(""); g.classList.add("nofx"); [].forEach.call($("mbx").querySelectorAll("[data-mbp]"), function (x) { x.classList.toggle("on", x === b); }); });
   /* ---------- Aspect du terminal, version 3 (7 déc. 2026) ----------
      Barre latérale refaite (logo, icônes, section active), bloc « état du terminal » (heure de Kinshasa, places ouvertes,
      âge des données, compte à rebours de la prochaine relecture automatique), barre de progression et effets d'entrée
@@ -15278,16 +15331,30 @@
     var col = v < 40 ? "#e5586c" : v > 60 ? "#3fbf86" : "#f2b01e";
     return '<svg class="ovgauge" viewBox="0 0 220 124" role="img" aria-label="Appétit pour le risque ' + v + ' sur 100">' + arc(0, .4, "#5a2229") + arc(.4, .6, "#4a3b14") + arc(.6, 1, "#17402e") + arc(0, v / 100, col) +
       '<line x1="' + cx + '" y1="' + cy + '" x2="' + x.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="#f6f1e6" stroke-width="2.5" stroke-linecap="round"/><circle cx="' + cx + '" cy="' + cy + '" r="5" fill="#f6f1e6"/>' +
-      '<text x="' + cx + '" y="' + (cy - 26) + '" text-anchor="middle" class="ovg-v" fill="' + col + '">' + v + '</text><text x="14" y="122" class="ovg-l">aversion</text><text x="206" y="122" text-anchor="end" class="ovg-l">appétit</text></svg>';
+      '<text x="' + cx + '" y="' + (cy - 26) + '" text-anchor="middle" class="ovg-v" fill="' + col + '">' + v + '</text><text x="14" y="122" class="ovg-l">aversion</text><text x="206" y="122" text-anchor="end" class="ovg-l">appétit</text>' + [0, 40, 60, 100].map(function (t) { var b = Math.PI * (1 - t / 100); return '<text x="' + (cx + (r + 11) * Math.cos(b)).toFixed(1) + '" y="' + (cy - (r + 11) * Math.sin(b) + 3).toFixed(1) + '" text-anchor="middle" class="ovg-t">' + t + "</text>"; }).join("") + '</svg>';
   }
   function ovRisk() {
     var rs = null; try { rs = riskScore(windowDates(30)); } catch (e) { rs = null; }
     var fg = AUTO && AUTO.fng, rt = AUTO && AUTO.risk_thermo;
     var lab = rs === null ? "" : rs < 40 ? "aversion au risque (risk off)" : rs > 60 ? "appétit pour le risque (risk on)" : "neutre";
     return '<div class="ovrisk"><div class="ovrisk-g">' + ovGauge(rs) + '<p class="ovrisk-lab">' + lab + '</p><small class="hint">Devises « risque » (AUD, NZD, CAD) contre refuges (JPY, CHF), 30 jours, fixings BCE</small></div>' +
-      '<div class="ovrisk-s"><div class="ovk"><small>Peur et avidité (CNN)</small><b class="num">' + (fg ? Math.round(fg.score) : "–") + '</b><span>' + (fg ? esc({ "extreme fear": "peur extrême", fear: "peur", neutral: "neutre", greed: "avidité", "extreme greed": "avidité extrême" }[fg.rating] || fg.rating) + " · " + shortD(fg.asof) : "") + "</span></div>" +
-      '<div class="ovk"><small>Risque géopolitique</small><b class="num">' + (rt ? rt.score : "–") + '<i>/100</i></b><span>' + (rt ? esc(rt.lv || "") : "") + "</span></div>" +
-      '<div class="ovk"><small>VIX</small><b class="num">' + (fred("VIXCLS") ? fmt(fred("VIXCLS").v, 1) : "–") + '</b><span>' + (fred("VIXCLS") ? shortD(fred("VIXCLS").asof) : "") + '</span></div></div><div class="ovfng" id="ovFng"></div></div>';
+      '<div class="ovrisk-s">' + ovFgK(fg) + ovGeoK(rt) + ovVixK() + '</div>' + (fg ? fgChart(fg.hist, fg.score, fg.asof, 300, 90, "Peur et avidité, 3 derniers mois") : "") + '<p class="hint ovrisk-n">Seuils : jauge sous 40 aversion, au-dessus de 60 appétit ; peur et avidité selon les bandes de CNN (25, 45, 55, 75) ; VIX selon les repères usuels (15, 20, 30).</p></div>';
+  }
+  function ovFgK(fg) {
+    if (!fg || typeof fg.score !== "number") return '<div class="ovk"><small>Peur et avidité (CNN)</small><b class="num">–</b></div>';
+    var z = fgZone(fg.score), d = function (v) { return typeof v === "number" ? Math.round(v) : "–"; };
+    return '<div class="ovk"><small>Peur et avidité (CNN)</small><b class="num" style="color:' + z[3] + '">' + Math.round(fg.score) + '</b><span style="color:' + z[3] + '">' + z[2] + "</span>" + zBar(FG_Z, fg.score, 0, 100, [25, 45, 55, 75]) +
+      '<span class="num ovk-h">veille ' + d(fg.prev_close) + " · sem. " + d(fg.week) + " · mois " + d(fg.month) + '</span><span class="num ovk-h">' + shortD(fg.asof) + "</span></div>";
+  }
+  function ovGeoK(rt) {
+    if (!rt || typeof rt.score !== "number") return '<div class="ovk"><small>Risque géopolitique</small><b class="num">–</b></div>';
+    return '<div class="ovk"><small>Risque géopolitique</small><b class="num">' + rt.score + '<i>/100</i></b><span>' + esc(rt.lv || "") + "</span>" + zBar([[0, 100, "", "#4a4436"]], rt.score, 0, 100, [0, 50, 100]) + (rt.asof ? '<span class="num ovk-h">' + shortD(String(rt.asof).slice(0, 10)) + "</span>" : "") + "</div>";
+  }
+  function ovVixK() {
+    var v = fred("VIXCLS"); if (!v || typeof v.v !== "number") return '<div class="ovk"><small>VIX</small><b class="num">–</b></div>';
+    var z = vixZone(v.v), m = chgN("VIXCLS", 20);
+    return '<div class="ovk"><small>VIX</small><b class="num" style="color:' + z[3] + '">' + fmt(v.v, 1) + '</b><span style="color:' + z[3] + '">' + z[2] + "</span>" + zBar(VIX_Z, v.v, 10, 45, [15, 20, 30]) +
+      (m && typeof m.d === "number" ? '<span class="num ovk-h">' + (m.d >= 0 ? "+" : "−") + fmt(Math.abs(m.d), 1) + " pt sur 20 séances</span>" : "") + '<span class="num ovk-h">' + shortD(v.asof) + "</span></div>";
   }
   function ovFx() {
     var W = [[30, "1 mois"], [90, "3 mois"], [182, "6 mois"], [365, "1 an"]];
@@ -15343,7 +15410,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-19T22:09:52"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-19T22:21:29"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
