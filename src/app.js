@@ -5507,7 +5507,7 @@
   var BR = [
     { id: "alfred", grp: "MON BIAIS", t: "Alfred (analyste IA)", ic: "◉", d: "Posez vos questions à l'analyste IA : il répond à partir des données du terminal (robot, calendrier, banques centrales, actualités), sans inventer de chiffre", blocks: [], p: ["alx"] },
     { id: "guide", grp: "MON BIAIS", t: "Mon biais XAUUSD", ic: "◎", d: "Le guide en 8 parties : macro, Fed, marchés, positionnement, géopolitique, annonces et sentiment, États-Unis contre Europe, conclusion avec score S", blocks: ["guide"], p: [] },
-    { id: "matin", grp: "MARCHÉ", t: "Briefing du matin", ic: "☀", d: "1. Résumé du jour et publications à l'heure de Kinshasa ; 2. veille fondamentale de l'IA (narratif, rapport de la semaine, fiches instruments) ; 3. ce qui s'est passé (faits vérifiés, séances, publications sorties) ; 4. biais du terminal comparé au biais de l'IA", p: ["bsum", "veille", "p6mat", "ia", "matin", "bcmp"], g: { bsum: "1. Résumé du jour", veille: "2. Analyse de fond", p6mat: "3. Ce qui s'est passé", bcmp: "4. Biais" } },
+    { id: "matin", grp: "MARCHÉ", t: "Briefing du matin", ic: "☀", d: "1. Résumé du jour et publications à l'heure de Kinshasa ; 2. veille fondamentale de l'IA (narratif, rapport de la semaine, fiches instruments) ; 3. ce qui s'est passé (faits vérifiés, séances, publications sorties) ; 4. biais du terminal comparé au biais de l'IA", p: ["mbx", "bsum", "veille", "p6mat", "ia", "matin", "bcmp"], g: { bsum: "1. Résumé du jour", veille: "2. Analyse de fond", p6mat: "3. Ce qui s'est passé", bcmp: "4. Biais" } },
     { id: "direct", grp: "MARCHÉ", t: "En direct", ic: "◉", d: "Tous les marchés en direct, par catégorie : variation, graphique du jour, plage du jour, mouvement inhabituel, fiche détaillée ; Bloomberg TV, peur et avidité, multi-actifs, sessions", blocks: ["tv"], p: ["lvx", "marches", "multi", "sessions"], g: { marches: "Humeur des marchés", multi: "Multi-actifs et sessions" } },
     { id: "charts", grp: "MARCHÉ", t: "Charts", ic: "∿", d: "Les marchés comparés sur un même graphique, comme un terminal : devises (indice de chaque devise), paires, indices des 8 économies, taux US, matières premières, volatilité ; de 1 jour à 1 an", blocks: [], p: ["chx"] },
     { id: "heures", grp: "MARCHÉ", t: "Heures des marchés", ic: "◷", d: "Quand chaque marché est ouvert, en heure de Kinshasa : séances du forex, grandes bourses, chevauchements, compte à rebours, jours fériés et heures où l'or et l'euro bougent le plus", blocks: [], p: ["hrx"] },
@@ -5564,7 +5564,7 @@
   };
 
   /* Panneaux ouverts d'office dans chaque branche (les autres sont repliés) */
-  var ESS = { matin: ["bsum", "veille", "p6mat", "ia", "matin", "bcmp"], direct: ["marches"], or: ["or", "scorecard"], drivers: ["moteurs", "fstr"], analyse: [], guide: [], calendrier: ["calendrier"], actus: ["analyses"], geo: [], macro: ["indicateurs", "bce34"], carte: ["monde"], banques: ["bcx"], taux: ["pricing", "courbe", "tcx", "cbhawk"], saison: ["saison"], courbes: ["courbes"], cot: ["cqx"], dmx: ["pqx"], correl: ["correl"], conf: [], alertes: [], outils: ["notes"], donnees: ["robot"] };
+  var ESS = { matin: ["mbx", "bsum", "veille", "p6mat", "ia", "matin", "bcmp"], direct: ["marches"], or: ["or", "obx", "scorecard"], drivers: ["moteurs", "fstr"], analyse: [], guide: [], calendrier: ["calendrier"], actus: ["analyses"], geo: [], macro: ["indicateurs", "bce34"], carte: ["monde"], banques: ["bcx"], taux: ["pricing", "courbe", "tcx", "cbhawk"], saison: ["saison"], courbes: ["courbes"], cot: ["cqx"], dmx: ["pqx"], correl: ["correl"], conf: [], alertes: [], outils: ["notes"], donnees: ["robot"] };
   function setFold(el, folded) {
     el.classList.toggle("fold", folded);
     var b = el.querySelector(":scope > .ph > .foldbtn"); if (b) { b.textContent = folded ? "Afficher ▾" : "Replier ▴"; b.setAttribute("aria-expanded", folded ? "false" : "true"); }
@@ -5575,7 +5575,7 @@
     var b = e.target.closest && e.target.closest(".foldbtn"); if (b) { var el = b.closest(".panel"); setFold(el, !el.classList.contains("fold")); return; }
     var h = e.target.closest && e.target.closest(".panel.fold > .ph"); if (h && !e.target.closest("a,button,select,input")) setFold(h.parentNode, false);
   });
-  var WIDE = { obx: 1, chx: 1, rbx: 1, hmx: 1, alx: 1, hrx: 1, bsum: 1, veille: 1, bcmp: 1, ia: 1, bce: 1, e19: 1, consensus: 1, ezone: 1, deficits: 1, scenarios: 1, fstr: 1, flux: 1, multi: 1, regime: 1, moteurs: 1, matin: 1, reactions: 1, dotplot: 1, bceproj: 1, cycle: 1, orvol: 1, reserves: 1, force: 1, courbes: 1, indicateurs: 1, calendrier: 1, monde: 1, geopol: 1, maritime: 1, marches: 1, pricing: 1, analyses: 1, videos: 1, robot: 1, saison: 1, heat: 1, or: 1, banques: 1 };
+  var WIDE = { mbx: 1, obx: 1, chx: 1, rbx: 1, hmx: 1, alx: 1, hrx: 1, bsum: 1, veille: 1, bcmp: 1, ia: 1, bce: 1, e19: 1, consensus: 1, ezone: 1, deficits: 1, scenarios: 1, fstr: 1, flux: 1, multi: 1, regime: 1, moteurs: 1, matin: 1, reactions: 1, dotplot: 1, bceproj: 1, cycle: 1, orvol: 1, reserves: 1, force: 1, courbes: 1, indicateurs: 1, calendrier: 1, monde: 1, geopol: 1, maritime: 1, marches: 1, pricing: 1, analyses: 1, videos: 1, robot: 1, saison: 1, heat: 1, or: 1, banques: 1 };
   var PANEL_BR = {}, curBr = "", rateMinisDone = false;
   /* Nature des données de chaque panneau (demandée par l'audit) : EN DIRECT, DIFFÉRÉ, QUOTIDIEN, HEBDO, MENSUEL, ANNUEL, MANUEL, CALCUL */
   var NATURE = {
@@ -5720,7 +5720,7 @@
       if (id === "dmx") { pqRender(); pqPoll(); }
       if (id === "direct") { lvRender(); lvPollI(true); }
       if (id === "charts") chRender(); /* 19 déc. 2026 : page Charts (refonte Trade Sider) */
-      if (id === "matin") loadIA(); /* l'analyse IA n'est téléchargée qu'à l'ouverture de cette branche : zéro coût au démarrage */
+      if (id === "matin") { loadIA(); mbRender(); } /* l'analyse IA n'est téléchargée qu'à l'ouverture de cette branche : zéro coût au démarrage */
       var bb = BR.filter(function (x) { return x.id === id; })[0]; if (bb && bb.blocks) setTimeout(function () { bb.blocks.forEach(renderDashBlock); }, 0);
       if (id === "taux") renderPricing();
       if (id === "taux" || id === "direct") setTimeout(refreshMinis, 80);
@@ -14295,7 +14295,7 @@
     function () { if (curBr === "recherche" && !document.querySelector(".rbwrap")) rbRender(); },
     function () { if (curBr === "heatmap") hmRender(); },
     function () { if (curBr === "alfred") alRefresh(); },
-    function () { if (curBr === "heures") hrRender(); }, function () { if (curBr === "or") obRender(); }, /* 20 déc. 2026 : tableau de bord de l'or */ /* 19 déc. 2026 : page ouverte avant l'arrivée des données */ /* 18 déc. 2026 : les articles lus en direct restent après chaque relecture du robot */
+    function () { if (curBr === "heures") hrRender(); }, function () { if (curBr === "matin") mbRender(); }, function () { if (curBr === "or") obRender(); }, /* 20 déc. 2026 : tableau de bord de l'or */ /* 19 déc. 2026 : page ouverte avant l'arrivée des données */ /* 18 déc. 2026 : les articles lus en direct restent après chaque relecture du robot */
     function () { if (curBr === "drivers" || curBr === "matin" || curBr === "geo") p6Render(curBr); },
     function () { if (curBr === "taux") tcRender(); },
     function () { if (curBr === "macro") mcxRender(); },
@@ -15017,6 +15017,48 @@
     var K = Object.keys(BC_L), k = K.indexOf(BC.c); if (k < 0) return; e.preventDefault();
     BC.c = K[(k + (e.key === "ArrowRight" ? 1 : K.length - 1)) % K.length]; bcSave(); bcRender();
   });
+  /* ---------- Refonte « Trade Sider », étape 3 (20 déc. 2026) : Briefing du matin, en-tête « la séance en un coup d'œil » ----------
+     6 marchés (dernière clôture, variation de la séance, courbe sur 10 séances ; valeur au survol), l'ambiance (peur et avidité
+     en jauge, VIX) et la frise des publications de la journée à l'heure de Kinshasa (ou de la prochaine journée qui en a),
+     avec le trait « maintenant ». Toucher une publication ouvre sa fiche. Uniquement des chiffres déjà relevés par le robot. */
+  var MB_K = [["gold", "Or", 2, " $"], ["dxy", "Dollar (DXY)", 2, ""], ["eur", "EUR/USD", 4, ""], ["us10", "US 10 ans", 3, " %"], ["es", "S&P 500", 0, ""], ["vix", "VIX", 2, ""]];
+  function mbTile(K, i) {
+    var d = AUTO && AUTO.daily && AUTO.daily[K[0]], C = d && d.c && d.c.filter(function (p) { return p[1] !== null; }); if (!C || C.length < 3) return "";
+    var a = C[C.length - 1], b = C[C.length - 2], lvl = K[0] === "us10", ch = lvl ? (a[1] - b[1]) * 100 : (a[1] / b[1] - 1) * 100, up = ch >= 0;
+    var S = C.slice(-11), lo = Math.min.apply(null, S.map(function (p) { return p[1]; })), hi = Math.max.apply(null, S.map(function (p) { return p[1]; })), w = 120, h = 30;
+    var pts = S.map(function (p, k) { return (k / (S.length - 1) * w).toFixed(1) + "," + (h - 3 - (hi > lo ? (p[1] - lo) / (hi - lo) : .5) * (h - 6)).toFixed(1); }).join(" ");
+    var hv = S.map(function (p, k) { return [k / (S.length - 1), shortD(p[0]) + " : " + fmt(p[1], K[2]) + K[3]]; });
+    return '<div class="mbt ' + (Math.abs(ch) < (lvl ? 1 : 0.05) ? "" : up ? "u" : "d") + '" style="--i:' + i + '"><small>' + K[1] + '</small><b class="num">' + fmt(a[1], K[2]) + K[3] + '</b><span class="bchv num" data-def="' + esc((up ? "+" : "−") + fmt(Math.abs(ch), 2) + (lvl ? " pb" : " %") + " · " + shortD(a[0])) + '">' + (up ? "+" : "−") + fmt(Math.abs(ch), 2) + (lvl ? " pb" : " %") + " · " + shortD(a[0]) + "</span>" +
+      bcSvg(pts, w, h, hv) + "</div>";
+  }
+  function mbAgenda() {
+    var c = CAL(); if (!c || !c.events) return "";
+    var day = function (t) { return new Date(t).toLocaleDateString("fr-CA", { timeZone: KIN }); }, now = Date.now(), today = day(now);
+    var E = c.events.map(function (e, ix) { return { e: e, ix: ix, t: Date.parse(e.d) }; }).filter(function (x) { return !x.e.hol && !isNaN(x.t) && /High|Medium/.test(calImpOf(x.e)) && day(x.t) >= today; }).sort(function (a, b) { return a.t - b.t; });
+    if (!E.length) return '<p class="hint">Aucune publication à impact moyen ou fort à venir dans le calendrier.</p>';
+    var D = day(E[0].t), L = E.filter(function (x) { return day(x.t) === D; }), isToday = D === today;
+    var hm = function (t) { var p = new Date(t).toLocaleTimeString("fr-FR", { timeZone: KIN, hour: "2-digit", minute: "2-digit" }).split(":"); return +p[0] * 60 + +p[1]; };
+    var lo = Math.max(0, Math.min.apply(null, L.map(function (x) { return hm(x.t); })) - 60), hi = Math.min(1440, Math.max.apply(null, L.map(function (x) { return hm(x.t); })) + 60), span = Math.max(120, hi - lo), pos = function (m) { return ((m - lo) / span * 100).toFixed(2); };
+    var ticks = ""; for (var m = Math.ceil(lo / 60) * 60; m <= lo + span; m += 60) ticks += '<i style="left:' + pos(m) + '%"><u>' + String(m / 60 % 24).padStart(2, "0") + "h</u></i>";
+    var ends = [], CW = 25, lane = {}, dots = L.map(function (x) { var m = hm(x.t), ps = +pos(m), right = ps > 100 - CW, st = right ? ps - CW : ps, ln = 0; while (ends[ln] !== undefined && ends[ln] > st) ln++; ends[ln] = st + CW + 1; lane[ln] = 1; var hi_ = calImpOf(x.e) === "High", f = frEvent(x.e.t).t, a = numOf(x.e.a), fv = numOf(x.e.f), g = a !== null && fv !== null ? calGood(x.e, a, fv) : null;
+      return '<button type="button" class="mbev ' + (hi_ ? "hi" : "md") + (g === null ? "" : g > 0 ? " good" : g < 0 ? " bad" : " flat") + (right ? " rt" : "") + '" style="left:' + pos(m) + "%;--ln:" + ln + '" data-det="ev:' + x.ix + '" title="' + esc(new Date(x.t).toLocaleTimeString("fr-FR", { timeZone: KIN, hour: "2-digit", minute: "2-digit" }) + " · " + x.e.c + " · " + f + (x.e.a ? " · publié " + x.e.a : x.e.f ? " · prévu " + x.e.f : "")) + '"><span class="num">' + new Date(x.t).toLocaleTimeString("fr-FR", { timeZone: KIN, hour: "2-digit", minute: "2-digit" }) + "</span>" + calFlag(x.e.c) + "<b>" + esc(f.length > 34 ? f.slice(0, 32) + "…" : f) + "</b></button>"; }).join("");
+    var nowM = hm(now), nowL = isToday && nowM >= lo && nowM <= lo + span ? '<div class="mbnow" style="left:' + pos(nowM) + '%"><em>maintenant</em></div>' : "";
+    var lbl = new Date(E[0].t).toLocaleDateString("fr-FR", { timeZone: KIN, weekday: "long", day: "numeric", month: "long" }), maxLn = Object.keys(lane).length;
+    return '<div class="mbag"><div class="mbagh"><small>' + (isToday ? "Publications d'aujourd'hui" : "Prochaine journée de publications") + "</small><b>" + lbl.charAt(0).toUpperCase() + lbl.slice(1) + '</b><span class="num" data-bccd="' + E.filter(function (x) { return x.t > now; }).concat([{ t: now }])[0].t + '"></span></div>' +
+      '<div class="mbtl" style="--lanes:' + maxLn + '"><div class="mbax">' + ticks + "</div>" + dots + nowL + "</div>" +
+      '<p class="hint">' + L.length + " publication" + (L.length > 1 ? "s" : "") + " à impact moyen ou fort, heure de Kinshasa (rouge = fort). Touchez une publication pour sa fiche.</p></div>";
+  }
+  function mbHero() {
+    if (!AUTO || !AUTO.daily) return '<p class="hint">En attente des données du robot.</p>';
+    var f = AUTO.fng, v = fred("VIXCLS"), C = 2 * Math.PI * 30, sc = f && typeof f.score === "number" ? f.score : null;
+    var FR = { "extreme fear": "peur extrême", fear: "peur", neutral: "neutre", greed: "avidité", "extreme greed": "avidité extrême" };
+    var gauge = sc === null ? "" : '<div class="mbfg"><svg viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="30" class="bk"/><circle cx="38" cy="38" r="30" class="fg" style="--off:' + (C * (1 - sc / 100)).toFixed(1) + ";stroke-dasharray:" + C.toFixed(1) + ";stroke-dashoffset:" + C.toFixed(1) + ";stroke:" + (sc < 25 ? "#e5586c" : sc < 45 ? "#f29a90" : sc <= 55 ? "#f2b01e" : sc <= 75 ? "#8fd9a8" : "#3fbf86") + '"/><text x="38" y="43" text-anchor="middle">' + Math.round(sc) + "</text></svg><div><small>Peur et avidité (CNN)</small><b>" + esc(FR[f.rating] || f.rating || "") + "</b><span class=\"num\">veille " + Math.round(f.prev_close) + " · semaine " + Math.round(f.week) + " · mois " + Math.round(f.month) + "</span>" + (v ? '<span class="num">VIX ' + fmt(v.v, 1) + " · " + shortD(v.asof) + "</span>" : "") + "</div></div>";
+    var d = new Date().toLocaleDateString("fr-FR", { timeZone: KIN, weekday: "long", day: "numeric", month: "long" });
+    return '<div class="mbhero"><div class="mbhead"><h2>Briefing · ' + d + '</h2><small><span class="bclive"></span>la séance en un coup d\'œil · heure de Kinshasa</small></div>' +
+      '<div class="mbgrid">' + MB_K.map(mbTile).join("") + "</div>" +
+      '<div class="mbrow">' + gauge + mbAgenda() + "</div></div>";
+  }
+  function mbRender() { var b = $("mbx"); if (!b) return; b.innerHTML = mbHero(); bcCount(b.querySelector(".mbgrid")); }
   /* ---------- Aspect du terminal, version 3 (7 déc. 2026) ----------
      Barre latérale refaite (logo, icônes, section active), bloc « état du terminal » (heure de Kinshasa, places ouvertes,
      âge des données, compte à rebours de la prochaine relecture automatique), barre de progression et effets d'entrée
@@ -15301,7 +15343,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-19T21:50:03"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-19T22:09:52"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
