@@ -3578,3 +3578,9 @@ p.hrfx { font: 600 11px var(--font-mono); letter-spacing: .1em; text-transform: 
 .ovrisk-s .ovk { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: baseline; padding: 7px 10px; }
 .ovrisk-s .ovk small { grid-column: 1; } .ovrisk-s .ovk b { grid-column: 2; grid-row: 1 / span 2; margin: 0; font-size: 20px; text-align: right; } .ovrisk-s .ovk > span:not(.ovk-h) { grid-column: 1; font-size: 11.5px; }
 .ovrisk-s .ovk .zbar, .ovrisk-s .ovk .zbarl { grid-column: 1 / -1; } .ovrisk-s .ovk .ovk-h { grid-column: 1 / -1; display: inline; }
+/* palette du haut, version 2 (cyan = hausse, rouge = baisse, or = repère), comme Trade Sider */
+.mbt.u { border-top-color: #2ec4d6; } .mbt.u span, .mbper .u { color: #2ec4d6; } .mbt.d { border-top-color: #e5586c; }
+.mbar.u, .mbar.d { fill: rgba(242,176,30,.07); } .mbhl { fill: #2ec4d6; } .mbhl.lo { fill: #e5586c; }
+.mbrg i { background: linear-gradient(90deg, rgba(229,88,108,.35), #2a2419 50%, rgba(46,196,214,.35)); }
+.mbev.good { box-shadow: inset 0 -2px 0 #2ec4d6; } .mbgauge path { opacity: .28; }
+.zbar i, .mbvixbar i { opacity: .7; } .fgc .bd, .mbfgsp .fgc .bd { opacity: .06; }

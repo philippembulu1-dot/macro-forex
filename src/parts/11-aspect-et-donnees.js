@@ -214,8 +214,8 @@
   function ovGauge(v) {
     if (v === null || v === undefined || isNaN(v)) return '<p class="hint">Calcul en attente des cours.</p>';
     var a = Math.PI * (1 - v / 100), cx = 110, cy = 104, r = 84, x = cx + r * Math.cos(a), y = cy - r * Math.sin(a), arc = function (f0, f1, col) { var a0 = Math.PI * (1 - f0), a1 = Math.PI * (1 - f1); return '<path d="M' + (cx + r * Math.cos(a0)).toFixed(1) + " " + (cy - r * Math.sin(a0)).toFixed(1) + " A" + r + " " + r + " 0 0 1 " + (cx + r * Math.cos(a1)).toFixed(1) + " " + (cy - r * Math.sin(a1)).toFixed(1) + '" stroke="' + col + '" stroke-width="12" fill="none"/>'; };
-    var col = v < 40 ? "#e5586c" : v > 60 ? "#3fbf86" : "#f2b01e";
-    return '<svg class="ovgauge" viewBox="0 0 220 124" role="img" aria-label="Appétit pour le risque ' + v + ' sur 100">' + arc(0, .4, "#5a2229") + arc(.4, .6, "#4a3b14") + arc(.6, 1, "#17402e") + arc(0, v / 100, col) +
+    var col = v < 40 ? "#e5586c" : v > 60 ? "#2ec4d6" : "#f2b01e";
+    return '<svg class="ovgauge" viewBox="0 0 220 124" role="img" aria-label="Appétit pour le risque ' + v + ' sur 100">' + arc(0, .4, "#3b1c22") + arc(.4, .6, "#3a3122") + arc(.6, 1, "#123a40") + arc(0, v / 100, col) +
       '<line x1="' + cx + '" y1="' + cy + '" x2="' + x.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="#f6f1e6" stroke-width="2.5" stroke-linecap="round"/><circle cx="' + cx + '" cy="' + cy + '" r="5" fill="#f6f1e6"/>' +
       '<text x="' + cx + '" y="' + (cy - 26) + '" text-anchor="middle" class="ovg-v" fill="' + col + '">' + v + '</text><text x="14" y="122" class="ovg-l">aversion</text><text x="206" y="122" text-anchor="end" class="ovg-l">appétit</text>' + [0, 40, 60, 100].map(function (t) { var b = Math.PI * (1 - t / 100); return '<text x="' + (cx + (r + 11) * Math.cos(b)).toFixed(1) + '" y="' + (cy - (r + 11) * Math.sin(b) + 3).toFixed(1) + '" text-anchor="middle" class="ovg-t">' + t + "</text>"; }).join("") + '</svg>';
   }
@@ -296,7 +296,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-19T22:21:29"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-19T22:27:33"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

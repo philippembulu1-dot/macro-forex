@@ -2199,7 +2199,7 @@
   var MB_P = [["10j", "10 séances", 11], ["1m", "1 mois", 22], ["3m", "3 mois", 64], ["1a", "1 an", 253]];
   function mbF(v, d) { return v.toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d }); }
   /* repères usuels du VIX (pas des chiffres de marché) : sous 15 calme, 15-20 normal, 20-30 nervosité, au-dessus de 30 panique */
-  var VIX_Z = [[0, 15, "calme", "#3fbf86"], [15, 20, "normal", "#8d877a"], [20, 30, "nervosité", "#f29a90"], [30, 99, "panique", "#e5586c"]];
+  var VIX_Z = [[0, 15, "calme", "#2ec4d6"], [15, 20, "normal", "#8d877a"], [20, 30, "nervosité", "#c26a76"], [30, 99, "panique", "#e5586c"]];
   function vixZone(v) { return VIX_Z.filter(function (z) { return v >= z[0] && v < z[1]; })[0] || VIX_Z[3]; }
   function mbTile(K, i) {
     var d = AUTO && AUTO.daily && AUTO.daily[K[0]], C = d && d.c && d.c.filter(function (p) { return p[1] !== null; }); if (!C || C.length < 3) return "";
@@ -2222,7 +2222,7 @@
       '<div class="mbrg" title="Position du dernier cours dans la fourchette ' + esc(P[1]) + ' : ' + pos + ' %"><span class="num">' + mbF(lo, K[2]) + '</span><i><b style="left:' + pos + '%"></b></i><span class="num">' + mbF(hi, K[2]) + "</span></div></div>";
   }
   /* bandes officielles de l'indice de CNN : 0-25 peur extrême, 25-45 peur, 45-55 neutre, 55-75 avidité, 75-100 avidité extrême */
-  var FG_Z = [[0, 25, "peur extrême", "#e5586c"], [25, 45, "peur", "#f29a90"], [45, 55, "neutre", "#c9b98f"], [55, 75, "avidité", "#8fd9a8"], [75, 100, "avidité extrême", "#3fbf86"]];
+  var FG_Z = [[0, 25, "peur extrême", "#e5586c"], [25, 45, "peur", "#c26a76"], [45, 55, "neutre", "#8d877a"], [55, 75, "avidité", "#3ea3b0"], [75, 100, "avidité extrême", "#2ec4d6"]];
   function fgZone(v) { return FG_Z.filter(function (z) { return v >= z[0] && v < z[1]; })[0] || FG_Z[4]; }
   /* courbe peur et avidité à bandes (seuils CNN 25 / 45 / 55 / 75), partagée par le Briefing et la vue d'ensemble */
   function fgChart(Hs, sc, asof, w, h, title) {
