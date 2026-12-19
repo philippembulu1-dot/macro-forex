@@ -6687,6 +6687,7 @@ ART_KEEP = {"Nasdaq matières": r"\b(gold|silver|crude|oil|copper|wheat|corn|soy
             "Lloyds Bank (Baromètre des entreprises)": r"\bLloyds\b.{0,60}\b(barometer|business confidence|confidence|survey)\b|\b(barometer|business confidence)\b",
             "Lloyds Bank (prix immobiliers Halifax)": r"\bHalifax\b.{0,60}\bhouse prices?\b|\bhouse prices?\b.{0,60}\bHalifax\b"}
 # sources qui publient moins d'une fois par jour : suivies comme des sources hebdomadaires (pas « en retard » après 2 jours)
+ART_MONTHLY = ("Lloyds Bank (Baromètre des entreprises)", "Lloyds Bank (prix immobiliers Halifax)")  # 19 déc. 2026 : publications mensuelles (« en retard » à tort après 12 jours)
 ART_SLOW = ("Lloyds Bank (Baromètre des entreprises)", "Lloyds Bank (prix immobiliers Halifax)", "Marc to Market", "Fed de New York (Liberty Street)", "Employ America", "Real Investment Advice", "Econbrowser", "Wolf Street", "Calculated Risk")
 
 
@@ -6894,12 +6895,12 @@ def do_articles(data):
                 keep = keep[:25]
                 with LOCK:
                     got_all.extend(keep)
-                note("art." + re.sub(r"\W", "", name).lower(), "Articles du jour : " + name + " (%d en 36 h ouvrées)" % len(keep), "weekly" if name in ART_SLOW else "news", True,
+                note("art." + re.sub(r"\W", "", name).lower(), "Articles du jour : " + name + " (%d en 36 h ouvrées)" % len(keep), "monthly" if name in ART_MONTHLY else "weekly" if name in ART_SLOW else "news", True,
                      max((g["d"] for g in got if g.get("d")), default=TODAY), url=url)
                 return
             except Exception as e:
                 err = "%s (%s)" % (fr_err(e), url)
-        note("art." + re.sub(r"\W", "", name).lower(), "Articles du jour : " + name, "weekly" if name in ART_SLOW else "news", False, err=err, url=urls[0])
+        note("art." + re.sub(r"\W", "", name).lower(), "Articles du jour : " + name, "monthly" if name in ART_MONTHLY else "weekly" if name in ART_SLOW else "news", False, err=err, url=urls[0])
     GN_CACHE.update({k: v for k, v in ((PREVIOUS.get("gn_urls") or {}).items()) if v and k not in GN_CACHE})
     with ThreadPoolExecutor(4) as ex:
         list(ex.map(one, ARTICLE_FEEDS))
@@ -9253,6 +9254,19 @@ def do_guide_auto(data):
     except Exception as e:
         note("guide.pm", "Polymarket : récession, BCE", "daily", False, err=e)
     # 8. AAII : sentiment des particuliers américains (fichier .xls hebdomadaire, sans clé ; vérifié 200 depuis GitHub le 8 nov. 2026)
+    # 19 déc. 2026 : le fichier .xls n'est plus mis à jour depuis le 10 sept. (puis refusé, 403) ; la page publique donne chaque
+    # semaine « Week ending … Bullish x % Neutral y % Bearish z % » : elle complète l'historique (relevé chaque semaine, mémorisé).
+    def aaii_page():
+        t_ = strip_html(http("aaii_page.html", "https://www.aaii.com/sentimentsurvey", tries=2, timeout=30))
+        m_ = re.search(r"Week ending\s+([A-Z][a-z]+ \d{1,2}, \d{4})\s+Bullish\s+(\d{1,2}(?:\.\d)?)%.{0,40}?Neutral\s+(\d{1,2}(?:\.\d)?)%.{0,40}?Bearish\s+(\d{1,2}(?:\.\d)?)%", t_)
+        if not m_:
+            raise ValueError("chiffres de la semaine introuvables sur la page")
+        d_ = datetime.strptime(m_.group(1), "%B %d, %Y").strftime("%Y-%m-%d")
+        b_, n_, e_ = float(m_.group(2)), float(m_.group(3)), float(m_.group(4))
+        if abs(b_ + n_ + e_ - 100) > 1.5:
+            raise ValueError("pourcentages incohérents")
+        return [d_, b_, n_, e_]
+    rows = None
     try:
         import xlrd
         sh = xlrd.open_workbook(file_contents=http_bytes("https://www.aaii.com/files/surveys/sentiment.xls", timeout=40)).sheet_by_index(0)
@@ -9268,12 +9282,37 @@ def do_guide_auto(data):
         rows.sort()
         if len(rows) < 100:
             raise ValueError("seulement %d semaines lues" % len(rows))
-        sp = [x[1] - x[3] for x in rows]
-        mu = sum(sp) / len(sp)
-        sd = (sum((x - mu) ** 2 for x in sp) / len(sp)) ** 0.5
-        G["aaii"] = {"d": rows[-1][0], "bull": rows[-1][1], "neu": rows[-1][2], "bear": rows[-1][3], "prev": rows[-2], "avg_bull": round(sum(x[1] for x in rows) / len(rows), 1),
-                     "avg_bear": round(sum(x[3] for x in rows) / len(rows), 1), "mu": round(mu, 1), "sd": round(sd, 1), "hist": [[x[0], round(x[1] - x[3], 1)] for x in rows[-52:]]}
-        note("guide.aaii", "AAII : particuliers haussiers / baissiers (enquête hebdomadaire)", "weekly", True, rows[-1][0], url="https://www.aaii.com/sentimentsurvey")
+    except Exception as e:
+        DIAG["aaii_xls"] = fr_err(e)[:80]
+        rows = None
+    try:
+        wk = aaii_page()
+    except Exception as e:
+        DIAG["aaii_page"] = fr_err(e)[:80]
+        wk = None
+    try:
+        old = (PREVIOUS.get("guide") or {}).get("aaii")
+        if rows:
+            if wk and wk[0] > rows[-1][0]:
+                rows.append(wk)
+            sp = [x[1] - x[3] for x in rows]
+            mu = sum(sp) / len(sp)
+            sd = (sum((x - mu) ** 2 for x in sp) / len(sp)) ** 0.5
+            G["aaii"] = {"d": rows[-1][0], "bull": rows[-1][1], "neu": rows[-1][2], "bear": rows[-1][3], "prev": rows[-2], "avg_bull": round(sum(x[1] for x in rows) / len(rows), 1),
+                         "avg_bear": round(sum(x[3] for x in rows) / len(rows), 1), "mu": round(mu, 1), "sd": round(sd, 1), "hist": [[x[0], round(x[1] - x[3], 1)] for x in rows[-52:]]}
+        elif old and wk:
+            a_ = dict(old)
+            if wk[0] > a_["d"]:
+                a_["prev"] = [a_["d"], a_["bull"], a_["neu"], a_["bear"]]
+                a_.update({"d": wk[0], "bull": wk[1], "neu": wk[2], "bear": wk[3]})
+                a_["hist"] = (list(a_.get("hist") or []) + [[wk[0], round(wk[1] - wk[3], 1)]])[-52:]
+            G["aaii"] = a_
+        elif old:
+            G["aaii"] = old
+            raise ValueError("fichier et page AAII injoignables")
+        else:
+            raise ValueError("fichier et page AAII injoignables")
+        note("guide.aaii", "AAII : particuliers haussiers / baissiers (enquête hebdomadaire" + ("" if rows else ", page publique AAII") + ")", "weekly", True, G["aaii"]["d"], url="https://www.aaii.com/sentimentsurvey")
     except Exception as e:
         note("guide.aaii", "AAII : sentiment des particuliers", "weekly", False, err=e, url="https://www.aaii.com/sentimentsurvey")
     # 9. Prime de terme 10 ans (modèle ACM, Fed de New York, fichier .xls quotidien)
