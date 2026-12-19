@@ -4436,7 +4436,7 @@
           '<td class="num caltime">' + (showT ? (isNext ? '<span class="calnx">Prochain</span>' : "") + tm : "") + "</td>" +
           '<td class="calcur">' + calFlag(e.c) + "<b>" + esc(e.c) + "</b></td>" +
           '<td class="c"><span class="calimp ' + esc(ie) + '" title="' + il + '" aria-label="' + il + '"></span></td>' +
-          '<td class="calev" title="' + esc(e.t) + '">' + esc(frEvent(e.t).t) + (kxFor(e) ? ' <span class="pill kxpill" title="Attentes du marché disponibles (Kalshi) : ouvrez la fiche">marché</span>' : "") + '<span class="calmob">' + (e.a ? 'Publié <b class="' + (g > 0 ? "up" : g < 0 ? "down" : "") + '">' + dec(e.a) + "</b> · " : "") + (e.f ? "Prévu " + dec(e.f) + " · " : "") + (function () { var m = ecoFor(e), r = m && m.row; return r && r.lo ? "Bande " + dec(r.lo) + " à " + dec(r.hi) + " · " : ""; })() + (e.p ? "Préc. " + dec(e.p) + rev : "") + "</span></td>" +
+          '<td class="calev" title="' + esc(e.t) + '">' + esc(frEvent(e.t).t) + (kxFor(e) ? ' <span class="pill kxpill" title="Attentes du marché disponibles (Kalshi) : ouvrez la fiche">marché</span>' : "") + (bcFor(e).length ? ' <span class="pill bcpill" title="Prévisions de banques citées dans la presse : ouvrez la fiche">banques</span>' : "") + '<span class="calmob">' + (e.a ? 'Publié <b class="' + (g > 0 ? "up" : g < 0 ? "down" : "") + '">' + dec(e.a) + "</b> · " : "") + (e.f ? "Prévu " + dec(e.f) + " · " : "") + (function () { var m = ecoFor(e), r = m && m.row; return r && r.lo ? "Bande " + dec(r.lo) + " à " + dec(r.hi) + " · " : ""; })() + (e.p ? "Préc. " + dec(e.p) + rev : "") + "</span></td>" +
           '<td class="r num calA c-a ' + (g > 0 ? "up" : g < 0 ? "down" : "") + '">' + (e.a ? dec(e.a) + (e.ao ? ' <small title="Chiffre officiel relevé par le robot">off.</small>' : e.ae === "direct" ? ' <small class="caldir" title="Lu en direct sur Econoday quelques secondes après l\'annonce">● direct</small>' : "") : "") + "</td>" +
           '<td class="r num c-f">' + dec(e.f) + "</td>" +
           '<td class="r num c-p">' + dec(e.p) + rev + "</td>" + band(e) +
@@ -4449,9 +4449,18 @@
     var we = new Date(wStart); we.setDate(we.getDate() + 4);
     if ($("calWkLab")) $("calWkLab").textContent = "Semaine du " + new Date(wStart).getDate() + (new Date(wStart).getMonth() !== we.getMonth() ? " " + new Date(wStart).toLocaleDateString("fr-FR", { month: "short" }) : "") + " au " + we.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
     calSide(c, wStart, now);
+    try { bcPanel(); } catch (x) { /* bloc facultatif */ }
     var fa = ageDays(c.fetched.slice(0, 10)), st = fa <= 1 ? "ok" : fa <= 8 ? "old" : "ko";
     $("calMeta").innerHTML = "relevé " + shortD(c.fetched.slice(0, 10)) + " " + badge(st);
     renderSurprise(c.events);
+  }
+  /* 19 déc. 2026 : bloc « Ce que prévoient les banques » sous le calendrier (avant-premières des 10 derniers jours) */
+  function bcPanel() {
+    var host = $("calendrier"); if (!host) return;
+    var box = $("bcPanel"); if (!box) { box = document.createElement("div"); box.id = "bcPanel"; box.className = "bcpanel"; host.appendChild(box); }
+    var lim = Date.now() - 10 * 864e5, L = ((AUTO && AUTO.bankcalls) || []).filter(function (x) { return x.rows && x.rows.length && Date.parse(x.ts || ((x.d || "") + "T12:00Z")) >= lim; });
+    box.innerHTML = '<h3 class="bgrp">Ce que prévoient les banques</h3><p class="hint" style="max-width:none">Avant chaque grand chiffre, investingLive publie une avant-première qui cite les banques. Le robot relève ces phrases <b>mot pour mot</b> (banque, chiffre, lien) ; touchez un événement marqué <span class="pill bcpill">banques</span> pour les voir dans sa fiche.</p>' +
+      (L.length ? L.slice(0, 6).map(bcBox).join("") : '<p class="hint">Aucune avant-première avec des banques citées ces 10 derniers jours.</p>');
   }
   /* Indice de surprise maison : réel vs prévu sur les publications de la semaine (pas l'indice Citi, payant). */
   function renderSurprise(evs) {
@@ -11169,6 +11178,28 @@
     if (isUSD && state.gold && g !== 0 && force !== "conforme") { var dk = new Date(e.d).toISOString().slice(0, 10), gk = state.gold.filter(function (k) { return new Date(k.t).toISOString().slice(0, 10) === dk; })[0]; if (gk) { var r = (gk.c / gk.o - 1) * 100, exp = g > 0 ? -1 : 1; L.push("Le marché a-t-il suivi ? Or " + pct(r) + " ce jour-là : " + ((r > 0 ? 1 : -1) === exp ? "<b>oui</b>, dans le sens attendu." : "<b>non</b> : un autre facteur a dominé (autres nouvelles, positionnement, géopolitique).")); } }
     return '<h3>Analyse du chiffre publié</h3><ul class="advice" style="padding-top:0">' + L.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul>";
   }
+  /* 19 déc. 2026 (demande : « prévisions banque par banque ») : phrases des avant-premières d'investingLive qui citent une banque
+     et un chiffre, relevées MOT POUR MOT par le robot (data.bankcalls). Rattachées à l'événement : même devise, même sujet,
+     article publié dans les 10 jours avant l'annonce. Aucune valeur recalculée ni inventée. */
+  var BC_TAGRX = { jobs: /employment|payrolls|jobs|labou?r force|unemployment|jobless/i, cpi: /\bCPI\b|inflation|prices? index/i, gdp: /\bGDP\b/i,
+    rate: /rate decision|interest rate|cash rate|policy rate|rate statement|monetary policy/i, pmi: /\bPMI\b/i, retail: /retail sales/i, wages: /wage|earnings/i };
+  function bcFor(e) {
+    var L = (AUTO && AUTO.bankcalls) || [], t = Date.parse(e && e.d); if (!L.length || isNaN(t)) return [];
+    var tg = Object.keys(BC_TAGRX).filter(function (k) { return BC_TAGRX[k].test(e.t || ""); }); if (!tg.length) return [];
+    return L.filter(function (x) {
+      var ts = Date.parse(x.ts || ((x.d || "") + "T12:00Z"));
+      return x.c === e.c && x.rows && x.rows.length && ts <= t + 36e5 && ts >= t - 10 * 864e5 && (x.tags || []).some(function (k) { return tg.indexOf(k) >= 0; });
+    });
+  }
+  function bcBox(x) {
+    var d = Date.parse(x.ts || ((x.d || "") + "T12:00Z")), dt = isNaN(d) ? "" : new Date(d).toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    return '<div class="bcbox"><div class="bchead"><a href="' + esc(x.l) + '" target="_blank" rel="noopener">' + esc(x.t) + '</a><small>' + esc(x.src || "investingLive") + " · " + dt + "</small></div>" +
+      '<ul class="bclist">' + x.rows.map(function (r) { return '<li><b>' + r.b.map(esc).join(" · ") + "</b><span>« " + esc(r.s) + " »</span></li>"; }).join("") + "</ul></div>";
+  }
+  function evBankCalls(e) {
+    var L = bcFor(e); if (!L.length) return "";
+    return '<h3>Ce que prévoient les banques</h3><p class="hint" style="max-width:none">Phrases relevées mot pour mot dans l\'avant-première d\'investingLive, avec la ou les banques citées (traduction automatique ; survolez pour l\'original). Le terminal ne recalcule rien.</p>' + L.slice(0, 2).map(bcBox).join("");
+  }
   function evAnalysis(e) {
     var pb = PB.filter(function (p) { return p[0].test(e.t); })[0] || [null, "Publication", "Comparez le chiffre publié à la prévision : c'est l'écart (la surprise) qui fait bouger le marché, pas le niveau.", 1];
     var t = new Date(e.d), past = t.getTime() < Date.now(), fv = numOf(e.f), pv = numOf(e.p), av = numOf(e.a), dir = pb[3];
@@ -11177,7 +11208,7 @@
     var gold = isUSD ? [dir > 0 ? "or plutôt en baisse (taux et dollar plus hauts)" : "or plutôt en hausse", dir > 0 ? "or plutôt en hausse" : "or plutôt en baisse"] : ["", ""];
     var dec = function (x) { return esc(String(x || "").replace(/(\d)\.(\d)/g, "$1,$2")); };
     var extra = '<h3>Chiffres</h3><div class="stats"><div class="stat"><small>Prévu</small><b>' + (dec(e.f) || "–") + '</b></div><div class="stat"><small>Précédent</small><b>' + (dec(e.p) || "–") + '</b></div><div class="stat"><small>Réel</small><b>' + (dec(e.a) || (past ? "voir la source" : "à venir")) + '</b></div><div class="stat"><small>Impact attendu</small><b>' + ({ High: "fort", Medium: "moyen", Low: "faible", Holiday: "férié" }[e.i] || esc(e.i)) + "</b></div></div>";
-    extra += evBand(e) + evDataAnalysis(e) + (evComps(e) || evBundle(e)) + evInfl(e) + evDeep(e) + evKalshi(e) + evAnaLink(e);
+    extra += evBand(e) + evBankCalls(e) + evDataAnalysis(e) + (evComps(e) || evBundle(e)) + evInfl(e) + evDeep(e) + evKalshi(e) + evAnaLink(e);
     if (fv !== null && pv !== null) extra += '<p class="hint" style="max-width:none;margin-top:8px">Le consensus attend ' + (fv > pv ? "une <b>hausse</b>" : fv < pv ? "une <b>baisse</b>" : "un chiffre <b>stable</b>") + " par rapport au précédent (" + dec(e.p) + " → " + dec(e.f) + ").</p>";
     /* Historique officiel et taille d'une vraie surprise */
     var C = AUTO && AUTO.cycle_src, hist = null, unit = "", note_ = "";
@@ -14357,10 +14388,73 @@
   if ("MutationObserver" in window) new MutationObserver(function () { if (!tkRaf) tkRaf = requestAnimationFrame(tkScan); }).observe(document.body, { childList: true, subtree: true });
   mfShell();
 
+  /* ---------- Aspect du terminal, version 4 « Trade Sider » (19 déc. 2026, étape 1 de la refonte) ----------
+     Demande de l'utilisateur : même aspect que le terminal Trade Sider (vidéo et captures étudiées le 19 déc.). Menu fixe à
+     gauche avec TOUTES les pages rangées par groupes (page ouverte surlignée en doré), bouton menu sur téléphone, bandeau
+     LIVE + places de marché, éclair doré à chaque clic. Rien n'est retiré : seul l'aspect change (docs/DESIGN.md). */
+  function tsSide() {
+    var side = document.querySelector(".side-in"); if (!side) return;
+    var foot = $("mfFoot"), brand = side.querySelector(".mfbrand");
+    var html = SECT.map(function (s) {
+      return '<div class="tsgrp">' + s.t + "</div>" + s.p.map(function (id) {
+        return '<a href="#/' + id + '" class="tsnav" data-pg="' + id + '" data-sec="' + s.id + '"><i class="tsb" aria-hidden="true"></i><span>' + esc(pageName(id)) + "</span></a>";
+      }).join("");
+    }).join("");
+    var box = document.createElement("div"); box.className = "tsnavs"; box.innerHTML = html;
+    Array.prototype.forEach.call(side.querySelectorAll(".mfgrp, a.mfnav"), function (x) { x.remove(); });
+    side.insertBefore(box, foot || null);
+    if (brand && brand.nextSibling !== box) side.insertBefore(brand, box);
+  }
+  function tsMark(id) {
+    Array.prototype.forEach.call(document.querySelectorAll(".side-in a.tsnav"), function (a) { a.setAttribute("aria-current", a.getAttribute("data-pg") === id ? "page" : "false"); });
+  }
+  var tsRSN = renderSecNav;
+  renderSecNav = function (id) { tsRSN(id); tsMark(id); };
+  /* menu sur téléphone : bouton dans l'en-tête, le menu glisse depuis la gauche, voile sombre derrière */
+  function tsMenuBtn() {
+    var top = document.querySelector("header.top"); if (!top || $("tsMenu")) return;
+    var b = document.createElement("button"); b.type = "button"; b.id = "tsMenu"; b.className = "tsmenu"; b.setAttribute("aria-label", "Ouvrir le menu"); b.setAttribute("aria-expanded", "false");
+    b.innerHTML = "<i></i><i></i><i></i>"; top.insertBefore(b, top.firstChild);
+    var veil = document.createElement("div"); veil.id = "tsVeil"; veil.className = "tsveil"; veil.setAttribute("aria-hidden", "true"); (document.querySelector(".shell") || document.body).appendChild(veil); /* même empilement que le menu (sinon le voile passe devant) */
+  }
+  function tsNav(open) {
+    document.documentElement.classList.toggle("ts-navopen", open);
+    var b = $("tsMenu"); if (b) { b.setAttribute("aria-expanded", open ? "true" : "false"); b.setAttribute("aria-label", open ? "Fermer le menu" : "Ouvrir le menu"); }
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target;
+    if (t.closest && t.closest("#tsMenu")) { tsNav(!document.documentElement.classList.contains("ts-navopen")); return; }
+    if (t.closest && (t.closest("#tsVeil") || t.closest(".side-in a"))) tsNav(false);
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && document.documentElement.classList.contains("ts-navopen")) tsNav(false); });
+  /* bandeau : état du direct + places de marché (heures usuelles en UTC ; forex fermé du vendredi 21 h au dimanche 21 h UTC) */
+  var TS_PL = [["Sydney", 21, 6], ["Tokyo", 0, 9], ["Londres", 7, 16], ["New York", 12, 21]];
+  function tsStrip() {
+    var el = $("tsStrip");
+    if (!el) { var top = document.querySelector("header.top"); if (!top) return; el = document.createElement("div"); el.id = "tsStrip"; el.className = "tsstrip"; el.setAttribute("aria-label", "Places de marché"); top.parentNode.insertBefore(el, top.nextSibling); }
+    var d = new Date(), h = d.getUTCHours() + d.getUTCMinutes() / 60, w = d.getUTCDay(), wk = w === 6 || (w === 5 && h >= 21) || (w === 0 && h < 21);
+    var lv = typeof LIVE !== "undefined" && LIVE && LIVE.at ? Date.now() - LIVE.at : Infinity, on = lv < 180e3 && !wk;
+    var pl = TS_PL.map(function (s) { var o = !wk && (s[1] < s[2] ? h >= s[1] && h < s[2] : h >= s[1] || h < s[2]); return '<span class="tspl' + (o ? " on" : "") + '"><b>' + s[0] + "</b><small>" + (o ? "ouvert" : "fermé") + "</small></span>"; }).join("");
+    el.innerHTML = '<span class="tslive' + (on ? " on" : "") + '" title="' + (on ? "Cours relus il y a moins de 3 minutes" : wk ? "Forex fermé (week-end)" : "Cours directs non relus depuis plus de 3 minutes : dernières valeurs connues") + '"><i></i>' + (on ? "LIVE" : wk ? "FERMÉ" : "DIFFÉRÉ") + '</span><span class="tsplw">' + pl + "</span>";
+  }
+  /* éclair doré au clic : un contour qui s'allume puis s'éteint sur l'élément touché */
+  document.addEventListener("pointerdown", function (e) {
+    var el = e.target.closest && e.target.closest("button, a, .tile, .tilecard, .stat, .chip, .nwc, tbody tr, .dk-p, [data-det], [role=button], select");
+    if (!el || el.closest(".side-in") || el.closest("#tsStrip")) return;
+    el.classList.remove("tshit"); void el.offsetWidth; el.classList.add("tshit");
+    clearTimeout(el.__tsT); el.__tsT = setTimeout(function () { el.classList.remove("tshit"); }, 520);
+  }, { passive: true });
+  try {
+    document.documentElement.classList.add("ts");
+    tsSide(); tsMenuBtn(); tsStrip();
+    tsMark((/^#\/([\w-]*)/.exec(location.hash || "") || [])[1] || "");
+    setInterval(function () { if (!document.hidden) tsStrip(); }, 20000);
+  } catch (e) { console.error("aspect v4", e); }
+
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-18T21:06:21"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-19T10:31:40"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

@@ -1,4 +1,27 @@
-# Charte visuelle du terminal (29 nov. 2026)
+# Charte visuelle du terminal
+
+## Version 4 « Trade Sider » (19 déc. 2026) — EN VIGUEUR
+Demandée par l'utilisateur après étude du terminal Trade Sider (captures de tradesiderterminal.com et vidéo « Ces SITES de TRADING
+SECRETS » d'Aupa Traders, 7:32-12:50). Code : bloc « Aspect version 4 » de `src/parts/11-aspect-et-donnees.js` et couche
+« Aspect version 4 » à la fin de `styles/app.css` (classe `ts` sur `<html>`). **Tout nouvel élément suit cette version.**
+
+- **Fond** noir `#050505` ; **panneaux** `#0a0908`, bord fin `#2a2419`, angles vifs (3 px), **coins dorés** (traits de 9 px, dessinés en arrière-plan) ; le bord s'éclaire au survol.
+- **Titres de panneau** : IBM Plex Mono 11,5 px, MAJUSCULES espacées, doré `#f2b01e`, petit carré doré lumineux devant.
+- **Séparateurs internes** façon « • SUMMARY » (`.bgrp`) : point, titre doré en majuscules, trait qui s'efface.
+- **Titre de page** : grand, blanc, majuscules ; chemin de la rubrique en petit doré.
+- **Menu fixe à gauche** : groupes en petites majuscules grises, TOUTES les pages ; page ouverte = fond dégradé doré + liseré + point lumineux. Téléphone : bouton ☰ dans l'en-tête, menu qui glisse depuis la gauche, voile sombre.
+- **Bandeau** sous l'en-tête : badge `LIVE` (doré clignotant si les cours ont moins de 3 min, sinon « DIFFÉRÉ » ou « FERMÉ ») + Sydney, Tokyo, Londres, New York ouvert / fermé.
+- **Choix exclusif** : piste sombre, option choisie pleine dorée, texte noir, majuscules à chasse fixe.
+- **Tableaux** serrés, en-têtes en petites majuscules ; ligne surlignée au survol avec liseré doré à gauche.
+- **Clic** : éclair doré (contour qui s'allume puis s'éteint) sur l'élément touché. **Fiche de détail** : glisse depuis la droite, bord doré.
+- Chiffres toujours en IBM Plex Mono ; hausse `#3fbf86`, baisse `#e5586c` ; couleurs des pays inchangées (`ANA_COL`).
+- Règles de contenu inchangées (chaque bloc : titre + phrase de lecture ; date et source sur chaque donnée).
+
+---
+
+## Version 3 et antérieures (archive)
+
+### Charte du 29 nov. 2026
 
 Validée par l'utilisateur à partir de la vue d'analyse des indicateurs, inspirée de la finition de FXOS (fxos.trade).
 **Tout nouvel élément du site suit cette charte.** Le code de référence est la vue d'analyse (`openAna`, `anaChart` dans `src/app.js`, classes `.ana*` dans `styles/app.css`) et la couche « Charte » à la fin de `styles/app.css`.

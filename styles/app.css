@@ -3040,3 +3040,144 @@ html.theme-clair .rdph.rdsmall .rdbg { filter: invert(1) hue-rotate(180deg) blur
 /* 14 déc. 2026 : « Lire l'original » et « Réessayer » du lecteur : boutons du site (rayon 6 px, accent ambre) */
 #rdFull .hint .chip, #rdFull .rdalt .chip { display: inline-flex; flex-direction: row; align-items: center; min-width: 0; margin: 6px 6px 0 0; padding: 5px 12px; border-radius: 6px; border: 1px solid rgba(242,176,30,.4); background: transparent; color: #f2b01e; font: 500 12.5px var(--font-body); text-decoration: none; cursor: pointer; vertical-align: middle; line-height: 1.3; }
 #rdFull .hint .chip:hover, #rdFull .rdalt .chip:hover { background: rgba(242,176,30,.1); border-color: #f2b01e; }
+
+/* ================= Aspect version 4 « Trade Sider » (19 déc. 2026, docs/DESIGN.md) =================
+   Panneaux noirs à bord fin et coins dorés, titres dorés en majuscules (police à chasse fixe), menu à gauche par groupes,
+   bandeau LIVE + places de marché, lignes de tableau surlignées au survol, éclair doré au clic. Couche ajoutée à la fin :
+   elle remplace l'aspect « cartes arrondies » sans toucher au programme. */
+html.ts { --ts-bg: #050505; --ts-pn: #0a0908; --ts-ln: #2a2419; --ts-ln2: #1a1712; --ts-am: #f2b01e; --ts-amd: rgba(242,176,30,.55); --ts-tx: #e9e3d6; --ts-mu: #8d877a; }
+html.ts body { background: var(--ts-bg); }
+html.ts .main { background: radial-gradient(ellipse 60% 220px at 50% -60px, rgba(242,176,30,.07), transparent 70%); }
+/* panneaux : coins dorés dessinés en arrière-plan (aucun pseudo-élément : ceux des panneaux restent libres) */
+html.ts .panel, html.ts .tape, html.ts .pcard, html.ts .tilecard, html.ts .gxsec, html.ts .pzcard, html.ts .cvk-c, html.ts .dk-b, html.ts .dk .sessbar,
+html.ts .dblk, html.ts .anap, html.ts .anakpis, html.ts #ia .iaagent, html.ts .mffoot, html.ts .hub > section, html.ts .tile {
+  border-radius: 3px !important; border: 1px solid var(--ts-ln) !important; box-shadow: none !important;
+  background:
+    linear-gradient(var(--ts-amd), var(--ts-amd)) left top / 9px 1px no-repeat,
+    linear-gradient(var(--ts-amd), var(--ts-amd)) left top / 1px 9px no-repeat,
+    linear-gradient(var(--ts-amd), var(--ts-amd)) right top / 9px 1px no-repeat,
+    linear-gradient(var(--ts-amd), var(--ts-amd)) right top / 1px 9px no-repeat,
+    linear-gradient(var(--ts-amd), var(--ts-amd)) left bottom / 9px 1px no-repeat,
+    linear-gradient(var(--ts-amd), var(--ts-amd)) left bottom / 1px 9px no-repeat,
+    linear-gradient(var(--ts-amd), var(--ts-amd)) right bottom / 9px 1px no-repeat,
+    linear-gradient(var(--ts-amd), var(--ts-amd)) right bottom / 1px 9px no-repeat,
+    var(--ts-pn) !important;
+  transition: border-color .25s ease;
+}
+html.ts .panel:hover, html.ts .gxsec:hover, html.ts .dk-b:hover, html.ts .dblk:hover, html.ts .pzcard:hover, html.ts .cvk-c:hover { border-color: #3d3322 !important; }
+/* titres de panneau : dorés, majuscules, chasse fixe, petit carré devant */
+html.ts .ph h2, html.ts .gxsec > h3, html.ts .dblk > h2, html.ts .nwsec-h h3, html.ts .dk-b > h2, html.ts .dk-b > h3, html.ts .pzcard > h3, html.ts .cvk-c > h3, html.ts .anap h3 {
+  font: 600 11.5px/1.35 var(--font-mono) !important; letter-spacing: .14em !important; text-transform: uppercase; color: var(--ts-am) !important; text-shadow: none !important;
+}
+html.ts .ph h2::before, html.ts .gxsec > h3::before, html.ts .dblk > h2::before, html.ts .nwsec-h h3::before {
+  content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 9px 1px 0; background: var(--ts-am); box-shadow: 0 0 8px rgba(242,176,30,.6); vertical-align: middle;
+}
+/* séparateurs internes façon « • SUMMARY » */
+html.ts .bgrp { font: 600 11.5px var(--font-mono) !important; letter-spacing: .16em !important; text-transform: uppercase; color: var(--ts-am) !important; display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+html.ts .bgrp::before { content: "•"; }
+html.ts .bgrp::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--ts-ln), transparent); }
+/* titre de page : grand, blanc, majuscules ; chemin en petit doré */
+html.ts .bhead h1 { font: 700 26px/1.15 var(--font-body); letter-spacing: .01em; text-transform: uppercase; color: #f6f1e6; }
+html.ts .bhead > a { font: 500 11px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ts-am); text-decoration: none; }
+/* choix exclusif : option choisie pleine dorée, texte noir, majuscules */
+html.ts .seg { background: #0d0c0a !important; border: 1px solid var(--ts-ln) !important; border-radius: 3px !important; padding: 2px !important; }
+html.ts .seg button { border-radius: 2px !important; font: 600 11px var(--font-mono) !important; letter-spacing: .08em; text-transform: uppercase; color: var(--ts-mu); }
+html.ts .seg button:hover { color: var(--ts-tx); background: #17140f; }
+html.ts .seg button[aria-pressed="true"] { background: var(--ts-am) !important; color: #0b0904 !important; box-shadow: 0 0 14px -4px rgba(242,176,30,.7) !important; }
+/* tableaux serrés, en-têtes en petites majuscules, ligne surlignée au survol avec liseré doré */
+html.ts .branch table th { font: 600 10px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: #6f6a5f; border-bottom: 1px solid var(--ts-ln); }
+html.ts .branch table td { border-bottom: 1px solid var(--ts-ln2); }
+html.ts .branch table tbody tr { transition: background .15s; }
+html.ts .branch table tbody tr:hover td { background: rgba(242,176,30,.055); }
+html.ts .branch table tbody tr:hover td:first-child { box-shadow: inset 2px 0 0 var(--ts-am); }
+/* boutons et pastilles : angles vifs, contour doré au survol */
+html.ts .chip, html.ts .btn, html.ts .copybtn { border-radius: 3px !important; }
+html.ts button:not(.tsmenu):not(.trbtn):hover, html.ts .chip:hover { border-color: var(--ts-am) !important; }
+/* éclair doré au clic */
+@keyframes tsHit { 0% { box-shadow: 0 0 0 0 rgba(242,176,30,.85), inset 0 0 0 1px rgba(242,176,30,.9); } 100% { box-shadow: 0 0 0 7px rgba(242,176,30,0), inset 0 0 0 1px rgba(242,176,30,0); } }
+html.ts .tshit { animation: tsHit .5s ease-out; }
+html.ts tbody tr.tshit td { background: rgba(242,176,30,.14) !important; transition: background .5s; }
+/* panneau de détail : glisse depuis la droite, bord doré */
+html.ts .drawer { border-radius: 0 !important; border-left: 1px solid var(--ts-am) !important; background: #080706 !important; box-shadow: -24px 0 60px -20px rgba(0,0,0,.9) !important; transition: transform .32s cubic-bezier(.2,.8,.2,1) !important; }
+html.ts .drawer h2 { font: 600 13px var(--font-mono) !important; letter-spacing: .12em !important; text-transform: uppercase; color: var(--ts-am) !important; }
+/* bandeau LIVE + places de marché */
+.tsstrip { display: flex; align-items: center; gap: 14px; margin: 0 0 8px; padding: 5px 10px; border: 1px solid var(--ts-ln, #2a2419); border-radius: 3px; background: #080706; font: 500 11px var(--font-mono); overflow-x: auto; scrollbar-width: none; }
+.tsstrip::-webkit-scrollbar { display: none; }
+.tslive { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 2px 8px; border-radius: 2px; background: #1a1712; color: #8d877a; letter-spacing: .14em; font-weight: 600; }
+.tslive i { width: 7px; height: 7px; border-radius: 50%; background: #5d594e; }
+.tslive.on { background: #f2b01e; color: #0b0904; }
+.tslive.on i { background: #0b0904; animation: tsBlink 1.4s ease-in-out infinite; }
+@keyframes tsBlink { 50% { opacity: .25; } }
+.tsplw { display: flex; gap: 16px; margin-left: auto; flex: none; }
+.tspl { display: inline-flex; align-items: center; gap: 6px; color: #6f6a5f; white-space: nowrap; }
+.tspl::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #3a362f; }
+.tspl b { font-weight: 500; color: #8d877a; }
+.tspl small { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+.tspl.on::before { background: #3fbf86; box-shadow: 0 0 6px #3fbf86; }
+.tspl.on b { color: #e9e3d6; } .tspl.on small { color: #3fbf86; }
+/* menu à gauche : groupes en petites majuscules, toutes les pages, page ouverte en doré */
+.tsnavs { display: flex; flex-direction: column; gap: 1px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #2a2419 transparent; padding-bottom: 8px; }
+.tsgrp { padding: 12px 10px 4px; font: 600 9.5px var(--font-mono); letter-spacing: .18em; text-transform: uppercase; color: #5f5a50; }
+.side-in a.tsnav { display: flex; align-items: center; gap: 9px; padding: 5px 10px; border-radius: 2px; border-left: 0 !important; color: #a8a192; font: 500 12.5px var(--font-body); text-decoration: none; transition: background .15s, color .15s; }
+.side-in a.tsnav .tsb { width: 5px; height: 5px; flex: none; background: #3a362f; transition: background .15s, box-shadow .15s; }
+.side-in a.tsnav span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-in a.tsnav:hover { background: #14120e; color: #f6f1e6; }
+.side-in a.tsnav:hover .tsb { background: #f2b01e; }
+.side-in a.tsnav[aria-current="page"] { background: linear-gradient(90deg, rgba(242,176,30,.26), rgba(242,176,30,.08)); color: #f6c65a; box-shadow: inset 2px 0 0 #f2b01e; }
+.side-in a.tsnav[aria-current="page"] .tsb { background: #f2b01e; box-shadow: 0 0 8px #f2b01e; }
+@media (min-width: 1100px) {
+  html.ts .shell { grid-template-columns: 214px minmax(0, 1fr); }
+  html.ts .side { background: #060606; border-right: 1px solid #1a1712; }
+  html.ts .side-in { padding: 14px 8px 12px; }
+  html.ts .side .mfbrand { padding: 2px 8px 12px; margin-bottom: 2px; }
+  html.ts .mffoot { margin-top: 10px; font-size: 11.5px; }
+  .tsmenu, .tsveil { display: none; }
+}
+/* téléphone et tablette : bouton menu, menu qui glisse depuis la gauche */
+.tsmenu { display: none; }
+@media (max-width: 1099px) {
+  .tsmenu { display: inline-flex; flex-direction: column; justify-content: center; gap: 4px; flex: none; width: 36px; height: 36px; padding: 0 9px; border: 1px solid #2a2419; border-radius: 3px; background: #0d0c0a; cursor: pointer; }
+  .tsmenu i { display: block; height: 2px; border-radius: 1px; background: #f2b01e; transition: transform .25s, opacity .2s; }
+  html.ts-navopen .tsmenu i:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+  html.ts-navopen .tsmenu i:nth-child(2) { opacity: 0; }
+  html.ts-navopen .tsmenu i:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
+  html.ts .side { display: block; position: fixed; z-index: 9500; top: 0; bottom: 0; left: 0; width: min(280px, 84vw); background: #060606; border-right: 1px solid #f2b01e; transform: translateX(-102%); transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+  html.ts .side-in { display: flex; flex-direction: column; height: 100%; padding: 14px 8px; overflow-y: auto; }
+  html.ts .side .mfbrand { display: flex; align-items: center; gap: 10px; padding: 2px 8px 12px; text-decoration: none; }
+  html.ts .side .mfbrand b { color: #f6f1e6; } html.ts .side .mfbrand small { color: #8d877a; display: block; font-size: 11px; }
+  html.ts .side .mflogo { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; background: #f2b01e; }
+  html.ts .side .mflogo svg { width: 20px; height: 20px; fill: #120e05; }
+  html.ts .side .mffoot { display: none; }
+  html.ts-navopen .side { transform: none; box-shadow: 30px 0 60px rgba(0,0,0,.7); }
+  .tsveil { position: fixed; inset: 0; z-index: 9400; background: rgba(0,0,0,.55); opacity: 0; pointer-events: none; transition: opacity .3s; }
+  html.ts-navopen .tsveil { opacity: 1; pointer-events: auto; }
+  .side-in a.tsnav { padding: 9px 12px; font-size: 14px; }
+  html.ts .bhead h1 { font-size: 21px; }
+}
+@media (prefers-reduced-motion: reduce) { html.ts .tshit, .tslive.on i { animation: none; } }
+/* v4 (suite) : toutes les tuiles et cartes intérieures relevées sur les 22 pages passent aux angles vifs */
+html.ts :is(.kst, .anvb, .aipi, .evcard, .nwc, .dk-t, .oglv, .dbf-c, .dbf-next, .qt, .cxclair, .bccard, .dk-p, .gxbd, .r2k, .t3r, .gstep, .nextbig, .gtabs, .aipme, .vl, .dbf-hist, .ogcur, .idea, .tatvbox, .relbig, .calmain, .calside, .nwlead-main, .nwlead-side, .cvk-q, .rbhero, .r2box, .nwph, .enclair, .hint.box) { border-radius: 3px !important; }
+html.ts :is(.bccard, .kst, .evcard, .dk-t, .dk-p, .dbf-c, .qt, .t3r, .aipi, .anvb, .cvk-q) { border-color: #241f16 !important; background-color: #0d0c0a; transition: border-color .2s, background-color .2s, transform .15s; }
+html.ts :is(.bccard, .kst, .evcard, .dk-t, .dk-p, .dbf-c, .qt, .t3r, .aipi, .anvb, .cvk-q):hover { border-color: #f2b01e !important; background-color: #13110c; }
+html.ts select, html.ts input:not([type=checkbox]):not([type=radio]) { border-radius: 3px !important; }
+@media (min-width: 1100px) {
+  html.ts #bnav { display: none; } /* le menu de gauche liste déjà toutes les pages */
+  html.ts .side-in { display: flex; flex-direction: column; height: 100vh; max-height: 100vh; overflow: hidden; }
+  html.ts .tsnavs { flex: 1 1 auto; min-height: 0; }
+  html.ts .mffoot { flex: none; padding: 9px 10px; }
+  html.ts .mff-clk b { font-size: 16px; }
+}
+html.ts :is(.ph h2, .gxsec > h3, .dblk > h2, .nwsec-h h3, .dk-b > h2, .dk-b > h3, .pzcard > h3, .cvk-c > h3, .anap h3, .bgrp, .drawer h2) { text-transform: uppercase !important; }
+/* 19 déc. 2026 : prévisions des banques (avant-premières investingLive, phrases mot pour mot) */
+.bcbox { margin: 8px 0 12px; border: 1px solid #2a2419; border-radius: 3px; background: #0b0a08; }
+.bchead { display: flex; flex-direction: column; gap: 2px; padding: 9px 12px; border-bottom: 1px solid #1d1a13; }
+.bchead a { color: #f6f1e6; font-weight: 600; font-size: 13px; text-decoration: none; } .bchead a:hover { color: #f2b01e; }
+.bchead small { color: #8d877a; font: 500 10.5px var(--font-mono); letter-spacing: .04em; }
+.bclist { list-style: none; margin: 0; padding: 4px 0; }
+.bclist li { display: grid; grid-template-columns: minmax(110px, 26%) minmax(0, 1fr); gap: 10px; padding: 7px 12px; border-bottom: 1px solid #15130f; font-size: 13px; line-height: 1.45; transition: background .15s; }
+.bclist li:last-child { border-bottom: 0; }
+.bclist li:hover { background: rgba(242,176,30,.06); box-shadow: inset 2px 0 0 #f2b01e; }
+.bclist b { color: #f2b01e; font: 600 11.5px var(--font-mono); letter-spacing: .04em; text-transform: uppercase; }
+.bclist span { color: #ddd7c9; }
+.pill.bcpill { background: rgba(242,176,30,.12); color: #f2b01e; border: 1px solid rgba(242,176,30,.45); }
+@media (max-width: 520px) { .bclist li { grid-template-columns: 1fr; gap: 2px; } }

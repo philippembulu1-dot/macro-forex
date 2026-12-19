@@ -148,7 +148,7 @@
           '<td class="num caltime">' + (showT ? (isNext ? '<span class="calnx">Prochain</span>' : "") + tm : "") + "</td>" +
           '<td class="calcur">' + calFlag(e.c) + "<b>" + esc(e.c) + "</b></td>" +
           '<td class="c"><span class="calimp ' + esc(ie) + '" title="' + il + '" aria-label="' + il + '"></span></td>' +
-          '<td class="calev" title="' + esc(e.t) + '">' + esc(frEvent(e.t).t) + (kxFor(e) ? ' <span class="pill kxpill" title="Attentes du marché disponibles (Kalshi) : ouvrez la fiche">marché</span>' : "") + '<span class="calmob">' + (e.a ? 'Publié <b class="' + (g > 0 ? "up" : g < 0 ? "down" : "") + '">' + dec(e.a) + "</b> · " : "") + (e.f ? "Prévu " + dec(e.f) + " · " : "") + (function () { var m = ecoFor(e), r = m && m.row; return r && r.lo ? "Bande " + dec(r.lo) + " à " + dec(r.hi) + " · " : ""; })() + (e.p ? "Préc. " + dec(e.p) + rev : "") + "</span></td>" +
+          '<td class="calev" title="' + esc(e.t) + '">' + esc(frEvent(e.t).t) + (kxFor(e) ? ' <span class="pill kxpill" title="Attentes du marché disponibles (Kalshi) : ouvrez la fiche">marché</span>' : "") + (bcFor(e).length ? ' <span class="pill bcpill" title="Prévisions de banques citées dans la presse : ouvrez la fiche">banques</span>' : "") + '<span class="calmob">' + (e.a ? 'Publié <b class="' + (g > 0 ? "up" : g < 0 ? "down" : "") + '">' + dec(e.a) + "</b> · " : "") + (e.f ? "Prévu " + dec(e.f) + " · " : "") + (function () { var m = ecoFor(e), r = m && m.row; return r && r.lo ? "Bande " + dec(r.lo) + " à " + dec(r.hi) + " · " : ""; })() + (e.p ? "Préc. " + dec(e.p) + rev : "") + "</span></td>" +
           '<td class="r num calA c-a ' + (g > 0 ? "up" : g < 0 ? "down" : "") + '">' + (e.a ? dec(e.a) + (e.ao ? ' <small title="Chiffre officiel relevé par le robot">off.</small>' : e.ae === "direct" ? ' <small class="caldir" title="Lu en direct sur Econoday quelques secondes après l\'annonce">● direct</small>' : "") : "") + "</td>" +
           '<td class="r num c-f">' + dec(e.f) + "</td>" +
           '<td class="r num c-p">' + dec(e.p) + rev + "</td>" + band(e) +
@@ -161,9 +161,18 @@
     var we = new Date(wStart); we.setDate(we.getDate() + 4);
     if ($("calWkLab")) $("calWkLab").textContent = "Semaine du " + new Date(wStart).getDate() + (new Date(wStart).getMonth() !== we.getMonth() ? " " + new Date(wStart).toLocaleDateString("fr-FR", { month: "short" }) : "") + " au " + we.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
     calSide(c, wStart, now);
+    try { bcPanel(); } catch (x) { /* bloc facultatif */ }
     var fa = ageDays(c.fetched.slice(0, 10)), st = fa <= 1 ? "ok" : fa <= 8 ? "old" : "ko";
     $("calMeta").innerHTML = "relevé " + shortD(c.fetched.slice(0, 10)) + " " + badge(st);
     renderSurprise(c.events);
+  }
+  /* 19 déc. 2026 : bloc « Ce que prévoient les banques » sous le calendrier (avant-premières des 10 derniers jours) */
+  function bcPanel() {
+    var host = $("calendrier"); if (!host) return;
+    var box = $("bcPanel"); if (!box) { box = document.createElement("div"); box.id = "bcPanel"; box.className = "bcpanel"; host.appendChild(box); }
+    var lim = Date.now() - 10 * 864e5, L = ((AUTO && AUTO.bankcalls) || []).filter(function (x) { return x.rows && x.rows.length && Date.parse(x.ts || ((x.d || "") + "T12:00Z")) >= lim; });
+    box.innerHTML = '<h3 class="bgrp">Ce que prévoient les banques</h3><p class="hint" style="max-width:none">Avant chaque grand chiffre, investingLive publie une avant-première qui cite les banques. Le robot relève ces phrases <b>mot pour mot</b> (banque, chiffre, lien) ; touchez un événement marqué <span class="pill bcpill">banques</span> pour les voir dans sa fiche.</p>' +
+      (L.length ? L.slice(0, 6).map(bcBox).join("") : '<p class="hint">Aucune avant-première avec des banques citées ces 10 derniers jours.</p>');
   }
   /* Indice de surprise maison : réel vs prévu sur les publications de la semaine (pas l'indice Citi, payant). */
   function renderSurprise(evs) {

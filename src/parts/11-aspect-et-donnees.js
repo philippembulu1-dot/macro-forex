@@ -128,10 +128,73 @@
   if ("MutationObserver" in window) new MutationObserver(function () { if (!tkRaf) tkRaf = requestAnimationFrame(tkScan); }).observe(document.body, { childList: true, subtree: true });
   mfShell();
 
+  /* ---------- Aspect du terminal, version 4 « Trade Sider » (19 déc. 2026, étape 1 de la refonte) ----------
+     Demande de l'utilisateur : même aspect que le terminal Trade Sider (vidéo et captures étudiées le 19 déc.). Menu fixe à
+     gauche avec TOUTES les pages rangées par groupes (page ouverte surlignée en doré), bouton menu sur téléphone, bandeau
+     LIVE + places de marché, éclair doré à chaque clic. Rien n'est retiré : seul l'aspect change (docs/DESIGN.md). */
+  function tsSide() {
+    var side = document.querySelector(".side-in"); if (!side) return;
+    var foot = $("mfFoot"), brand = side.querySelector(".mfbrand");
+    var html = SECT.map(function (s) {
+      return '<div class="tsgrp">' + s.t + "</div>" + s.p.map(function (id) {
+        return '<a href="#/' + id + '" class="tsnav" data-pg="' + id + '" data-sec="' + s.id + '"><i class="tsb" aria-hidden="true"></i><span>' + esc(pageName(id)) + "</span></a>";
+      }).join("");
+    }).join("");
+    var box = document.createElement("div"); box.className = "tsnavs"; box.innerHTML = html;
+    Array.prototype.forEach.call(side.querySelectorAll(".mfgrp, a.mfnav"), function (x) { x.remove(); });
+    side.insertBefore(box, foot || null);
+    if (brand && brand.nextSibling !== box) side.insertBefore(brand, box);
+  }
+  function tsMark(id) {
+    Array.prototype.forEach.call(document.querySelectorAll(".side-in a.tsnav"), function (a) { a.setAttribute("aria-current", a.getAttribute("data-pg") === id ? "page" : "false"); });
+  }
+  var tsRSN = renderSecNav;
+  renderSecNav = function (id) { tsRSN(id); tsMark(id); };
+  /* menu sur téléphone : bouton dans l'en-tête, le menu glisse depuis la gauche, voile sombre derrière */
+  function tsMenuBtn() {
+    var top = document.querySelector("header.top"); if (!top || $("tsMenu")) return;
+    var b = document.createElement("button"); b.type = "button"; b.id = "tsMenu"; b.className = "tsmenu"; b.setAttribute("aria-label", "Ouvrir le menu"); b.setAttribute("aria-expanded", "false");
+    b.innerHTML = "<i></i><i></i><i></i>"; top.insertBefore(b, top.firstChild);
+    var veil = document.createElement("div"); veil.id = "tsVeil"; veil.className = "tsveil"; veil.setAttribute("aria-hidden", "true"); (document.querySelector(".shell") || document.body).appendChild(veil); /* même empilement que le menu (sinon le voile passe devant) */
+  }
+  function tsNav(open) {
+    document.documentElement.classList.toggle("ts-navopen", open);
+    var b = $("tsMenu"); if (b) { b.setAttribute("aria-expanded", open ? "true" : "false"); b.setAttribute("aria-label", open ? "Fermer le menu" : "Ouvrir le menu"); }
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target;
+    if (t.closest && t.closest("#tsMenu")) { tsNav(!document.documentElement.classList.contains("ts-navopen")); return; }
+    if (t.closest && (t.closest("#tsVeil") || t.closest(".side-in a"))) tsNav(false);
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && document.documentElement.classList.contains("ts-navopen")) tsNav(false); });
+  /* bandeau : état du direct + places de marché (heures usuelles en UTC ; forex fermé du vendredi 21 h au dimanche 21 h UTC) */
+  var TS_PL = [["Sydney", 21, 6], ["Tokyo", 0, 9], ["Londres", 7, 16], ["New York", 12, 21]];
+  function tsStrip() {
+    var el = $("tsStrip");
+    if (!el) { var top = document.querySelector("header.top"); if (!top) return; el = document.createElement("div"); el.id = "tsStrip"; el.className = "tsstrip"; el.setAttribute("aria-label", "Places de marché"); top.parentNode.insertBefore(el, top.nextSibling); }
+    var d = new Date(), h = d.getUTCHours() + d.getUTCMinutes() / 60, w = d.getUTCDay(), wk = w === 6 || (w === 5 && h >= 21) || (w === 0 && h < 21);
+    var lv = typeof LIVE !== "undefined" && LIVE && LIVE.at ? Date.now() - LIVE.at : Infinity, on = lv < 180e3 && !wk;
+    var pl = TS_PL.map(function (s) { var o = !wk && (s[1] < s[2] ? h >= s[1] && h < s[2] : h >= s[1] || h < s[2]); return '<span class="tspl' + (o ? " on" : "") + '"><b>' + s[0] + "</b><small>" + (o ? "ouvert" : "fermé") + "</small></span>"; }).join("");
+    el.innerHTML = '<span class="tslive' + (on ? " on" : "") + '" title="' + (on ? "Cours relus il y a moins de 3 minutes" : wk ? "Forex fermé (week-end)" : "Cours directs non relus depuis plus de 3 minutes : dernières valeurs connues") + '"><i></i>' + (on ? "LIVE" : wk ? "FERMÉ" : "DIFFÉRÉ") + '</span><span class="tsplw">' + pl + "</span>";
+  }
+  /* éclair doré au clic : un contour qui s'allume puis s'éteint sur l'élément touché */
+  document.addEventListener("pointerdown", function (e) {
+    var el = e.target.closest && e.target.closest("button, a, .tile, .tilecard, .stat, .chip, .nwc, tbody tr, .dk-p, [data-det], [role=button], select");
+    if (!el || el.closest(".side-in") || el.closest("#tsStrip")) return;
+    el.classList.remove("tshit"); void el.offsetWidth; el.classList.add("tshit");
+    clearTimeout(el.__tsT); el.__tsT = setTimeout(function () { el.classList.remove("tshit"); }, 520);
+  }, { passive: true });
+  try {
+    document.documentElement.classList.add("ts");
+    tsSide(); tsMenuBtn(); tsStrip();
+    tsMark((/^#\/([\w-]*)/.exec(location.hash || "") || [])[1] || "");
+    setInterval(function () { if (!document.hidden) tsStrip(); }, 20000);
+  } catch (e) { console.error("aspect v4", e); }
+
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-18T21:06:21"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-19T10:31:40"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

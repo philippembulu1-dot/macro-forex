@@ -4729,7 +4729,7 @@ OFFICIAL_FEEDS = [
     ("iea", "AIE (Agence internationale de l'énergie)", "énergie", GN + "site:iea.org+when:30d", "Google Actualités"),
     ("opec", "OPEP", "énergie", GN + "site:opec.org+when:30d", "Google Actualités"),
     ("iaea", "AIEA (énergie atomique, ONU)", "géopolitique", "https://www.iaea.org/feeds/topnews", ""),
-    ("ocha", "OCHA / ReliefWeb (crises humanitaires, ONU)", "géopolitique", ["https://reliefweb.int/updates/rss.xml", "https://www.unocha.org/rss.xml", "https://reliefweb.int/updates/rss.xml?view=reports"], ""),  # 18 déc. 2026 : la recherche Bing renvoyait un flux vide ; OCHA testé depuis GitHub (sonde)
+    ("ocha", "OCHA / ReliefWeb (crises humanitaires, ONU)", "géopolitique", ["https://reliefweb.int/updates/rss.xml", "https://www.unocha.org/rss.xml", "https://reliefweb.int/updates/rss.xml?view=reports", GN + "site:reliefweb.int+when:7d"], ""),  # 18 déc. 2026 : la recherche Bing renvoyait un flux vide ; OCHA testé depuis GitHub (sonde)
     ("wto", "OMC (commerce mondial)", "commerce", "https://www.wto.org/library/rss/latest_news_e.xml", ""),
     ("unctad", "CNUCED (commerce et transport maritime, ONU)", "commerce", GN + "site:unctad.org+when:30d", "Google Actualités"),
 ]
@@ -6708,6 +6708,106 @@ def work_since(hours):
 
 GEO_ART_RX = re.compile(r"\b(war|sanction\w*|military|missile|attack|strike|troops|nuclear|ceasefire|Iran|Israel|Gaza|Russia|Ukraine|China|Taiwan|"
                         r"NATO|Houthi|Red Sea|Hormuz|tariff\w*|G20|G7|Xi|Putin|Kremlin|Pentagon|defen[cs]e|border|coup|summit|diplomat\w*)\b", re.I)
+
+
+# ---------------------------------------------------------------- Prévisions des banques, banque par banque (19 déc. 2026)
+# Demande de l'utilisateur (« ajoute prévisions banque par banque », comme le calendrier de Trade Sider). Aucune source gratuite
+# ne publie de tableau chiffré banque par banque (FXStreet a cessé ses « Forecasts from N major banks » en 2024 ; FX Bank Forecast
+# réserve le détail aux abonnés). investingLive publie avant chaque grand chiffre une avant-première qui CITE les banques
+# (« Commonwealth Bank and Westpac both expect a stronger 35,000 increase »). Le robot relève ces phrases MOT POUR MOT, avec
+# la banque, le lien et la date : rien n'est recalculé ni inventé. Le site les montre dans la fiche de l'événement du calendrier.
+BANK_NAMES = [("Goldman Sachs", r"Goldman"), ("JPMorgan", r"J\.?P\.? ?Morgan"), ("Morgan Stanley", r"Morgan Stanley"), ("Citi", r"\bCiti(?:group|bank)?\b"),
+              ("Bank of America", r"\bBofA\b|Bank of America"), ("Barclays", r"Barclays"), ("Deutsche Bank", r"Deutsche Bank"), ("UBS", r"\bUBS\b"),
+              ("HSBC", r"\bHSBC\b"), ("BNP Paribas", r"BNP"), ("Société Générale", r"Soci[eé]t[eé] G[eé]n[eé]rale|\bSocGen\b"), ("Nomura", r"Nomura"),
+              ("Wells Fargo", r"Wells Fargo"), ("ING", r"\bING\b"), ("Commerzbank", r"Commerzbank"), ("Rabobank", r"Rabobank"), ("Nordea", r"Nordea"),
+              ("Danske Bank", r"Danske"), ("ABN Amro", r"ABN ?Amro"), ("TD Securities", r"\bTD\b(?: Securities| Bank| Economics)?"), ("RBC", r"\bRBC\b|Royal Bank of Canada"),
+              ("BMO", r"\bBMO\b"), ("Scotiabank", r"Scotiabank|Scotia\b"), ("CIBC", r"\bCIBC\b"), ("National Bank of Canada", r"National Bank of Canada"),
+              ("NAB", r"\bNAB\b|National Australia Bank"), ("ANZ", r"\bANZ\b"), ("Westpac", r"Westpac"), ("Commonwealth Bank", r"Commonwealth Bank|\bCBA\b"),
+              ("ASB", r"\bASB\b"), ("BNZ", r"\bBNZ\b"), ("Kiwibank", r"Kiwibank"), ("Natixis", r"Natixis"), ("Crédit Agricole", r"Cr[eé]dit Agricole|\bCACIB\b"),
+              ("MUFG", r"\bMUFG\b"), ("Mizuho", r"Mizuho"), ("SMBC", r"\bSMBC\b"), ("Standard Chartered", r"Standard Chartered"), ("Macquarie", r"Macquarie"),
+              ("Lloyds", r"Lloyds"), ("NatWest", r"NatWest"), ("Jefferies", r"Jefferies"), ("Daiwa", r"Daiwa"), ("SEB", r"\bSEB\b"), ("Handelsbanken", r"Handelsbanken"),
+              ("UniCredit", r"UniCredit"), ("Intesa Sanpaolo", r"Intesa"), ("BBVA", r"\bBBVA\b"), ("Santander", r"Santander"), ("Desjardins", r"Desjardins"), ("OCBC", r"\bOCBC\b"), ("DBS", r"\bDBS\b")]
+BANK_RX = [(n, re.compile(p)) for n, p in BANK_NAMES]
+BC_PRE = re.compile(r"\b(preview|analyst calls?|banks? (?:expect|see|forecast)|bank (?:forecasts|estimates)|what to expect|expectations? for|estimates? for|seen (?:rising|falling|rebounding|holding)|tipped)\b", re.I)
+BC_CCY = [("AUD", r"\bAustralia|\bRBA\b|Aussie"), ("NZD", r"New Zealand|\bRBNZ\b|\bKiwi\b"), ("CAD", r"\bCanad|\bBoC\b|Bank of Canada"), ("JPY", r"\bJapan|\bBoJ\b|Bank of Japan|Tokyo"),
+          ("GBP", r"\bUK\b|Britain|British|\bBoE\b|Bank of England"), ("CHF", r"Swiss|\bSNB\b|Switzerland"), ("EUR", r"\bECB\b|euro ?(?:zone|area)|Eurozone|German|France|French|\bItal"),
+          ("USD", r"\bUS\b|U\.S\.|\bFed\b|FOMC|non-?farm|payrolls|Treasury|American")]
+BC_TAG = [("jobs", r"employment|payrolls|jobs|labou?r force|unemployment|jobless"), ("cpi", r"\bCPI\b|inflation|prices? index"), ("gdp", r"\bGDP\b|growth"),
+          ("rate", r"rate decision|interest rates?|cash rate|hike|cut|policy (?:meeting|decision)|\bFOMC\b|\bECB\b|\bBoE\b|\bBoJ\b|\bRBA\b|\bRBNZ\b|\bBoC\b|\bSNB\b"),
+          ("pmi", r"\bPMI\b"), ("retail", r"retail sales"), ("wages", r"wage|earnings")]
+
+
+def bc_tags(t):
+    return [k for k, p in BC_TAG if re.search(p, t or "", re.I)]
+
+
+def bc_ccy(t):
+    for c, p in BC_CCY:
+        if re.search(p, t or ""):
+            return c
+    return None
+
+
+def bc_extract(html_txt):
+    """Phrases de l'article qui citent une banque ET un chiffre (mot pour mot). Les liens « à lire aussi » sont ignorés."""
+    body = re.sub(r"<script.*?</script>|<style.*?</style>", " ", html_txt, flags=re.S)
+    stop = min([i for i in (body.find("Your market education"), body.find("investingLive video collection")) if i > 0] or [len(body)])
+    paras = [_html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", m))).strip() for m in re.findall(r"<(?:p|li)[^>]*>(.*?)</(?:p|li)>", body[:stop], re.S)
+             if not re.fullmatch(r"\s*(?:<[^a>][^>]*>\s*)*<a\s[^>]*>.*?</a>\s*(?:<[^>]+>\s*)*", m, re.S)]  # liens « à lire aussi » écartés
+    out, seen = [], set()
+    for p in paras:
+        if len(p) < 40 or p.startswith(("Earlier", "Add as a preferred")):
+            continue
+        for s in re.split(r"(?<=[.!?])\s+(?=[A-Z])", p):
+            s = s.strip()
+            if not (30 <= len(s) <= 400) or not re.search(r"\d", s):
+                continue
+            banks = [n for n, rx in BANK_RX if rx.search(s)]
+            if not banks or s in seen:
+                continue
+            seen.add(s)
+            out.append({"b": banks[:4], "s": s})
+    return out[:14]
+
+
+def do_bankcalls(data):
+    old = {x.get("l"): x for x in (PREVIOUS.get("bankcalls") or []) if x.get("l")}
+    lim = (NOW - timedelta(days=21)).strftime("%Y-%m-%dT%H:%MZ")
+    cands = {}
+    for a in (data.get("articles") or PREVIOUS.get("articles") or []):
+        if a.get("src") == "investingLive" and BC_PRE.search(a.get("t") or "") and (a.get("ts") or "") >= lim:
+            cands[a["l"]] = {"t": a["t"], "l": a["l"], "d": a.get("d"), "ts": a.get("ts")}
+    for q in ("site%3Ainvestinglive.com+preview", "site%3Ainvestinglive.com+%22banks+expect%22", "site%3Ainvestinglive.com+%22analyst+calls%22"):
+        try:
+            for g in parse_feed(http("bc_%s.xml" % q[-12:], "https://www.bing.com/news/search?format=rss&mkt=en-US&q=" + q, tries=2, timeout=25)):
+                um = re.search(r"[?&]url=([^&]+)", g.get("l") or "")
+                l = urllib.parse.unquote(um.group(1)) if um else g.get("l")
+                if l and "investinglive.com" in l and BC_PRE.search(g.get("t") or "") and (g.get("ts") or "") >= lim:
+                    cands.setdefault(l, {"t": g["t"], "l": l, "d": g.get("d"), "ts": g.get("ts")})
+        except Exception as e:
+            DIAG["bankcalls_bing"] = fr_err(e)[:80]
+    out, nf, end = [], 0, time.time() + 90
+    for l, c in sorted(cands.items(), key=lambda kv: kv[1].get("ts") or "", reverse=True)[:30]:
+        if l in old:
+            out.append(old[l])
+            continue
+        if time.time() > end:
+            break
+        try:
+            rows = bc_extract(http("bc_art.html", l, tries=2, timeout=25))
+            nf += 1
+        except Exception as e:
+            DIAG["bankcalls_page"] = fr_err(e)[:80]
+            continue
+        txt = c["t"] + " " + " ".join(r["s"] for r in rows)
+        out.append({"t": c["t"], "l": l, "d": c.get("d"), "ts": c.get("ts"), "src": "investingLive", "c": bc_ccy(c["t"]) or bc_ccy(txt),
+                    "tags": bc_tags(c["t"]) or bc_tags(txt), "rows": rows, "got": NOW.strftime("%Y-%m-%dT%H:%MZ")})
+    out = [x for x in out if (x.get("ts") or "") >= lim]
+    out.sort(key=lambda x: x.get("ts") or "", reverse=True)
+    data["bankcalls"] = out[:40]
+    nb = sum(1 for x in out if x.get("rows"))
+    note("bankcalls", "Prévisions des banques citées dans les avant-premières (investingLive) : %d article(s), dont %d avec des banques citées" % (len(out), nb),
+         "weekly", True, (out[0].get("d") if out else TODAY), url="https://investinglive.com/")
 
 
 def ing_cards(txt):
@@ -8869,7 +8969,7 @@ def do_move(data):
 
 # Fréquence de chaque bloc (8 nov. 2026) : l'utile au jour le jour à chaque passage, le lent moins souvent.
 # Minutes minimales entre deux mises à jour d'un bloc (0 = à chaque passage). Le week-end, tout ce qui n'est pas 0 est espacé ×3.
-PERIOD = {"calendar": 0, "flash": 0, "markets": 0, "econoday": 0, "ais": 0, "navwarn": 55, "maroff": 55, "tradereg": 115, "officials": 25, "goldx": 175, "boc": 115, "nbs": 175, "wgc": 355, "spgpmi": 355, "ukho": 115, "keyed": 355, "eiawpsr": 55, "ustfiscal": 55, "entsog": 175, "comtrade": 115, "sdnv": 1435, "usni": 355, "riskthermo": 55, "fng": 25, "rss": 25, "retail": 0, "intraday": 25, "geo": 25,
+PERIOD = {"bankcalls": 55, "calendar": 0, "flash": 0, "markets": 0, "econoday": 0, "ais": 0, "navwarn": 55, "maroff": 55, "tradereg": 115, "officials": 25, "goldx": 175, "boc": 115, "nbs": 175, "wgc": 355, "spgpmi": 355, "ukho": 115, "keyed": 355, "eiawpsr": 55, "ustfiscal": 55, "entsog": 175, "comtrade": 115, "sdnv": 1435, "usni": 355, "riskthermo": 55, "fng": 25, "rss": 25, "retail": 0, "intraday": 25, "geo": 25,
           "crosses": 55, "daily": 55, "zq": 55, "curves": 55, "fred": 55, "move": 55, "euro": 55, "analyses": 55, "cbnews": 55,
           "videos": 115, "national": 175, "cot": 175, "cot2": 175, "fredapi": 175, "fredx": 175, "consensus": 175, "cbgold": 1435, "cbwatch": 175, "fedspeak": 115, "cbtools": 355, "hicpez": 355,
           "policy": 355, "shipping": 355, "goldetf": 355, "ism": 355, "euguide": 355, "ofr": 355,
@@ -9487,7 +9587,7 @@ def main():
             DIAG["acces"] = fr_err(e)[:120]
     data = {"fred": {}, "derived": {}, "oecd": {}, "national": {}, "cot": {}, "news": [], "restored": RESTORED}
     steps = [("fred", do_fred), ("oecd", do_oecd), ("national", do_national), ("cot", do_cot), ("fng", do_fng),
-             ("rss", do_rss), ("articles", do_articles), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("ais", do_ais), ("tradereg", do_trade_reg), ("officials", do_officials), ("goldx", do_gold_extra), ("boc", do_boc_valet), ("nbs", do_nbs), ("wgc", do_wgc), ("spgpmi", do_spg_pmi), ("ukho", do_ukho), ("keyed", do_keyed), ("navwarn", do_navwarn), ("eiawpsr", do_eia_wpsr), ("ustfiscal", do_treasury_fiscal), ("entsog", do_entsog), ("comtrade", do_comtrade), ("sdnv", do_sdn_vessels), ("usni", do_usni), ("riskthermo", do_riskthermo), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("tic", do_tic), ("jgb", do_jgb), ("dossiers", do_dossiers), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
+             ("rss", do_rss), ("articles", do_articles), ("bankcalls", do_bankcalls), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("ais", do_ais), ("tradereg", do_trade_reg), ("officials", do_officials), ("goldx", do_gold_extra), ("boc", do_boc_valet), ("nbs", do_nbs), ("wgc", do_wgc), ("spgpmi", do_spg_pmi), ("ukho", do_ukho), ("keyed", do_keyed), ("navwarn", do_navwarn), ("eiawpsr", do_eia_wpsr), ("ustfiscal", do_treasury_fiscal), ("entsog", do_entsog), ("comtrade", do_comtrade), ("sdnv", do_sdn_vessels), ("usni", do_usni), ("riskthermo", do_riskthermo), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("tic", do_tic), ("jgb", do_jgb), ("dossiers", do_dossiers), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
              ("wgcproj", lambda d: (do_wgc(d), do_wgc_figures(d))), ("ecbproj", lambda d: (do_projections(d), do_ecb_proj_table(d))), ("geo", do_geo), ("euro", do_euro), ("deficits", do_deficits), ("move", do_move), ("ism", do_ism), ("blsinfl", do_bls_infl), ("bankcot", do_bank_cot), ("euguide", do_euro_guide), ("guideauto", do_guide_auto)]
     # Widget Dukascopy : testé le 30 oct. 2026, le site refuse les serveurs de GitHub (403) ; non affiché faute de vérification.
     def run(step):

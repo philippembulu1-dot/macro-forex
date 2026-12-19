@@ -500,6 +500,28 @@
     if (isUSD && state.gold && g !== 0 && force !== "conforme") { var dk = new Date(e.d).toISOString().slice(0, 10), gk = state.gold.filter(function (k) { return new Date(k.t).toISOString().slice(0, 10) === dk; })[0]; if (gk) { var r = (gk.c / gk.o - 1) * 100, exp = g > 0 ? -1 : 1; L.push("Le marché a-t-il suivi ? Or " + pct(r) + " ce jour-là : " + ((r > 0 ? 1 : -1) === exp ? "<b>oui</b>, dans le sens attendu." : "<b>non</b> : un autre facteur a dominé (autres nouvelles, positionnement, géopolitique).")); } }
     return '<h3>Analyse du chiffre publié</h3><ul class="advice" style="padding-top:0">' + L.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul>";
   }
+  /* 19 déc. 2026 (demande : « prévisions banque par banque ») : phrases des avant-premières d'investingLive qui citent une banque
+     et un chiffre, relevées MOT POUR MOT par le robot (data.bankcalls). Rattachées à l'événement : même devise, même sujet,
+     article publié dans les 10 jours avant l'annonce. Aucune valeur recalculée ni inventée. */
+  var BC_TAGRX = { jobs: /employment|payrolls|jobs|labou?r force|unemployment|jobless/i, cpi: /\bCPI\b|inflation|prices? index/i, gdp: /\bGDP\b/i,
+    rate: /rate decision|interest rate|cash rate|policy rate|rate statement|monetary policy/i, pmi: /\bPMI\b/i, retail: /retail sales/i, wages: /wage|earnings/i };
+  function bcFor(e) {
+    var L = (AUTO && AUTO.bankcalls) || [], t = Date.parse(e && e.d); if (!L.length || isNaN(t)) return [];
+    var tg = Object.keys(BC_TAGRX).filter(function (k) { return BC_TAGRX[k].test(e.t || ""); }); if (!tg.length) return [];
+    return L.filter(function (x) {
+      var ts = Date.parse(x.ts || ((x.d || "") + "T12:00Z"));
+      return x.c === e.c && x.rows && x.rows.length && ts <= t + 36e5 && ts >= t - 10 * 864e5 && (x.tags || []).some(function (k) { return tg.indexOf(k) >= 0; });
+    });
+  }
+  function bcBox(x) {
+    var d = Date.parse(x.ts || ((x.d || "") + "T12:00Z")), dt = isNaN(d) ? "" : new Date(d).toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    return '<div class="bcbox"><div class="bchead"><a href="' + esc(x.l) + '" target="_blank" rel="noopener">' + esc(x.t) + '</a><small>' + esc(x.src || "investingLive") + " · " + dt + "</small></div>" +
+      '<ul class="bclist">' + x.rows.map(function (r) { return '<li><b>' + r.b.map(esc).join(" · ") + "</b><span>« " + esc(r.s) + " »</span></li>"; }).join("") + "</ul></div>";
+  }
+  function evBankCalls(e) {
+    var L = bcFor(e); if (!L.length) return "";
+    return '<h3>Ce que prévoient les banques</h3><p class="hint" style="max-width:none">Phrases relevées mot pour mot dans l\'avant-première d\'investingLive, avec la ou les banques citées (traduction automatique ; survolez pour l\'original). Le terminal ne recalcule rien.</p>' + L.slice(0, 2).map(bcBox).join("");
+  }
   function evAnalysis(e) {
     var pb = PB.filter(function (p) { return p[0].test(e.t); })[0] || [null, "Publication", "Comparez le chiffre publié à la prévision : c'est l'écart (la surprise) qui fait bouger le marché, pas le niveau.", 1];
     var t = new Date(e.d), past = t.getTime() < Date.now(), fv = numOf(e.f), pv = numOf(e.p), av = numOf(e.a), dir = pb[3];
@@ -508,7 +530,7 @@
     var gold = isUSD ? [dir > 0 ? "or plutôt en baisse (taux et dollar plus hauts)" : "or plutôt en hausse", dir > 0 ? "or plutôt en hausse" : "or plutôt en baisse"] : ["", ""];
     var dec = function (x) { return esc(String(x || "").replace(/(\d)\.(\d)/g, "$1,$2")); };
     var extra = '<h3>Chiffres</h3><div class="stats"><div class="stat"><small>Prévu</small><b>' + (dec(e.f) || "–") + '</b></div><div class="stat"><small>Précédent</small><b>' + (dec(e.p) || "–") + '</b></div><div class="stat"><small>Réel</small><b>' + (dec(e.a) || (past ? "voir la source" : "à venir")) + '</b></div><div class="stat"><small>Impact attendu</small><b>' + ({ High: "fort", Medium: "moyen", Low: "faible", Holiday: "férié" }[e.i] || esc(e.i)) + "</b></div></div>";
-    extra += evBand(e) + evDataAnalysis(e) + (evComps(e) || evBundle(e)) + evInfl(e) + evDeep(e) + evKalshi(e) + evAnaLink(e);
+    extra += evBand(e) + evBankCalls(e) + evDataAnalysis(e) + (evComps(e) || evBundle(e)) + evInfl(e) + evDeep(e) + evKalshi(e) + evAnaLink(e);
     if (fv !== null && pv !== null) extra += '<p class="hint" style="max-width:none;margin-top:8px">Le consensus attend ' + (fv > pv ? "une <b>hausse</b>" : fv < pv ? "une <b>baisse</b>" : "un chiffre <b>stable</b>") + " par rapport au précédent (" + dec(e.p) + " → " + dec(e.f) + ").</p>";
     /* Historique officiel et taille d'une vraie surprise */
     var C = AUTO && AUTO.cycle_src, hist = null, unit = "", note_ = "";
