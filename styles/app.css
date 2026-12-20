@@ -3703,3 +3703,5 @@ html.theme-clair #mfFx { filter: invert(1) hue-rotate(180deg); }
 }
 @media (prefers-reduced-motion: reduce) { .mgcur, .mgwrap.open .mgover { animation: none; } #mgCv { transition: none; } .mgbody { transition: none; } }
 .mgtip[hidden] { display: none; }
+/* 21 déc. 2026 : thème clair : le globe garde ses vraies couleurs (comme une photo) */
+html.theme-clair .mgstage { filter: invert(1) hue-rotate(180deg); }
