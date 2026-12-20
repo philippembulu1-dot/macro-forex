@@ -3610,3 +3610,21 @@ html.mf-wco header.top.mftop .clocks, html.mf-wco header.top.mftop [tabindex] { 
 /* 20 déc. 2026 : Heures des marchés dépassait l'écran de 5 px dans le contrôle automatique (colonne qui s'élargit selon la longueur des comptes à rebours) : la colonne ne peut plus grandir au-delà de l'écran */
 .hrgrid { grid-template-columns: 260px minmax(0, 1fr); } .hrgrid > * { min-width: 0; } .hrtl { overflow-x: clip; }
 @media (max-width: 900px) { .hrgrid { grid-template-columns: minmax(0, 1fr); } }
+
+/* 20 déc. 2026 : effets au toucher (onde, bord allumé, étincelles) et transition de page glissante */
+#mfFx { position: fixed; inset: 0; pointer-events: none; z-index: 2147483000; }
+.mffx-box { position: fixed; overflow: hidden; pointer-events: none; animation: mffxEdge .6s ease-out forwards; }
+.mffx-w { position: absolute; border-radius: 50%; background: radial-gradient(circle, rgba(255,222,140,.55) 0, rgba(242,176,30,.32) 32%, rgba(242,176,30,.08) 55%, transparent 70%); transform: scale(0); animation: mffxWave .6s cubic-bezier(.2,.7,.2,1) forwards; }
+@keyframes mffxWave { 60% { opacity: 1; } to { transform: scale(1); opacity: 0; } }
+@keyframes mffxEdge { 0% { background-color: rgba(255,214,120,.10); box-shadow: inset 0 0 0 1px rgba(255,214,120,.95), 0 0 0 0 rgba(242,176,30,.5); } 100% { background-color: rgba(255,214,120,0); box-shadow: inset 0 0 0 1px rgba(242,176,30,0), 0 0 0 8px rgba(242,176,30,0); } }
+.mffx-s { position: fixed; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: #ffd479; box-shadow: 0 0 6px 1px rgba(242,176,30,.9); animation: mffxSpark .55s cubic-bezier(.15,.7,.3,1) forwards; }
+@keyframes mffxSpark { from { transform: translate(0,0) scale(1); opacity: 1; } to { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  header.top { view-transition-name: mftop; } nav.side { view-transition-name: mfside; } #liveBar { view-transition-name: mflive; } #tape { view-transition-name: mftape; }
+  ::view-transition-old(root) { animation: mfVtOut .2s cubic-bezier(.4,0,1,1) both; }
+  ::view-transition-new(root) { animation: mfVtIn .34s cubic-bezier(.2,.8,.2,1) both; }
+  ::view-transition-group(mftop), ::view-transition-group(mfside), ::view-transition-group(mflive), ::view-transition-group(mftape) { animation-duration: 0s; }
+}
+@keyframes mfVtOut { to { opacity: 0; transform: translateX(-22px); } }
+@keyframes mfVtIn { from { opacity: 0; transform: translateX(26px); } }
+@media (prefers-reduced-motion: reduce) { #mfFx { display: none; } }

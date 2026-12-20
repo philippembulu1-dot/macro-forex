@@ -119,6 +119,34 @@
     };
     setTimeout(go, 20);
   });
+  /* 20 déc. 2026 : effets au toucher sur tout le terminal. Une onde dorée part du doigt ou de la souris, le bord de l'objet s'allume,
+     et les onglets, choix et liens du menu lancent quelques étincelles. Tout est dessiné sur un calque à part (#mfFx) : l'objet touché n'est jamais modifié
+     (pas de changement de taille ni de mise en page). Rien si l'appareil demande de réduire les animations. */
+  (function () {
+    if (CALM) return;
+    var SEL = "button, a[href], [role=button], summary, label.chk, .tile, .tilecard, .stat, [data-det], [data-go], .mbev, .hubt, .nwit, .chk";
+    var SPK = ".seg button, .gxtabs button, [aria-pressed], .side a, .bnav a, .mfchip, .chlist button";
+    var layer = null;
+    function lay() { if (!layer || !layer.parentNode) { layer = document.createElement("div"); layer.id = "mfFx"; layer.setAttribute("aria-hidden", "true"); document.body.appendChild(layer); } return layer; }
+    document.addEventListener("pointerdown", function (e) {
+      if (e.button > 0) return;
+      var el = e.target.closest && e.target.closest(SEL); if (!el || el.closest("input, textarea, select, canvas, .uplot, [contenteditable], #mfFx")) return;
+      var r = el.getBoundingClientRect(); if (!r.width || !r.height || r.width * r.height > innerWidth * innerHeight * 0.35) return;
+      var z = parseFloat(document.documentElement.style.zoom) || 1, L = lay();
+      var box = document.createElement("div"), d = Math.max(r.width, r.height) * 2.6 / z, x = (e.clientX - r.left) / z, y = (e.clientY - r.top) / z;
+      box.className = "mffx-box"; box.style.cssText = "left:" + (r.left / z) + "px;top:" + (r.top / z) + "px;width:" + (r.width / z) + "px;height:" + (r.height / z) + "px;border-radius:" + getComputedStyle(el).borderRadius;
+      box.innerHTML = '<i class="mffx-w" style="left:' + (x - d / 2) + "px;top:" + (y - d / 2) + "px;width:" + d + "px;height:" + d + 'px"></i>';
+      L.appendChild(box); setTimeout(function () { box.remove(); }, 700);
+      if (el.matches(SPK)) {
+        var cx = e.clientX / z, cy = e.clientY / z, n = 9;
+        for (var k = 0; k < n; k++) {
+          var a = (k / n) * Math.PI * 2 + Math.random() * 0.5, dist = 18 + Math.random() * 16, sp = document.createElement("i");
+          sp.className = "mffx-s"; sp.style.cssText = "left:" + cx + "px;top:" + cy + "px;--dx:" + (Math.cos(a) * dist).toFixed(1) + "px;--dy:" + (Math.sin(a) * dist).toFixed(1) + "px;animation-delay:" + (Math.random() * 40).toFixed(0) + "ms";
+          L.appendChild(sp); (function (s) { setTimeout(function () { s.remove(); }, 700); })(sp);
+        }
+      }
+    }, { passive: true });
+  })();
   /* éclair sur un cours qui change (bande des cours, direct, chiffres clés du tableau de bord, tuiles de cours) */
   var TKV = {}, TK_SEL = "#tape .t, #liveBar .li, .dk-p, .qt", tkRaf = 0;
   function tkNum(s) { var t = String(s || "").replace(/−/g, "-").replace(/[\s\u202f\u00a0]/g, ""), m = /-?\d[\d.,]*/.exec(t); if (!m) return null; var x = m[0]; x = x.indexOf(",") >= 0 ? x.replace(/\./g, "").replace(",", ".") : x; var v = parseFloat(x); return isNaN(v) ? null : v; }
@@ -304,7 +332,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-20T12:19:01"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-20T20:17:56"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

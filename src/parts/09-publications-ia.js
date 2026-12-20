@@ -614,14 +614,7 @@
   }
   function initMotion() {
     if (CALM) return;
-    /* Onde dorée à l'appui */
-    document.addEventListener("pointerdown", function (e) {
-      var el = e.target.closest && e.target.closest("button, .tilecard, .bnav a, .bhead a, .tile[data-det], .stat"); if (!el) return;
-      var cs = getComputedStyle(el); if (cs.position === "static") el.style.position = "relative"; if (cs.overflow === "visible") el.style.overflow = "hidden";
-      var r = el.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2.2, sp = document.createElement("span");
-      sp.className = "rip"; sp.style.width = sp.style.height = d + "px"; sp.style.left = (e.clientX - r.left - d / 2) + "px"; sp.style.top = (e.clientY - r.top - d / 2) + "px";
-      el.appendChild(sp); setTimeout(function () { if (sp.parentNode) sp.parentNode.removeChild(sp); }, 600);
-    }, { passive: true });
+    /* Onde dorée à l'appui : remplacée le 20 déc. 2026 par les effets au toucher de la partie 11 (mfFx), sans modifier les éléments touchés */
     /* Reflet qui suit la souris ou le doigt, et inclinaison des tuiles de l'accueil */
     var raf = 0, last = null;
     document.addEventListener("pointermove", function (e) {

@@ -557,9 +557,11 @@
     var show = sel === "all" ? CB_ORD.filter(function (c) { return ST[c]; }) : [sel];
     show.forEach(function (c) {
       var st = ST[c]; if (!st) return; var one = sel !== "all";
-      S1.push({ label: c, color: ANA_COL[c], width: one ? 3.2 : 2.2, fill: one, pts: st });
+      /* 20 déc. 2026 : Fed affichée à la borne haute de sa fourchette (4,25 % et non le milieu 4,125 %), comme dans la fiche de la banque */
+      var stD = c === "USD" ? st.map(function (p) { return [p[0], Math.abs((p[1] * 8) % 2 - 1) < 1e-6 ? Math.round((p[1] + 0.125) * 1000) / 1000 : p[1]]; }) : st;
+      S1.push({ label: c, color: ANA_COL[c], width: one ? 3.2 : 2.2, fill: one, pts: stD });
       var path = (P[c] && P[c].path) || [];
-      if (path.length && one) S1.push({ label: c + " →", color: ANA_COL[c], width: one ? 2.6 : 1.6, dash: [6, 5], dots: one, pts: [[today, st[st.length - 1][1]]].concat(path.map(function (p) { return [p.d, p.rate]; })) });
+      if (path.length && one) S1.push({ label: c + " →", color: ANA_COL[c], width: one ? 2.6 : 1.6, dash: [6, 5], dots: one, pts: [[today, stD[stD.length - 1][1]]].concat(path.map(function (p) { return [p.d, c === "USD" ? Math.round((p.rate + 0.125) * 1000) / 1000 : p.rate]; })) });
       if (GA[c] && GA[c].length >= 3) S2.push({ label: c, color: ANA_COL[c], width: one ? 3 : 2, dots: true, pts: GA[c] });
     });
     /* Résumé en clair du cycle de la banque choisie */
@@ -586,11 +588,11 @@
     var per = '<div class="seg cbhper" role="group" aria-label="Période">' + [[1, "1 an"], [3, "3 ans"], [5, "5 ans"], [10, "10 ans"], [20, "20 ans"]].map(function (x) {
       return '<button type="button" data-cbhp="' + x[0] + '" aria-pressed="' + (CBH_PER === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>";
     box.insertAdjacentHTML("beforeend",
-      '<div class="cbhviz"><h3 class="sub">Les cycles de taux : qui monte, qui baisse</h3><p class="hint">Touchez une banque pour voir sa courbe seule. Ligne pleine = taux décidé (chaque marche est une décision). Pointillé « → » (quand une banque est choisie) = ce que le marché attend.</p>' + per + seg + cyc +
+      '<div class="cbhviz"><h3 class="sub">Les cycles de taux : qui monte, qui baisse</h3><p class="hint">Touchez une banque pour voir sa courbe seule. Ligne pleine = taux décidé (chaque marche est une décision). Pointillé « → » (quand une banque est choisie) = ce que le marché attend. Fed : borne haute de sa fourchette.</p>' + per + seg + cyc +
       '<div class="uchart" id="cbhawkChart"></div>' +
       '<h3 class="sub">Hausse attendue sur 12 mois, jour après jour</h3><p class="hint">En points de base (100 pb = 1 point de taux). Plus haut = plus hawkish ; courbe qui monte = la banque devient plus hawkish ; sous zéro = baisses attendues (dovish).</p><div class="uchart" id="cbhawkGauge"></div></div>');
-    anaChart($("cbhawkChart"), S1, { tagW: [116, 150], h: sel === "all" ? 340 : 300, dec: 2, unit: " %", tags: true, empty: "Historique des décisions pas encore disponible." });
-    anaChart($("cbhawkGauge"), S2, { tagW: [116, 150], h: 240, dec: 0, unit: " pb", tags: true, empty: sel === "all" ? "L'historique des attentes se remplit chaque jour (il faut au moins 3 jours)." : "Pas d'attentes de marché publiées pour cette banque." });
+    anaChart($("cbhawkChart"), S1, { axisL: true, tagW: [116, 150], h: sel === "all" ? 340 : 300, dec: 2, unit: " %", tags: true, empty: "Historique des décisions pas encore disponible." });
+    anaChart($("cbhawkGauge"), S2, { axisL: true, tagW: [116, 150], h: 240, dec: 0, unit: " pb", tags: true, empty: sel === "all" ? "L'historique des attentes se remplit chaque jour (il faut au moins 3 jours)." : "Pas d'attentes de marché publiées pour cette banque." });
     $("cbhawkMeta").innerHTML = AUTO.cbprob && AUTO.cbprob.fetched ? "Central Bank Watch · " + shortD(AUTO.cbprob.fetched.slice(0, 10)) : "robot";
   }
   function renderCbPath() {
@@ -1280,7 +1282,7 @@
         series.forEach(function (s0, k0) { if (s0.noTag) return; var c0 = cols[k0], j0 = c0.length - 1; while (j0 >= 0 && (c0[j0] === null || c0[j0] === undefined)) j0--; if (j0 >= 0) mw = Math.max(mw, mc.measureText(tagTxt(s0, c0[j0])).width); });
         padR = Math.min(Math.ceil(mw + 26), Math.round(Math.max(bw0, 360) * (narrow ? .3 : .45))); }
       var ax = { stroke: "#8f897b", grid: { stroke: "rgba(255,255,255,.055)", width: 1 }, ticks: { show: false }, font: "12px IBM Plex Sans, system-ui, sans-serif" };
-      var u = new uPlot({ width: Math.max(200, box.clientWidth), height: opt.h || 300, plugins: [plug], legend: { show: false }, padding: [14, 6, 0, 10],
+      var u = new uPlot({ width: Math.max(200, box.clientWidth), height: opt.h || 300, plugins: [plug], legend: { show: false }, padding: [14, opt.axisL && opt.tags ? padR : 6, 0, 10], /* 20 déc. 2026 : opt.axisL = axe des valeurs à gauche (façon Trade Sider), les étiquettes de fin de courbe gardent la droite pour elles seules */
         fmtDate: function (tpl) { return uPlot.fmtDate(tpl, UFR); }, tzDate: function (ts) { return uPlot.tzDate(new Date(ts * 1e3), opt.hourly ? "Africa/Kinshasa" : "UTC"); },
         cursor: { drag: opt.zoom ? { x: true, y: false, setScale: true } : { x: false, y: false }, points: { size: 7 } }, scales: { x: { time: true } },
         series: [{}].concat(series.map(function (s) {
@@ -1288,10 +1290,10 @@
           if (s.dash) o.dash = s.dash; if (s.fill) o.fill = s.fill;
           if (s.bars) { o.paths = uPlot.paths.bars({ size: [0.55, 22] }); o.fill = s.color; o.fillTo = 0; o.points = { show: false }; o.width = 0; }
           return o; })),
-        axes: opt.spark ? [{ show: false }, { show: false }] : [Object.assign({}, ax, { grid: { show: false } }, opt.hourly ? { values: function (u, v) { return v.map(function (t) { var d = new Date(t * 1e3 + 36e5), h = d.getUTCHours(); return h === 0 ? d.getUTCDate() + "/" + (d.getUTCMonth() + 1) : String(h).padStart(2, "0") + "h"; }); } } : { values: anaXDays }), Object.assign({ side: 1, size: opt.tags ? Math.max(54, padR) : 58, values: function (u, v) {
+        axes: opt.spark ? [{ show: false }, { show: false }] : [Object.assign({}, ax, { grid: { show: false } }, opt.hourly ? { values: function (u, v) { return v.map(function (t) { var d = new Date(t * 1e3 + 36e5), h = d.getUTCHours(); return h === 0 ? d.getUTCDate() + "/" + (d.getUTCMonth() + 1) : String(h).padStart(2, "0") + "h"; }); } } : { values: anaXDays }), Object.assign({ side: opt.axisL ? 3 : 1, size: opt.axisL ? 50 : opt.tags ? Math.max(54, padR) : 58, values: function (u, v) {
           /* 13 déc. 2026 : axe des valeurs avec juste assez de décimales (« 178 » et non « 178,000 », qu'on lirait comme 178 mille) */
           var st = v.length > 1 ? Math.abs(v[1] - v[0]) : 0, ad = dec === undefined ? undefined : Math.min(dec, st >= 1 ? 0 : st >= .1 ? 1 : st >= .01 ? 2 : st >= .001 ? 3 : 4);
-          return v.map(function (x) { return x == null ? "" : anaNum(x, ad) + unit; }); } }, ax)] }, [X].concat(cols), box);
+          return v.map(function (x) { return x == null ? "" : anaNum(x, ad) + unit; }); } }, ax, opt.axisL ? { grid: { stroke: "rgba(255,255,255,.07)", width: 1, dash: [3, 5] } } : {})] }, [X].concat(cols), box);
       anaTouch(u);
       if (window.ResizeObserver) { var ro = new ResizeObserver(function () { var w = box.clientWidth; if (w && Math.abs(w - u.width) > 2) u.setSize({ width: w, height: opt.h || 300 }); }); ro.observe(box); anaRO.push(ro); }
       if (!fx) { if (box.__bar && box.__bar.parentNode) box.__bar.remove(); return; }
