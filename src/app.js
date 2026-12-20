@@ -3817,7 +3817,7 @@
      avec leur date et leur fraîcheur, écart entre deux séries. Données : historiques du robot (calendrier économique,
      ISM, BLS) et décisions de taux des banques centrales (BRI). L'écart à une date prend le dernier chiffre publié de
      chaque série à cette date : aucun chiffre n'est inventé. */
-  var MCX = { tab: "vue", s: [["cpi", "USD"], ["cpi", "EUR"]], per: "2a", pair: "" };
+  var MCX = { tab: "globe", s: [["cpi", "USD"], ["cpi", "EUR"]], per: "2a", pair: "" };
   try { var mcxq = JSON.parse(localStorage.getItem("mf-mcx") || "{}"); ["tab", "s", "per", "pair"].forEach(function (k) { if (mcxq[k] !== undefined) MCX[k] = mcxq[k]; }); } catch (x) { /* facultatif */ }
   if (!Array.isArray(MCX.s)) MCX.s = [];
   var mcxKey = "", mcxAddK = MCX.s.length ? MCX.s[0][0] : "cpi", mcxAv = null, mcxAvKey = "";
@@ -4006,7 +4006,7 @@
     var br = $("br-macro"); if (!br) return null;
     if (!$("mcx")) {
       var bar = document.createElement("div"); bar.className = "mcxbar wide"; bar.id = "mcxbar";
-      bar.innerHTML = '<div class="seg gxtabs" role="group" aria-label="Onglets des données macro">' + [["vue", "Vue d'ensemble"], ["pays", "Pays"], ["cmp", "Comparateur"], ["res", "Réserves et or"], ["qe", "QE / QT"], ["bud", "Budgets et dettes"]].map(function (t) { return '<button type="button" data-mcxtab="' + t[0] + '" aria-pressed="false">' + t[1] + "</button>"; }).join("") + "</div>";
+      bar.innerHTML = '<div class="seg gxtabs" role="group" aria-label="Onglets des données macro">' + [["globe", "Globe"], ["vue", "Vue d'ensemble"], ["pays", "Pays"], ["cmp", "Comparateur"], ["res", "Réserves et or"], ["qe", "QE / QT"], ["bud", "Budgets et dettes"]].map(function (t) { return '<button type="button" data-mcxtab="' + t[0] + '" aria-pressed="false">' + t[1] + "</button>"; }).join("") + "</div>";
       var head = br.querySelector(":scope > .bhead"); br.insertBefore(bar, head ? head.nextSibling : br.firstChild);
       var sec = document.createElement("section"); sec.className = "mcx wide"; sec.id = "mcx"; sec.setAttribute("aria-label", "Comparateur d'indicateurs");
       br.insertBefore(sec, bar.nextSibling);
@@ -4014,7 +4014,7 @@
       sec.addEventListener("click", mcxClick); sec.addEventListener("change", mcxChange);
       var sec2 = document.createElement("section"); sec2.className = "mcx wide"; sec2.id = "mcx2"; sec2.setAttribute("aria-label", "Articles du dossier"); br.appendChild(sec2); sec2.addEventListener("click", mcxClick);
     }
-    if (["vue", "pays", "cmp", "res", "qe", "bud"].indexOf(MCX.tab) < 0) MCX.tab = "vue";
+    if (["globe", "vue", "pays", "cmp", "res", "qe", "bud"].indexOf(MCX.tab) < 0) MCX.tab = "globe";
     br.classList.toggle("mcxon", MCX.tab !== "vue"); br.classList.toggle("mcxbud", MCX.tab === "bud"); /* Budgets : le panneau détaillé « déficits » reste affiché */
     Array.prototype.forEach.call(document.querySelectorAll("#mcxbar [data-mcxtab]"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-mcxtab") === MCX.tab)); });
     return br;
@@ -4027,7 +4027,8 @@
     if (!force && key === mcxKey && box.firstChild) return; mcxKey = key;
     var y = window.scrollY;
     try {
-      if (MCX.tab === "pays") { box.innerHTML = mpHtml(); if (box2) box2.innerHTML = ""; setTimeout(mpDraw, 20); }
+      if (MCX.tab === "globe") { if (box2) box2.innerHTML = ""; mgRender(); }
+      else if (MCX.tab === "pays") { box.innerHTML = mpHtml(); if (box2) box2.innerHTML = ""; setTimeout(mpDraw, 20); }
       else if (MCX.tab === "cmp") { box.innerHTML = mcxHtml(); if (box2) box2.innerHTML = ""; mcxDraw(); }
       else { box.innerHTML = dosHtml(MCX.tab); if (box2) box2.innerHTML = dosArtHtml(MCX.tab); dosDraw(MCX.tab); }
     } catch (e) { box.innerHTML = '<section class="gxsec"><p class="hint">Onglet indisponible (' + esc(e && e.message) + ").</p></section>"; if (window.console) console.error("mcx", e); }
@@ -4072,7 +4073,7 @@
     g[2].forEach(function (k) { var S = null; try { S = mcxSer(k, MCX.cc); } catch (e) { S = null; } if (S && S.rows.length >= 2) out.push(S); });
     return out;
   }
-  function mpHtml() {
+  function mpHtml(bare) {
     var c = MCX.cc, P = MP_PAYS[c], T = mpTiles();
     if (!MCX.mk || !T.some(function (S) { return S.k === MCX.mk; })) MCX.mk = T.length ? T[0].k : "";
     var pick = '<div class="mpcc" role="group" aria-label="Pays">' + IND_C.map(function (x) { return '<button type="button" data-mpcc="' + x + '" aria-pressed="' + (x === c) + '">' + calFlag(x) + "<span>" + MP_PAYS[x][0] + "</span></button>"; }).join("") + "</div>";
@@ -4089,6 +4090,7 @@
     var cpi = null, rate = null; try { cpi = mcxSer("cpi", c); rate = mcxSer("rate", c); } catch (e) { /* séries absentes */ }
     var mon = cpi && rate ? '<section class="gxsec"><h3>Politique monétaire · taux directeur contre inflation</h3><p class="hint">Quand le taux directeur est au-dessus de l\'inflation, la politique est restrictive (taux réel positif) ; en dessous, elle reste accommodante. Dernier écart : <b class="num">' +
       fmtN(rate.rows[rate.rows.length - 1].a - cpi.rows[cpi.rows.length - 1].a, 2) + ' pt</b>.</p><div id="mpMon" class="mpbig"></div></section>' : "";
+    if (bare) return '<section class="gxsec mpbox">' + tabs + tiles + "</section>" + big + mon; /* 21 déc. 2026 : fiche du globe (sans choix du pays ni en-tête) */
     return '<section class="gxsec mpbox">' + pick + head + tabs + tiles + "</section>" + big + mon;
   }
   function mpDraw() {
@@ -4098,6 +4100,167 @@
     var cpi = null, rate = null; try { cpi = mcxSer("cpi", c); rate = mcxSer("rate", c); } catch (e) { /* séries absentes */ }
     if (cpi && rate && $("mpMon")) anaChart($("mpMon"), [{ label: "Taux directeur", color: "#f2b01e", width: 2, main: true, pts: mcxPts(rate, lim) }, { label: "Inflation", color: "#e5586c", width: 1.6, pts: mcxPts(cpi, lim) }], { h: 280, dec: 2, unit: " %", tags: true });
   }
+  /* 21 déc. 2026 : onglet « Globe » de la page Macro (façon Trade Sider) : globe réaliste (image NASA « Blue Marble », domaine public)
+     qu'on tourne et zoome, survol d'une économie, liste des 8 économies à droite, et clic = fiche pays par-dessus le globe flouté.
+     Dessin WebGL (carte graphique) : rien n'est calculé par le processeur quand le globe est immobile. */
+  var MG_POS = { USD: [39, -98], EUR: [50, 9], GBP: [53.5, -2], JPY: [36.5, 138.5], CHF: [46.8, 8.2], AUD: [-25, 134], CAD: [57, -103], NZD: [-41.5, 173] };
+  var MG = { lon: -0.7, lat: -0.38, z: 1, cc: "", typed: "", drag: null, auto: true, gl: null, raf: 0, last: 0, hov: "", anim: null };
+  function mgRow(c) {
+    var r = null, p = null; try { r = mcxSer("rate", c); } catch (e) { r = null; } try { p = mcxSer("cpi", c); } catch (e) { p = null; }
+    var lr = r && r.rows.length ? r.rows[r.rows.length - 1] : null, lp = p && p.rows.length ? p.rows[p.rows.length - 1] : null;
+    return { rate: lr ? lr.a : null, cpi: lp ? lp.a : null, rd: lr ? lr.d : "", pd: lp ? lp.d : "" };
+  }
+  function mgSide() {
+    return '<aside class="mgside"><div class="mgsh"><b>Économies suivies</b><small>taux directeur · inflation</small></div><ul class="mglist">' + IND_C.map(function (c) {
+      var R = mgRow(c), P = MP_PAYS[c];
+      return '<li><button type="button" data-mgcc="' + c + '" class="' + (MG.cc === c ? "on" : "") + '">' + calFlag(c) + '<span class="mgn">' + esc(P[0]) + '<small>' + esc(P[1]) + '</small></span><span class="num mgr">' + (R.rate === null ? "–" : fmtN(R.rate, 2) + " %") + '</span><span class="num mgp">' + (R.cpi === null ? "–" : fmtN(R.cpi, 1) + " %") + "</span></button></li>";
+    }).join("") + '</ul><p class="hint">Touchez une économie (ici ou sur le globe) pour ouvrir sa fiche. Faites glisser le globe pour le tourner ; molette ou deux doigts pour zoomer.</p></aside>';
+  }
+  function mgFileHtml() {
+    var c = MG.cc; if (!c) return "";
+    var P = MP_PAYS[c], R = mgRow(c), save = MCX.cc; MCX.cc = c;
+    var parts = mpHtml(true); MCX.cc = save;
+    var real = R.rate !== null && R.cpi !== null ? R.rate - R.cpi : null;
+    var sum = '<div class="mgsum"><div class="mgbig"><small>' + esc(P[1]) + ' · taux directeur</small><b class="num">' + (R.rate === null ? "–" : fmtN(R.rate, 2)) + '<i>%</i></b><small>' + (R.rd ? mcxDate(R.rd) : "") + '</small></div>' +
+      '<div class="mgbig"><small>Inflation (IPC sur un an)</small><b class="num">' + (R.cpi === null ? "–" : fmtN(R.cpi, 1)) + '<i>%</i></b><small>' + (R.pd ? mcxDate(R.pd) : "") + '</small></div>' +
+      '<div class="mgbig"><small>Taux réel (taux − inflation)</small><b class="num ' + (real === null ? "" : real >= 0 ? "up" : "down") + '">' + (real === null ? "–" : (real > 0 ? "+" : "") + fmtN(real, 2)) + '<i>pt</i></b><small>' + (real === null ? "" : real >= 0 ? "politique restrictive" : "politique accommodante") + "</small></div></div>";
+    var title = MG.typed === c ? esc(P[0].toUpperCase()) : "";
+    return '<div class="mgfile" role="dialog" aria-label="Fiche ' + esc(P[0]) + '"><button type="button" class="mgx" data-mgclose="1" aria-label="Fermer la fiche">×</button>' +
+      '<small class="mgkick">Fiche pays · ' + c + ' <i class="mgcur">▮</i></small><h2 class="mgtitle">' + calFlag(c) + '<span id="mgTitle">' + title + "</span></h2>" +
+      '<div class="mgbody' + (MG.typed === c ? " on" : "") + '"><h3 class="mgsec">• Résumé</h3>' + sum + '<h3 class="mgsec">• Indicateurs</h3>' + parts + "</div></div>";
+  }
+  function mgHtml() {
+    return '<section class="gxsec mgwrap' + (MG.cc ? " open" : "") + '" id="mgWrap"><div class="mgstage"><div class="mghalo"></div><canvas id="mgCv" aria-label="Globe : faites-le glisser pour le tourner"></canvas>' +
+      '<div class="mgpins" id="mgPins">' + IND_C.map(function (c) { return '<button type="button" class="mgpin" data-mgcc="' + c + '" title="' + esc(MP_PAYS[c][0] + " · " + MP_PAYS[c][1]) + '"><i></i></button>'; }).join("") + "</div>" +
+      '<div class="mgtip" id="mgTip" hidden></div><small class="mgcred">Image de la Terre : NASA, Blue Marble (domaine public)</small></div>' + mgSide() + '<div class="mgover" id="mgOver">' + mgFileHtml() + "</div></section>";
+  }
+  var MG_VS = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
+  var MG_FS = "precision highp float;uniform sampler2D t;uniform vec2 res;uniform vec2 ctr;uniform float rad;uniform float lon;uniform float lat;uniform float has;" +
+    "void main(){vec2 q=(gl_FragCoord.xy-ctr)/rad;float r2=dot(q,q);if(r2>1.){float g=smoothstep(1.16,1.,sqrt(r2));gl_FragColor=vec4(.95,.69,.12,1.)*g*g*.42;return;}" +
+    "float z=sqrt(1.-r2);vec3 n=vec3(q.x,q.y,z);float cl=cos(lat),sl=sin(lat);vec3 a=vec3(n.x,n.y*cl-n.z*sl,n.y*sl+n.z*cl);float co=cos(lon),so=sin(lon);vec3 b=vec3(a.x*co+a.z*so,a.y,-a.x*so+a.z*co);" +
+    "float la=asin(clamp(b.y,-1.,1.));float lo=atan(b.x,b.z);vec2 uv=vec2(lo/6.2831853+.5,.5-la/3.1415927);vec3 c=has>.5?texture2D(t,uv).rgb:vec3(.08,.07,.05);" +
+    "c=mix(c,c*vec3(1.12,.98,.66),.38);float d=.42+.58*max(dot(n,normalize(vec3(-.35,.45,.85))),0.);c*=d;float rim=pow(1.-z,2.6);c+=vec3(.95,.69,.12)*rim*.55;gl_FragColor=vec4(c,1.);}";
+  function mgGL(cv) {
+    var gl = cv.getContext("webgl", { antialias: true, premultipliedAlpha: true, alpha: true }); if (!gl) return null;
+    var sh = function (ty, src) { var s = gl.createShader(ty); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+    var pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, MG_VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, MG_FS)); gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
+    gl.useProgram(pr);
+    var bf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    var ap = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(ap); gl.vertexAttribPointer(ap, 2, gl.FLOAT, false, 0, 0);
+    var U = {}; ["t", "res", "ctr", "rad", "lon", "lat", "has"].forEach(function (k) { U[k] = gl.getUniformLocation(pr, k); });
+    var G = { gl: gl, U: U, has: 0, cv: cv };
+    var img = new Image(); img.onload = function () {
+      var tx = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tx); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      G.has = 1; mgKick();
+    };
+    img.src = "img/terre-nasa.jpg";
+    return G;
+  }
+  function mgSize() {
+    var cv = $("mgCv"); if (!cv) return null;
+    var w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    return { w: w, h: h, dpr: dpr, r: Math.min(w, h) * 0.4 * MG.z };
+  }
+  /* projection d'un point (latitude, longitude) sur l'écran, même calcul que le dessin (inverse de la rotation du globe) */
+  function mgProj(la, lo, S) {
+    var L = la * Math.PI / 180, O = lo * Math.PI / 180, x = Math.cos(L) * Math.sin(O), y = Math.sin(L), z = Math.cos(L) * Math.cos(O);
+    var co = Math.cos(MG.lon), so = Math.sin(MG.lon), ax = x * co - z * so, az = x * so + z * co;
+    var cl = Math.cos(MG.lat), sl = Math.sin(MG.lat), ay = y * cl + az * sl, bz = -y * sl + az * cl;
+    return { x: S.w / 2 + ax * S.r, y: S.h / 2 - ay * S.r, v: bz > 0.12 };
+  }
+  function mgDraw() {
+    var G = MG.gl, S = mgSize(); if (!G || !S) return;
+    var gl = G.gl; gl.viewport(0, 0, G.cv.width, G.cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform2f(G.U.res, G.cv.width, G.cv.height); gl.uniform2f(G.U.ctr, G.cv.width / 2, G.cv.height / 2); gl.uniform1f(G.U.rad, S.r * S.dpr);
+    gl.uniform1f(G.U.lon, MG.lon); gl.uniform1f(G.U.lat, MG.lat); gl.uniform1f(G.U.has, G.has); gl.uniform1i(G.U.t, 0);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    var pins = document.querySelectorAll("#mgPins .mgpin");
+    Array.prototype.forEach.call(pins, function (b) { var c = b.getAttribute("data-mgcc"), p = mgProj(MG_POS[c][0], MG_POS[c][1], S); b.style.transform = "translate(" + p.x.toFixed(1) + "px," + p.y.toFixed(1) + "px)"; b.classList.toggle("off", !p.v); b.classList.toggle("on", MG.hov === c || MG.cc === c); });
+  }
+  function mgLive() { var cv = $("mgCv"); return cv && cv.isConnected && curBr === "macro" && MCX.tab === "globe" && !document.hidden; }
+  function mgLoop(t) {
+    MG.raf = 0; if (!mgLive()) return;
+    var dt = MG.last ? Math.min(t - MG.last, 80) : 16; MG.last = t;
+    var move = false;
+    if (MG.anim) { var A = MG.anim, k = Math.min((t - A.t0) / 650, 1), e = 1 - Math.pow(1 - k, 3); MG.lon = A.l0 + (A.l1 - A.l0) * e; MG.lat = A.a0 + (A.a1 - A.a0) * e; move = true; if (k >= 1) { MG.anim = null; if (A.then) A.then(); } }
+    else if (MG.auto && !MG.drag && !MG.cc) { MG.lon += dt * 0.00009; move = true; }
+    if (move || MG.dirty) { MG.dirty = false; mgDraw(); }
+    if (move || MG.drag) MG.raf = requestAnimationFrame(mgLoop); else MG.last = 0;
+  }
+  function mgKick() { MG.dirty = true; if (!MG.raf && mgLive()) MG.raf = requestAnimationFrame(mgLoop); }
+  function mgGoTo(c, then) {
+    var p = MG_POS[c]; if (!p) return;
+    var l1 = p[1] * Math.PI / 180, a1 = -p[0] * Math.PI / 180 * 0.85, l0 = MG.lon;
+    while (l1 - l0 > Math.PI) l1 -= 2 * Math.PI; while (l1 - l0 < -Math.PI) l1 += 2 * Math.PI;
+    MG.anim = { t0: performance.now(), l0: l0, l1: l1, a0: MG.lat, a1: a1, then: then }; MG.last = 0; mgKick();
+  }
+  function mgOpen(c) {
+    MG.auto = false;
+    mgGoTo(c, function () {
+      MG.cc = c; MG.typed = ""; var w = $("mgWrap"), o = $("mgOver"); if (!w || !o) return;
+      w.classList.add("open"); o.innerHTML = mgFileHtml(); mgMarkList(); mgKick();
+      var name = MP_PAYS[c][0].toUpperCase(), i = 0, el = $("mgTitle");
+      clearInterval(MG.tw); MG.tw = setInterval(function () { if (!el || !el.isConnected) { clearInterval(MG.tw); return; } i++; el.textContent = name.slice(0, i); if (i >= name.length) { clearInterval(MG.tw); MG.typed = c; var bd = o.querySelector(".mgbody"); if (bd) bd.classList.add("on"); mgDrawFile(); } }, 38);
+      var wr = $("mgWrap"); if (wr && wr.getBoundingClientRect().top < 0) wr.scrollIntoView({ block: "start" });
+    });
+  }
+  function mgClose() { clearInterval(MG.tw); MG.cc = ""; MG.typed = ""; var w = $("mgWrap"), o = $("mgOver"); if (w) w.classList.remove("open"); if (o) o.innerHTML = ""; mgMarkList(); MG.auto = true; mgKick(); }
+  function mgMarkList() { Array.prototype.forEach.call(document.querySelectorAll(".mglist [data-mgcc]"), function (b) { b.classList.toggle("on", b.getAttribute("data-mgcc") === MG.cc); }); }
+  function mgDrawFile() { if (!MG.cc || MG.typed !== MG.cc) return; var save = MCX.cc; MCX.cc = MG.cc; try { mpDraw(); } finally { MCX.cc = save; } }
+  function mgHit(ev) {
+    var cv = $("mgCv"), S = mgSize(); if (!cv || !S) return "";
+    var r = cv.getBoundingClientRect(), z = parseFloat(document.documentElement.style.zoom) || 1, x = (ev.clientX - r.left) / z, y = (ev.clientY - r.top) / z, best = "", bd = 30;
+    IND_C.forEach(function (c) { var p = mgProj(MG_POS[c][0], MG_POS[c][1], S); if (!p.v) return; var d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = c; } });
+    return best;
+  }
+  function mgTip(c, ev) {
+    var tp = $("mgTip"), st = document.querySelector(".mgstage"); if (!tp || !st) return;
+    if (!c) { tp.hidden = true; return; }
+    var r = st.getBoundingClientRect(), z = parseFloat(document.documentElement.style.zoom) || 1, R = mgRow(c);
+    tp.innerHTML = "<b>" + esc(MP_PAYS[c][0].toUpperCase()) + "</b><small>" + esc(MP_PAYS[c][1]) + " · taux " + (R.rate === null ? "–" : fmtN(R.rate, 2) + " %") + "</small>";
+    tp.hidden = false; tp.style.left = ((ev.clientX - r.left) / z + 14) + "px"; tp.style.top = ((ev.clientY - r.top) / z + 10) + "px";
+  }
+  function mgBind() {
+    var cv = $("mgCv"); if (!cv || cv.__b) return; cv.__b = 1;
+    var P = {};
+    cv.addEventListener("pointerdown", function (e) { if (MG.cc) return; P[e.pointerId] = { x: e.clientX, y: e.clientY }; MG.drag = { x: e.clientX, y: e.clientY, moved: 0, d0: 0, z0: MG.z }; MG.anim = null; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* facultatif */ } mgKick(); });
+    cv.addEventListener("pointermove", function (e) {
+      if (MG.cc) return;
+      if (!MG.drag) { var h = mgHit(e); if (h !== MG.hov) { MG.hov = h; mgKick(); } cv.style.cursor = h ? "pointer" : "grab"; mgTip(h, e); return; }
+      P[e.pointerId] = { x: e.clientX, y: e.clientY }; var ids = Object.keys(P);
+      if (ids.length >= 2) { var a = P[ids[0]], b = P[ids[1]], d = Math.hypot(a.x - b.x, a.y - b.y); if (!MG.drag.d0) { MG.drag.d0 = d; MG.drag.z0 = MG.z; } MG.z = Math.max(0.8, Math.min(2.6, MG.drag.z0 * d / MG.drag.d0)); MG.drag.moved = 99; mgKick(); return; }
+      var S = mgSize(), k = S ? 1 / S.r : 0.005, dx = e.clientX - MG.drag.x, dy = e.clientY - MG.drag.y;
+      MG.drag.x = e.clientX; MG.drag.y = e.clientY; MG.drag.moved += Math.abs(dx) + Math.abs(dy);
+      MG.lon -= dx * k; MG.lat = Math.max(-1.2, Math.min(1.2, MG.lat - dy * k)); MG.auto = false; mgTip("", e); mgKick();
+    });
+    var up = function (e) {
+      delete P[e.pointerId]; if (!MG.drag) return; var moved = MG.drag.moved; if (Object.keys(P).length) return;
+      MG.drag = null; if (moved < 6) { var h = mgHit(e); if (h) mgOpen(h); } mgKick();
+    };
+    cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+    cv.addEventListener("pointerleave", function () { if (!MG.drag) { MG.hov = ""; mgTip("", null); mgKick(); } });
+    cv.addEventListener("wheel", function (e) { if (MG.cc) return; e.preventDefault(); MG.z = Math.max(0.8, Math.min(2.6, MG.z * Math.exp(-e.deltaY * 0.0012))); MG.auto = false; mgKick(); }, { passive: false });
+  }
+  function mgRender() {
+    var box = $("mcx"); if (!box) return;
+    if (!$("mgWrap")) { box.innerHTML = mgHtml(); MG.gl = mgGL($("mgCv")); if (!MG.gl) { var st = box.querySelector(".mgstage"); if (st) st.innerHTML = '<p class="hint">Le globe demande WebGL, indisponible sur cet appareil. Utilisez la liste des économies.</p>'; } mgBind(); }
+    else { var sd = box.querySelector(".mgside"); if (sd) sd.outerHTML = mgSide(); var o = $("mgOver"); if (o) { o.innerHTML = mgFileHtml(); } }
+    $("mgWrap").classList.toggle("open", !!MG.cc);
+    if (MG.cc && MG.typed === MG.cc) setTimeout(mgDrawFile, 20);
+    mgKick();
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-mgcc],[data-mgclose]"); if (!t) return; e.preventDefault();
+    if (t.dataset.mgclose) mgClose(); else mgOpen(t.getAttribute("data-mgcc"));
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && MG.cc && curBr === "macro") mgClose(); });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { MG.last = 0; mgKick(); } });
+  window.addEventListener("resize", function () { if (mgLive()) mgKick(); });
   document.addEventListener("click", function (e) {
     var t = e.target.closest && e.target.closest("[data-mpcc],[data-mppg],[data-mpk],[data-tsreg]"); if (!t) return;
     if (t.dataset.tsreg) { MCX.tab = "pays"; MCX.cc = t.dataset.tsreg; mcxSave(); if (location.hash === "#/macro") mcxRender(true); return; } /* registre de la vue d'ensemble : fiche du pays */
@@ -15513,7 +15676,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-20T22:49:49"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-20T23:09:39"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

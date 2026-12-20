@@ -3641,3 +3641,65 @@ html.mf-wco header.top.mftop .clocks, html.mf-wco header.top.mftop [tabindex] { 
 html.theme-clair svg.calflag { filter: invert(1) hue-rotate(180deg); box-shadow: 0 0 0 1px rgba(0,0,0,.18); }
 /* 20 déc. 2026 : thème clair : l'onde et le bord dorés du toucher restent dorés (sinon l'inversion du site les rend gris foncé) */
 html.theme-clair #mfFx { filter: invert(1) hue-rotate(180deg); }
+/* 21 déc. 2026 : page Macro, onglet « Globe » (façon Trade Sider) */
+.mgwrap { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; padding: 12px; overflow: hidden; }
+.mgstage { position: relative; height: 560px; border-radius: 10px; background: radial-gradient(ellipse at 50% 45%, #1a1408 0%, #0a0907 62%, #060605 100%); overflow: hidden; }
+.mghalo { position: absolute; left: 50%; top: 50%; width: 82%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(circle, rgba(242,176,30,.16) 0%, rgba(242,176,30,.06) 45%, transparent 70%); pointer-events: none; }
+#mgCv { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; transition: filter .45s ease; }
+#mgCv:active { cursor: grabbing; }
+.mgpins { position: absolute; inset: 0; pointer-events: none; }
+.mgpin { position: absolute; left: 0; top: 0; width: 18px; height: 18px; margin: -9px 0 0 -9px; padding: 0; border: 0; background: none; pointer-events: auto; cursor: pointer; transition: opacity .2s; }
+.mgpin i { display: block; width: 8px; height: 8px; margin: 5px; border-radius: 50%; background: #f2b01e; box-shadow: 0 0 0 2px rgba(10,9,7,.85), 0 0 10px 2px rgba(242,176,30,.75); }
+.mgpin.on i { background: #fff4d6; box-shadow: 0 0 0 2px rgba(10,9,7,.85), 0 0 14px 4px rgba(242,176,30,.95); }
+.mgpin.off { opacity: 0; pointer-events: none; }
+.mgtip { position: absolute; z-index: 3; pointer-events: none; padding: 6px 10px; border: 1px solid rgba(242,176,30,.55); background: rgba(8,8,6,.92); border-radius: 4px; display: grid; gap: 2px; }
+.mgtip b { font: 700 11px var(--font-mono); letter-spacing: .08em; color: #f6efe0; }
+.mgtip small { font: 500 10px var(--font-mono); letter-spacing: .04em; color: #c9a24a; text-transform: uppercase; }
+.mgcred { position: absolute; left: 10px; bottom: 8px; font-size: 10px; color: #6f695d; }
+.mgside { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.mgsh { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid rgba(242,176,30,.35); padding-bottom: 6px; }
+.mgsh b { font: 700 11px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: #f2b01e; }
+.mgsh small { font: 500 10px var(--font-mono); color: #8d877a; }
+.mglist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.mglist button { width: 100%; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 8px 9px; border: 1px solid #23211c; border-radius: 6px; background: #0e0d0b; color: inherit; text-align: left; cursor: pointer; }
+.mglist button:hover { border-color: rgba(242,176,30,.5); background: #15130e; }
+.mglist button.on { border-color: #f2b01e; background: linear-gradient(90deg, rgba(242,176,30,.16), rgba(242,176,30,.03)); }
+.mglist .mgn { display: grid; font-size: 13px; font-weight: 600; line-height: 1.2; min-width: 0; }
+.mglist .mgn small { font-size: 10.5px; font-weight: 400; color: #8d877a; }
+.mglist .mgr { font: 600 12.5px var(--font-mono); color: #f2b01e; }
+.mglist .mgp { font: 500 11.5px var(--font-mono); color: #a9a293; min-width: 46px; text-align: right; }
+.mgover:empty { display: none; }
+.mgwrap.open #mgCv, .mgwrap.open .mgpins { filter: blur(6px) brightness(.45); }
+.mgwrap.open .mgpins { pointer-events: none; }
+.mgwrap.open .mgover { position: absolute; inset: 12px 326px 12px 12px; z-index: 4; overflow: auto; border: 1px solid rgba(242,176,30,.35); border-radius: 10px; background: rgba(8,8,6,.6); padding: 18px 20px; animation: mgIn .35s ease-out both; }
+@keyframes mgIn { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: none; } }
+.mgfile { position: relative; }
+.mgx { position: absolute; right: 0; top: 0; width: 30px; height: 30px; border: 1px solid #3a352b; border-radius: 6px; background: #0e0d0b; color: #d8d0bf; font-size: 18px; line-height: 1; cursor: pointer; }
+.mgx:hover { border-color: #f2b01e; color: #f2b01e; }
+.mgkick { font: 600 10.5px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: #8d877a; }
+.mgcur { font-style: normal; color: #f2b01e; animation: mgBlink 1s steps(1) infinite; }
+@keyframes mgBlink { 50% { opacity: 0; } }
+.mgfile .mgtitle { display: flex; align-items: center; gap: 12px; margin: 6px 0 10px; font-size: 32px; font-weight: 800; line-height: 1.1; letter-spacing: .02em; color: #f6efe0; min-height: 38px; }
+.mgtitle .calflag { width: 34px; height: 23px; }
+.mgbody { opacity: 0; transform: translateY(6px); transition: opacity .35s, transform .35s; }
+.mgbody.on { opacity: 1; transform: none; }
+.mgfile h3.mgsec { margin: 14px 0 8px; padding-bottom: 6px; border-bottom: 1px solid rgba(242,176,30,.3); font: 700 11px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: #f2b01e; }
+.mgsum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.mgbig { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid #23211c; border-radius: 8px; background: #0e0d0b; }
+.mgbig small { font: 500 10.5px var(--font-mono); letter-spacing: .06em; color: #8d877a; text-transform: uppercase; }
+.mgbig b { font: 700 34px/1 var(--font-mono); color: #f2d27a; white-space: nowrap; }
+.mgbig b i { font-style: normal; font-size: 18px; margin-left: 3px; color: #a9a293; }
+.mgbig b.up { color: #3fbf86; } .mgbig b.down { color: #e5586c; }
+.mgbody .mpbox, .mgbody .gxsec { background: transparent; }
+#mcx { container-type: inline-size; }
+@container (max-width: 820px) {
+  .mgwrap { grid-template-columns: minmax(0, 1fr); }
+  .mgstage { height: 360px; }
+  .mgwrap.open .mgover { position: relative; inset: auto; margin-top: -360px; min-height: 360px; }
+  .mgwrap.open .mgside { display: none; }
+  .mgsum { grid-template-columns: minmax(0, 1fr); }
+  .mgbig b { font-size: 32px; }
+  .mgfile .mgtitle { font-size: 22px; }
+}
+@media (prefers-reduced-motion: reduce) { .mgcur, .mgwrap.open .mgover { animation: none; } #mgCv { transition: none; } .mgbody { transition: none; } }
+.mgtip[hidden] { display: none; }
