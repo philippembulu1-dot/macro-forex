@@ -1373,7 +1373,7 @@
       var en = id ? $("br-" + id) : $("hub");
       if (en && !matchMedia("(prefers-reduced-motion: reduce)").matches) { var kids = en.querySelectorAll(".brblk, .panel, .pcard, .dblk, .tile, .hubt"), k = 0, vis_ = Array.prototype.map.call(kids, function (x) { return x.offsetParent !== null; }); /* lenteur : on lit tout avant d'écrire */ Array.prototype.forEach.call(kids, function (x, i_) { if (k < 14 && vis_[i_]) { x.style.setProperty("--i", k++); } else x.style.removeProperty("--i"); }); en.classList.remove("enter"); void en.offsetWidth; en.classList.add("enter"); clearTimeout(en._enT); en._enT = setTimeout(function () { en.classList.remove("enter"); }, 1200); }
     };
-    if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) { var vt = document.startViewTransition(apply), q_ = function () {}; if (vt) { if (vt.ready) vt.ready.catch(q_); if (vt.finished) vt.finished.catch(q_); if (vt.updateCallbackDone) vt.updateCallbackDone.catch(q_); } } else apply();
+    if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches && !document.documentElement.classList.contains("theme-clair")) { /* 20 déc. 2026 : pas de glissement de page en thème clair (la capture de la page ignore l'inversion des couleurs : l'écran foncait un instant au clic) */ var vt = document.startViewTransition(apply), q_ = function () {}; if (vt) { if (vt.ready) vt.ready.catch(q_); if (vt.finished) vt.finished.catch(q_); if (vt.updateCallbackDone) vt.updateCallbackDone.catch(q_); } } else apply();
   }
   function goBranch(id) { if (location.hash === "#/" + id) route(); else location.hash = "#/" + id; }
   function openPanel(id) {
