@@ -14394,7 +14394,37 @@
   var CH_NM = { ".SPX": "S&P 500", ".NDX": "Nasdaq 100", ".GDAXI": "DAX (Allemagne)", ".FTSE": "FTSE 100 (R.-U.)", ".N225": "Nikkei 225 (Japon)", ".SSMI": "SMI (Suisse)", ".AXJO": "ASX 200 (Australie)", ".GSPTSE": "TSX (Canada)", ".NZ50": "NZX 50 (N.-Zélande)", "US5Y": "Taux US 5 ans" };
   var CH_PAL = ["#f2b01e", "#5aa9e6", "#e0607e", "#c084fc", "#34d399", "#fb923c", "#94a3b8", "#ef4444", "#22d3ee", "#a3e635"];
   var CH_RG = [["1d", "1 jour"], ["5d", "5 jours"], ["1mo", "1 mois"], ["3mo", "3 mois"], ["1y", "1 an"]];
-  var CH = { cat: "ccy", rg: "5d", off: {}, D: {}, at: {}, busy: false };
+  var CH = { cat: "ccy", rg: "5d", off: {}, D: {}, at: {}, fb: {}, busy: false };
+  /* 20 déc. 2026 : repli sur les clôtures quotidiennes du robot (1 mois, 3 mois, 1 an) quand le relais en direct ne répond pas */
+  var CH_FB = { ".SPX": "es", ".NDX": "nq" }, CH_FBN = { "1mo": 23, "3mo": 64, "1y": 253 };
+  function chFbKey(k) { if (CH_FB[k]) return CH_FB[k]; var r = LV_L.filter(function (x) { return x[0] === k; })[0]; return (r && r[5]) || ""; }
+  function chFill(codes) {
+    var n = CH_FBN[CH.rg]; if (!n || !AUTO || !AUTO.daily) return;
+    codes.forEach(function (k) { var key = CH.rg + "|" + k; if (CH.D[key] && !CH.fb[key]) return; var dk = chFbKey(k), d = dk && AUTO.daily[dk]; if (!d || !d.c || d.c.length < 2) return;
+      var P = d.c.slice(-n); CH.D[key] = { t: P.map(function (x) { return Date.parse(x[0] + "T00:00:00Z") / 1000; }), c: P.map(function (x) { return x[1]; }), v: P[P.length - 1][1], fbd: P[P.length - 1][0] }; CH.fb[key] = 1; });
+  }
+  function chSp(v, w, h, col) {
+    var P = []; v.forEach(function (x, i) { if (x !== null && x !== undefined) P.push([i, x]); }); if (P.length < 2) return "";
+    var lo = Math.min.apply(null, P.map(function (p) { return p[1]; })), hi = Math.max.apply(null, P.map(function (p) { return p[1]; })), r = hi - lo || 1, L = v.length - 1 || 1;
+    var pts = P.map(function (p) { return (p[0] / L * w).toFixed(1) + "," + (h - 2 - (p[1] - lo) / r * (h - 4)).toFixed(1); }).join(" ");
+    var z = lo < 0 && hi > 0 ? '<line x1="0" x2="' + w + '" y1="' + (h - 2 - (0 - lo) / r * (h - 4)).toFixed(1) + '" y2="' + (h - 2 - (0 - lo) / r * (h - 4)).toFixed(1) + '" class="z"/>' : "";
+    return '<svg class="chsp" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none" aria-hidden="true">' + z + '<polyline pathLength="1" points="' + pts + '" style="stroke:' + col + '"/></svg>';
+  }
+  function chRgBar(v) {   /* fourchette de la période : plus bas à gauche, plus haut à droite, trait = dernier point */
+    var V = v.filter(function (x) { return x !== null && x !== undefined; }); if (V.length < 2) return "";
+    var lo = Math.min.apply(null, V), hi = Math.max.apply(null, V), x = hi > lo ? (V[V.length - 1] - lo) / (hi - lo) * 100 : 50;
+    return '<span class="chrg" title="Plus bas et plus haut de la période ; le trait marque le dernier point"><em style="left:' + x.toFixed(1) + '%"></em></span>';
+  }
+  function chTiles(S) {
+    var R = S.rows.filter(function (r) { return typeof r.chg === "number"; }); if (R.length < 2) return "";
+    var u = S.unit || " %", isR = CH.cat === "rates", f = function (x) { return (x > 0 ? "+" : "") + fmtN(x, isR ? 1 : 2) + u; };
+    var best = R.reduce(function (a, b) { return b.chg > a.chg ? b : a; }), worst = R.reduce(function (a, b) { return b.chg < a.chg ? b : a; });
+    var amp = function (r) { var V = r.v.filter(function (x) { return x !== null && x !== undefined; }); return V.length ? Math.max.apply(null, V) - Math.min.apply(null, V) : 0; };
+    var wild = R.reduce(function (a, b) { return amp(b) > amp(a) ? b : a; }), nm = function (r) { return CH.cat === "ccy" ? r.k : r.n; };
+    var T = [["En tête", nm(best), f(best.chg), "u", chSp(best.v, 120, 30, best.col)], ["En queue", nm(worst), f(worst.chg), "d", chSp(worst.v, 120, 30, worst.col)],
+      ["Écart tête-queue", nm(best) + " / " + nm(worst), fmtN(best.chg - worst.chg, isR ? 1 : 2) + u, "", ""], ["Plus agité", nm(wild), "amplitude " + fmtN(amp(wild), isR ? 1 : 2) + u, "", chSp(wild.v, 120, 30, wild.col)]];
+    return '<div class="chks">' + T.map(function (t, i) { return '<div class="chk ' + t[3] + '" style="--i:' + i + '"><small>' + t[0] + "</small><b>" + esc(t[1]) + '</b><span class="num">' + t[2] + "</span>" + t[4] + "</div>"; }).join("") + "</div>";
+  }
   try { var chs = JSON.parse(localStorage.getItem("mf-ch") || "{}"); if (chs.cat) CH.cat = chs.cat; if (chs.rg) CH.rg = chs.rg; if (chs.off) CH.off = chs.off; } catch (e) { /* facultatif */ }
   function chSave() { try { localStorage.setItem("mf-ch", JSON.stringify({ cat: CH.cat, rg: CH.rg, off: CH.off })); } catch (e) { /* facultatif */ } }
   function chName(k) { var r = LV_L.filter(function (x) { return x[0] === k; })[0]; return CH_NM[k] || (r ? r[1] : k); }
@@ -14406,7 +14436,7 @@
     if (CH.busy) return; CH.busy = true;
     var packs = []; for (var i = 0; i < need.length; i += 12) packs.push(need.slice(i, i + 12));
     Promise.all(packs.map(function (p) { return lnGet(LIVE_RELAY.replace(/\/q$/, "/i") + "?r=" + CH.rg + "&s=" + p.map(encodeURIComponent).join(","), 15000).then(function (x) { return JSON.parse(x); }).catch(function () { return null; }); }))
-      .then(function (L) { var n = 0; L.forEach(function (j) { if (j && j.q) Object.keys(j.q).forEach(function (k) { CH.D[key(k)] = j.q[k]; CH.at[key(k)] = Date.now(); n++; }); }); CH.err = n ? "" : "relais injoignable"; CH.busy = false; chDraw(); });
+      .then(function (L) { var n = 0; L.forEach(function (j) { if (j && j.q) Object.keys(j.q).forEach(function (k) { CH.D[key(k)] = j.q[k]; CH.at[key(k)] = Date.now(); delete CH.fb[key(k)]; n++; }); }); CH.err = n ? "" : "relais injoignable"; CH.busy = false; chDraw(); });
   }
   /* séries alignées sur les mêmes instants (dernier cours connu reporté) */
   function chAlign(codes) {
@@ -14430,21 +14460,22 @@
     var A = chAlign(cat[2]);
     cat[2].forEach(function (k, i) { var v = A.V[k]; if (!v) return; var f = null; for (var j = 0; j < v.length; j++) if (v[j] !== null) { f = v[j]; break; } if (f === null) return;
       var s = v.map(function (x) { return x === null ? null : isR ? (x - f) * 100 : (x / f - 1) * 100; }), raw = CH.D[CH.rg + "|" + k];
-      rows.push({ k: k, n: chName(k), col: CH_PAL[i % CH_PAL.length], v: s, last: raw && typeof raw.v === "number" ? raw.v : v[v.length - 1], chg: s[s.length - 1], dec: chDec(k) }); });
+      rows.push({ k: k, n: chName(k) + (CH.fb[CH.rg + "|" + k] && CH_FB[k] ? " (contrat à terme)" : ""), col: CH_PAL[i % CH_PAL.length], v: s, last: raw && typeof raw.v === "number" ? raw.v : v[v.length - 1], chg: s[s.length - 1], dec: chDec(k) }); });
     return { rows: rows, X: A.X, unit: isR ? " pb" : " %" };
   }
   function chHtml() {
     var cat = chCat();
     return '<div class="chwrap"><aside class="chside"><div class="chcats">' + CH_CATS.map(function (c) { return '<button type="button" data-chcat="' + c[0] + '" aria-pressed="' + (c[0] === CH.cat) + '">' + c[1] + '<small class="num">' + (c[0] === "ccy" ? 8 : c[2].length) + "</small></button>"; }).join("") + '</div><ul class="chlist" id="chList"></ul></aside>' +
       '<section class="chmain"><div class="chtop"><h2 class="ovp-h">' + esc(cat[1]) + '</h2><div class="seg" role="group" aria-label="Période">' + CH_RG.map(function (r) { return '<button type="button" data-chrg="' + r[0] + '" aria-pressed="' + (r[0] === CH.rg) + '">' + r[1] + "</button>"; }).join("") + '</div></div>' +
-      '<p class="hint" id="chHint"></p><div id="chChart" class="chchart"></div></section></div>';
+      '<div id="chTiles"></div><p class="hint" id="chHint"></p><div id="chChart" class="chchart"></div></section></div>';
   }
   function chDraw() {
     var box = $("chChart"), list = $("chList"); if (!box || !list) return;
-    var S = chSeries(), isR = CH.cat === "rates";
-    $("chHint").textContent = (CH.cat === "ccy" ? "Chaque devise contre la moyenne des 7 autres, " : isR ? "Variation des taux en points de base (1 pb = 0,01 point), " : "Variation en % ") + "depuis le premier point de la période · " + (CH_RG.filter(function (r) { return r[0] === CH.rg; })[0] || [])[1] + (CH.err ? " · " + CH.err : "") + " · touchez une ligne de la liste pour la masquer ou l'afficher.";
+    chFill(chCat()[2]); var S = chSeries(), isR = CH.cat === "rates", nfb = chCat()[2].filter(function (k) { return CH.fb[CH.rg + "|" + k]; }).length;
+    if ($("chTiles")) $("chTiles").innerHTML = chTiles(S);
+    $("chHint").textContent = (CH.cat === "ccy" ? "Chaque devise contre la moyenne des 7 autres, " : isR ? "Variation des taux en points de base (1 pb = 0,01 point), " : "Variation en % ") + "depuis le premier point de la période · " + (CH_RG.filter(function (r) { return r[0] === CH.rg; })[0] || [])[1] + (CH.err ? " · " + CH.err : "") + (nfb ? " · clôtures quotidiennes du robot (" + nfb + " marché" + (nfb > 1 ? "s" : "") + ")" : CH.err && !CH_FBN[CH.rg] ? " · choisissez 1 mois ou plus pour voir les clôtures du robot" : "") + " · touchez une ligne de la liste pour la masquer ou l'afficher.";
     var rows = S.rows.slice().sort(function (a, b) { return (b.chg || 0) - (a.chg || 0); });
-    list.innerHTML = rows.length ? rows.map(function (r) { var off = CH.off[CH.cat + "|" + r.k]; return '<li><button type="button" data-chk="' + esc(r.k) + '" class="' + (off ? "off" : "") + '"><i style="background:' + r.col + '"></i><span class="chn">' + esc(r.n) + '</span><span class="num chv">' + (CH.cat === "ccy" ? "" : fmtN(r.last, r.dec === undefined ? 2 : r.dec)) + '</span><b class="num ' + (r.chg > 0 ? "up" : r.chg < 0 ? "down" : "") + '">' + (r.chg === null || r.chg === undefined ? "–" : (r.chg > 0 ? "+" : "") + fmtN(r.chg, isR ? 1 : 2) + (isR ? " pb" : " %")) + "</b></button></li>"; }).join("") : '<li class="chnone">' + (CH.busy ? "Chargement des cours…" : "Cours indisponibles pour le moment.") + "</li>";
+    list.innerHTML = rows.length ? rows.map(function (r) { var off = CH.off[CH.cat + "|" + r.k]; return '<li><button type="button" data-chk="' + esc(r.k) + '" class="' + (off ? "off" : "") + '"><i style="background:' + r.col + '"></i><span class="chn">' + esc(r.n) + '</span><span class="num chv">' + (CH.cat === "ccy" ? "" : fmtN(r.last, r.dec === undefined ? 2 : r.dec)) + '</span><b class="num ' + (r.chg > 0 ? "up" : r.chg < 0 ? "down" : "") + '">' + (r.chg === null || r.chg === undefined ? "–" : (r.chg > 0 ? "+" : "") + fmtN(r.chg, isR ? 1 : 2) + (isR ? " pb" : " %")) + "</b>" + chRgBar(r.v) + "</button></li>"; }).join("") : '<li class="chnone">' + (CH.busy ? "Chargement des cours…" : "Cours indisponibles pour le moment.") + "</li>";
     var vis = rows.filter(function (r) { return !CH.off[CH.cat + "|" + r.k]; });
     if (!vis.length || !S.X.length) { box.innerHTML = '<p class="hint">' + (CH.busy ? "Chargement des cours…" : "Choisissez au moins une ligne.") + "</p>"; return; }
     var iso = S.X.map(function (t) { return new Date(t * 1000).toISOString(); }), daily = CH.rg === "3mo" || CH.rg === "1y";
@@ -15410,7 +15441,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-19T22:27:33"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-20T11:11:57"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
