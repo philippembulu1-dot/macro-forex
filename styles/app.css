@@ -3639,3 +3639,5 @@ html.mf-wco header.top.mftop .clocks, html.mf-wco header.top.mftop [tabindex] { 
 @media (prefers-reduced-motion: reduce) { .ld.on::after, .status.live i::after, .mfd.ok::after, .gxdot::after, .dk-live::after, .lv { animation: none !important; } }
 /* 20 déc. 2026 : thème clair = inversion de tout le site ; les drapeaux gardent leurs vraies couleurs (ré-inversés, comme les photos) */
 html.theme-clair svg.calflag { filter: invert(1) hue-rotate(180deg); box-shadow: 0 0 0 1px rgba(0,0,0,.18); }
+/* 20 déc. 2026 : thème clair : l'onde et le bord dorés du toucher restent dorés (sinon l'inversion du site les rend gris foncé) */
+html.theme-clair #mfFx { filter: invert(1) hue-rotate(180deg); }
