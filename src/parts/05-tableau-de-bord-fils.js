@@ -595,7 +595,11 @@
   var NW_OFF = /\b(football|soccer|Premier League|Champions League|Europa League|La Liga|Serie A|Bundesliga|Ligue 1|World Cup|FIFA|UEFA|Ballon d.Or|goalkeeper|striker|midfielder|hat-?trick|penalty shoot-?out|transfer window|NFL|NBA|MLB|NHL|WNBA|Super Bowl|touchdown|quarterback|playoffs?|tennis|Wimbledon|Roland[- ]Garros|Grand Slam|cricket|Ashes|rugby|Six Nations|Formula (One|1)|F1|Grand Prix|MotoGP|NASCAR|Olympics?|Olympic Games|Paralympic\w*|athletics|marathon|boxing|boxer|UFC|heavyweight title|golfer|PGA|LIV Golf|Ryder Cup|cyclist|Tour de France|snooker|darts|jockey|horse racing|Arsenal|Chelsea FC|Liverpool FC|Manchester United|Manchester City|Man Utd|Tottenham|Real Madrid|FC Barcelona|PSG|Bayern Munich|Juventus|Messi|Ronaldo|Mbapp\w*|Haaland|celebrit\w*|Hollywood|Oscars?|Grammys?|Emmys?|Golden Globes?|box office|red carpet|actor|actress|pop star|singer|rapper|album|film festival|TV series|reality (TV|show)|Eurovision|Kardashian\w*|Taylor Swift|Prince Harry|Meghan Markle|royal baby|horoscope|recipes?|crossword|Wordle|quiz|pantomime|fashion week|wedding|zoo|murder\w*|stabb\w*|rape[sd]?|sexual assault|manslaughter|inquest|serial killer|police hunt|knife attack|car crash|road crash|obituary|dies aged|died aged|funeral|coupe du monde|ligue des champions|jeux olympiques|meurtre|faits? divers)\b/i,
     NW_KEEP = /\b(econom\w*|GDP|inflation|tariffs?|sanctions?|central bank|interest rates?|currenc\w*|dollar|yen|bond yields?|oil prices?|recession|stocks?|shares|investors?|markets?|Wall Street|budget|deficit|sovereign)\b/i;
   function nwOff(t) { t = String(t || ""); return NW_OFF.test(t) && !NW_KEEP.test(t); }
-  function allNews() { /* fil direct + fil du robot, sans doublon, du plus récent au plus ancien */
+  /* 20 déc. 2026 (lenteur) : le fil complet est recalculé au plus une fois toutes les 5 s tant que rien ne change (il était refait des dizaines de fois par page) */
+  var MF_ANC = { k: "", t: 0, v: null }, MF_ALC = { k: "", t: 0, v: null };
+  function mfNewsKey() { var f = (AUTO && AUTO.flash) || [], a = (AUTO && AUTO.articles) || []; return LN.items.length + "|" + (LN.items[0] ? LN.items[0].l + LN.items[0].t : "") + "|" + (AUTO && AUTO.generated) + "|" + f.length + "|" + (f[0] ? f[0].l : "") + "|" + a.length; }
+  function allNews() { var k = mfNewsKey(); if (MF_ANC.v && MF_ANC.k === k && Date.now() - MF_ANC.t < 5000) return MF_ANC.v.slice(); MF_ANC.v = allNewsRaw(); MF_ANC.k = k; MF_ANC.t = Date.now(); return MF_ANC.v.slice(); }
+  function allNewsRaw() { /* fil direct + fil du robot, sans doublon, du plus récent au plus ancien */
     var seen = {}, out = [];
     /* 14 déc. 2026 : les articles géopolitiques (Reuters géopolitique, Al-Monitor) entrent aussi dans le fil : L'essentiel, filtre Géopolitique, bandeau, page Géopolitique */
     var GEOA = ((AUTO && AUTO.articles) || []).filter(function (x) { return x.k === "géopolitique" && x.t && x.l; }).map(function (x) { return Object.assign({}, x, { k: "monde", geo: true }); });
@@ -978,7 +982,8 @@
   var ART = { f: "all", unread: false, star: {}, read: {} };
   try { ART.read = JSON.parse(localStorage.getItem("mf-read") || "{}") || {}; ART.star = JSON.parse(localStorage.getItem("mf-star") || "{}") || {}; } catch (e) { /* stockage indisponible */ }
   function artSave() { try { var k = Object.keys(ART.read); if (k.length > 3000) k.slice(0, k.length - 2500).forEach(function (x) { delete ART.read[x]; }); localStorage.setItem("mf-read", JSON.stringify(ART.read)); localStorage.setItem("mf-star", JSON.stringify(ART.star)); } catch (e) { /* stockage indisponible */ } }
-  function artList() {
+  function artList() { var k = mfNewsKey() + "|" + ((AUTO && AUTO.analyses) || []).length + "|" + ((AUTO && AUTO.news) || []).length; if (MF_ALC.v && MF_ALC.k === k && Date.now() - MF_ALC.t < 5000) return MF_ALC.v.slice(); MF_ALC.v = artListRaw(); MF_ALC.k = k; MF_ALC.t = Date.now(); return MF_ALC.v.slice(); }
+  function artListRaw() {
     var seen = {}, out = [];
     var add = function (x, kind) { if (!x || !x.l || seen[x.l]) return; seen[x.l] = 1; out.push({ t: x.t, l: x.l, x: x.x || "", src: x.src || x.bank || "", ts: x.ts || (x.d ? x.d + "T12:00Z" : null), a: x.a || [], u: x.u, img: x.img || "", kind: kind }); };
     ((AUTO && AUTO.analyses) || []).forEach(function (x) { add(x, "bank"); });

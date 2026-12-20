@@ -1341,7 +1341,7 @@
       $("hub").classList.toggle("on", !id); $("hub").style.display = id ? "none" : "";
       BR.forEach(function (b) { $("br-" + b.id).classList.toggle("on", b.id === id); });
       renderSecNav(id); /* étape 3c : sous-pages de la section ouverte, section active dans la barre latérale */
-      var cur = document.querySelector('#bnav a[aria-current="page"]'); if (cur && cur.scrollIntoView) { cur.scrollIntoView({ block: "nearest", inline: "center" }); var ss_ = document.querySelector("#bnav .secsel"), nv_ = $("bnav"); if (ss_ && nv_ && ss_.offsetWidth) { var gap_ = ss_.getBoundingClientRect().right + 6 - cur.getBoundingClientRect().left; if (gap_ > 0) nv_.scrollLeft -= gap_; } } /* 16 déc. 2026 : la page en cours ne passe plus sous le choix de section (téléphone) */
+      requestAnimationFrame(function () { var cur = document.querySelector('#bnav a[aria-current="page"]'); if (cur && cur.scrollIntoView) { cur.scrollIntoView({ block: "nearest", inline: "center" }); var ss_ = document.querySelector("#bnav .secsel"), nv_ = $("bnav"); if (ss_ && nv_ && ss_.offsetWidth) { var gap_ = ss_.getBoundingClientRect().right + 6 - cur.getBoundingClientRect().left; if (gap_ > 0) nv_.scrollLeft -= gap_; } } }); /* 20 déc. 2026 (lenteur) : mesuré après l'affichage, plus pendant le changement de page */ /* 16 déc. 2026 : la page en cours ne passe plus sous le choix de section (téléphone) */
       if (id === "taux" && !rateMinisDone) { rateMinisDone = true; initRateMinis(); }
       if (id === "or") { initGoldSilver(); renderOrVol(); ogRender(); obRender(); }
       if (id === "banques") bcRender();
@@ -1371,7 +1371,7 @@
       setTimeout(function () { window.dispatchEvent(new Event("resize")); }, 60); /* redessine les graphiques qui étaient cachés */
       countUp(id ? $("br-" + id) : $("hub"));
       var en = id ? $("br-" + id) : $("hub");
-      if (en && !matchMedia("(prefers-reduced-motion: reduce)").matches) { var kids = en.querySelectorAll(".brblk, .panel, .pcard, .dblk, .tile, .hubt"), k = 0; Array.prototype.forEach.call(kids, function (x) { if (k < 14 && x.offsetParent !== null) { x.style.setProperty("--i", k++); } else x.style.removeProperty("--i"); }); en.classList.remove("enter"); void en.offsetWidth; en.classList.add("enter"); clearTimeout(en._enT); en._enT = setTimeout(function () { en.classList.remove("enter"); }, 1200); }
+      if (en && !matchMedia("(prefers-reduced-motion: reduce)").matches) { var kids = en.querySelectorAll(".brblk, .panel, .pcard, .dblk, .tile, .hubt"), k = 0, vis_ = Array.prototype.map.call(kids, function (x) { return x.offsetParent !== null; }); /* lenteur : on lit tout avant d'écrire */ Array.prototype.forEach.call(kids, function (x, i_) { if (k < 14 && vis_[i_]) { x.style.setProperty("--i", k++); } else x.style.removeProperty("--i"); }); en.classList.remove("enter"); void en.offsetWidth; en.classList.add("enter"); clearTimeout(en._enT); en._enT = setTimeout(function () { en.classList.remove("enter"); }, 1200); }
     };
     if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) { var vt = document.startViewTransition(apply), q_ = function () {}; if (vt) { if (vt.ready) vt.ready.catch(q_); if (vt.finished) vt.finished.catch(q_); if (vt.updateCallbackDone) vt.updateCallbackDone.catch(q_); } } else apply();
   }

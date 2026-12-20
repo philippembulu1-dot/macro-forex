@@ -304,7 +304,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-20T11:34:14"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-20T12:00:09"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
@@ -452,14 +452,16 @@
       wv.classList.remove("go"); void wv.offsetWidth; wv.classList.add("go");
     }
     /* courbes en SVG de la page : tracé progressif (les lignes en pointillés ne sont pas touchées) */
-    var n = 0;
+    /* 20 déc. 2026 (lenteur) : seules les courbes visibles à l'écran sont animées, toutes les mesures avant les modifications (plus de calcul de mise en page à chaque courbe) */
+    var mfdC = [], vh_ = (window.innerHeight || 800) * 1.5;
     Array.prototype.forEach.call(en.querySelectorAll("svg path, svg polyline"), function (g) {
-      if (n > 160 || g.closest(".mfsk,.mfwave") || g.getAttribute("stroke-dasharray") || g.hasAttribute("pathLength")) return;
+      if (mfdC.length >= 60 || g.closest(".mfsk,.mfwave") || g.getAttribute("stroke-dasharray") || g.hasAttribute("pathLength")) return;
       var f = g.getAttribute("fill"); if (f && f !== "none") return;
-      if (!g.getBoundingClientRect().width) return;
-      var cs = getComputedStyle(g); if (cs.stroke === "none" || cs.strokeDasharray !== "none") return;
-      n++; g.setAttribute("pathLength", "1"); g.classList.add("mfdraw");
-      setTimeout(function () { g.classList.remove("mfdraw"); g.removeAttribute("pathLength"); }, 1700);
+      var r = g.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > vh_) return;
+      mfdC.push(g);
     });
+    mfdC = mfdC.filter(function (g) { var cs = getComputedStyle(g); return cs.stroke !== "none" && cs.strokeDasharray === "none"; });
+    mfdC.forEach(function (g) { g.setAttribute("pathLength", "1"); g.classList.add("mfdraw"); });
+    if (mfdC.length) setTimeout(function () { mfdC.forEach(function (g) { g.classList.remove("mfdraw"); g.removeAttribute("pathLength"); }); }, 1700);
   }
 })();

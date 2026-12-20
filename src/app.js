@@ -5698,7 +5698,7 @@
       $("hub").classList.toggle("on", !id); $("hub").style.display = id ? "none" : "";
       BR.forEach(function (b) { $("br-" + b.id).classList.toggle("on", b.id === id); });
       renderSecNav(id); /* étape 3c : sous-pages de la section ouverte, section active dans la barre latérale */
-      var cur = document.querySelector('#bnav a[aria-current="page"]'); if (cur && cur.scrollIntoView) { cur.scrollIntoView({ block: "nearest", inline: "center" }); var ss_ = document.querySelector("#bnav .secsel"), nv_ = $("bnav"); if (ss_ && nv_ && ss_.offsetWidth) { var gap_ = ss_.getBoundingClientRect().right + 6 - cur.getBoundingClientRect().left; if (gap_ > 0) nv_.scrollLeft -= gap_; } } /* 16 déc. 2026 : la page en cours ne passe plus sous le choix de section (téléphone) */
+      requestAnimationFrame(function () { var cur = document.querySelector('#bnav a[aria-current="page"]'); if (cur && cur.scrollIntoView) { cur.scrollIntoView({ block: "nearest", inline: "center" }); var ss_ = document.querySelector("#bnav .secsel"), nv_ = $("bnav"); if (ss_ && nv_ && ss_.offsetWidth) { var gap_ = ss_.getBoundingClientRect().right + 6 - cur.getBoundingClientRect().left; if (gap_ > 0) nv_.scrollLeft -= gap_; } } }); /* 20 déc. 2026 (lenteur) : mesuré après l'affichage, plus pendant le changement de page */ /* 16 déc. 2026 : la page en cours ne passe plus sous le choix de section (téléphone) */
       if (id === "taux" && !rateMinisDone) { rateMinisDone = true; initRateMinis(); }
       if (id === "or") { initGoldSilver(); renderOrVol(); ogRender(); obRender(); }
       if (id === "banques") bcRender();
@@ -5728,7 +5728,7 @@
       setTimeout(function () { window.dispatchEvent(new Event("resize")); }, 60); /* redessine les graphiques qui étaient cachés */
       countUp(id ? $("br-" + id) : $("hub"));
       var en = id ? $("br-" + id) : $("hub");
-      if (en && !matchMedia("(prefers-reduced-motion: reduce)").matches) { var kids = en.querySelectorAll(".brblk, .panel, .pcard, .dblk, .tile, .hubt"), k = 0; Array.prototype.forEach.call(kids, function (x) { if (k < 14 && x.offsetParent !== null) { x.style.setProperty("--i", k++); } else x.style.removeProperty("--i"); }); en.classList.remove("enter"); void en.offsetWidth; en.classList.add("enter"); clearTimeout(en._enT); en._enT = setTimeout(function () { en.classList.remove("enter"); }, 1200); }
+      if (en && !matchMedia("(prefers-reduced-motion: reduce)").matches) { var kids = en.querySelectorAll(".brblk, .panel, .pcard, .dblk, .tile, .hubt"), k = 0, vis_ = Array.prototype.map.call(kids, function (x) { return x.offsetParent !== null; }); /* lenteur : on lit tout avant d'écrire */ Array.prototype.forEach.call(kids, function (x, i_) { if (k < 14 && vis_[i_]) { x.style.setProperty("--i", k++); } else x.style.removeProperty("--i"); }); en.classList.remove("enter"); void en.offsetWidth; en.classList.add("enter"); clearTimeout(en._enT); en._enT = setTimeout(function () { en.classList.remove("enter"); }, 1200); }
     };
     if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) { var vt = document.startViewTransition(apply), q_ = function () {}; if (vt) { if (vt.ready) vt.ready.catch(q_); if (vt.finished) vt.finished.catch(q_); if (vt.updateCallbackDone) vt.updateCallbackDone.catch(q_); } } else apply();
   }
@@ -6529,7 +6529,11 @@
   var NW_OFF = /\b(football|soccer|Premier League|Champions League|Europa League|La Liga|Serie A|Bundesliga|Ligue 1|World Cup|FIFA|UEFA|Ballon d.Or|goalkeeper|striker|midfielder|hat-?trick|penalty shoot-?out|transfer window|NFL|NBA|MLB|NHL|WNBA|Super Bowl|touchdown|quarterback|playoffs?|tennis|Wimbledon|Roland[- ]Garros|Grand Slam|cricket|Ashes|rugby|Six Nations|Formula (One|1)|F1|Grand Prix|MotoGP|NASCAR|Olympics?|Olympic Games|Paralympic\w*|athletics|marathon|boxing|boxer|UFC|heavyweight title|golfer|PGA|LIV Golf|Ryder Cup|cyclist|Tour de France|snooker|darts|jockey|horse racing|Arsenal|Chelsea FC|Liverpool FC|Manchester United|Manchester City|Man Utd|Tottenham|Real Madrid|FC Barcelona|PSG|Bayern Munich|Juventus|Messi|Ronaldo|Mbapp\w*|Haaland|celebrit\w*|Hollywood|Oscars?|Grammys?|Emmys?|Golden Globes?|box office|red carpet|actor|actress|pop star|singer|rapper|album|film festival|TV series|reality (TV|show)|Eurovision|Kardashian\w*|Taylor Swift|Prince Harry|Meghan Markle|royal baby|horoscope|recipes?|crossword|Wordle|quiz|pantomime|fashion week|wedding|zoo|murder\w*|stabb\w*|rape[sd]?|sexual assault|manslaughter|inquest|serial killer|police hunt|knife attack|car crash|road crash|obituary|dies aged|died aged|funeral|coupe du monde|ligue des champions|jeux olympiques|meurtre|faits? divers)\b/i,
     NW_KEEP = /\b(econom\w*|GDP|inflation|tariffs?|sanctions?|central bank|interest rates?|currenc\w*|dollar|yen|bond yields?|oil prices?|recession|stocks?|shares|investors?|markets?|Wall Street|budget|deficit|sovereign)\b/i;
   function nwOff(t) { t = String(t || ""); return NW_OFF.test(t) && !NW_KEEP.test(t); }
-  function allNews() { /* fil direct + fil du robot, sans doublon, du plus récent au plus ancien */
+  /* 20 déc. 2026 (lenteur) : le fil complet est recalculé au plus une fois toutes les 5 s tant que rien ne change (il était refait des dizaines de fois par page) */
+  var MF_ANC = { k: "", t: 0, v: null }, MF_ALC = { k: "", t: 0, v: null };
+  function mfNewsKey() { var f = (AUTO && AUTO.flash) || [], a = (AUTO && AUTO.articles) || []; return LN.items.length + "|" + (LN.items[0] ? LN.items[0].l + LN.items[0].t : "") + "|" + (AUTO && AUTO.generated) + "|" + f.length + "|" + (f[0] ? f[0].l : "") + "|" + a.length; }
+  function allNews() { var k = mfNewsKey(); if (MF_ANC.v && MF_ANC.k === k && Date.now() - MF_ANC.t < 5000) return MF_ANC.v.slice(); MF_ANC.v = allNewsRaw(); MF_ANC.k = k; MF_ANC.t = Date.now(); return MF_ANC.v.slice(); }
+  function allNewsRaw() { /* fil direct + fil du robot, sans doublon, du plus récent au plus ancien */
     var seen = {}, out = [];
     /* 14 déc. 2026 : les articles géopolitiques (Reuters géopolitique, Al-Monitor) entrent aussi dans le fil : L'essentiel, filtre Géopolitique, bandeau, page Géopolitique */
     var GEOA = ((AUTO && AUTO.articles) || []).filter(function (x) { return x.k === "géopolitique" && x.t && x.l; }).map(function (x) { return Object.assign({}, x, { k: "monde", geo: true }); });
@@ -6912,7 +6916,8 @@
   var ART = { f: "all", unread: false, star: {}, read: {} };
   try { ART.read = JSON.parse(localStorage.getItem("mf-read") || "{}") || {}; ART.star = JSON.parse(localStorage.getItem("mf-star") || "{}") || {}; } catch (e) { /* stockage indisponible */ }
   function artSave() { try { var k = Object.keys(ART.read); if (k.length > 3000) k.slice(0, k.length - 2500).forEach(function (x) { delete ART.read[x]; }); localStorage.setItem("mf-read", JSON.stringify(ART.read)); localStorage.setItem("mf-star", JSON.stringify(ART.star)); } catch (e) { /* stockage indisponible */ } }
-  function artList() {
+  function artList() { var k = mfNewsKey() + "|" + ((AUTO && AUTO.analyses) || []).length + "|" + ((AUTO && AUTO.news) || []).length; if (MF_ALC.v && MF_ALC.k === k && Date.now() - MF_ALC.t < 5000) return MF_ALC.v.slice(); MF_ALC.v = artListRaw(); MF_ALC.k = k; MF_ALC.t = Date.now(); return MF_ALC.v.slice(); }
+  function artListRaw() {
     var seen = {}, out = [];
     var add = function (x, kind) { if (!x || !x.l || seen[x.l]) return; seen[x.l] = 1; out.push({ t: x.t, l: x.l, x: x.x || "", src: x.src || x.bank || "", ts: x.ts || (x.d ? x.d + "T12:00Z" : null), a: x.a || [], u: x.u, img: x.img || "", kind: kind }); };
     ((AUTO && AUTO.analyses) || []).forEach(function (x) { add(x, "bank"); });
@@ -15460,7 +15465,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-20T11:34:14"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-20T12:00:09"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
@@ -15608,14 +15613,16 @@
       wv.classList.remove("go"); void wv.offsetWidth; wv.classList.add("go");
     }
     /* courbes en SVG de la page : tracé progressif (les lignes en pointillés ne sont pas touchées) */
-    var n = 0;
+    /* 20 déc. 2026 (lenteur) : seules les courbes visibles à l'écran sont animées, toutes les mesures avant les modifications (plus de calcul de mise en page à chaque courbe) */
+    var mfdC = [], vh_ = (window.innerHeight || 800) * 1.5;
     Array.prototype.forEach.call(en.querySelectorAll("svg path, svg polyline"), function (g) {
-      if (n > 160 || g.closest(".mfsk,.mfwave") || g.getAttribute("stroke-dasharray") || g.hasAttribute("pathLength")) return;
+      if (mfdC.length >= 60 || g.closest(".mfsk,.mfwave") || g.getAttribute("stroke-dasharray") || g.hasAttribute("pathLength")) return;
       var f = g.getAttribute("fill"); if (f && f !== "none") return;
-      if (!g.getBoundingClientRect().width) return;
-      var cs = getComputedStyle(g); if (cs.stroke === "none" || cs.strokeDasharray !== "none") return;
-      n++; g.setAttribute("pathLength", "1"); g.classList.add("mfdraw");
-      setTimeout(function () { g.classList.remove("mfdraw"); g.removeAttribute("pathLength"); }, 1700);
+      var r = g.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > vh_) return;
+      mfdC.push(g);
     });
+    mfdC = mfdC.filter(function (g) { var cs = getComputedStyle(g); return cs.stroke !== "none" && cs.strokeDasharray === "none"; });
+    mfdC.forEach(function (g) { g.setAttribute("pathLength", "1"); g.classList.add("mfdraw"); });
+    if (mfdC.length) setTimeout(function () { mfdC.forEach(function (g) { g.classList.remove("mfdraw"); g.removeAttribute("pathLength"); }); }, 1700);
   }
 })();
