@@ -557,7 +557,7 @@
     var show = sel === "all" ? CB_ORD.filter(function (c) { return ST[c]; }) : [sel];
     show.forEach(function (c) {
       var st = ST[c]; if (!st) return; var one = sel !== "all";
-      S1.push({ label: c, color: ANA_COL[c], width: one ? 3.2 : 2.2, fill: one, pts: st });
+      S1.push({ label: c, color: ANA_COL[c], width: one ? 2 : 1.6, pts: st });   /* 20 déc. 2026 : traits comme la page Charts */
       var path = (P[c] && P[c].path) || [];
       if (path.length && one) S1.push({ label: c + " →", color: ANA_COL[c], width: one ? 2.6 : 1.6, dash: [6, 5], dots: one, pts: [[today, st[st.length - 1][1]]].concat(path.map(function (p) { return [p.d, p.rate]; })) });
       if (GA[c] && GA[c].length >= 3) S2.push({ label: c, color: ANA_COL[c], width: one ? 3 : 2, dots: true, pts: GA[c] });
@@ -589,7 +589,7 @@
       '<div class="cbhviz"><h3 class="sub">Les cycles de taux : qui monte, qui baisse</h3><p class="hint">Touchez une banque pour voir sa courbe seule. Ligne pleine = taux décidé (chaque marche est une décision). Pointillé « → » (quand une banque est choisie) = ce que le marché attend.</p>' + per + seg + cyc +
       '<div class="uchart" id="cbhawkChart"></div>' +
       '<h3 class="sub">Hausse attendue sur 12 mois, jour après jour</h3><p class="hint">En points de base (100 pb = 1 point de taux). Plus haut = plus hawkish ; courbe qui monte = la banque devient plus hawkish ; sous zéro = baisses attendues (dovish).</p><div class="uchart" id="cbhawkGauge"></div></div>');
-    anaChart($("cbhawkChart"), S1, { tagW: [116, 150], h: sel === "all" ? 340 : 300, dec: 2, unit: " %", tags: true, empty: "Historique des décisions pas encore disponible." });
+    anaChart($("cbhawkChart"), S1, { tagW: [116, 150], h: 420, dec: 2, unit: " %", tags: true, price: true, empty: "Historique des décisions pas encore disponible." });
     anaChart($("cbhawkGauge"), S2, { tagW: [116, 150], h: 240, dec: 0, unit: " pb", tags: true, empty: sel === "all" ? "L'historique des attentes se remplit chaque jour (il faut au moins 3 jours)." : "Pas d'attentes de marché publiées pour cette banque." });
     $("cbhawkMeta").innerHTML = AUTO.cbprob && AUTO.cbprob.fetched ? "Central Bank Watch · " + shortD(AUTO.cbprob.fetched.slice(0, 10)) : "robot";
   }
@@ -15537,7 +15537,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-20T20:54:34"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-20T21:03:56"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
