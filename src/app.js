@@ -5705,6 +5705,8 @@
       BR.forEach(function (b) { $("br-" + b.id).classList.toggle("on", b.id === id); });
       renderSecNav(id); /* étape 3c : sous-pages de la section ouverte, section active dans la barre latérale */
       requestAnimationFrame(function () { var cur = document.querySelector('#bnav a[aria-current="page"]'); if (cur && cur.scrollIntoView) { cur.scrollIntoView({ block: "nearest", inline: "center" }); var ss_ = document.querySelector("#bnav .secsel"), nv_ = $("bnav"); if (ss_ && nv_ && ss_.offsetWidth) { var gap_ = ss_.getBoundingClientRect().right + 6 - cur.getBoundingClientRect().left; if (gap_ > 0) nv_.scrollLeft -= gap_; } } }); /* 20 déc. 2026 (lenteur) : mesuré après l'affichage, plus pendant le changement de page */ /* 16 déc. 2026 : la page en cours ne passe plus sous le choix de section (téléphone) */
+      /* 20 déc. 2026 (lenteur au clic) : la page s'affiche tout de suite ; son contenu est mis à jour juste après le premier affichage */
+      var heavy = function () { if (curBr !== id) return;
       if (id === "taux" && !rateMinisDone) { rateMinisDone = true; initRateMinis(); }
       if (id === "or") { initGoldSilver(); renderOrVol(); ogRender(); obRender(); }
       if (id === "banques") bcRender();
@@ -5733,10 +5735,11 @@
       if (!id) renderHub();
       setTimeout(function () { window.dispatchEvent(new Event("resize")); }, 60); /* redessine les graphiques qui étaient cachés */
       countUp(id ? $("br-" + id) : $("hub"));
-      var en = id ? $("br-" + id) : $("hub");
-      if (en && !matchMedia("(prefers-reduced-motion: reduce)").matches) { var kids = en.querySelectorAll(".brblk, .panel, .pcard, .dblk, .tile, .hubt"), k = 0, vis_ = Array.prototype.map.call(kids, function (x) { return x.offsetParent !== null; }); /* lenteur : on lit tout avant d'écrire */ Array.prototype.forEach.call(kids, function (x, i_) { if (k < 14 && vis_[i_]) { x.style.setProperty("--i", k++); } else x.style.removeProperty("--i"); }); en.classList.remove("enter"); void en.offsetWidth; en.classList.add("enter"); clearTimeout(en._enT); en._enT = setTimeout(function () { en.classList.remove("enter"); }, 1200); }
+      };
+      requestAnimationFrame(function () { setTimeout(heavy, 0); });
+      /* 20 déc. 2026 : apparition des blocs un par un retirée (effet ressenti comme une lenteur) */
     };
-    if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches && !document.documentElement.classList.contains("theme-clair")) { /* 20 déc. 2026 : pas de glissement de page en thème clair (la capture de la page ignore l'inversion des couleurs : l'écran foncait un instant au clic) */ var vt = document.startViewTransition(apply), q_ = function () {}; if (vt) { if (vt.ready) vt.ready.catch(q_); if (vt.finished) vt.finished.catch(q_); if (vt.updateCallbackDone) vt.updateCallbackDone.catch(q_); } } else apply();
+    if (false && document.startViewTransition) { /* 20 déc. 2026 : glissement de page retiré à la demande de l'utilisateur (terminal ressenti lent au clic) */ /* 20 déc. 2026 : pas de glissement de page en thème clair (la capture de la page ignore l'inversion des couleurs : l'écran foncait un instant au clic) */ var vt = document.startViewTransition(apply), q_ = function () {}; if (vt) { if (vt.ready) vt.ready.catch(q_); if (vt.finished) vt.finished.catch(q_); if (vt.updateCallbackDone) vt.updateCallbackDone.catch(q_); } } else apply();
   }
   function goBranch(id) { if (location.hash === "#/" + id) route(); else location.hash = "#/" + id; }
   function openPanel(id) {
@@ -15324,34 +15327,7 @@
     };
     setTimeout(go, 20);
   });
-  /* 20 déc. 2026 : effets au toucher sur tout le terminal. Une onde dorée part du doigt ou de la souris, le bord de l'objet s'allume,
-     et les onglets, choix et liens du menu lancent quelques étincelles. Tout est dessiné sur un calque à part (#mfFx) : l'objet touché n'est jamais modifié
-     (pas de changement de taille ni de mise en page). Rien si l'appareil demande de réduire les animations. */
-  (function () {
-    if (CALM) return;
-    var SEL = "button, a[href], [role=button], summary, label.chk, .tile, .tilecard, .stat, [data-det], [data-go], .mbev, .hubt, .nwit, .chk";
-    var SPK = ".seg button, .gxtabs button, [aria-pressed], .side a, .bnav a, .mfchip, .chlist button";
-    var layer = null;
-    function lay() { if (!layer || !layer.parentNode) { layer = document.createElement("div"); layer.id = "mfFx"; layer.setAttribute("aria-hidden", "true"); document.body.appendChild(layer); } return layer; }
-    document.addEventListener("pointerdown", function (e) {
-      if (e.button > 0) return;
-      var el = e.target.closest && e.target.closest(SEL); if (!el || el.closest("input, textarea, select, canvas, .uplot, [contenteditable], #mfFx")) return;
-      var r = el.getBoundingClientRect(); if (!r.width || !r.height || r.width * r.height > innerWidth * innerHeight * 0.35) return;
-      var z = parseFloat(document.documentElement.style.zoom) || 1, L = lay();
-      var box = document.createElement("div"), d = Math.max(r.width, r.height) * 2.6 / z, x = (e.clientX - r.left) / z, y = (e.clientY - r.top) / z;
-      box.className = "mffx-box"; box.style.cssText = "left:" + (r.left / z) + "px;top:" + (r.top / z) + "px;width:" + (r.width / z) + "px;height:" + (r.height / z) + "px;border-radius:" + getComputedStyle(el).borderRadius;
-      box.innerHTML = '<i class="mffx-w" style="left:' + (x - d / 2) + "px;top:" + (y - d / 2) + "px;width:" + d + "px;height:" + d + 'px"></i>';
-      L.appendChild(box); setTimeout(function () { box.remove(); }, 700);
-      if (el.matches(SPK)) {
-        var cx = e.clientX / z, cy = e.clientY / z, n = 9;
-        for (var k = 0; k < n; k++) {
-          var a = (k / n) * Math.PI * 2 + Math.random() * 0.5, dist = 18 + Math.random() * 16, sp = document.createElement("i");
-          sp.className = "mffx-s"; sp.style.cssText = "left:" + cx + "px;top:" + cy + "px;--dx:" + (Math.cos(a) * dist).toFixed(1) + "px;--dy:" + (Math.sin(a) * dist).toFixed(1) + "px;animation-delay:" + (Math.random() * 40).toFixed(0) + "ms";
-          L.appendChild(sp); (function (s) { setTimeout(function () { s.remove(); }, 700); })(sp);
-        }
-      }
-    }, { passive: true });
-  })();
+  /* 20 déc. 2026 : effets au toucher (onde, bord, étincelles) retirés à la demande de l'utilisateur (terminal ressenti lent au clic) */
   /* éclair sur un cours qui change (bande des cours, direct, chiffres clés du tableau de bord, tuiles de cours) */
   var TKV = {}, TK_SEL = "#tape .t, #liveBar .li, .dk-p, .qt", tkRaf = 0;
   function tkNum(s) { var t = String(s || "").replace(/−/g, "-").replace(/[\s\u202f\u00a0]/g, ""), m = /-?\d[\d.,]*/.exec(t); if (!m) return null; var x = m[0]; x = x.indexOf(",") >= 0 ? x.replace(/\./g, "").replace(",", ".") : x; var v = parseFloat(x); return isNaN(v) ? null : v; }
@@ -15537,7 +15513,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-20T22:42:35"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-20T22:49:49"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

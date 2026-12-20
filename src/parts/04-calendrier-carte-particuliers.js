@@ -1342,6 +1342,8 @@
       BR.forEach(function (b) { $("br-" + b.id).classList.toggle("on", b.id === id); });
       renderSecNav(id); /* étape 3c : sous-pages de la section ouverte, section active dans la barre latérale */
       requestAnimationFrame(function () { var cur = document.querySelector('#bnav a[aria-current="page"]'); if (cur && cur.scrollIntoView) { cur.scrollIntoView({ block: "nearest", inline: "center" }); var ss_ = document.querySelector("#bnav .secsel"), nv_ = $("bnav"); if (ss_ && nv_ && ss_.offsetWidth) { var gap_ = ss_.getBoundingClientRect().right + 6 - cur.getBoundingClientRect().left; if (gap_ > 0) nv_.scrollLeft -= gap_; } } }); /* 20 déc. 2026 (lenteur) : mesuré après l'affichage, plus pendant le changement de page */ /* 16 déc. 2026 : la page en cours ne passe plus sous le choix de section (téléphone) */
+      /* 20 déc. 2026 (lenteur au clic) : la page s'affiche tout de suite ; son contenu est mis à jour juste après le premier affichage */
+      var heavy = function () { if (curBr !== id) return;
       if (id === "taux" && !rateMinisDone) { rateMinisDone = true; initRateMinis(); }
       if (id === "or") { initGoldSilver(); renderOrVol(); ogRender(); obRender(); }
       if (id === "banques") bcRender();
@@ -1370,10 +1372,11 @@
       if (!id) renderHub();
       setTimeout(function () { window.dispatchEvent(new Event("resize")); }, 60); /* redessine les graphiques qui étaient cachés */
       countUp(id ? $("br-" + id) : $("hub"));
-      var en = id ? $("br-" + id) : $("hub");
-      if (en && !matchMedia("(prefers-reduced-motion: reduce)").matches) { var kids = en.querySelectorAll(".brblk, .panel, .pcard, .dblk, .tile, .hubt"), k = 0, vis_ = Array.prototype.map.call(kids, function (x) { return x.offsetParent !== null; }); /* lenteur : on lit tout avant d'écrire */ Array.prototype.forEach.call(kids, function (x, i_) { if (k < 14 && vis_[i_]) { x.style.setProperty("--i", k++); } else x.style.removeProperty("--i"); }); en.classList.remove("enter"); void en.offsetWidth; en.classList.add("enter"); clearTimeout(en._enT); en._enT = setTimeout(function () { en.classList.remove("enter"); }, 1200); }
+      };
+      requestAnimationFrame(function () { setTimeout(heavy, 0); });
+      /* 20 déc. 2026 : apparition des blocs un par un retirée (effet ressenti comme une lenteur) */
     };
-    if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches && !document.documentElement.classList.contains("theme-clair")) { /* 20 déc. 2026 : pas de glissement de page en thème clair (la capture de la page ignore l'inversion des couleurs : l'écran foncait un instant au clic) */ var vt = document.startViewTransition(apply), q_ = function () {}; if (vt) { if (vt.ready) vt.ready.catch(q_); if (vt.finished) vt.finished.catch(q_); if (vt.updateCallbackDone) vt.updateCallbackDone.catch(q_); } } else apply();
+    if (false && document.startViewTransition) { /* 20 déc. 2026 : glissement de page retiré à la demande de l'utilisateur (terminal ressenti lent au clic) */ /* 20 déc. 2026 : pas de glissement de page en thème clair (la capture de la page ignore l'inversion des couleurs : l'écran foncait un instant au clic) */ var vt = document.startViewTransition(apply), q_ = function () {}; if (vt) { if (vt.ready) vt.ready.catch(q_); if (vt.finished) vt.finished.catch(q_); if (vt.updateCallbackDone) vt.updateCallbackDone.catch(q_); } } else apply();
   }
   function goBranch(id) { if (location.hash === "#/" + id) route(); else location.hash = "#/" + id; }
   function openPanel(id) {
