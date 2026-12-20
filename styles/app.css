@@ -3607,3 +3607,6 @@ html.mf-wco header.top.mftop { padding-right: var(--wco-r, 150px); min-height: v
 html.mf-wco header.top.mftop button, html.mf-wco header.top.mftop input, html.mf-wco header.top.mftop a, html.mf-wco header.top.mftop select,
 html.mf-wco header.top.mftop .cmdbar, html.mf-wco header.top.mftop .sres, html.mf-wco header.top.mftop .mfchip, html.mf-wco header.top.mftop .status,
 html.mf-wco header.top.mftop .clocks, html.mf-wco header.top.mftop [tabindex] { -webkit-app-region: no-drag; app-region: no-drag; }
+/* 20 déc. 2026 : Heures des marchés dépassait l'écran de 5 px dans le contrôle automatique (colonne qui s'élargit selon la longueur des comptes à rebours) : la colonne ne peut plus grandir au-delà de l'écran */
+.hrgrid { grid-template-columns: 260px minmax(0, 1fr); } .hrgrid > * { min-width: 0; } .hrtl { overflow-x: clip; }
+@media (max-width: 900px) { .hrgrid { grid-template-columns: minmax(0, 1fr); } }
