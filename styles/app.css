@@ -3637,3 +3637,5 @@ html.mf-wco header.top.mftop .clocks, html.mf-wco header.top.mftop [tabindex] { 
 .lv { animation: mfLvBlink 2s ease-in-out infinite !important; }
 @keyframes mfLvBlink { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .ld.on::after, .status.live i::after, .mfd.ok::after, .gxdot::after, .dk-live::after, .lv { animation: none !important; } }
+/* 20 déc. 2026 : thème clair = inversion de tout le site ; les drapeaux gardent leurs vraies couleurs (ré-inversés, comme les photos) */
+html.theme-clair svg.calflag { filter: invert(1) hue-rotate(180deg); box-shadow: 0 0 0 1px rgba(0,0,0,.18); }
