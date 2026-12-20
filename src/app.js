@@ -1822,7 +1822,10 @@
     var ds = dates(), last = ds[ds.length - 1], s = $("status");
     s.className = "status" + (state.live ? " live" : "");
     /* Les taux BCE sont des fixings quotidiens : jamais « EN DIRECT ». */
-    $("statusText").textContent = state.live ? "FIXINGS BCE du " + shortD(last) : "INSTANTANÉ INTÉGRÉ du " + shortD(last) + " (taux BCE injoignables)";
+    /* 20 déc. 2026 : libellé clair (l'ancien « FIXINGS BCE du 18 déc. » ne disait rien) ; jour de la semaine, car la BCE ne publie pas le week-end */
+    var wd_ = last ? parseD(last).toLocaleDateString("fr-FR", { weekday: "short" }) + " " : "";
+    $("statusText").textContent = state.live ? "Taux de change du " + wd_ + shortD(last) : "Taux de change : copie du " + wd_ + shortD(last);
+    s.title = state.live ? "Taux de change officiels publiés par la Banque centrale européenne chaque jour ouvré vers 16 h (heure de Kinshasa), rien le week-end. Ils servent à la force des devises, aux corrélations et aux heatmaps. Les cours en direct sont dans la bande des cours." : "Le site de la Banque centrale européenne ne répond pas : le terminal utilise la copie intégrée de ses taux de change (date affichée). Les cours en direct ne sont pas concernés.";
   }
   function iso(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
   function loadLive() {
@@ -15465,7 +15468,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-20T12:00:09"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-20T12:09:40"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
