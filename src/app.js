@@ -9487,11 +9487,22 @@
   }
   function agName() { var n = ""; try { n = localStorage.getItem("mf-agent-nom") || ""; } catch (e) { /* stockage indisponible */ } return n.trim() || "Alfred"; } /* 19 déc. 2026 : nom par défaut de l'analyste, comme sur Trade Sider */
   function agApply() { var s = $("iaagName"); if (s) s.textContent = agName(); }
-  thApply(); agApply();
+  /* 20 déc. 2026 : taille d'affichage au choix (normal, compact, très compact), gardée sur chaque appareil */
+  var DN = [["normal", 1, "A", "Affichage normal"], ["compact", 0.86, "A−", "Affichage compact"], ["tres", 0.76, "A=", "Affichage très compact"]];
+  function dnCur() { var k = "normal"; try { k = localStorage.getItem("mf-dens") || "normal"; } catch (e) { /* stockage indisponible */ } return DN.filter(function (d) { return d[0] === k; })[0] || DN[0]; }
+  function dnApply() {
+    var d = dnCur(); document.documentElement.style.zoom = d[1] === 1 ? "" : String(d[1]); document.documentElement.setAttribute("data-dens", d[0]);
+    var b = $("dnBtn"); if (b) { b.textContent = d[2]; b.setAttribute("aria-pressed", d[1] === 1 ? "false" : "true"); b.title = d[3] + " (toucher pour changer)"; }
+  }
+  thApply(); agApply(); dnApply();
   document.addEventListener("click", function (e) {
     if (e.target.closest && e.target.closest("#thBtn")) {
       try { localStorage.setItem("mf-theme", document.documentElement.classList.contains("theme-clair") ? "sombre" : "clair"); } catch (x) { /* stockage indisponible */ }
       thApply(); return;
+    }
+    if (e.target.closest && e.target.closest("#dnBtn")) {
+      var i = DN.indexOf(dnCur()), nx = DN[(i + 1) % DN.length]; try { localStorage.setItem("mf-dens", nx[0]); } catch (x) { /* stockage indisponible */ }
+      dnApply(); try { window.dispatchEvent(new Event("resize")); } catch (x) { /* ancien navigateur */ } if (typeof toast === "function") toast(nx[3]); return;
     }
     if (e.target.closest && e.target.closest("#iaagRen")) {
       var n = window.prompt("Nom de votre agent IA :", agName()); if (n === null) return;
@@ -15206,7 +15217,7 @@
       top.classList.add("mftop");
       var cb = document.querySelector(".main > .cmdbar"); if (cb) top.insertBefore(cb, $("clocks") ? $("clocks").nextSibling : null);
       var tools = $("mfTools"); if (!tools) { tools = document.createElement("div"); tools.id = "mfTools"; tools.className = "mftools"; top.appendChild(tools); }
-      ["trBtn", "thBtn"].forEach(function (id) { var b = $(id); if (b && b.parentNode !== tools) tools.appendChild(b); });
+      ["dnBtn", "trBtn", "thBtn"].forEach(function (id) { var b = $(id); if (b && b.parentNode !== tools) tools.appendChild(b); });
     }
     if (!$("mfProg")) { var p = document.createElement("div"); p.id = "mfProg"; p.setAttribute("aria-hidden", "true"); document.body.appendChild(p); }
     var tn = document.querySelector(".tapenote"); if (tn) { tn.title = "Toucher pour lire l'explication en entier"; tn.addEventListener("click", function () { tn.classList.toggle("open"); }); }
@@ -15441,7 +15452,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-20T11:11:57"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-20T11:22:29"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

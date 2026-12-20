@@ -3599,3 +3599,6 @@ p.hrfx { font: 600 11px var(--font-mono); letter-spacing: .1em; text-transform: 
 .chlist button .chrg { grid-column: 2 / -1; position: relative; height: 3px; background: linear-gradient(90deg, rgba(229,88,108,.55), #2a2419 50%, rgba(63,191,134,.55)); border-radius: 2px; margin-top: 1px; }
 .chlist button .chrg em { position: absolute; top: -3px; width: 2px; height: 9px; margin-left: -1px; background: #f6f1e6; box-shadow: 0 0 5px rgba(246,241,230,.55); }
 @media (prefers-reduced-motion: reduce) { .chk, .chsp polyline { animation: none !important; } .chsp polyline { stroke-dashoffset: 0; } }
+/* 20 déc. 2026 : bouton de taille d'affichage */
+header.top .mftools .dnbtn { font: 700 12px var(--font-mono); letter-spacing: -.02em; }
+.dnbtn[aria-pressed="true"] { color: #f6c65a; border-color: #f2b01e; }
