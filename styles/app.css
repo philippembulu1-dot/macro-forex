@@ -3628,3 +3628,12 @@ html.mf-wco header.top.mftop .clocks, html.mf-wco header.top.mftop [tabindex] { 
 @keyframes mfVtOut { to { opacity: 0; transform: translateX(-22px); } }
 @keyframes mfVtIn { from { opacity: 0; transform: translateX(26px); } }
 @media (prefers-reduced-motion: reduce) { #mfFx { display: none; } }
+/* 20 déc. 2026 (lenteur) : les halos des points « en direct » étaient des ombres (box-shadow) repeintes à chaque image, sans arrêt,
+   ce qui occupait l'ordinateur en permanence. Même halo, dessiné maintenant par la carte graphique (agrandissement + transparence). */
+.ld.on, .status.live i, .mfd.ok, .gxdot, .dk-live { position: relative; animation: none !important; box-shadow: none !important; }
+.ld.on::after, .status.live i::after, .mfd.ok::after, .gxdot::after, .dk-live::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: inherit; pointer-events: none; animation: mfHalo 2.2s ease-out infinite; }
+.gxdot::after { animation-duration: 1.6s; }
+@keyframes mfHalo { 0% { transform: scale(1); opacity: .55; } 70%, 100% { transform: scale(2.7); opacity: 0; } }
+.lv { animation: mfLvBlink 2s ease-in-out infinite !important; }
+@keyframes mfLvBlink { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .ld.on::after, .status.live i::after, .mfd.ok::after, .gxdot::after, .dk-live::after, .lv { animation: none !important; } }

@@ -1729,13 +1729,16 @@
   }
   function renderClocks() {
     var now = new Date(), pad = function (n) { return String(n).padStart(2, "0"); };
-    $("clocks").innerHTML = "<span>UTC <b>" + pad(now.getUTCHours()) + ":" + pad(now.getUTCMinutes()) + ":" + pad(now.getUTCSeconds()) + "</b></span>";
+    /* 20 déc. 2026 (lenteur) : seule l'heure change chaque seconde ; le reste n'est réécrit que s'il a changé */
+    var ck_ = pad(now.getUTCHours()) + ":" + pad(now.getUTCMinutes()) + ":" + pad(now.getUTCSeconds()), cb_ = $("clocks").querySelector("b");
+    if (cb_) cb_.textContent = ck_; else $("clocks").innerHTML = "<span>UTC <b>" + ck_ + "</b></span>";
     var d = now.getUTCDay(), h = now.getUTCHours(), closed = d === 6 || (d === 5 && h >= 22) || (d === 0 && h < 22);
-    $("fxState").textContent = closed ? "Forex fermé (week-end)" : "Forex ouvert";
-    $("sess").innerHTML = SESS.map(function (s) {
+    var fs_ = closed ? "Forex fermé (week-end)" : "Forex ouvert"; if ($("fxState").textContent !== fs_) $("fxState").textContent = fs_;
+    var sh_ = SESS.map(function (s) {
       var p = localParts(s[1], now), open = p.wd !== "Sat" && p.wd !== "Sun" && p.h >= s[2] && p.h < s[3];
       return '<div class="srow"><span>' + s[0] + '</span><span class="num" style="color:var(--muted)">' + pad(p.h) + ":" + p.m + '</span><span class="badge' + (open ? " on" : "") + '">' + (open ? "OUVERT" : "FERMÉ") + "</span></div>";
     }).join("");
+    if ($("sess").__h !== sh_) { $("sess").__h = sh_; $("sess").innerHTML = sh_; }
   }
 
   /* ---------- Calculateur ---------- */
@@ -7011,7 +7014,7 @@
     if (GJ_LOAD === 1 || (GJ && Date.now() - GJ_LOAD < 10 * 6e4)) return; GJ_LOAD = 1;
     var p = Promise.reject(new Error("start")), t = Math.floor(Date.now() / 3e5);
     AUTO_URLS.forEach(function (u) { p = p.catch(function () { return fetch(u.replace("macro.json", "geo-journal.json") + "?t=" + t, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); }).then(function (j) { if (!j || !j.it) throw new Error("format"); return j; }); }); });
-    return p.then(function (j) { GJ = j; GJ_LOAD = Date.now(); renderGeoX(); }).catch(function () { GJ_LOAD = Date.now(); renderGeoX(); });
+    return p.then(function (j) { GJ = j; GJ_LOAD = Date.now(); gxPrecompute(renderGeoX); }).catch(function () { GJ_LOAD = Date.now(); renderGeoX(); });
   }
   /* Dossiers suivis : régions et catégories demandées. kw = mots du titre ; st = passages PortWatch ; as = actifs concernés */
   var GX_D = [
@@ -7116,23 +7119,25 @@
     return out.sort(function (a, b) { return a.ts < b.ts ? 1 : -1; });
   }
   /* Regroupe les titres d'un même fait (mots communs, 36 h) et lui donne un statut de confirmation */
-  function gxIdx(idx, c, w) { var e = { c: c, w: w, i: c.ws.length - 1, s: 0 }; Object.keys(w).forEach(function (k) { (idx[k] = idx[k] || []).push(e); }); }
+  function gxIdx(idx, c, w) { var e = { c: c, w: w, i: c.ws.length - 1, s: 0, n: 0, nw: Object.keys(w).length }; Object.keys(w).forEach(function (k) { (idx[k] = idx[k] || []).push(e); }); }
   function gxClusters(items) {
     /* 16 déc. 2026 (« le terminal ne doit jamais bégayer ») : 2,9 s pour 60 h de titres. Index mot → titres déjà groupés : on ne
        compare un titre qu'aux titres qui partagent au moins un mot avec lui (les autres ont une similarité nulle). Même résultat :
        à score égal, le groupe le plus ancien et son titre le plus ancien l'emportent, comme avant. */
     var C = [], idx = {}, stamp = 0, W = 36 * 36e5;
     items.slice().sort(function (a, b) { return a.ts < b.ts ? -1 : 1; }).forEach(function (x) {
-      var w = gxWords(x.t), t = Date.parse(x.ts), best = null, bs = 0, bk = null; stamp++;
-      Object.keys(w).forEach(function (k) {
-        var L = idx[k]; if (!L) return;
-        if (L.length > 40) L = idx[k] = L.filter(function (e) { return t - e.c.t1 <= W; });
-        L.forEach(function (e) {
-          if (e.s === stamp || Math.abs(t - e.c.t1) > W) return; e.s = stamp;
-          var sc = gxSim(w, e.w);
-          if (sc > bs || (sc === bs && sc > 0 && (e.c.n < bk[0] || e.c.n === bk[0] && e.i < bk[1]))) { bs = sc; best = e.c; bk = [e.c.n, e.i]; }
-        });
-      });
+      var w = GX_WM.get(x), t = Date.parse(x.ts), best = null, bs = 0, bk = null, ks = null, hit = []; stamp++; if (!w) { w = gxWords(x.t); GX_WM.set(x, w); } ks = Object.keys(w);
+      /* 20 déc. 2026 (lenteur) : on compte les mots communs en parcourant l'index une seule fois, au lieu de comparer chaque paire
+         de titres mot à mot ; similarité identique à gxSim (mots communs / mots distincts des deux titres) → mêmes regroupements */
+      for (var q = 0; q < ks.length; q++) {
+        var L = idx[ks[q]]; if (!L) continue;
+        if (L.length > 40) L = idx[ks[q]] = L.filter(function (e) { var ok = t - e.c.t1 <= W; if (!ok) e.pr = 1; return ok; });
+        for (var z = 0; z < L.length; z++) { var e = L[z]; if (Math.abs(t - e.c.t1) > W) continue; if (e.s !== stamp) { e.s = stamp; e.n = 0; hit.push(e); } e.n++; }
+      }
+      for (var h = 0; h < hit.length; h++) {
+        var e2 = hit[h], un = ks.length + e2.nw - e2.n, sc = e2.pr ? gxSim(w, e2.w) : e2.n >= 4 ? Math.max(0.3, un ? e2.n / un : 0) : un ? e2.n / un : 0;   /* entrée retirée d'un index : calcul complet, comme avant */
+        if (sc > bs || (sc === bs && sc > 0 && (e2.c.n < bk[0] || e2.c.n === bk[0] && e2.i < bk[1]))) { bs = sc; best = e2.c; bk = [e2.c.n, e2.i]; }
+      }
       if (best && bs >= 0.3) { best.it.push(x); best.t1 = Math.max(best.t1, t); best.ws.push(w); gxIdx(idx, best, w); }
       else { var nc = { it: [x], t0: t, t1: t, ws: [w], n: C.length }; C.push(nc); gxIdx(idx, nc, w); }
     });
@@ -7150,9 +7155,33 @@
   function gxWhen(t) { return new Date(t).toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); }
   function gxNewSince() { return GX.prevSeen ? Date.parse(GX.prevSeen) : Date.now() - 864e5; }
   /* Construit tous les dossiers à partir des titres */
+  /* 20 déc. 2026 (lenteur) : les dossiers étaient recalculés à chaque affichage de la page Géopolitique (0,9 s pour 5 000 titres).
+     Résultat gardé tant que le journal, les données du robot et l'heure de dernière visite ne changent pas (1 min au plus) ;
+     mots de chaque titre gardés une fois pour toutes (GX_WM). Même résultat qu'avant. */
+  var GX_WM = typeof WeakMap === "function" ? new WeakMap() : { get: function () { return null; }, set: function () { } }, GX_BC = { k: "", t: 0, v: null };
   function gxBuild() {
-    var items = gxItems(), out = GX_D.map(function (d) {
-      var its = items.filter(function (x) { var tx = x.t + (x.o ? " " + (x.x || "") : ""); return d.kw.test(tx) && (!d.need || d.need.test(tx)); }), C = gxClusters(its), now = Date.now();
+    var bk_ = (GJ ? GJ.generated + "|" + (GJ.it || []).length : "") + "|" + (AUTO && AUTO.generated) + "|" + ((AUTO && AUTO.flash) || []).length + "|" + Math.floor(gxNewSince() / 6e4);
+    if (GX_BC.v && GX_BC.k === bk_ && Date.now() - GX_BC.t < 60000) return GX_BC.v.slice();
+    GX_BC.v = gxBuildRaw(); GX_BC.k = bk_; GX_BC.t = Date.now(); return GX_BC.v.slice();
+  }
+  /* Groupes de titres de chaque dossier, gardés tant que les données ne changent pas (le calcul coûteux) ; gxPrecompute les prépare
+     dossier par dossier, en petits morceaux, quand le journal arrive : l'écran ne se fige plus à l'ouverture de la page Géopolitique */
+  var GX_CC = { k: "", C: {}, items: null };
+  function gxDataKey() { return (GJ ? GJ.generated + "|" + (GJ.it || []).length : "") + "|" + (AUTO && AUTO.generated) + "|" + ((AUTO && AUTO.flash) || []).length; }
+  function gxDosC(d) {
+    var k = gxDataKey(); if (GX_CC.k !== k) { GX_CC = { k: k, C: {}, items: null }; }
+    if (GX_CC.C[d.id]) return GX_CC.C[d.id];
+    var items = GX_CC.items || (GX_CC.items = gxItems());
+    var its = items.filter(function (x) { var tx = x.t + (x.o ? " " + (x.x || "") : ""); return d.kw.test(tx) && (!d.need || d.need.test(tx)); });
+    return (GX_CC.C[d.id] = gxClusters(its));
+  }
+  function gxPrecompute(cb) {
+    var i = 0, step = function () { var t0 = performance.now(); while (i < GX_D.length && performance.now() - t0 < 12) gxDosC(GX_D[i++]); if (i < GX_D.length) setTimeout(step, 0); else cb(); };
+    setTimeout(step, 0);
+  }
+  function gxBuildRaw() {
+    var out = GX_D.map(function (d) {
+      var C = gxDosC(d), now = Date.now();
       var c72 = C.filter(function (c) { return now - c.t1 < 72 * 36e5; }), nw = C.filter(function (c) { return c.t0 > gxNewSince(); });
       var flows = d.st.map(function (n) { var x = gxStrait(n); return x ? { n: n, x: x } : null; }).filter(Boolean);
       /* ordre d'affichage (non affiché) : faits récents, confirmés, flux qui s'écartent de la normale */
@@ -9397,8 +9426,11 @@
     var p = Promise.reject(new Error("start"));
     urls.forEach(function (u) { p = p.catch(function () { return fetch(u + (u.indexOf("?") < 0 ? "?t=" : "&t=") + Math.floor(Date.now() / 6e5), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }); }); });
     return p.then(function (j) {
+      /* 20 déc. 2026 : dictionnaire inchangé depuis la dernière lecture → rien à refaire (évitait un parcours complet de la page toutes les 30 min) */
+      if (j && TRX.ready && TRX.info && TRX.info.generated && TRX.info.generated === j.generated) return "same";
       if (j && j.tr) { TRX.srv = j.tr; TRX.info = { generated: j.generated, count: j.count, pending: j.pending, error: j.error, model: j.model }; Object.keys(j.tr).forEach(function (k) { TRX.out[j.tr[k]] = 1; }); }
-    }).catch(function () { TRX.info = { error: "dictionnaire de traduction indisponible" }; }).then(function () {
+    }).catch(function () { TRX.info = { error: "dictionnaire de traduction indisponible" }; }).then(function (same) {
+      if (same === "same") return;
       TRX.ready = true;
       if (TRX.on) { TRX.nodes = TRX.nodes.filter(function (n) { return n.isConnected && !trApply(n); }); TRX.q = TRX.q.filter(function (k) { return !trSrv(k); }); trScan(document.body); trKick(); }
     });
@@ -9441,15 +9473,21 @@
     var p = node.parentNode; if (p && p.nodeType === 1 && !p.getAttribute("title")) p.setAttribute("title", "Original : " + key);
     return true;
   }
+  /* 20 déc. 2026 : le parcours de toute la page (des milliers de textes) bloquait l'écran 0,5 à 0,8 s ; il se fait maintenant par petits
+     morceaux de 8 ms, l'écran reste fluide entre deux morceaux. Les petits parcours (un bloc qui vient d'apparaître) restent immédiats. */
   function trScan(root) {
     if (!TRX.on || !root) return;
-    var w = document.createTreeWalker(root.nodeType === 3 ? root.parentNode || document.body : root, NodeFilter.SHOW_TEXT, null), n, add = 0;
-    while ((n = w.nextNode())) {
-      var t = n.nodeValue; if (!t || t.length < 10 || !trWanted(t)) continue;
-      if (trSkip(n.parentNode)) continue;
-      if (!trApply(n)) { var k = t.trim(); if (!TRX.qs[k]) { TRX.qs[k] = 1; TRX.q.push(k); add++; } TRX.nodes.push(n); }
-    }
-    if (add) trKick();
+    var w = document.createTreeWalker(root.nodeType === 3 ? root.parentNode || document.body : root, NodeFilter.SHOW_TEXT, null), add = 0, big = root.nodeType === 1;
+    var step = function () {
+      var t0 = performance.now(), n;
+      while ((n = w.nextNode())) {
+        var t = n.nodeValue; if (t && t.length >= 10 && trWanted(t) && n.isConnected && !trSkip(n.parentNode)) {
+          if (!trApply(n)) { var k = t.trim(); if (!TRX.qs[k]) { TRX.qs[k] = 1; TRX.q.push(k); add++; } TRX.nodes.push(n); } }
+        if (big && performance.now() - t0 > 8) { setTimeout(step, 0); return; }
+      }
+      if (add) trKick();
+    };
+    step();
   }
   function trKick() { clearTimeout(TRX.tm); if (!TRX.ready) return; TRX.tm = setTimeout(trRun, 350); }
   function trSave() { try { var k = Object.keys(TRX.c); if (k.length > 2500) { k.slice(0, k.length - 2000).forEach(function (x) { delete TRX.c[x]; }); } localStorage.setItem("mf-trc", JSON.stringify(TRX.c)); } catch (e) { /* stockage plein ou indisponible */ } }
@@ -9486,7 +9524,12 @@
     new MutationObserver(function (ms) {
       if (!TRX.on) return;
       ms.forEach(function (m) { if (m.type === "characterData") { if (!TRX.out[(m.target.nodeValue || "").trim()]) trPend.push(m.target); } else Array.prototype.forEach.call(m.addedNodes, function (n) { if (n.nodeType === 1 || n.nodeType === 3) trPend.push(n); }); });
-      clearTimeout(trT); trT = setTimeout(function () { var L = trPend; trPend = []; L.forEach(function (n) { if (n.isConnected) trScan(n); }); }, 120);
+      clearTimeout(trT); trT = setTimeout(function () {
+        /* 20 déc. 2026 : chaque bloc n'est parcouru qu'une fois (un bloc dont le parent est déjà dans la liste est sauté),
+           et le tout par morceaux de 8 ms : changer de page ne fige plus l'écran le temps de chercher les textes à traduire */
+        var L = trPend; trPend = []; var S = new Set(L), R = L.filter(function (n) { if (!n.isConnected) return false; for (var p = n.parentNode; p; p = p.parentNode) if (S.has(p)) return false; return true; });
+        var i = 0, run = function () { var t0 = performance.now(); while (i < R.length && performance.now() - t0 < 8) trScan(R[i++]); if (i < R.length) setTimeout(run, 0); }; run();
+      }, 120);
     }).observe(document.body, { childList: true, subtree: true, characterData: true });
   }
   /* 11 déc. 2026 : thème clair (inversion des couleurs du site, photos et vidéos gardées) et nom de l’agent IA choisi par l’utilisateur */
@@ -14378,7 +14421,7 @@
   function loadAuto() {
     var p = Promise.reject(new Error("start")), pick = function (u) { return function () { return getJson(u).then(function (j) { if (!validAuto(j)) throw new Error("format"); return fixAuto(j); }); }; };
     AUTO_URLS.forEach(function (u) { p = p.catch(pick(u)); });
-    return p.then(function (j) { if (AUTO && AUTO.generated === j.generated && !autoErr) { autoSame = true; return; } autoSame = false; AUTO = j; autoErr = ""; var save = function () { try { localStorage.setItem("mf-macro", JSON.stringify(j)); } catch (e) { } }; clearTimeout(loadAuto.sv); loadAuto.sv = setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(save, { timeout: 10000 }); else save(); }, 15000); /* copie de secours : jamais pendant l'ouverture du site */ })
+    return p.then(function (j) { if (AUTO && AUTO.generated === j.generated && !autoErr) { autoSame = true; return; } autoSame = false; AUTO = j; autoErr = ""; var save = function () { if (Date.now() - (loadAuto.ls || 0) < 3600e3) return; loadAuto.ls = Date.now(); try { localStorage.setItem("mf-macro", JSON.stringify(j)); } catch (e) { } };   /* 20 déc. 2026 (lenteur) : copie de secours (3,8 Mo, 0,2 s) une fois par heure au plus */ clearTimeout(loadAuto.sv); loadAuto.sv = setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(save, { timeout: 10000 }); else save(); }, 15000); /* copie de secours : jamais pendant l'ouverture du site */ })
       .catch(function (e) {
         autoErr = String(e && e.message || e); autoSame = false;
         if (!AUTO) { try { var c = JSON.parse(localStorage.getItem("mf-macro")); if (validAuto(c)) AUTO = fixAuto(c); } catch (x) { } }
@@ -15190,13 +15233,18 @@
   function mfFoot() {
     var x = mfState(), el = $("mfFoot"), ch = $("mfChip"), mm = Math.floor(x.next / 60000) + ":" + String(Math.floor(x.next / 1000) % 60).padStart(2, "0");
     var lab = { ok: "Données à jour", old: "Données en retard", ko: "Données anciennes", wait: "Chargement des données" }[x.st];
-    if (el) el.innerHTML = '<div class="mff-clk"><b class="num">' + new Date().toLocaleTimeString("fr-FR", { timeZone: KIN, hour: "2-digit", minute: "2-digit", second: "2-digit" }) + "</b><small>Kinshasa · " + new Date().toLocaleDateString("fr-FR", { timeZone: KIN, weekday: "short", day: "numeric", month: "short" }) + "</small></div>" +
+    var clk_ = new Date().toLocaleTimeString("fr-FR", { timeZone: KIN, hour: "2-digit", minute: "2-digit", second: "2-digit" }), bar_ = (100 - x.next / 3000).toFixed(1) + "%";
+    /* 20 déc. 2026 (lenteur) : le pied du menu et la pastille étaient reconstruits chaque seconde (tout le bloc effacé puis recréé) ;
+       on ne change plus que l'heure, le compte à rebours et la barre, et on reconstruit seulement quand un état change */
+    var foot_ = '<div class="mff-clk"><b class="num">@@C@@</b><small>Kinshasa · ' + new Date().toLocaleDateString("fr-FR", { timeZone: KIN, weekday: "short", day: "numeric", month: "short" }) + "</small></div>" +
       '<div class="mff-row"><i class="mfd ' + (x.s && x.s.length ? "ok" : "off") + '"></i><span>' + (x.s === null ? "Forex fermé (week-end)" : x.s.length ? "Ouvert : " + x.s.join(", ") : "Entre deux séances") + "</span></div>" +
       '<div class="mff-row"><i class="mfd ' + x.st + '"></i><span>' + lab + " · robot " + mfAgo(x.age) + "</span></div>" +
       '<div class="mff-row"><i class="mfd ' + (x.lv < 180e3 ? "ok" : "off") + '"></i><span>Cours relus ' + (isNaN(x.lv) ? "–" : mfAgo(x.lv).replace("à l'instant", "à l'instant")) + "</span></div>" +
       (typeof MFO !== "undefined" && MFO && MFO.msg ? '<div class="mff-row mff-ord"><i class="mfd ' + MFO.cls + '"></i><span>' + MFO.msg + "</span></div>" : "") +
-      '<div class="mff-next"><span>Relecture automatique dans <b class="num">' + mm + '</b></span><button type="button" data-mfnow="1" title="Relire toutes les données maintenant">↻</button></div><div class="mff-bar"><i style="width:' + (100 - x.next / 3000).toFixed(1) + '%"></i></div>';
-    if (ch) { ch.className = "mfchip " + x.st; ch.innerHTML = '<i class="mfd ' + x.st + '"></i><span>' + lab + '</span><b class="num">' + mm + "</b>"; ch.title = lab + " (robot " + mfAgo(x.age) + "). Relecture automatique dans " + mm + " ; toucher pour relire maintenant."; }
+      '<div class="mff-next"><span>Relecture automatique dans <b class="num">@@M@@</b></span><button type="button" data-mfnow="1" title="Relire toutes les données maintenant">↻</button></div><div class="mff-bar"><i style="width:@@B@@"></i></div>';
+    if (el) { if (el.__k !== foot_) { el.__k = foot_; el.innerHTML = foot_.replace("@@C@@", clk_).replace("@@M@@", mm).replace("@@B@@", bar_); }
+      else { var q1 = el.querySelector(".mff-clk b"), q2 = el.querySelector(".mff-next b"), q3 = el.querySelector(".mff-bar i"); if (q1 && q1.textContent !== clk_) q1.textContent = clk_; if (q2 && q2.textContent !== mm) q2.textContent = mm; if (q3) q3.style.width = bar_; } }
+    if (ch) { var ck_ = x.st + "|" + lab; if (ch.__k !== ck_) { ch.__k = ck_; ch.className = "mfchip " + x.st; ch.innerHTML = '<i class="mfd ' + x.st + '"></i><span>' + lab + '</span><b class="num">' + mm + "</b>"; } else { var cb_ = ch.querySelector("b.num"); if (cb_ && cb_.textContent !== mm) cb_.textContent = mm; } ch.title = lab + " (robot " + mfAgo(x.age) + "). Relecture automatique dans " + mm + " ; toucher pour relire maintenant."; }
   }
   function mfRefreshNow() {
     MFR.t = Date.now(); var f = $("mfFoot"); if (f) { f.classList.remove("mf-pulse"); void f.offsetWidth; f.classList.add("mf-pulse"); }
@@ -15491,7 +15539,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-20T20:17:56"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-20T20:39:32"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

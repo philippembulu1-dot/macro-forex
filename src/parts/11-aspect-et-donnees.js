@@ -31,13 +31,18 @@
   function mfFoot() {
     var x = mfState(), el = $("mfFoot"), ch = $("mfChip"), mm = Math.floor(x.next / 60000) + ":" + String(Math.floor(x.next / 1000) % 60).padStart(2, "0");
     var lab = { ok: "Données à jour", old: "Données en retard", ko: "Données anciennes", wait: "Chargement des données" }[x.st];
-    if (el) el.innerHTML = '<div class="mff-clk"><b class="num">' + new Date().toLocaleTimeString("fr-FR", { timeZone: KIN, hour: "2-digit", minute: "2-digit", second: "2-digit" }) + "</b><small>Kinshasa · " + new Date().toLocaleDateString("fr-FR", { timeZone: KIN, weekday: "short", day: "numeric", month: "short" }) + "</small></div>" +
+    var clk_ = new Date().toLocaleTimeString("fr-FR", { timeZone: KIN, hour: "2-digit", minute: "2-digit", second: "2-digit" }), bar_ = (100 - x.next / 3000).toFixed(1) + "%";
+    /* 20 déc. 2026 (lenteur) : le pied du menu et la pastille étaient reconstruits chaque seconde (tout le bloc effacé puis recréé) ;
+       on ne change plus que l'heure, le compte à rebours et la barre, et on reconstruit seulement quand un état change */
+    var foot_ = '<div class="mff-clk"><b class="num">@@C@@</b><small>Kinshasa · ' + new Date().toLocaleDateString("fr-FR", { timeZone: KIN, weekday: "short", day: "numeric", month: "short" }) + "</small></div>" +
       '<div class="mff-row"><i class="mfd ' + (x.s && x.s.length ? "ok" : "off") + '"></i><span>' + (x.s === null ? "Forex fermé (week-end)" : x.s.length ? "Ouvert : " + x.s.join(", ") : "Entre deux séances") + "</span></div>" +
       '<div class="mff-row"><i class="mfd ' + x.st + '"></i><span>' + lab + " · robot " + mfAgo(x.age) + "</span></div>" +
       '<div class="mff-row"><i class="mfd ' + (x.lv < 180e3 ? "ok" : "off") + '"></i><span>Cours relus ' + (isNaN(x.lv) ? "–" : mfAgo(x.lv).replace("à l'instant", "à l'instant")) + "</span></div>" +
       (typeof MFO !== "undefined" && MFO && MFO.msg ? '<div class="mff-row mff-ord"><i class="mfd ' + MFO.cls + '"></i><span>' + MFO.msg + "</span></div>" : "") +
-      '<div class="mff-next"><span>Relecture automatique dans <b class="num">' + mm + '</b></span><button type="button" data-mfnow="1" title="Relire toutes les données maintenant">↻</button></div><div class="mff-bar"><i style="width:' + (100 - x.next / 3000).toFixed(1) + '%"></i></div>';
-    if (ch) { ch.className = "mfchip " + x.st; ch.innerHTML = '<i class="mfd ' + x.st + '"></i><span>' + lab + '</span><b class="num">' + mm + "</b>"; ch.title = lab + " (robot " + mfAgo(x.age) + "). Relecture automatique dans " + mm + " ; toucher pour relire maintenant."; }
+      '<div class="mff-next"><span>Relecture automatique dans <b class="num">@@M@@</b></span><button type="button" data-mfnow="1" title="Relire toutes les données maintenant">↻</button></div><div class="mff-bar"><i style="width:@@B@@"></i></div>';
+    if (el) { if (el.__k !== foot_) { el.__k = foot_; el.innerHTML = foot_.replace("@@C@@", clk_).replace("@@M@@", mm).replace("@@B@@", bar_); }
+      else { var q1 = el.querySelector(".mff-clk b"), q2 = el.querySelector(".mff-next b"), q3 = el.querySelector(".mff-bar i"); if (q1 && q1.textContent !== clk_) q1.textContent = clk_; if (q2 && q2.textContent !== mm) q2.textContent = mm; if (q3) q3.style.width = bar_; } }
+    if (ch) { var ck_ = x.st + "|" + lab; if (ch.__k !== ck_) { ch.__k = ck_; ch.className = "mfchip " + x.st; ch.innerHTML = '<i class="mfd ' + x.st + '"></i><span>' + lab + '</span><b class="num">' + mm + "</b>"; } else { var cb_ = ch.querySelector("b.num"); if (cb_ && cb_.textContent !== mm) cb_.textContent = mm; } ch.title = lab + " (robot " + mfAgo(x.age) + "). Relecture automatique dans " + mm + " ; toucher pour relire maintenant."; }
   }
   function mfRefreshNow() {
     MFR.t = Date.now(); var f = $("mfFoot"); if (f) { f.classList.remove("mf-pulse"); void f.offsetWidth; f.classList.add("mf-pulse"); }
@@ -332,7 +337,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-20T20:17:56"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-20T20:39:32"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

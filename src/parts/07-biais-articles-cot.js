@@ -707,8 +707,11 @@
     var p = Promise.reject(new Error("start"));
     urls.forEach(function (u) { p = p.catch(function () { return fetch(u + (u.indexOf("?") < 0 ? "?t=" : "&t=") + Math.floor(Date.now() / 6e5), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }); }); });
     return p.then(function (j) {
+      /* 20 déc. 2026 : dictionnaire inchangé depuis la dernière lecture → rien à refaire (évitait un parcours complet de la page toutes les 30 min) */
+      if (j && TRX.ready && TRX.info && TRX.info.generated && TRX.info.generated === j.generated) return "same";
       if (j && j.tr) { TRX.srv = j.tr; TRX.info = { generated: j.generated, count: j.count, pending: j.pending, error: j.error, model: j.model }; Object.keys(j.tr).forEach(function (k) { TRX.out[j.tr[k]] = 1; }); }
-    }).catch(function () { TRX.info = { error: "dictionnaire de traduction indisponible" }; }).then(function () {
+    }).catch(function () { TRX.info = { error: "dictionnaire de traduction indisponible" }; }).then(function (same) {
+      if (same === "same") return;
       TRX.ready = true;
       if (TRX.on) { TRX.nodes = TRX.nodes.filter(function (n) { return n.isConnected && !trApply(n); }); TRX.q = TRX.q.filter(function (k) { return !trSrv(k); }); trScan(document.body); trKick(); }
     });
@@ -751,15 +754,21 @@
     var p = node.parentNode; if (p && p.nodeType === 1 && !p.getAttribute("title")) p.setAttribute("title", "Original : " + key);
     return true;
   }
+  /* 20 déc. 2026 : le parcours de toute la page (des milliers de textes) bloquait l'écran 0,5 à 0,8 s ; il se fait maintenant par petits
+     morceaux de 8 ms, l'écran reste fluide entre deux morceaux. Les petits parcours (un bloc qui vient d'apparaître) restent immédiats. */
   function trScan(root) {
     if (!TRX.on || !root) return;
-    var w = document.createTreeWalker(root.nodeType === 3 ? root.parentNode || document.body : root, NodeFilter.SHOW_TEXT, null), n, add = 0;
-    while ((n = w.nextNode())) {
-      var t = n.nodeValue; if (!t || t.length < 10 || !trWanted(t)) continue;
-      if (trSkip(n.parentNode)) continue;
-      if (!trApply(n)) { var k = t.trim(); if (!TRX.qs[k]) { TRX.qs[k] = 1; TRX.q.push(k); add++; } TRX.nodes.push(n); }
-    }
-    if (add) trKick();
+    var w = document.createTreeWalker(root.nodeType === 3 ? root.parentNode || document.body : root, NodeFilter.SHOW_TEXT, null), add = 0, big = root.nodeType === 1;
+    var step = function () {
+      var t0 = performance.now(), n;
+      while ((n = w.nextNode())) {
+        var t = n.nodeValue; if (t && t.length >= 10 && trWanted(t) && n.isConnected && !trSkip(n.parentNode)) {
+          if (!trApply(n)) { var k = t.trim(); if (!TRX.qs[k]) { TRX.qs[k] = 1; TRX.q.push(k); add++; } TRX.nodes.push(n); } }
+        if (big && performance.now() - t0 > 8) { setTimeout(step, 0); return; }
+      }
+      if (add) trKick();
+    };
+    step();
   }
   function trKick() { clearTimeout(TRX.tm); if (!TRX.ready) return; TRX.tm = setTimeout(trRun, 350); }
   function trSave() { try { var k = Object.keys(TRX.c); if (k.length > 2500) { k.slice(0, k.length - 2000).forEach(function (x) { delete TRX.c[x]; }); } localStorage.setItem("mf-trc", JSON.stringify(TRX.c)); } catch (e) { /* stockage plein ou indisponible */ } }
@@ -796,7 +805,12 @@
     new MutationObserver(function (ms) {
       if (!TRX.on) return;
       ms.forEach(function (m) { if (m.type === "characterData") { if (!TRX.out[(m.target.nodeValue || "").trim()]) trPend.push(m.target); } else Array.prototype.forEach.call(m.addedNodes, function (n) { if (n.nodeType === 1 || n.nodeType === 3) trPend.push(n); }); });
-      clearTimeout(trT); trT = setTimeout(function () { var L = trPend; trPend = []; L.forEach(function (n) { if (n.isConnected) trScan(n); }); }, 120);
+      clearTimeout(trT); trT = setTimeout(function () {
+        /* 20 déc. 2026 : chaque bloc n'est parcouru qu'une fois (un bloc dont le parent est déjà dans la liste est sauté),
+           et le tout par morceaux de 8 ms : changer de page ne fige plus l'écran le temps de chercher les textes à traduire */
+        var L = trPend; trPend = []; var S = new Set(L), R = L.filter(function (n) { if (!n.isConnected) return false; for (var p = n.parentNode; p; p = p.parentNode) if (S.has(p)) return false; return true; });
+        var i = 0, run = function () { var t0 = performance.now(); while (i < R.length && performance.now() - t0 < 8) trScan(R[i++]); if (i < R.length) setTimeout(run, 0); }; run();
+      }, 120);
     }).observe(document.body, { childList: true, subtree: true, characterData: true });
   }
   /* 11 déc. 2026 : thème clair (inversion des couleurs du site, photos et vidéos gardées) et nom de l’agent IA choisi par l’utilisateur */

@@ -1072,7 +1072,7 @@
     if (GJ_LOAD === 1 || (GJ && Date.now() - GJ_LOAD < 10 * 6e4)) return; GJ_LOAD = 1;
     var p = Promise.reject(new Error("start")), t = Math.floor(Date.now() / 3e5);
     AUTO_URLS.forEach(function (u) { p = p.catch(function () { return fetch(u.replace("macro.json", "geo-journal.json") + "?t=" + t, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); }).then(function (j) { if (!j || !j.it) throw new Error("format"); return j; }); }); });
-    return p.then(function (j) { GJ = j; GJ_LOAD = Date.now(); renderGeoX(); }).catch(function () { GJ_LOAD = Date.now(); renderGeoX(); });
+    return p.then(function (j) { GJ = j; GJ_LOAD = Date.now(); gxPrecompute(renderGeoX); }).catch(function () { GJ_LOAD = Date.now(); renderGeoX(); });
   }
   /* Dossiers suivis : régions et catégories demandées. kw = mots du titre ; st = passages PortWatch ; as = actifs concernés */
   var GX_D = [
@@ -1177,23 +1177,25 @@
     return out.sort(function (a, b) { return a.ts < b.ts ? 1 : -1; });
   }
   /* Regroupe les titres d'un même fait (mots communs, 36 h) et lui donne un statut de confirmation */
-  function gxIdx(idx, c, w) { var e = { c: c, w: w, i: c.ws.length - 1, s: 0 }; Object.keys(w).forEach(function (k) { (idx[k] = idx[k] || []).push(e); }); }
+  function gxIdx(idx, c, w) { var e = { c: c, w: w, i: c.ws.length - 1, s: 0, n: 0, nw: Object.keys(w).length }; Object.keys(w).forEach(function (k) { (idx[k] = idx[k] || []).push(e); }); }
   function gxClusters(items) {
     /* 16 déc. 2026 (« le terminal ne doit jamais bégayer ») : 2,9 s pour 60 h de titres. Index mot → titres déjà groupés : on ne
        compare un titre qu'aux titres qui partagent au moins un mot avec lui (les autres ont une similarité nulle). Même résultat :
        à score égal, le groupe le plus ancien et son titre le plus ancien l'emportent, comme avant. */
     var C = [], idx = {}, stamp = 0, W = 36 * 36e5;
     items.slice().sort(function (a, b) { return a.ts < b.ts ? -1 : 1; }).forEach(function (x) {
-      var w = gxWords(x.t), t = Date.parse(x.ts), best = null, bs = 0, bk = null; stamp++;
-      Object.keys(w).forEach(function (k) {
-        var L = idx[k]; if (!L) return;
-        if (L.length > 40) L = idx[k] = L.filter(function (e) { return t - e.c.t1 <= W; });
-        L.forEach(function (e) {
-          if (e.s === stamp || Math.abs(t - e.c.t1) > W) return; e.s = stamp;
-          var sc = gxSim(w, e.w);
-          if (sc > bs || (sc === bs && sc > 0 && (e.c.n < bk[0] || e.c.n === bk[0] && e.i < bk[1]))) { bs = sc; best = e.c; bk = [e.c.n, e.i]; }
-        });
-      });
+      var w = GX_WM.get(x), t = Date.parse(x.ts), best = null, bs = 0, bk = null, ks = null, hit = []; stamp++; if (!w) { w = gxWords(x.t); GX_WM.set(x, w); } ks = Object.keys(w);
+      /* 20 déc. 2026 (lenteur) : on compte les mots communs en parcourant l'index une seule fois, au lieu de comparer chaque paire
+         de titres mot à mot ; similarité identique à gxSim (mots communs / mots distincts des deux titres) → mêmes regroupements */
+      for (var q = 0; q < ks.length; q++) {
+        var L = idx[ks[q]]; if (!L) continue;
+        if (L.length > 40) L = idx[ks[q]] = L.filter(function (e) { var ok = t - e.c.t1 <= W; if (!ok) e.pr = 1; return ok; });
+        for (var z = 0; z < L.length; z++) { var e = L[z]; if (Math.abs(t - e.c.t1) > W) continue; if (e.s !== stamp) { e.s = stamp; e.n = 0; hit.push(e); } e.n++; }
+      }
+      for (var h = 0; h < hit.length; h++) {
+        var e2 = hit[h], un = ks.length + e2.nw - e2.n, sc = e2.pr ? gxSim(w, e2.w) : e2.n >= 4 ? Math.max(0.3, un ? e2.n / un : 0) : un ? e2.n / un : 0;   /* entrée retirée d'un index : calcul complet, comme avant */
+        if (sc > bs || (sc === bs && sc > 0 && (e2.c.n < bk[0] || e2.c.n === bk[0] && e2.i < bk[1]))) { bs = sc; best = e2.c; bk = [e2.c.n, e2.i]; }
+      }
       if (best && bs >= 0.3) { best.it.push(x); best.t1 = Math.max(best.t1, t); best.ws.push(w); gxIdx(idx, best, w); }
       else { var nc = { it: [x], t0: t, t1: t, ws: [w], n: C.length }; C.push(nc); gxIdx(idx, nc, w); }
     });
@@ -1211,9 +1213,33 @@
   function gxWhen(t) { return new Date(t).toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); }
   function gxNewSince() { return GX.prevSeen ? Date.parse(GX.prevSeen) : Date.now() - 864e5; }
   /* Construit tous les dossiers à partir des titres */
+  /* 20 déc. 2026 (lenteur) : les dossiers étaient recalculés à chaque affichage de la page Géopolitique (0,9 s pour 5 000 titres).
+     Résultat gardé tant que le journal, les données du robot et l'heure de dernière visite ne changent pas (1 min au plus) ;
+     mots de chaque titre gardés une fois pour toutes (GX_WM). Même résultat qu'avant. */
+  var GX_WM = typeof WeakMap === "function" ? new WeakMap() : { get: function () { return null; }, set: function () { } }, GX_BC = { k: "", t: 0, v: null };
   function gxBuild() {
-    var items = gxItems(), out = GX_D.map(function (d) {
-      var its = items.filter(function (x) { var tx = x.t + (x.o ? " " + (x.x || "") : ""); return d.kw.test(tx) && (!d.need || d.need.test(tx)); }), C = gxClusters(its), now = Date.now();
+    var bk_ = (GJ ? GJ.generated + "|" + (GJ.it || []).length : "") + "|" + (AUTO && AUTO.generated) + "|" + ((AUTO && AUTO.flash) || []).length + "|" + Math.floor(gxNewSince() / 6e4);
+    if (GX_BC.v && GX_BC.k === bk_ && Date.now() - GX_BC.t < 60000) return GX_BC.v.slice();
+    GX_BC.v = gxBuildRaw(); GX_BC.k = bk_; GX_BC.t = Date.now(); return GX_BC.v.slice();
+  }
+  /* Groupes de titres de chaque dossier, gardés tant que les données ne changent pas (le calcul coûteux) ; gxPrecompute les prépare
+     dossier par dossier, en petits morceaux, quand le journal arrive : l'écran ne se fige plus à l'ouverture de la page Géopolitique */
+  var GX_CC = { k: "", C: {}, items: null };
+  function gxDataKey() { return (GJ ? GJ.generated + "|" + (GJ.it || []).length : "") + "|" + (AUTO && AUTO.generated) + "|" + ((AUTO && AUTO.flash) || []).length; }
+  function gxDosC(d) {
+    var k = gxDataKey(); if (GX_CC.k !== k) { GX_CC = { k: k, C: {}, items: null }; }
+    if (GX_CC.C[d.id]) return GX_CC.C[d.id];
+    var items = GX_CC.items || (GX_CC.items = gxItems());
+    var its = items.filter(function (x) { var tx = x.t + (x.o ? " " + (x.x || "") : ""); return d.kw.test(tx) && (!d.need || d.need.test(tx)); });
+    return (GX_CC.C[d.id] = gxClusters(its));
+  }
+  function gxPrecompute(cb) {
+    var i = 0, step = function () { var t0 = performance.now(); while (i < GX_D.length && performance.now() - t0 < 12) gxDosC(GX_D[i++]); if (i < GX_D.length) setTimeout(step, 0); else cb(); };
+    setTimeout(step, 0);
+  }
+  function gxBuildRaw() {
+    var out = GX_D.map(function (d) {
+      var C = gxDosC(d), now = Date.now();
       var c72 = C.filter(function (c) { return now - c.t1 < 72 * 36e5; }), nw = C.filter(function (c) { return c.t0 > gxNewSince(); });
       var flows = d.st.map(function (n) { var x = gxStrait(n); return x ? { n: n, x: x } : null; }).filter(Boolean);
       /* ordre d'affichage (non affiché) : faits récents, confirmés, flux qui s'écartent de la normale */

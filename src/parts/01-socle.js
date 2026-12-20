@@ -1729,13 +1729,16 @@
   }
   function renderClocks() {
     var now = new Date(), pad = function (n) { return String(n).padStart(2, "0"); };
-    $("clocks").innerHTML = "<span>UTC <b>" + pad(now.getUTCHours()) + ":" + pad(now.getUTCMinutes()) + ":" + pad(now.getUTCSeconds()) + "</b></span>";
+    /* 20 déc. 2026 (lenteur) : seule l'heure change chaque seconde ; le reste n'est réécrit que s'il a changé */
+    var ck_ = pad(now.getUTCHours()) + ":" + pad(now.getUTCMinutes()) + ":" + pad(now.getUTCSeconds()), cb_ = $("clocks").querySelector("b");
+    if (cb_) cb_.textContent = ck_; else $("clocks").innerHTML = "<span>UTC <b>" + ck_ + "</b></span>";
     var d = now.getUTCDay(), h = now.getUTCHours(), closed = d === 6 || (d === 5 && h >= 22) || (d === 0 && h < 22);
-    $("fxState").textContent = closed ? "Forex fermé (week-end)" : "Forex ouvert";
-    $("sess").innerHTML = SESS.map(function (s) {
+    var fs_ = closed ? "Forex fermé (week-end)" : "Forex ouvert"; if ($("fxState").textContent !== fs_) $("fxState").textContent = fs_;
+    var sh_ = SESS.map(function (s) {
       var p = localParts(s[1], now), open = p.wd !== "Sat" && p.wd !== "Sun" && p.h >= s[2] && p.h < s[3];
       return '<div class="srow"><span>' + s[0] + '</span><span class="num" style="color:var(--muted)">' + pad(p.h) + ":" + p.m + '</span><span class="badge' + (open ? " on" : "") + '">' + (open ? "OUVERT" : "FERMÉ") + "</span></div>";
     }).join("");
+    if ($("sess").__h !== sh_) { $("sess").__h = sh_; $("sess").innerHTML = sh_; }
   }
 
   /* ---------- Calculateur ---------- */
