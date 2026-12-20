@@ -3602,3 +3602,8 @@ p.hrfx { font: 600 11px var(--font-mono); letter-spacing: .1em; text-transform: 
 /* 20 déc. 2026 : bouton de taille d'affichage */
 header.top .mftools .dnbtn { font: 700 12px var(--font-mono); letter-spacing: -.02em; }
 .dnbtn[aria-pressed="true"] { color: #f6c65a; border-color: #f2b01e; }
+/* 20 déc. 2026 : application Windows 2.2, barre de titre intégrée (plus de barre grise) */
+html.mf-wco header.top.mftop { padding-right: var(--wco-r, 150px); min-height: var(--wco-h, 36px); -webkit-app-region: drag; app-region: drag; }
+html.mf-wco header.top.mftop button, html.mf-wco header.top.mftop input, html.mf-wco header.top.mftop a, html.mf-wco header.top.mftop select,
+html.mf-wco header.top.mftop .cmdbar, html.mf-wco header.top.mftop .sres, html.mf-wco header.top.mftop .mfchip, html.mf-wco header.top.mftop .status,
+html.mf-wco header.top.mftop .clocks, html.mf-wco header.top.mftop [tabindex] { -webkit-app-region: no-drag; app-region: no-drag; }

@@ -102,6 +102,9 @@ function creer() {
   win = new BrowserWindow({
     width: P.width || 1440, height: P.height || 900, x: P.x, y: P.y, minWidth: 380, minHeight: 600,
     backgroundColor: "#060607", title: "Macro Forex", icon: ICON, autoHideMenuBar: true, show: false, alwaysOnTop: !!P.top,
+    /* 2.2 (20 déc. 2026) : plus de barre de titre grise ; les boutons réduire / agrandir / fermer sont dessinés en sombre par-dessus
+       le haut de la page, et la barre du haut du terminal sert à déplacer la fenêtre (le site lui laisse la place). */
+    titleBarStyle: "hidden", titleBarOverlay: { color: "#050505", symbolColor: "#d9b25a", height: 36 },
     webPreferences: WEBPREF
   });
   Menu.setApplicationMenu(null);
