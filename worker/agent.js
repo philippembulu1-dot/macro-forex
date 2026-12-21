@@ -169,7 +169,7 @@ const NEWS_FEEDS = [
   ["CNBC", "marchés", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664"],
   ["CNBC", "monde", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100727362"],
   ["MarketWatch", "marchés", "https://feeds.content.dowjones.io/public/rss/mw_bulletins"],
-  ["FXStreet", "trader", "https://www.fxstreet.com/rss/news"],
+  ["FXStreet", "trader", "https://www.fxstreet.com/rss"],
   ["Bloomberg", "marchés", "https://feeds.bloomberg.com/markets/news.rss"],
   ["BBC Business", "marchés", "https://feeds.bbci.co.uk/news/business/rss.xml"],
   ["Al Jazeera", "monde", "https://www.aljazeera.com/xml/rss/all.xml"],
@@ -192,14 +192,13 @@ const NEWS_MORE = [
    Google Actualités (liens à retrouver) ou filtrées (Lloyds Bank) : laissées au robot. ING : page « Latest » (le flux RSS n'a que 10 titres). */
 const ART_LIVE = [
   [["ING THINK", "banque", "ing:https://think.ing.com/latest/"],
-   ["FXStreet", "forex", "https://www.fxstreet.com/rss/news"],
+   ["FXStreet", "forex", "https://www.fxstreet.com/rss"],
    ["Investing.com forex", "forex", "https://www.investing.com/rss/news_1.rss"],
    ["Marc to Market", "forex", "https://www.marctomarket.com/feeds/posts/default?alt=rss"],
    ["Investing.com économie", "macro", "https://www.investing.com/rss/news_14.rss"],
    ["Lloyd's List (maritime)", "matières", "https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Alloydslist.com"]],
   [["investingLive", "forex", "https://investinglive.com/latest.xml"],
    ["investingLive", "forex", "https://investinglive.com/feed/"],
-   ["FXStreet analyses", "forex", "https://www.fxstreet.com/rss/analysis"],
    ["Investing.com", "marchés", "https://www.investing.com/rss/news.rss"],
    ["Mining.com (or)", "matières", "https://www.mining.com/commodity/gold/feed/"],
    ["Investing.com indicateurs", "macro", "https://www.investing.com/rss/news_95.rss"],
@@ -223,8 +222,8 @@ const ART_SKIP = { "investingLive": /investinglive\.com\/(?:education|es)\//, /*
   "ZeroHedge": /zerohedge\.com\/(?:political|personal-finance|medical|technology|crypto|weather|military|energy-policy|ai|covid|news)\//,
   "Investing.com": /\/news\/(?:sec-filings|company-news|stock-market-news|cryptocurrency-news|insider-trading-news|analyst-ratings|earnings|transcripts|pro)\//,
   "Investing.com forex": /\/news\/(?:sec-filings|company-news|insider-trading-news)\// };
-/* durée de mémoire d'un flux : Google 5 min, FXStreet 4 min (ils refusent les demandes trop fréquentes, 429), les autres à chaque minute ; un refus n'est gardé qu'une minute */
-function feedCf(url, sec) { const t = /^https:\/\/news\.google\.com\//.test(url) ? 300 : /fxstreet\.com/.test(url) ? 240 : sec; return { cacheEverything: true, cacheTtlByStatus: { "200-299": t, "300-399": 0, "400-599": t === 300 ? 300 : Math.min(t, 60) } }; }
+/* durée de mémoire d'un flux : Google 5 min, FXStreet 10 min et une seule adresse (ils refusent les demandes trop fréquentes, 429), les autres à chaque minute ; un refus est gardé une minute (5 pour ces deux-là) */
+function feedCf(url, sec) { const t = /^https:\/\/news\.google\.com\//.test(url) ? 300 : /fxstreet\.com/.test(url) ? 600 : sec; return { cacheEverything: true, cacheTtlByStatus: { "200-299": t, "300-399": 0, "400-599": t >= 300 ? 300 : 60 } }; }
 /* plan de site « actualités » (<url> avec <news:title>) lu comme un flux ordinaire */
 function mapToFeed(x) { return x.replace(/<url>/g, "<item>").replace(/<\/url>/g, "</item>").replace(/<(\/?)loc>/g, "<$1link>").replace(/<(\/?)news:title>/g, "<$1title>").replace(/<(\/?)news:publication_date>/g, "<$1pubDate>").replace(/<xhtml:link[^>]*>/g, ""); }
 /* même article dans la liste et dans le flux : une seule ligne, avec le résumé et la photo du flux */
@@ -256,8 +255,11 @@ async function liveArticles(req, ctx) {
   await Promise.all(ART_LIVE[g].map(async ([src, k, url]) => {
     try {
       const ing = url.startsWith("ing:"), r = await fetch(ing ? url.slice(4) : url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; MacroForexTerminal/1.0)", "Accept": ing ? "text/html" : "application/rss+xml, application/xml, text/xml" }, cf: feedCf(url, 50) });
-      if (!r.ok) { ok[src] = "http " + r.status; return; }
-      let x = (await r.text()).slice(0, ing ? 400000 : 150000); if (x.slice(0, 400).includes("<urlset")) x = mapToFeed(x); /* les plus récents seulement : le robot prend le reste (limite de calcul) */
+      /* 21 déc. 2026 : un site refuse par moments : sa dernière bonne version est resservie (gardée 1 h) */
+      const lk = new Request("https://relais.cache/artf/" + encodeURIComponent(url)); let raw;
+      if (r.ok) { raw = await r.text(); if (/fxstreet\.com/.test(url)) await cache.put(lk, new Response(raw, { headers: { "Cache-Control": "max-age=3600" } })); }
+      else { const old = await cache.match(lk); if (!old) { ok[src] = "http " + r.status; return; } raw = await old.text(); }
+      let x = raw.slice(0, ing ? 400000 : 150000); if (x.slice(0, 400).includes("<urlset")) x = mapToFeed(x); /* les plus récents seulement : le robot prend le reste (limite de calcul) */
       if (ing) { const c = ingCards(x); c.forEach(i => out.push(Object.assign(i, { src: src, k: k }))); ok[src] = c.length; return; }
       const items = (x.match(/<(item|entry)[\s>][\s\S]*?<\/(item|entry)>/g) || []).slice(0, 30);
       let n = 0;
@@ -268,7 +270,7 @@ async function liveArticles(req, ctx) {
         const um = l.match(/[?&]url=([^&]+)/); if (/bing\.com/.test(l) && um) l = decodeURIComponent(um[1]); /* Bing : adresse réelle de l'article */
         if (!t || isNaN(ts) || !/^https?:\/\//.test(l) || (ART_SKIP[src] && ART_SKIP[src].test(l))) return;
         let dx = xmlText(xmlText(gt("description") || gt("summary"))).replace(/\s+/g, " ").trim().slice(0, 400); if (dx === t) dx = "";
-        out.push({ t: t, x: dx, l: l, ts: new Date(ts).toISOString().slice(0, 16) + "Z", src: src, k: k, img: artImg(it) }); n++;
+        out.push({ t: t, x: dx, l: l, ts: new Date(ts).toISOString().slice(0, 16) + "Z", src: src === "FXStreet" && /fxstreet\.com\/analysis\//.test(l) ? "FXStreet analyses" : src, k: k, img: artImg(it) }); n++;
       });
       ok[src] = n;
     } catch (e) { ok[src] = "erreur"; }
