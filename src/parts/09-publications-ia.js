@@ -2012,9 +2012,9 @@
     var ctl0 = typeof AbortController === "function" ? new AbortController() : null, tm0 = setTimeout(function () { if (ctl0) ctl0.abort(); }, 12000);
     fetch(LIVE_RELAY + "?s=" + syms.map(encodeURIComponent).join(","), ctl0 ? { signal: ctl0.signal, cache: "no-store" } : { cache: "no-store" }).then(function (r) { clearTimeout(tm0); if (!r.ok) throw new Error("relais http " + r.status); return r.json(); }).then(function (j) {
       var n = 0; Object.keys(j.q || {}).forEach(function (k) { var q = j.q[k]; if (typeof q.v !== "number") return; var prev = LIVE.q[k];
-        LIVE.q[k] = { v: q.v, c: q.p !== null ? q.v - q.p : null, p: q.p, t: q.t, st: "", name: q.n, dl: q.dl, src: "Yahoo" }; if (k === "XAU=") LIVE.q[k].name = "Or (contrat COMEX)"; n++; });
+        LIVE.q[k] = { v: q.v, c: q.p !== null ? q.v - q.p : null, p: q.p, t: q.t, st: "", name: q.n, dl: q.dl, src: q.s || "Yahoo" }; if (k === "XAU=") { LIVE.q[k].spot = q.y === "XAU="; LIVE.q[k].name = q.y === "XAU=" ? "Or au comptant (XAU/USD)" : "Or (contrat COMEX)"; } n++; });
       if (!n) throw new Error("aucune cotation");
-      LIVE.at = Date.now(); LIVE.err = ""; LIVE.src = "Yahoo Finance via le relais du terminal";
+      LIVE.at = Date.now(); LIVE.err = ""; LIVE.src = "Yahoo Finance" + (LIVE.q["XAU="] && LIVE.q["XAU="].spot ? " (or au comptant : CNBC)" : "") + " via le relais du terminal"; renderTape();
       renderLive(); renderDashBlock("wlive"); renderDashBlock("recap"); renderDashBlock("ta"); if (curBr === "drivers" && (DX.tab === "actifs" || DX.tab === "devises") && !($("drawer") && $("drawer").classList.contains("on"))) dxRender(); MINI_BOXES.forEach(function (b) { if (b.offsetParent) drawMini(b); });
     }).catch(function () { clearTimeout(tm0); pollLiveCnbc(syms, chunks); });
   }
@@ -2029,7 +2029,7 @@
       all.forEach(function (j) { ((j.FormattedQuoteResult || {}).FormattedQuote || []).forEach(function (q) {
         var v = liveNum(q.last); if (v === null || q.code) return;
         var p = liveNum(q.previous_day_closing), c = liveNum(q.change);
-        LIVE.q[q.symbol] = { v: v, c: c, p: p !== null ? p : (c !== null ? v - c : null), t: liveTime(q.last_time), st: q.curmktstatus, name: q.name };
+        LIVE.q[q.symbol] = { v: v, c: c, p: p !== null ? p : (c !== null ? v - c : null), t: liveTime(q.last_time), st: q.curmktstatus, name: q.name, spot: q.symbol === "XAU=" };
         n++;
       }); });
       if (!n) throw new Error("aucune cotation");

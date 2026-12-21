@@ -67,6 +67,39 @@ const YQ = { "XAU=": "GC=F", "@GC.1": "GC=F", "@SI.1": "SI=F", ".DXY": "DX-Y.NYB
   "CAD=": "CAD=X", "NZD=": "NZDUSD=X", "US2Y": "2YY=F", "US5Y": "^FVX", "US10Y": "^TNX", "US30Y": "^TYX", ".VIX": "^VIX", ".MOVE": "^MOVE", ".GVZ": "^GVZ", "@LCO.1": "BZ=F",
   "@CL.1": "CL=F", "@NG.1": "NG=F", ".SPX": "^GSPC", "@SP.1": "ES=F", ".NDX": "^NDX", "@ND.1": "NQ=F", "BTC.CM=": "BTC-USD", "AUDJPY=": "AUDJPY=X", ".GDAXI": "^GDAXI",
   ".FTSE": "^FTSE", ".N225": "^N225", ".SSMI": "^SSMI", ".AXJO": "^AXJO", ".GSPTSE": "^GSPTSE", ".NZ50": "^NZ50" };
+// Or au comptant (21 déc. 2026) : Yahoo n'a que le contrat à terme COMEX (environ 20 $ au-dessus, 10 min de retard).
+// Le comptant XAU/USD vient de CNBC, lu ici côté serveur ; s'il manque, on retombe sur le contrat (champ « y » = "GC=F").
+const CNBC_H = { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0" } };
+const cnbcN = v => { const n = parseFloat(String(v === undefined || v === null ? "" : v).replace(/[%,\s]/g, "")); return isNaN(n) ? null : n; };
+async function goldSpot() {
+  try {
+    const r = await fetch("https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=XAU%3D&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json", Object.assign({ cf: { cacheTtlByStatus: { "200-299": 15, "400-599": 0 }, cacheEverything: true } }, CNBC_H));
+    if (!r.ok) return null;
+    const q = ((((await r.json()) || {}).FormattedQuoteResult || {}).FormattedQuote || [])[0]; if (!q || q.code) return null;
+    const v = cnbcN(q.last), c = q.change === "UNCH" ? 0 : cnbcN(q.change), pc = cnbcN(q.previous_day_closing), t = Date.parse(String(q.last_time || "").replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
+    if (!v || isNaN(t)) return null;
+    return { v: v, p: pc !== null ? pc : c !== null ? Math.round((v - c) * 1000) / 1000 : null, t: t, y: "XAU=", dl: 0, n: "Or au comptant (XAU/USD)", s: "CNBC", hi: cnbcN(q.high), lo: cnbcN(q.low) };
+  } catch (e) { return null; }
+}
+async function goldSpotBars(r) {
+  const K = { "1d": ["1D", 1, 300], "5d": ["5D", 7, 900], "1mo": ["1M", 31, 0], "3mo": ["3M", 92, 0], "1y": ["1Y", 366, 0] }[r] || ["1D", 1, 300];
+  try {
+    const [x, q] = await Promise.all([fetch("https://ts-api.cnbc.com/harmony/app/charts/" + K[0] + ".json?symbol=XAU=", Object.assign({ cf: { cacheTtlByStatus: { "200-299": 60, "400-599": 0 }, cacheEverything: true } }, CNBC_H)), goldSpot()]);
+    if (!x.ok || !q) return null;
+    const B = ((((await x.json()) || {}).barData || {}).priceBars || []).map(b => ({ t: Math.round(b.tradeTimeinMills / 1000), c: cnbcN(b.close), h: cnbcN(b.high), l: cnbcN(b.low) })).filter(b => b.t && b.c);
+    const lim = Math.round(q.t / 1000) - K[1] * 86400, t = [], c = []; let hi = -Infinity, lo = Infinity, base = null;
+    B.forEach(b => {
+      if (!K[2] && [0, 6].includes(new Date(b.t * 1000 - 5 * 3600e3).getUTCDay())) return; /* bougies du week-end : simple copie du vendredi */
+      if (b.t < lim) { base = b.c; return; }
+      hi = Math.max(hi, b.h || b.c); lo = Math.min(lo, b.l || b.c);
+      const n = t.length; if (K[2] && n && Math.floor(t[n - 1] / K[2]) === Math.floor(b.t / K[2])) c[n - 1] = b.c; else { t.push(K[2] ? Math.floor(b.t / K[2]) * K[2] : b.t); c.push(b.c); }
+    });
+    if (t.length < 2) return null;
+    if (!K[2] && q.t / 1000 > t[t.length - 1]) { t.push(Math.round(q.t / 1000)); c.push(q.v); hi = Math.max(hi, q.v); lo = Math.min(lo, q.v); }
+    if (K[0] === "1D" && q.hi && q.lo) { hi = q.hi; lo = q.lo; } /* bougies d'une minute : pointes isolées, la cotation fait foi */
+    return { t: t, c: c, hi: hi, lo: lo, v: q.v, p: K[0] === "1D" ? q.p : base, dl: 0, tz: "America/New_York", y: "XAU=" };
+  } catch (e) { return null; }
+}
 async function quotes(req) {
   const ip = req.headers.get("CF-Connecting-IP") || "?";
   const h = { "Access-Control-Allow-Origin": ORIGIN, "Vary": "Origin", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "max-age=15" };
@@ -74,6 +107,7 @@ async function quotes(req) {
   const syms = (new URL(req.url).searchParams.get("s") || "").split(",").filter(x => YQ[x]).slice(0, 45), out = {};
   await Promise.all(syms.map(async x => {
     try {
+      if (x === "XAU=") { const g = await goldSpot(); if (g) { out[x] = g; return; } }
       const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(YQ[x]) + "?interval=1m&range=1d", { headers: { "User-Agent": "Mozilla/5.0" }, cf: { cacheTtl: 15, cacheEverything: true } });
       if (!r.ok) return;
       const j = await r.json(), m = j && j.chart && j.chart.result && j.chart.result[0] && j.chart.result[0].meta;
@@ -94,6 +128,7 @@ async function intraday(req) {
   const syms = (u.searchParams.get("s") || "").split(",").filter(x => YQ[x]).slice(0, 12), out = {};
   await Promise.all(syms.map(async x => {
     try {
+      if (x === "XAU=") { const g = await goldSpotBars(rg[1]); if (g) { out[x] = g; return; } }
       const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(YQ[x]) + "?interval=" + rg[0] + "&range=" + rg[1], { headers: { "User-Agent": "Mozilla/5.0" }, cf: { cacheTtl: 60, cacheEverything: true } });
       if (!r.ok) return;
       const j = await r.json(), R = j && j.chart && j.chart.result && j.chart.result[0]; if (!R) return;
@@ -242,6 +277,7 @@ async function news(req) {
       let x = null;
       if (r.ok) { x = await r.text(); if (/<item[\s>]/.test(x)) await cache.put(ck, new Response(x, { headers: { "Cache-Control": "max-age=1800" } })); }
       else { const old = await cache.match(ck); if (old) { x = await old.text(); } else { ok[src] = "http " + r.status; return; } }
+      if (src === "BNN Bloomberg") x = x.replace(/-0[45]00<\/pubDate>/g, "+0000</pubDate>"); /* 21 déc. 2026 : heure UTC étiquetée « -0400 » (4 h d'avance) */
       const items = x.match(/<item[\s>][\s\S]*?<\/item>/g) || [];
       let n = 0;
       items.slice(0, 40).forEach(it => {

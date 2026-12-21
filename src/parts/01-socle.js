@@ -1602,7 +1602,10 @@
   function tItem(n, p, c) { return '<div class="t"><b>' + n + "</b><span>" + p + '</span><small class="' + cls(c) + '">' + pct(c) + "</small></div>"; }
   function renderTape() {
     var h = '<div class="t lbl"><span class="ld' + (state.goldLive ? " on" : "") + '"></span>sur 1 jour</div>';
-    if (state.gold) { var g = goldStats(state.gold); h += tItem("XAUUSD*", fmtN(g.px, 2), g.day); }
+    /* 21 déc. 2026 : vrai cours au comptant s'il est frais ; sinon le jeton PAXG (avec *) */
+    var gs = typeof LIVE !== "undefined" && LIVE && LIVE.q && LIVE.q["XAU="];
+    if (gs && gs.spot && gs.p && liveFresh(gs)) h += tItem("XAUUSD", fmtN(gs.v, 2), (gs.v / gs.p - 1) * 100);
+    else if (state.gold) { var g = goldStats(state.gold); h += tItem("XAUUSD*", fmtN(g.px, 2), g.day); }
     var dx = dxySeries(); if (dx) h += tItem("DXY*", fmtN(dx.v, 2), dx.chg);
     if (state.btc) h += tItem("BTCUSD", fmtN(state.btc.p, 0), state.btc.c);
     $("tape").innerHTML = h + tapePairs;

@@ -7035,7 +7035,10 @@ def do_flash(data):
         err = None
         for k, url in enumerate(urls):
             try:
-                got = parse_feed(http("fl_%s_%d.xml" % (re.sub(r"\W", "", name), k), url, tries=1, timeout=20))[:40]
+                raw = http("fl_%s_%d.xml" % (re.sub(r"\W", "", name), k), url, tries=1, timeout=20)
+                if name == "BNN Bloomberg":  # 21 déc. 2026 : heure UTC mais étiquetée « -0400 » (4 h d'avance, vérifié sur leurs pages)
+                    raw = re.sub(rb"-0[45]00</pubDate>", b"+0000</pubDate>", raw) if isinstance(raw, bytes) else re.sub(r"-0[45]00</pubDate>", "+0000</pubDate>", raw)
+                got = parse_feed(raw)[:40]
                 if not got:
                     raise ValueError("flux vide")
                 feed_frozen(got, k, urls)

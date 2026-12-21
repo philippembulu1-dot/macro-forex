@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap"></noscript>
 <script>
 /* 21 déc. 2026 : thème clair = ses propres fichiers de style et de programme (vraies couleurs, sans inversion de l'écran) */
-var MFB = "2026-12-21T15:23:38", MFC = false; try { MFC = localStorage.getItem("mf-theme") === "clair"; } catch (e) { }
+var MFB = "2026-12-21T15:36:52", MFC = false; try { MFC = localStorage.getItem("mf-theme") === "clair"; } catch (e) { }
 if (MFC) { document.documentElement.classList.add("theme-clair"); document.querySelector('meta[name="theme-color"]').content = "#fbfaf6"; }
 document.write('<link rel="stylesheet" href="styles/' + (MFC ? "clair" : "app") + '.css?b=' + MFB + '">');
 </script>
@@ -90,14 +90,14 @@ document.write('<link rel="stylesheet" href="styles/' + (MFC ? "clair" : "app") 
       <div class="cmdmsg" id="cmdMsg" aria-live="polite"></div>
     </div>
     <div class="tv" id="tv" aria-label="Cotations en direct"></div>
-    <div class="live" id="liveBar" aria-label="Cotations en direct (CNBC)" aria-live="off"></div>
+    <div class="live" id="liveBar" aria-label="Cotations en direct" aria-live="off"></div>
     <div class="nticker" id="nTicker" aria-label="Fil de news en direct" hidden></div>
     <div class="rdr" id="reader" role="dialog" aria-modal="true" aria-label="Lecteur" hidden></div>
     <button type="button" id="trBtn" class="trbtn" aria-pressed="true">FR</button>
     <button type="button" id="thBtn" class="trbtn thbtn" aria-pressed="false" title="Thème clair ou sombre">☀</button>
     <button type="button" id="dnBtn" class="trbtn dnbtn" title="Taille d'affichage">A</button>
     <div class="tape" id="tape" aria-label="Cours des paires"></div>
-    <p class="tapenote">Ligne du haut : cotations relues toutes les 60 s (Yahoo Finance via le relais du terminal ; changes, indices et crypto quasi en direct, contrats à terme et taux souvent différés de 10 à 15 min ; touchez une case pour le détail). Ligne du bas : * XAUUSD = jeton PAXG (Binance, toutes les 30 s), DXY* recalculé avec les taux BCE, paires BCE sur 7 jours.</p>
+    <p class="tapenote">Ligne du haut : cotations relues toutes les 60 s (Yahoo Finance via le relais du terminal, or au comptant : CNBC ; changes, indices et crypto quasi en direct, contrats à terme et taux souvent différés de 10 à 15 min ; touchez une case pour le détail). Ligne du bas : XAUUSD = or au comptant (CNBC) ; avec une étoile (XAUUSD*) = secours, jeton PAXG (Binance), DXY* recalculé avec les taux BCE, paires BCE sur 7 jours.</p>
 
     <div class="grid">
       <div class="col">
