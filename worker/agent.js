@@ -223,6 +223,8 @@ const ART_SKIP = { "investingLive": /investinglive\.com\/(?:education|es)\//, /*
   "ZeroHedge": /zerohedge\.com\/(?:political|personal-finance|medical|technology|crypto|weather|military|energy-policy|ai|covid|news)\//,
   "Investing.com": /\/news\/(?:sec-filings|company-news|stock-market-news|cryptocurrency-news|insider-trading-news|analyst-ratings|earnings|transcripts|pro)\//,
   "Investing.com forex": /\/news\/(?:sec-filings|company-news|insider-trading-news)\// };
+/* durée de mémoire d'un flux : Google 5 min, FXStreet 4 min (ils refusent les demandes trop fréquentes, 429), les autres à chaque minute ; un refus n'est gardé qu'une minute */
+function feedCf(url, sec) { const t = /^https:\/\/news\.google\.com\//.test(url) ? 300 : /fxstreet\.com/.test(url) ? 240 : sec; return { cacheEverything: true, cacheTtlByStatus: { "200-299": t, "300-399": 0, "400-599": t === 300 ? 300 : Math.min(t, 60) } }; }
 /* plan de site « actualités » (<url> avec <news:title>) lu comme un flux ordinaire */
 function mapToFeed(x) { return x.replace(/<url>/g, "<item>").replace(/<\/url>/g, "</item>").replace(/<(\/?)loc>/g, "<$1link>").replace(/<(\/?)news:title>/g, "<$1title>").replace(/<(\/?)news:publication_date>/g, "<$1pubDate>").replace(/<xhtml:link[^>]*>/g, ""); }
 /* même article dans la liste et dans le flux : une seule ligne, avec le résumé et la photo du flux */
@@ -253,7 +255,7 @@ async function liveArticles(req, ctx) {
   const out = [], ok = {};
   await Promise.all(ART_LIVE[g].map(async ([src, k, url]) => {
     try {
-      const ing = url.startsWith("ing:"), r = await fetch(ing ? url.slice(4) : url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; MacroForexTerminal/1.0)", "Accept": ing ? "text/html" : "application/rss+xml, application/xml, text/xml" }, cf: { cacheTtl: 50, cacheEverything: true } });
+      const ing = url.startsWith("ing:"), r = await fetch(ing ? url.slice(4) : url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; MacroForexTerminal/1.0)", "Accept": ing ? "text/html" : "application/rss+xml, application/xml, text/xml" }, cf: feedCf(url, 50) });
       if (!r.ok) { ok[src] = "http " + r.status; return; }
       let x = (await r.text()).slice(0, ing ? 400000 : 150000); if (x.slice(0, 400).includes("<urlset")) x = mapToFeed(x); /* les plus récents seulement : le robot prend le reste (limite de calcul) */
       if (ing) { const c = ingCards(x); c.forEach(i => out.push(Object.assign(i, { src: src, k: k }))); ok[src] = c.length; return; }
@@ -297,7 +299,7 @@ async function news(req, ctx) {
   if (gh) return new Response(await gh.text(), { headers: h }); /* groupes 1 et 2 : un seul calcul par minute */
   await Promise.all((gr ? NEWS_MORE[gr - 1] : NEWS_FEEDS).map(async ([src, k, url]) => {
     try {
-      const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; MacroForexTerminal/1.0)", "Accept": "application/rss+xml, application/xml, text/xml" }, cf: { cacheTtl: url.startsWith("https://news.google.com/") ? 300 : 45, cacheEverything: true } }); /* Google : une demande toutes les 5 min au plus, il refuse souvent les adresses de Cloudflare (le robot reste la source sûre de Reuters et AP) */
+      const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; MacroForexTerminal/1.0)", "Accept": "application/rss+xml, application/xml, text/xml" }, cf: feedCf(url, 45) }); /* Google : une demande toutes les 5 min au plus, il refuse souvent les adresses de Cloudflare (le robot reste la source sûre de Reuters et AP) */
       /* 7 déc. 2026 : si un site refuse (FinancialJuice répond parfois 429), on ressert sa dernière version reçue (gardée 30 min) */
       const ck = new Request("https://relais.cache/news/" + encodeURIComponent(src + "|" + k + (/latest\.xml/.test(url) ? "|liste" : ""))), cache = caches.default;
       let x = null;
