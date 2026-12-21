@@ -312,7 +312,7 @@
   }
   document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-bctab],[data-bcsel],[data-bcc]"); if (!t) return; e.preventDefault();
     if (t.dataset.bctab) BC.tab = t.dataset.bctab; else { BC.c = t.dataset.bcsel || t.dataset.bcc; BC.tab = "banque"; }
-    bcSave(); bcRender(); if (t.dataset.bcsel) { var b = $("bcx"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); } });
+    bcSave(); bcRender(); if (!t.dataset.bctab) ficheFx($("bcx")); if (t.dataset.bcsel) { var b = $("bcx"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); } });
   /* ---------- Taux et courbes (refait le 3 déc. 2026) : les taux maintenant, courbes, règle de Taylor, zone euro, écarts entre pays ---------- */
   var TC = { tab: "now", cmp: "m1", per: 182, rper: 365 }, TC_CV = {};
   try { TC.tab = localStorage.getItem("mf-tc") || "now"; var tq = JSON.parse(localStorage.getItem("mf-tc2") || "{}"); ["cmp", "per", "rper"].forEach(function (k) { if (tq[k]) TC[k] = tq[k]; }); } catch (x) { /* facultatif */ }

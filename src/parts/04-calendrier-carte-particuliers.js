@@ -50,6 +50,7 @@
   function calGood(e, a, f) { var pb = (typeof PB !== "undefined" ? PB.filter(function (p) { return p[0].test(e.t); })[0] : null), dir = pb ? pb[3] : (/Unemployment|Claims|Jobless|Inventories/i.test(e.t) ? -1 : 1); return a === f ? 0 : (a > f ? 1 : -1) * (dir || 1); }
   /* ---------- Calendrier, dessin pro (7 déc. 2026) : jour en bandeau, drapeau, point d'impact, panneau « La semaine » ---------- */
   function calDk(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  /*clair:non*/
   function calFlag(c) {
     if (c === "USD") { var st = ""; for (var i = 0; i < 7; i++) st += '<rect y="' + (i * 12 / 6.5).toFixed(2) + '" width="18" height="' + (12 / 13).toFixed(2) + '" fill="#b22234"/>'; return '<svg class="calflag" viewBox="0 0 18 12" aria-hidden="true"><rect width="18" height="12" fill="#fff"/>' + st + '<rect width="7.6" height="6.5" fill="#3c3b6e"/></svg>'; }
     if (c === "EUR") { var d = ""; for (var k = 0; k < 12; k++) { var an = k * Math.PI / 6; d += '<circle cx="' + (9 + 3.6 * Math.cos(an)).toFixed(2) + '" cy="' + (6 + 3.6 * Math.sin(an)).toFixed(2) + '" r=".55" fill="#ffcc00"/>'; } return '<svg class="calflag" viewBox="0 0 18 12" aria-hidden="true"><rect width="18" height="12" fill="#003399"/>' + d + "</svg>"; }
@@ -65,6 +66,7 @@
     if (c === "CNY") return sv('<rect width="18" height="12" fill="#de2910"/><circle cx="3.6" cy="3.2" r="1.6" fill="#ffde00"/>');
     return '<span class="calflag calflag-x"></span>';
   }
+  /*clair:oui*/
   /* jours fériés et séances courtes aux États-Unis : les 6 prochains (calcul des règles officielles de la Bourse de New York) */
   function calHolList(now) {
     var y = new Date(now).getFullYear(), t0 = calDk(new Date(now));
@@ -965,7 +967,7 @@
     if (t.dataset.pqall) { PQ.all = PQ.all ? 0 : 1; pqRender(); return; }
     if (t.dataset.pqtab) PQ.tab = t.dataset.pqtab; else { PQ.a = t.dataset.pqa; PQ.tab = "paire"; try { localStorage.setItem("mf-pq-a", PQ.a); } catch (x) { /* facultatif */ } }
     try { localStorage.setItem("mf-pq-tab", PQ.tab); } catch (x) { /* facultatif */ }
-    pqRender(); if (t.dataset.pqa) { var b = $("pqx"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); }
+    pqRender(); if (t.dataset.pqa) { var b = $("pqx"); ficheFx(b); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); }
   });
   document.addEventListener("change", function (e) { var t = e.target; if (t.dataset && t.dataset.pqsel) { PQ.a = t.value; try { localStorage.setItem("mf-pq-a", PQ.a); } catch (x) { /* facultatif */ } pqRender(); } });
 

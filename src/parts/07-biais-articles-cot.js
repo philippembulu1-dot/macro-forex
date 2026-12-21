@@ -635,7 +635,7 @@
       '<header class="rdhead"><div class="rdtop"><span class="rdchip">' + esc(it.src || host) + "</span>" + relBadge(it) + (when ? '<span class="rdwhen">' + when + " · heure de Kinshasa</span>" : "") + '<button type="button" class="btn rdx-close" data-rdclose="1" aria-label="Fermer">✕</button></div>' +
       '<h2 class="rdt" id="rdT">' + esc(it.t) + "</h2>" + (it.a && it.a.length ? '<div class="rdtags">' + it.a.map(function (a) { return "<span>" + esc(typeof nwAn === "function" ? nwAn(a) : a) + "</span>"; }).join("") + "</div>" : "") + "</header>" +
       '<div class="rdcols' + (side ? "" : " one") + '"><main class="rdmain"><p class="rdfr" id="rdFr" hidden></p>' + body + '<p class="rdtrst" id="rdTrSt" hidden></p>' + srcl + "</main>" + (side ? '<aside class="rdside">' + side + "</aside>" : "") + "</div></div>";
-    box.hidden = false; document.body.classList.add("rdon");
+    box.hidden = false; document.body.classList.add("rdon"); ficheFx(box);
     box._back = document.activeElement; var c = box.querySelector(".rdx-close"); if (c) c.focus();
     box._it = it;
     if (it.full) { LN.art = LN.art || {}; LN.art[it.l] = it.full; } /* texte déjà récupéré par le robot (sites qui refusent le relais) */
@@ -832,6 +832,7 @@
   document.addEventListener("click", function (e) {
     if (e.target.closest && e.target.closest("#thBtn")) {
       try { localStorage.setItem("mf-theme", document.documentElement.classList.contains("theme-clair") ? "sombre" : "clair"); } catch (x) { /* stockage indisponible */ }
+      location.reload(); return; /* 21 déc. 2026 : chaque thème a ses propres fichiers */
       thApply(); return;
     }
     if (e.target.closest && e.target.closest("#dnBtn")) {

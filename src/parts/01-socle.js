@@ -1431,6 +1431,7 @@
       '<details class="anap anadet"><summary>Statistiques détaillées des ' + have.length + ' économies</summary><div class="anascroll"><table class="anat"><thead><tr><th>Pays</th><th class="r">Dernier</th><th class="r">Plus bas</th><th class="r">Plus haut</th><th class="r" title="Part des publications inférieures ou égales">Rang</th><th class="r" title="Écart à la moyenne, en écarts-types">Écart-type</th><th class="r">Surprise moyenne (6)</th><th class="r">Au-dessus du consensus</th><th class="r">Publications</th></tr></thead><tbody>' + stRows + "</tbody></table></div></details>" +
       (how ? '<section class="anap"><header><h2>Comment le lire</h2></header><p class="anatxt">' + esc(how[1]) + "</p></section>" : "") +
       '<p class="anasrc">Chiffres publiés, consensus et précédents : calendrier économique relevé par le robot (TradingView, non officiel, environ 14 publications par indicateur). Composantes : ' + (anaCur.c === "EUR" ? "Eurostat (postes de l'IPCH), calendrier des pays de la zone euro" : "BLS, FRED, ISM") + ' ; fourchettes des prévisions : Econoday. Lecture éducative, pas un conseil.</p></div>';
+    if (!ov.classList.contains("on")) ficheFx(ov);
     ov.classList.add("on"); document.documentElement.classList.add("anaopen"); ov.scrollTop = keepScroll;
     var H = window.innerWidth >= 2600 ? 560 : window.innerWidth >= 1900 ? 440 : window.innerWidth >= 1100 ? 360 : 260;
     var mainS = [];

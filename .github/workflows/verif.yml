@@ -26,7 +26,7 @@ jobs:
       - name: Contrôle du code (noms en double, scripts Python, numéro de version)
         run: python scripts/check_static.py
       - name: Syntaxe JavaScript
-        run: node --check src/app.js && node --check sw.js && echo "Syntaxe correcte"
+        run: node --check src/app.js && node --check src/app-clair.js && node --check sw.js && echo "Syntaxe correcte"
       - name: Données récentes (branche data)
         run: git fetch -q origin data && git checkout -q FETCH_HEAD -- data/ && git reset -q && echo "Données reprises"
       - name: Navigateur de test

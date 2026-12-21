@@ -507,8 +507,14 @@
         })), axes: [Object.assign({}, ax), Object.assign({ size: 56, values: function (u, v) { return v.map(function (x) { return x == null ? "" : fmtN(x, dec) + unit; }); } }, ax)] }, cols.length ? [X].concat(cols) : [X], box));
     }).catch(function () { box.innerHTML = '<p class="note">Graphique indisponible (bibliothèque uPlot injoignable).</p>'; });
   }
+  /* 21 déc. 2026 : effet d'ouverture des fiches, le même dans toutes les rubriques : fond flouté, titre qui s'écrit, puis contenu.
+     Fait en CSS (le texte n'est pas modifié : la traduction et la lecture d'écran ne sont pas gênées) ; moins d'une demi-seconde. */
+  function ficheFx(box) {
+    if (!box) return; clearTimeout(box._fx); box.classList.remove("ffx"); void box.offsetWidth; box.classList.add("ffx");
+    box._fx = setTimeout(function () { box.classList.remove("ffx"); }, 900);
+  }
   function openDetail(o) {
-    var back = $("dback"), dr = $("drawer");
+    var back = $("dback"), dr = $("drawer"), neuf = !dr.classList.contains("on") || dr._t !== o.t; dr._t = o.t;
     dr.innerHTML = '<div class="dtop"><h2>' + esc(o.t) + '</h2><button type="button" class="copybtn" id="dcopy" aria-label="Copier les données de la fiche">Copier</button><button type="button" class="x" id="dclose" aria-label="Fermer">✕</button></div>' +
       '<div class="dval">' + o.val + '</div><div class="dsub">' + (o.sub || "") + "</div>" +
       (o.chart ? '<h3>Historique</h3><svg id="dchart" class="chart" viewBox="0 0 520 210" role="img" aria-label="Historique"></svg>' : "") +
@@ -521,7 +527,7 @@
     if (o.chart) dateChart($("dchart"), o.chart); /* remplace la courbe par uPlot (axe de dates) quand c'est possible */
     var ctext = o.copy || [o.t, String(o.val || "").replace(/<[^>]+>/g, ""), String(o.sub || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(), String(o.now || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(), o.src ? "Source : " + o.src : ""].filter(Boolean).join("\n");
     $("dcopy").onclick = function () { copyText(ctext, $("dcopy")); };
-    countUp(dr);
+    countUp(dr); if (neuf) { dr.scrollTop = 0; ficheFx(dr); }
     back.classList.add("on"); dr.classList.add("on"); dr.setAttribute("aria-hidden", "false");
     lastFocus = document.activeElement; $("dclose").focus();
   }

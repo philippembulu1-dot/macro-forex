@@ -13,9 +13,8 @@ open("build.json", "w", encoding="utf-8", newline="\n").write('{"b": "%s"}\n' % 
 # 13 déc. 2026 : numéro de version dans les adresses du programme et du style (index.html). Juste après un envoi, le serveur
 # de GitHub garde l'ancien fichier en mémoire jusqu'à 10 min ; une adresse nouvelle l'oblige à servir le fichier à jour.
 h = open("index.html", encoding="utf-8").read()
-h2 = re.sub(r'href="styles/app\.css(\?b=[^"]*)?"', 'href="styles/app.css?b=%s"' % new, h, count=1)
-h2 = re.sub(r'src="src/app\.js(\?b=[^"]*)?"', 'src="src/app.js?b=%s"' % new, h2, count=1)
-assert h2.count("?b=" + new) == 2, "index.html : adresses du programme ou du style introuvables"
+h2 = re.sub(r'var MFB = "[^"]*"', 'var MFB = "%s"' % new, h, count=1)   # 21 déc. 2026 : un seul numéro, pour les deux thèmes
+assert h2.count(new) == 1, "index.html : adresses du programme ou du style introuvables"
 open("index.html", "w", encoding="utf-8", newline="").write(h2)
 import time
 for essai in range(3):   # 13 déc. 2026 : src/app.js peut être bloqué un instant sous Windows (serveur local, antivirus) : on réessaie

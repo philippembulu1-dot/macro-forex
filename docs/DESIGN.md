@@ -13,7 +13,7 @@ SECRETS » d'Aupa Traders, 7:32-12:50). Code : bloc « Aspect version 4 » de `s
 - **Bandeau** sous l'en-tête : badge `LIVE` (doré clignotant si les cours ont moins de 3 min, sinon « DIFFÉRÉ » ou « FERMÉ ») + Sydney, Tokyo, Londres, New York ouvert / fermé.
 - **Choix exclusif** : piste sombre, option choisie pleine dorée, texte noir, majuscules à chasse fixe.
 - **Tableaux** serrés, en-têtes en petites majuscules ; ligne surlignée au survol avec liseré doré à gauche.
-- **Clic** : éclair doré (contour qui s'allume puis s'éteint) sur l'élément touché. **Fiche de détail** : glisse depuis la droite, bord doré.
+- **Clic** : éclair doré (contour qui s'allume puis s'éteint) sur l'élément touché. **Fiche de détail** (21 déc. 2026) : au centre de l'écran, terminal flouté derrière, titre qui s'écrit puis contenu (`ficheFx`, classe `ffx`, moins d'une demi-seconde) ; en bas de l'écran sur téléphone.
 - Chiffres toujours en IBM Plex Mono ; hausse `#3fbf86`, baisse `#e5586c` ; couleurs des pays inchangées (`ANA_COL`).
 - Règles de contenu inchangées (chaque bloc : titre + phrase de lecture ; date et source sur chaque donnée).
 
@@ -58,3 +58,7 @@ Validée par l'utilisateur à partir de la vue d'analyse des indicateurs, inspir
 - Chaque bloc : titre court + une phrase grise qui dit comment le lire.
 - Une phrase de lecture automatique en français simple quand c'est utile.
 - Toute donnée garde sa date et sa source (règles 2 et 3 du cahier des charges).
+
+## Thème clair (21 déc. 2026)
+- Fabriqué par `scripts/theme_clair.py` (lancé par `build_app.py`) : `styles/clair.css` et `src/app-clair.js`, jamais modifiés à la main. On écrit toujours les couleurs du thème sombre ; la version claire est calculée.
+- Couleurs à garder telles quelles (drapeaux, réglages propres au clair) : entre `/*clair:non*/` et `/*clair:oui*/`.

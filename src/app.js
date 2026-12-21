@@ -1431,6 +1431,7 @@
       '<details class="anap anadet"><summary>Statistiques détaillées des ' + have.length + ' économies</summary><div class="anascroll"><table class="anat"><thead><tr><th>Pays</th><th class="r">Dernier</th><th class="r">Plus bas</th><th class="r">Plus haut</th><th class="r" title="Part des publications inférieures ou égales">Rang</th><th class="r" title="Écart à la moyenne, en écarts-types">Écart-type</th><th class="r">Surprise moyenne (6)</th><th class="r">Au-dessus du consensus</th><th class="r">Publications</th></tr></thead><tbody>' + stRows + "</tbody></table></div></details>" +
       (how ? '<section class="anap"><header><h2>Comment le lire</h2></header><p class="anatxt">' + esc(how[1]) + "</p></section>" : "") +
       '<p class="anasrc">Chiffres publiés, consensus et précédents : calendrier économique relevé par le robot (TradingView, non officiel, environ 14 publications par indicateur). Composantes : ' + (anaCur.c === "EUR" ? "Eurostat (postes de l'IPCH), calendrier des pays de la zone euro" : "BLS, FRED, ISM") + ' ; fourchettes des prévisions : Econoday. Lecture éducative, pas un conseil.</p></div>';
+    if (!ov.classList.contains("on")) ficheFx(ov);
     ov.classList.add("on"); document.documentElement.classList.add("anaopen"); ov.scrollTop = keepScroll;
     var H = window.innerWidth >= 2600 ? 560 : window.innerWidth >= 1900 ? 440 : window.innerWidth >= 1100 ? 360 : 260;
     var mainS = [];
@@ -2436,7 +2437,7 @@
     var t = e.target.closest && e.target.closest("[data-cqtab],[data-cqa]"); if (!t) return; e.preventDefault();
     if (t.dataset.cqtab) CQ.tab = t.dataset.cqtab; else { CQ.a = t.dataset.cqa; CQ.tab = "marche"; try { localStorage.setItem("mf-cq-a", CQ.a); } catch (x) { /* facultatif */ } }
     try { localStorage.setItem("mf-cq-tab", CQ.tab); } catch (x) { /* facultatif */ }
-    cqRender(); if (t.dataset.cqa) { var b = $("cqx"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); }
+    cqRender(); if (t.dataset.cqa) { var b = $("cqx"); ficheFx(b); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); }
   });
   document.addEventListener("change", function (e) { var t = e.target; if (t.dataset && t.dataset.cqsel) { CQ.a = t.value; try { localStorage.setItem("mf-cq-a", CQ.a); } catch (x) { /* facultatif */ } cqRender(); } });
   /* ---------- COT « Tableau » (13 déc. 2026) : vue simple en un écran, par famille de marchés ----------
@@ -4576,6 +4577,7 @@
   function calGood(e, a, f) { var pb = (typeof PB !== "undefined" ? PB.filter(function (p) { return p[0].test(e.t); })[0] : null), dir = pb ? pb[3] : (/Unemployment|Claims|Jobless|Inventories/i.test(e.t) ? -1 : 1); return a === f ? 0 : (a > f ? 1 : -1) * (dir || 1); }
   /* ---------- Calendrier, dessin pro (7 déc. 2026) : jour en bandeau, drapeau, point d'impact, panneau « La semaine » ---------- */
   function calDk(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  /*clair:non*/
   function calFlag(c) {
     if (c === "USD") { var st = ""; for (var i = 0; i < 7; i++) st += '<rect y="' + (i * 12 / 6.5).toFixed(2) + '" width="18" height="' + (12 / 13).toFixed(2) + '" fill="#b22234"/>'; return '<svg class="calflag" viewBox="0 0 18 12" aria-hidden="true"><rect width="18" height="12" fill="#fff"/>' + st + '<rect width="7.6" height="6.5" fill="#3c3b6e"/></svg>'; }
     if (c === "EUR") { var d = ""; for (var k = 0; k < 12; k++) { var an = k * Math.PI / 6; d += '<circle cx="' + (9 + 3.6 * Math.cos(an)).toFixed(2) + '" cy="' + (6 + 3.6 * Math.sin(an)).toFixed(2) + '" r=".55" fill="#ffcc00"/>'; } return '<svg class="calflag" viewBox="0 0 18 12" aria-hidden="true"><rect width="18" height="12" fill="#003399"/>' + d + "</svg>"; }
@@ -4591,6 +4593,7 @@
     if (c === "CNY") return sv('<rect width="18" height="12" fill="#de2910"/><circle cx="3.6" cy="3.2" r="1.6" fill="#ffde00"/>');
     return '<span class="calflag calflag-x"></span>';
   }
+  /*clair:oui*/
   /* jours fériés et séances courtes aux États-Unis : les 6 prochains (calcul des règles officielles de la Bourse de New York) */
   function calHolList(now) {
     var y = new Date(now).getFullYear(), t0 = calDk(new Date(now));
@@ -5491,7 +5494,7 @@
     if (t.dataset.pqall) { PQ.all = PQ.all ? 0 : 1; pqRender(); return; }
     if (t.dataset.pqtab) PQ.tab = t.dataset.pqtab; else { PQ.a = t.dataset.pqa; PQ.tab = "paire"; try { localStorage.setItem("mf-pq-a", PQ.a); } catch (x) { /* facultatif */ } }
     try { localStorage.setItem("mf-pq-tab", PQ.tab); } catch (x) { /* facultatif */ }
-    pqRender(); if (t.dataset.pqa) { var b = $("pqx"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); }
+    pqRender(); if (t.dataset.pqa) { var b = $("pqx"); ficheFx(b); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); }
   });
   document.addEventListener("change", function (e) { var t = e.target; if (t.dataset && t.dataset.pqsel) { PQ.a = t.value; try { localStorage.setItem("mf-pq-a", PQ.a); } catch (x) { /* facultatif */ } pqRender(); } });
 
@@ -9518,7 +9521,7 @@
       '<header class="rdhead"><div class="rdtop"><span class="rdchip">' + esc(it.src || host) + "</span>" + relBadge(it) + (when ? '<span class="rdwhen">' + when + " · heure de Kinshasa</span>" : "") + '<button type="button" class="btn rdx-close" data-rdclose="1" aria-label="Fermer">✕</button></div>' +
       '<h2 class="rdt" id="rdT">' + esc(it.t) + "</h2>" + (it.a && it.a.length ? '<div class="rdtags">' + it.a.map(function (a) { return "<span>" + esc(typeof nwAn === "function" ? nwAn(a) : a) + "</span>"; }).join("") + "</div>" : "") + "</header>" +
       '<div class="rdcols' + (side ? "" : " one") + '"><main class="rdmain"><p class="rdfr" id="rdFr" hidden></p>' + body + '<p class="rdtrst" id="rdTrSt" hidden></p>' + srcl + "</main>" + (side ? '<aside class="rdside">' + side + "</aside>" : "") + "</div></div>";
-    box.hidden = false; document.body.classList.add("rdon");
+    box.hidden = false; document.body.classList.add("rdon"); ficheFx(box);
     box._back = document.activeElement; var c = box.querySelector(".rdx-close"); if (c) c.focus();
     box._it = it;
     if (it.full) { LN.art = LN.art || {}; LN.art[it.l] = it.full; } /* texte déjà récupéré par le robot (sites qui refusent le relais) */
@@ -9715,6 +9718,7 @@
   document.addEventListener("click", function (e) {
     if (e.target.closest && e.target.closest("#thBtn")) {
       try { localStorage.setItem("mf-theme", document.documentElement.classList.contains("theme-clair") ? "sombre" : "clair"); } catch (x) { /* stockage indisponible */ }
+      location.reload(); return; /* 21 déc. 2026 : chaque thème a ses propres fichiers */
       thApply(); return;
     }
     if (e.target.closest && e.target.closest("#dnBtn")) {
@@ -10449,8 +10453,14 @@
         })), axes: [Object.assign({}, ax), Object.assign({ size: 56, values: function (u, v) { return v.map(function (x) { return x == null ? "" : fmtN(x, dec) + unit; }); } }, ax)] }, cols.length ? [X].concat(cols) : [X], box));
     }).catch(function () { box.innerHTML = '<p class="note">Graphique indisponible (bibliothèque uPlot injoignable).</p>'; });
   }
+  /* 21 déc. 2026 : effet d'ouverture des fiches, le même dans toutes les rubriques : fond flouté, titre qui s'écrit, puis contenu.
+     Fait en CSS (le texte n'est pas modifié : la traduction et la lecture d'écran ne sont pas gênées) ; moins d'une demi-seconde. */
+  function ficheFx(box) {
+    if (!box) return; clearTimeout(box._fx); box.classList.remove("ffx"); void box.offsetWidth; box.classList.add("ffx");
+    box._fx = setTimeout(function () { box.classList.remove("ffx"); }, 900);
+  }
   function openDetail(o) {
-    var back = $("dback"), dr = $("drawer");
+    var back = $("dback"), dr = $("drawer"), neuf = !dr.classList.contains("on") || dr._t !== o.t; dr._t = o.t;
     dr.innerHTML = '<div class="dtop"><h2>' + esc(o.t) + '</h2><button type="button" class="copybtn" id="dcopy" aria-label="Copier les données de la fiche">Copier</button><button type="button" class="x" id="dclose" aria-label="Fermer">✕</button></div>' +
       '<div class="dval">' + o.val + '</div><div class="dsub">' + (o.sub || "") + "</div>" +
       (o.chart ? '<h3>Historique</h3><svg id="dchart" class="chart" viewBox="0 0 520 210" role="img" aria-label="Historique"></svg>' : "") +
@@ -10463,7 +10473,7 @@
     if (o.chart) dateChart($("dchart"), o.chart); /* remplace la courbe par uPlot (axe de dates) quand c'est possible */
     var ctext = o.copy || [o.t, String(o.val || "").replace(/<[^>]+>/g, ""), String(o.sub || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(), String(o.now || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(), o.src ? "Source : " + o.src : ""].filter(Boolean).join("\n");
     $("dcopy").onclick = function () { copyText(ctext, $("dcopy")); };
-    countUp(dr);
+    countUp(dr); if (neuf) { dr.scrollTop = 0; ficheFx(dr); }
     back.classList.add("on"); dr.classList.add("on"); dr.setAttribute("aria-hidden", "false");
     lastFocus = document.activeElement; $("dclose").focus();
   }
@@ -13360,7 +13370,7 @@
   }
   document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-bctab],[data-bcsel],[data-bcc]"); if (!t) return; e.preventDefault();
     if (t.dataset.bctab) BC.tab = t.dataset.bctab; else { BC.c = t.dataset.bcsel || t.dataset.bcc; BC.tab = "banque"; }
-    bcSave(); bcRender(); if (t.dataset.bcsel) { var b = $("bcx"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); } });
+    bcSave(); bcRender(); if (!t.dataset.bctab) ficheFx($("bcx")); if (t.dataset.bcsel) { var b = $("bcx"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); } });
   /* ---------- Taux et courbes (refait le 3 déc. 2026) : les taux maintenant, courbes, règle de Taylor, zone euro, écarts entre pays ---------- */
   var TC = { tab: "now", cmp: "m1", per: 182, rper: 365 }, TC_CV = {};
   try { TC.tab = localStorage.getItem("mf-tc") || "now"; var tq = JSON.parse(localStorage.getItem("mf-tc2") || "{}"); ["cmp", "per", "rper"].forEach(function (k) { if (tq[k]) TC[k] = tq[k]; }); } catch (x) { /* facultatif */ }
@@ -15676,7 +15686,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-20T23:11:55"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-21T15:04:53"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
