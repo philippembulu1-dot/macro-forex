@@ -877,7 +877,7 @@
   var IND_CC = { EUR: "EU", GBP: "GB", JPY: "JP", CHF: "CH", AUD: "AU", CAD: "CA", NZD: "NZ" };
   function tvInd(k, c) {
     var cc = IND_CC[c]; if (!cc || typeof tvEU !== "function") return null;
-    var RX = { pmim: /(^|\s)Manufacturing PMI( Final)?$|^Business NZ PMI$/, pmis: /Services PMI( Final)?$/, trade: /^Balance of Trade$/,
+    var RX = { pmim: /(^|\s)Manufacturing PMI( Final| Flash)?$|^Business NZ PMI$/, pmis: /Services PMI( Final| Flash)?$/, /* 21 déc. 2026 : le flash de décembre passe avant le final de novembre */ trade: /^Balance of Trade$/,
       conf: /^(GfK|Gfk) Consumer Confidence$|^Consumer Confidence( Flash| Final| Index)?$|^Westpac Consumer Confidence Index$|^ANZ Roy Morgan Consumer Confidence$/,
       retail: c === "CHF" ? /^Retail Sales YoY$/ : c === "NZD" ? /^Retail Sales QoQ$/ : /^Retail Sales MoM( Final)?$/, core: /^Core Inflation Rate YoY( Final| Flash)?$/,
       /* 28 nov. 2026 : inflation, chômage et salaires suivent aussi le calendrier (chiffre du jour de publication) */

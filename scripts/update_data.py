@@ -2526,7 +2526,8 @@ def apply_published(data):
     """21 déc. 2026 : inflation telle qu'elle a été annoncée (calendrier TradingView, bloc « euguide ») quand notre source calcule ou retarde.
     Japon : le fichier e-Stat est resté en base 2020 (2,7 %) alors que le Japon publie en base 2025 (2,5 %). Sous-jacente : l'OCDE s'était
     arrêtée à 2021 pour le Japon et à août 2026 pour les États-Unis, et sa définition n'est pas celle de l'ONS (3,0 % contre 2,8 % annoncé)."""
-    tv = (data.get("eu_guide") or {}).get("tv") or {}
+    # relance ciblée du robot 2 : ces blocs ne sont pas dans « data », on lit ceux du passage précédent (sinon il remettait 2,7 %)
+    tv = (data.get("eu_guide") or PREVIOUS.get("eu_guide") or {}).get("tv") or {}
     def pub(key):
         r = [x for x in tv.get(key) or [] if x.get("a") is not None and x.get("d", "") <= NOW.strftime("%Y-%m-%dT%H:%M:%SZ")]
         if not r:
@@ -2544,7 +2545,7 @@ def apply_published(data):
         if r and (core.get(cc) or {}).get("asof", "") <= r["asof"]:
             core[cc] = r
             did.append("sous-jacente " + cc)
-    D = (data.get("derived") or {}).get("us_core")
+    D = (data.get("derived") or {}).get("us_core") or (PREVIOUS.get("derived") or {}).get("us_core")
     if D and D.get("v") is not None and (core.get("US") or {}).get("asof", "") <= D["asof"]:
         core["US"] = {"v": D["v"], "prev": D.get("prev"), "asof": D["asof"], "via": "BLS"}
         did.append("sous-jacente US")
