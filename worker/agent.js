@@ -580,7 +580,7 @@ async function tvCal(req) {
       { headers: { "Origin": "https://www.tradingview.com", "Referer": "https://www.tradingview.com/", "User-Agent": "Mozilla/5.0 (macro-forex relais)", "Accept": "application/json" }, cf: { cacheTtl: 10, cacheEverything: true } });
     if (!r.ok) throw new Error("TradingView " + r.status);
     const j = await r.json();
-    const rows = (j.result || []).filter(e => e.actual !== null && e.actual !== undefined).map(e => ({ t: String(e.title || "").slice(0, 90), c: e.country, d: e.date, a: e.actual, f: e.forecast, p: e.previous, u: e.unit || "", s: e.scale || "" }));
+    const rows = (j.result || []).map(e => ({ t: String(e.title || "").slice(0, 90), c: e.country, d: e.date, a: e.actual === undefined ? null : e.actual, /* 21 déc. 2026 : lignes prévues comprises (a vide), pour choisir la bonne ligne */ f: e.forecast, p: e.previous, u: e.unit || "", s: e.scale || "" }));
     return new Response(JSON.stringify({ rows, at: new Date().toISOString() }), { headers: h });
   } catch (e) { return new Response(JSON.stringify({ error: String(e && e.message || e).slice(0, 120) }), { status: 502, headers: h }); }
 }

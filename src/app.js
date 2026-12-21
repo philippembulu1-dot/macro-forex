@@ -887,7 +887,7 @@
     var x = tvEU(cc, RX); if (!x || (x.d && ageDays(x.d) > 120)) return null;
     /* 16 déc. 2026 : la balance suisse arrive en millions (« 4089M ») et s'affichait 4089 dans une colonne en milliards */
     if (k === "trade" && x.sc && x.sc !== "B") { var f_ = { K: 1e-6, M: 1e-3, T: 1e3 }[x.sc] || 1, r_ = function (v) { return v === null || v === undefined ? v : Math.round(v * f_ * 1000) / 1000; }; x = Object.assign({}, x, { v: r_(x.v), prev: r_(x.prev) }); }
-    return { v: x.v, p: x.prev !== null && x.prev !== undefined ? x.prev : x.v, per: x.d ? shortD(x.d) : "dernier publié", src: "calendrier économique (TradingView), « " + x.t + " »" + (x.d ? ", publié le " + x.d : ", dernier chiffre publié") };
+    return { v: x.v, p: x.prev !== null && x.prev !== undefined ? x.prev : x.v, dd: x.d || null, per: x.d ? shortD(x.d) : "dernier publié", src: "calendrier économique (TradingView), « " + x.t + " »" + (x.d ? ", publié le " + x.d : ", dernier chiffre publié") };
   }
   /* Calendrier TradingView pour les États-Unis (séries « tv.<titre> » relevées par le robot) : dernier chiffre réel publié.
      Vérifié le 28 nov. 2026 : ventes au détail d'octobre +0,2 % comme le communiqué du Census (la mémoire Forex Factory
@@ -899,7 +899,42 @@
     all.sort(function (a, b) { return a.d < b.d ? -1 : 1; });
     var l = all[all.length - 1]; if (ageDays(l.d) > 75) return null;
     var pv = l.p !== null && l.p !== undefined ? l.p : all.length > 1 ? all[all.length - 2].a : l.a;
-    return { v: l.a, p: pv, per: shortD(l.d), src: "calendrier économique (TradingView), « " + l.t + " », publié le " + l.d };
+    return { v: l.a, p: pv, dd: l.d, per: shortD(l.d), src: "calendrier économique (TradingView), « " + l.t + " », publié le " + l.d };
+  }
+  /* 21 déc. 2026 (demande : « dès qu'une donnée sort, elle doit être actualisée aussi dans les données macro ») : quand le calendrier
+     a déjà le chiffre d'un mois plus récent que la source officielle (BLS, BEA, FRED, Eurostat, OCDE), le tableau prend celui du
+     calendrier ; la source officielle reprend la main dès qu'elle est relue. Nombre : décalage habituel, en mois, entre le mois
+     mesuré et la date de publication. */
+  var REL_US = { cpi: [/^Inflation Rate YoY$/, 1], core: [/^Core Inflation Rate YoY$/, 1], unemp: [/^Unemployment Rate$/, 1], nfp: [/^Non Farm Payrolls$/, 1], pce: [/^PCE Price Index YoY$/, 1], pcec: [/^Core PCE Price Index YoY$/, 1],
+    ppi: [/^PPI YoY$/, 1], ahe: [/^Average Hourly Earnings YoY$/, 1], wage: [/^Average Hourly Earnings YoY$/, 1], claims: [/^Initial Jobless Claims$/, 0], jolts: [/^JOLTs Job Openings$/, 2] };
+  var REL_GDP = { gdpq: /^GDP Growth Rate QoQ( Flash| Prel| Adv| 2nd Est| 3rd Est| Final)?$/, gdpy: /^GDP Growth Rate YoY( Flash| Prel| Adv| 2nd Est| 3rd Est| Final)?$/ };
+  function relAsof(k, c) {
+    var D = AUTO.derived || {}, I = (AUTO.infl_us && AUTO.infl_us.s) || {}, N = AUTO.national || {}, o = null;
+    if (c === "USD") o = { cpi: D.us_cpi, core: D.us_core, unemp: D.us_unemp, nfp: D.us_nfp, pce: D.us_pce, pcec: D.us_pce_core, ppi: I.ppi, ahe: I.ahe, wage: I.ahe, claims: fred("ICSA"), jolts: fred("JTSJOL") }[k];
+    else if (k === "cpi") o = N["cpi_" + CCODE[c]];
+    else if (k === "core" && c === "EUR") o = AUTO.core && AUTO.core.EZ;
+    return o ? String(o.last_obs || o.asof || "").slice(0, 10) : "";
+  }
+  function relNewer(k, c, o) {
+    if (!AUTO || !o) return null; var t = null, mref, as, q;
+    if (REL_GDP[k]) {
+      if (c === "USD" || !(q = /^(\d{4})-Q(\d)$/.exec(o.t || ""))) return null; /* États-Unis : le calendrier donne un rythme annualisé, autre mesure */
+      var x = tvEU(IND_CC[c], REL_GDP[k]); if (!x || !x.d || ageDays(x.d) > 120) return null;
+      var y = +x.d.slice(0, 4), qq = Math.ceil(+x.d.slice(5, 7) / 3) - 1; if (!qq) { qq = 4; y--; }
+      return y * 4 + qq > +q[1] * 4 + +q[2] ? { v: x.v, p: x.prev !== null && x.prev !== undefined ? x.prev : o.v, per: "T" + qq + " " + y, src: "calendrier économique (TradingView), « " + x.t + " », publié le " + x.d } : null;
+    }
+    var R = c === "USD" ? REL_US[k] : k === "cpi" || (k === "core" && c === "EUR") ? [null, 1] : null; if (!R) return null;
+    as = relAsof(k, c); t = c === "USD" ? tvUS(R[0]) : tvInd(k, c); if (!as || !t || !t.dd) return null;
+    if (k === "claims") { if ((Date.parse(t.dd) - Date.parse(as)) / 864e5 < 8) return null; }
+    else {
+      mref = +t.dd.slice(0, 4) * 12 + +t.dd.slice(5, 7) - R[1]; if (c === "EUR" && +t.dd.slice(8, 10) >= 25) mref++; /* estimation flash publiée en fin de mois */
+      if (mref <= +as.slice(0, 4) * 12 + +as.slice(5, 7)) return null;
+    }
+    var f = k === "jolts" ? 1000 : 1, r = { v: Math.round(t.v * f * 1000) / 1000, p: t.p === null || t.p === undefined ? o.v : Math.round(t.p * f * 1000) / 1000, per: t.per, src: t.src + " ; la source officielle prendra le relais à sa prochaine lecture", lvl: null };
+    if (k !== "claims" && Math.abs(r.v - o.v) < 0.06 && Math.abs(r.p - o.p) < 0.06) return null; /* même publication déjà lue à la source */
+    if (k === "claims") { var h = (fred("ICSA") || {}).hist || []; if (h.length > 3) r.p = h[h.length - 4][1]; } /* comme la case habituelle : il y a environ 1 mois */
+    if (["cpi", "core", "pce", "pcec"].indexOf(k) >= 0 && c === "USD") r.lvl = inflLvl(r.v);
+    return r;
   }
   function indAuto(k, c) {
     /* chiffre réel du calendrier en priorité (le plus récent), puis sources officielles, puis dernier chiffre publié */
@@ -907,7 +942,18 @@
     if (c === "USD" && k === "conf") { var uc = tvUS(/^Michigan Consumer Sentiment (Final|Prel)$/); if (uc) { uc.src = "Université du Michigan, sentiment des consommateurs ; " + uc.src; return uc; } }
     var t = c !== "USD" && ["pmim", "pmis", "retail", "trade", "conf", "unemp", "wage"].indexOf(k) >= 0 ? tvInd(k, c) : null;
     if (t && t.per !== "dernier publié") return t;
-    return indAuto0(k, c) || t || (c !== "USD" ? tvInd(k, c) : null);
+    var o_ = indAuto0(k, c), nw_ = null; try { nw_ = relNewer(k, c, o_); } catch (x) { /* calendrier pas encore lu */ }
+    return nw_ || o_ || t || (c !== "USD" ? tvInd(k, c) : null);
+  }
+  /* mémoire du calendrier + chiffres sortis depuis (3 derniers jours), lus en direct (21 déc. 2026) */
+  function ffLive() {
+    var M = AUTO.ffmem || {}, C = typeof CAL === "function" ? CAL() : null, now = Date.now(), O = null; if (!C || !C.events) return M;
+    C.events.forEach(function (e) {
+      if (!e.a) return; var t = Date.parse(e.d); if (!(t <= now) || t < now - 3 * 864e5) return;
+      var key = e.c + "|" + e.t, d = new Date(t).toISOString().slice(0, 10), m = M[key]; if (m && (m.d > d || (m.d === d && m.a !== undefined && m.a !== ""))) return;
+      if (!O) O = Object.assign({}, M); O[key] = { d: d, p: e.p, a: e.a };
+    });
+    return O || M;
   }
   function indAuto0(k, c) {
     if (!AUTO) return null;
@@ -991,7 +1037,7 @@
       return { v: l[1], p: o.length > 1 ? o[o.length - 2][1] : l[1], per: String(l[0]).replace(/^(\d{4})-Q(\d)$/, "T$2 $1").replace(/^(\d{4})-(\d{2})$/, function (a, y, mm) { return MOIS[+mm - 1]; }), src: "OCDE (indicateurs clés), " + l[0], t: l[0] };
     };
     /* Calendrier : dernier chiffre publié mémorisé par le robot (champ « précédent » de Forex Factory) */
-    var M = AUTO.ffmem || {}, ff = function (rx) {
+    var M = ffLive(), ff = function (rx) {
       /* 28 nov. 2026 : la zone euro ne prend plus le PMI français ou allemand (« French Flash Manufacturing PMI »),
          et l'indice LSEG/Ipsos n'est pas la confiance des consommateurs suivie (GfK, Westpac, Michigan…). */
       var best = null; Object.keys(M).forEach(function (key) { var p = key.split("|"), tt = p.slice(1).join("|"); if (p[0] === c && !/^\[/.test(tt) && !/^(French|German|Italian|Spanish) /.test(tt) && !/LSEG|Ipsos/.test(tt) && rx.test(tt) && (!best || M[key].d > best.d)) best = { d: M[key].d, p: M[key].p, a: M[key].a, t: tt }; });
@@ -3191,6 +3237,14 @@
 
   /* ---------- Écarts de taux ---------- */
   var CCODE = { USD: "US", EUR: "EZ", GBP: "GB", JPY: "JP", CHF: "CH", AUD: "AU", CAD: "CA", NZD: "NZ" };
+  /* 21 déc. 2026 : taux décidé, lu dans le calendrier dès l'annonce (zone euro : taux de dépôt) */
+  function calRate(c) {
+    var b = null, now = Date.now(), put = function (d, v) { var t = Date.parse(d); if (v === null || v === undefined || isNaN(v) || !(t <= now) || t < now - 20 * 864e5) return; if (!b || t > b.t) b = { t: t, d: new Date(t).toISOString().slice(0, 10), v: v }; };
+    if (c === "EUR") { (((AUTO && AUTO.eu_guide && AUTO.eu_guide.tv) || {})["EU|Deposit Facility Rate"] || []).forEach(function (e) { put(e.d, e.a); }); return b; }
+    var C = typeof CAL === "function" ? CAL() : null; if (!C || !C.events || typeof tvCb !== "function") return null;
+    C.events.forEach(function (e) { if (e.c === c && e.a && (tvCb(e) || /^(Fed )?Interest Rate( Decision)?$/.test(e.t))) put(e.d, numOf(e.a)); });
+    return b;
+  }
   function policyRate(m) {
     var a = null, cc = CCODE[m.c];
     if (m.c === "USD") { var f = fedUp(); if (f) a = { v: f.v, d: f.asof, s: f.via || "FRED" }; }
@@ -3210,6 +3264,9 @@
     var nwD = nw ? nw.v - (m.c === "USD" ? a.v - 0.125 : a.v) : 0, nwStep = Math.abs(nwD / 0.25 - Math.round(nwD / 0.25)) < 0.01 && Math.abs(nwD) <= 1.0001, nwDir = !nw || nw.act === "maintien" || (nw.act === "hausse" ? nwD > 0 : nwD < 0);
     /* garde-fous : un changement de taux se fait par paliers de 0,25 point, d'un point au plus, et dans le sens annoncé */
     if (a && nw && nwStep && nwDir && nw.d > String(a.since || a.d).slice(0, 10) && Math.abs(nwD) > 0.001) a = { v: nw.v, d: nw.d, s: "décision du " + shortD(nw.d) + " annoncée dans la presse (" + nw.cb + ")", since: nw.d, prev: a.v, recent: true };
+    /* mêmes garde-fous pour le calendrier : palier de 0,25 point, un point au plus, décision plus récente que le dernier changement connu */
+    var cr = null; try { cr = calRate(m.c); } catch (x) { /* calendrier pas encore lu */ }
+    if (a && cr && cr.d > String(a.since || a.d).slice(0, 10)) { var crD = cr.v - a.v; if (Math.abs(crD) > 0.001 && Math.abs(crD) <= 1.0001 && Math.abs(crD / 0.25 - Math.round(crD / 0.25)) < 0.01) a = { v: cr.v, d: cr.d, s: "décision du " + shortD(cr.d) + " (calendrier économique)", since: cr.d, prev: a.v, recent: true }; }
     if (a && ageDays(a.d) <= 60) return { v: a.v, d: a.d, src: a.s, auto: true, since: a.since || null, prev: a.prev === undefined ? null : a.prev, recent: !!a.recent };
     return { v: m.r, d: MANUAL[0].d, src: "saisie manuelle", auto: false };
   }
@@ -11039,7 +11096,7 @@
   }
   setInterval(function () {
     if (document.hidden) return; var c = CAL(); if (!c || !c.events) return; var now = Date.now();
-    if (c.events.some(function (e) { var t = Date.parse(e.d); return !e.a && (e.i === "High" || e.i === "Medium") && t < now - 45e3 && t > now - 25 * 60e3; })) loadCalF();
+    if (c.events.some(function (e) { var t = Date.parse(e.d); return !e.a && (e.f || e.p) && t < now - 45e3 && t > now - 25 * 60e3; })) loadCalF();
   }, 60000);
   /* Résultats en direct (7 déc. 2026) : de l'annonce à +30 min, la fiche Econoday de chaque publication sans chiffre est relue
      par le relais toutes les 10 s pendant 5 min, puis toutes les 40 s ; le chiffre s'affiche dès qu'Econoday le publie. */
@@ -11066,13 +11123,13 @@
      TradingView toutes les 10 s pendant 5 min, puis toutes les 30 s jusqu'à +30 min. Mêmes règles strictes que le robot
      (do_calendar) : même devise et pays, même heure, même période, même nature, précédent et prévision cohérents. Le robot
      repasse ensuite avec Econoday en priorité. */
-  var TVL = { got: {}, last: 0, busy: 0 }, TV_CUR = { US: "USD", EU: "EUR", DE: "EUR", FR: "EUR", IT: "EUR", ES: "EUR", GB: "GBP", JP: "JPY", CH: "CHF", AU: "AUD", CA: "CAD", NZ: "NZD", CN: "CNY" };
+  var TVL = { got: {}, rows: {}, last: 0, busy: 0 }, TV_CUR = { US: "USD", EU: "EUR", DE: "EUR", FR: "EUR", IT: "EUR", ES: "EUR", GB: "GBP", JP: "JPY", CH: "CHF", AU: "AUD", CA: "CAD", NZ: "NZD", CN: "CNY" };
   function tvKey(e) { return e.d + "|" + e.c + "|" + e.t; }
   function tvW(s) {
     var x = String(s || "").toLowerCase().replace(/federal funds rate|official cash rate|cash rate|overnight rate|main refinancing rate|official bank rate|(?:boj |snb )?policy rate|interest rate decision|rate decision|^\s*interest rate\s*$/g, " polrate ");
     x = x.replace(/m\/m/g, " mom ").replace(/y\/y/g, " yoy ").replace(/q\/q/g, " qoq ").replace(/inflation/g, "cpi").replace(/consumer price/g, "cpi");
     x = x.replace(/ex\.?[\s-]*food,?\s*(?:and\s+|&\s*)?energy,?\s*(?:and|&)\s*trade(?:\s+services)?/g, " corextrade ").replace(/(?:ex\.?|excluding|less)[\s-]*food,?\s*(?:and\s+|&\s*)?energy/g, " core ");
-    x = x.replace(/\bnon[\s-]+/g, " nonx ").replace(/manufacturers/g, "manufacturing").replace(/\bex[\s-]*autos?\b/g, " core ").replace(/\bippi\b/g, "ppi");
+    x = x.replace(/\bnon[\s-]+/g, " nonx ").replace(/manufacturers/g, "manufacturing").replace(/\bex[\s-]*autos?\b/g, " core ").replace(/\bex[\s-]*transp\w*/g, " core ").replace(/\bippi\b/g, "ppi");
     x = x.replace(/producer\s*(?:&|and)?\s*(?:import\s+)?prices?(?:\s+index)?/g, " ppi ").replace(/\bwpi\b/g, " wholesale prices ").replace(/home price/g, "house price");
     var o = {}; (x.match(/[a-z]{3,}/g) || []).forEach(function (w) { if (["the", "and", "final", "prel", "flash", "rate", "index", "change"].indexOf(w) < 0) o[w] = 1; }); return o;
   }
@@ -11096,14 +11153,23 @@
     if (typeof v === "number" && u !== "%" && m && r.s !== m[1]) { var x = v * (K[r.s] || 1) / K[m[1]]; if (Math.abs(v * (K[r.s] || 1)) < K[m[1]] / 100 && v) return null; return pre + (Math.abs(x) < 1e4 ? String(+x.toPrecision(4)) : x.toFixed(0)) + m[1]; }
     return pre + String(typeof v === "number" ? +v.toPrecision(6) : v) + (r.s || "") + (u === "%" ? "%" : "");
   }
+  /* même indicateur, noms différents (Forex Factory → TradingView) ; copie de SAME dans scripts/update_data.py */
+  var TV_SAME = { "USD|Non-Farm Employment Change": "US|Non Farm Payrolls", "USD|ADP Non-Farm Employment Change": "US|ADP Employment Change", "USD|ADP Weekly Employment Change": "US|ADP Employment Change Weekly",
+    "USD|Unemployment Claims": "US|Initial Jobless Claims", "USD|Crude Oil Inventories": "US|EIA Crude Oil Stocks Change", "USD|Natural Gas Storage": "US|EIA Natural Gas Stocks Change",
+    "USD|Consumer Credit m/m": "US|Consumer Credit Change", "USD|HPI m/m": "US|House Price Index MoM", "EUR|M3 Money Supply y/y": "EU|M3 Money Supply Annual Growth",
+    "CAD|RMPI m/m": "CA|Raw Materials Prices MoM", "CAD|Current Account": "CA|Current Account", "NZD|FPI m/m": "NZ|Food Price Index MoM",
+    "NZD|BusinessNZ Manufacturing Index": "NZ|Business NZ PMI", "JPY|Core Machinery Orders m/m": "JP|Machinery Orders MoM" };
   function tvMatch(e, rows) {
     var ft = Date.parse(e.d), cb = tvCb(e), fw = tvW(e.t), pre = /^(german|french|italian|spanish)\b/i.exec(e.t), best = null, now = Date.now();
     if (/^\s*\d+-\d+-\d+\s*$/.test(String(e.f || "") || String(e.p || ""))) return null; /* votes « 5-0-4 » */
+    var same = TV_SAME[e.c + "|" + e.t];
+    if (same) { var hit = rows.filter(function (r) { var et = Date.parse(r.d); return r.c + "|" + r.t === same && r.a !== null && r.a !== undefined && et <= now + 2 * 60e3 && Math.abs(et - ft) <= 6 * 60e3; })[0]; return hit ? tvFmt(e, hit) : null; }
     rows.forEach(function (r) {
-      if (TV_CUR[r.c] !== e.c) return; var et = Date.parse(r.d); if (!et || et > now + 2 * 60e3 || Math.abs(et - ft) > (cb ? 3 * 3600e3 : 6 * 60e3)) return;
+      if (TV_CUR[r.c] !== e.c || ((r.a === null || r.a === undefined) && now - ft > 3600e3)) return; var et = Date.parse(r.d); /* 21 déc. 2026 : lignes prévues comprises, le chiffre d'une ligne voisine n'est plus pris */ if (!et || et > now + 2 * 60e3 || Math.abs(et - ft) > (cb ? 3 * 3600e3 : 6 * 60e3)) return;
       if (cb && (!/interest rate|policy rate|bank rate|cash rate|deposit|refinanc/i.test(r.t) || /projection|reserve balances|lending|swap|mortgage/i.test(r.t))) return;
       if (pre && r.c !== { german: "DE", french: "FR", italian: "IT", spanish: "ES" }[pre[1].toLowerCase()]) return;
-      var tw = tvW(r.t), sc = 0, extra = 0; Object.keys(fw).forEach(function (w) { if (tw[w] && ["mom", "yoy", "qoq"].indexOf(w) < 0) sc++; }); if (!sc) return;
+      var tw = tvW(r.t), sc = 0, sj = 0, extra = 0; Object.keys(fw).forEach(function (w) { if (tw[w] && ["mom", "yoy", "qoq"].indexOf(w) < 0) { sc++; if (["core", "corextrade", "nonx"].indexOf(w) < 0) sj++; } }); if (!sj) return; /* « core » seul ne suffit pas */
+      if (fw.gdp && tw.gdp && !!(fw.price || fw.prices) !== !!(tw.price || tw.prices)) return; /* indice des prix du PIB : pas le PIB */
       Object.keys(tw).forEach(function (w) { if (!fw[w]) extra++; });
       if ((/%/.test(String(e.f || "") + String(e.p || ""))) !== (r.u === "%")) return;
       var G = [["mom", "yoy", "qoq"], ["core", "corextrade"], ["nonx"]], bad = G.some(function (g, gi) { var a = g.filter(function (w) { return fw[w]; }).join(), b = g.filter(function (w) { return tw[w]; }).join(); return a !== b && (a || (gi > 0 && b)); }); if (bad) return;
@@ -11114,19 +11180,36 @@
     return best ? tvFmt(e, best.r) : null;
   }
   function tvApply() { var c = CAL(); if (!c || !c.events) return 0; var n = 0; c.events.forEach(function (e) { var g = !e.a && TVL.got[tvKey(e)]; if (g) { e.a = g; e.ae = "direct"; n++; } }); return n; }
+  /* 21 déc. 2026 : toutes les publications chiffrées sont suivies en direct (avant : impact moyen et fort seulement), y compris celles
+     que seul TradingView liste ; et une lecture à l'ouverture puis toutes les 5 min rattrape les 4 dernières heures. */
+  function tvExact(e, rows) {
+    var m = /^\[([A-Z]{2})\]\s*(.*)$/.exec(e.t), t = m ? m[2] : e.t, ft = Date.parse(e.d);
+    var r = rows.filter(function (x) { return TV_CUR[x.c] === e.c && (!m || x.c === m[1]) && x.t.slice(0, 80) === t && Math.abs(Date.parse(x.d) - ft) < 6 * 60e3; })[0]; return r ? tvFmt(e, r) : null;
+  }
   function tvLivePoll() {
-    var c = CAL(); if (!c || !c.events || document.hidden || TVL.busy) return; var now = Date.now();
-    var pend = c.events.filter(function (e) { var t = Date.parse(e.d); if (e.a || e.src || TVL.got[tvKey(e)] || !(e.i === "High" || e.i === "Medium")) return false; return tvCb(e) ? t < now + 3 * 3600e3 && t > now - 3 * 3600e3 : t < now - 2e3 && t > now - 30 * 60e3; });
-    if (!pend.length) return;
-    var hot = pend.some(function (e) { var t = Date.parse(e.d); return now >= t && now - t < 5 * 60e3; }) || pend.some(tvCb);
-    if (now - TVL.last < (hot ? 10e3 : 30e3)) return; TVL.last = now; TVL.busy = 1;
+    var c = CAL(); if (!c || !c.events || !AUTO || document.hidden || TVL.busy) return; var now = Date.now();
+    var miss = c.events.filter(function (e) { if (e.a || e.i === "Holiday" || !(e.f || e.p || tvCb(e)) || TVL.got[tvKey(e)]) return false; var t = Date.parse(e.d); return t > now - 4 * 3600e3 && t < now + (tvCb(e) ? 3 * 3600e3 : -2e3); });
+    var pend = miss.filter(function (e) { var t = Date.parse(e.d); return tvCb(e) ? t > now - 3 * 3600e3 : t > now - 30 * 60e3; });
+    var hot = pend.some(function (e) { var t = Date.parse(e.d); return tvCb(e) || now - t < 5 * 60e3; });
+    if (TVL.last && now - TVL.last < (hot ? 10e3 : pend.length ? 30e3 : 300e3)) return; TVL.last = now; TVL.busy = 1;
     var iso = function (t) { return new Date(t).toISOString().slice(0, 19) + ".000Z"; };
     fetch("https://macro-agent.philippembulu1.workers.dev/tvc?from=" + iso(now - 4 * 3600e3) + "&to=" + iso(now + 3 * 3600e3), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
-      try { tvMergeAuto((j && j.rows) || []); } catch (x) { /* facultatif */ }
-      var n = 0; pend.forEach(function (e) { var a = tvMatch(e, (j && j.rows) || []); if (a) { TVL.got[tvKey(e)] = a; n++; } });
-      if (n && tvApply()) { try { renderCal(); } catch (x) { /* calendrier pas construit */ } try { renderDashBlock("next"); renderDashBlock("rel"); } catch (x) { /* tableau de bord */ } }
+      var rows = (j && j.rows) || [], n = 0, m = 0;
+      miss.forEach(function (e) { var a = e.src === "TV" ? tvExact(e, rows) : tvMatch(e, rows); if (a) { TVL.got[tvKey(e)] = a; n++; } });
+      if (n) n = tvApply();
+      /* semaine de fête : inscriptions au chômage US publiées la veille de la date de Forex Factory (même règle que le robot) */
+      c.events.forEach(function (e) {
+        if (e.c !== "USD" || e.t !== "Unemployment Claims" || e.a) return; var t = Date.parse(e.d); if (t <= now || t > now + 48 * 3600e3) return;
+        var r = rows.filter(function (x) { return x.c === "US" && x.t === "Initial Jobless Claims" && x.a !== null && x.a !== undefined && Date.parse(x.d) <= now; })[0], v = r && tvFmt(e, r); if (v) { e.d0 = e.d; e.d = r.d.replace(".000Z", "Z"); e.a = v; e.ae = "direct"; n++; }
+      });
+      rows.forEach(function (r) { if (r.a !== null && r.a !== undefined) TVL.rows[r.c + "|" + r.t + "|" + r.d] = r; });
+      try { m = tvMergeAuto(rows); } catch (x) { /* facultatif */ }
+      if (n) { try { renderCal(); } catch (x) { /* calendrier pas construit */ } try { renderDashBlock("next"); renderDashBlock("rel"); } catch (x) { /* tableau de bord */ } }
+      if (n || m) { mcxAv = null; mcxKey = ""; try { renderAuto(); } catch (x) { /* page non construite */ } } /* tableau macro, banques centrales, fiches */
     }).catch(function () { /* relais injoignable : le robot prendra le relais */ }).then(function () { TVL.busy = 0; });
   }
+  /* après chaque relecture du fichier du robot : les chiffres lus en direct qu'il n'a pas encore sont remis */
+  function tvKeep() { try { tvApply(); return tvMergeAuto(Object.keys(TVL.rows).map(function (k) { return TVL.rows[k]; })); } catch (x) { return 0; } }
   /* 19 déc. 2026 (demande : « quand les nouvelles données sortent, qu'elles soient établies ») : le chiffre lu en direct sur
      TradingView est aussi ajouté aux séries des indicateurs (fiche pays, comparateur, tableau des indicateurs) sans attendre le
      robot. Seulement pour une série que le robot suit déjà (même source, même titre, même pays), seulement si le chiffre est
@@ -11138,11 +11221,10 @@
       var k16 = String(r.d).slice(0, 16), us = r.c === "US";
       var arr = us ? AUTO.ism && AUTO.ism.series && AUTO.ism.series["tv." + r.t] : AUTO.eu_guide && AUTO.eu_guide.tv && AUTO.eu_guide.tv[r.c + "|" + r.t]; if (!arr || !arr.length) return;
       var ex = arr.filter(function (e) { return String(e.d).slice(0, 16) === k16; })[0];
-      if (ex) { if (ex.a === null || ex.a === undefined) { ex.a = r.a; if (r.f !== null && r.f !== undefined) ex.f = r.f; ex.live = 1; n++; } return; }
+      if (ex) { if (ex.a === null || ex.a === undefined) { ex.a = r.a; if (r.f !== null && r.f !== undefined) ex.f = r.f; if (r.p !== null && r.p !== undefined) ex.p = r.p; ex.live = 1; n++; } return; }
       var last = arr[arr.length - 1];
       if (String(last.d).slice(0, 16) < k16) { arr.push(us ? { d: k16 + ":00Z", a: r.a, f: r.f, p: r.p, t: r.t, live: 1 } : { d: k16 + ":00Z", a: r.a, f: r.f, p: r.p, u: r.u || "", sc: r.s || "", live: 1 }); n++; }
     });
-    if (n) { mcxAv = null; mcxKey = ""; try { if (curBr === "macro") mcxRender(true); if (!curBr) renderHub(); } catch (x) { /* page non construite */ } }
     return n;
   }
   setInterval(tvLivePoll, 5000);
@@ -14605,7 +14687,7 @@
   function loadAuto() {
     var p = Promise.reject(new Error("start")), pick = function (u) { return function () { return getJson(u).then(function (j) { if (!validAuto(j)) throw new Error("format"); return fixAuto(j); }); }; };
     AUTO_URLS.forEach(function (u) { p = p.catch(pick(u)); });
-    return p.then(function (j) { if (AUTO && AUTO.generated === j.generated && !autoErr) { autoSame = true; return; } autoSame = false; AUTO = j; autoErr = ""; var save = function () { if (Date.now() - (loadAuto.ls || 0) < 3600e3) return; loadAuto.ls = Date.now(); try { localStorage.setItem("mf-macro", JSON.stringify(j)); } catch (e) { } };   /* 20 déc. 2026 (lenteur) : copie de secours (3,8 Mo, 0,2 s) une fois par heure au plus */ clearTimeout(loadAuto.sv); loadAuto.sv = setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(save, { timeout: 10000 }); else save(); }, 15000); /* copie de secours : jamais pendant l'ouverture du site */ })
+    return p.then(function (j) { if (AUTO && AUTO.generated === j.generated && !autoErr) { autoSame = true; return; } autoSame = false; AUTO = j; tvKeep(); autoErr = ""; var save = function () { if (Date.now() - (loadAuto.ls || 0) < 3600e3) return; loadAuto.ls = Date.now(); try { localStorage.setItem("mf-macro", JSON.stringify(j)); } catch (e) { } };   /* 20 déc. 2026 (lenteur) : copie de secours (3,8 Mo, 0,2 s) une fois par heure au plus */ clearTimeout(loadAuto.sv); loadAuto.sv = setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(save, { timeout: 10000 }); else save(); }, 15000); /* copie de secours : jamais pendant l'ouverture du site */ })
       .catch(function (e) {
         autoErr = String(e && e.message || e); autoSame = false;
         if (!AUTO) { try { var c = JSON.parse(localStorage.getItem("mf-macro")); if (validAuto(c)) AUTO = fixAuto(c); } catch (x) { } }
@@ -15696,7 +15778,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-21T15:55:16"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-21T16:28:26"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

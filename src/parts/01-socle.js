@@ -887,7 +887,7 @@
     var x = tvEU(cc, RX); if (!x || (x.d && ageDays(x.d) > 120)) return null;
     /* 16 déc. 2026 : la balance suisse arrive en millions (« 4089M ») et s'affichait 4089 dans une colonne en milliards */
     if (k === "trade" && x.sc && x.sc !== "B") { var f_ = { K: 1e-6, M: 1e-3, T: 1e3 }[x.sc] || 1, r_ = function (v) { return v === null || v === undefined ? v : Math.round(v * f_ * 1000) / 1000; }; x = Object.assign({}, x, { v: r_(x.v), prev: r_(x.prev) }); }
-    return { v: x.v, p: x.prev !== null && x.prev !== undefined ? x.prev : x.v, per: x.d ? shortD(x.d) : "dernier publié", src: "calendrier économique (TradingView), « " + x.t + " »" + (x.d ? ", publié le " + x.d : ", dernier chiffre publié") };
+    return { v: x.v, p: x.prev !== null && x.prev !== undefined ? x.prev : x.v, dd: x.d || null, per: x.d ? shortD(x.d) : "dernier publié", src: "calendrier économique (TradingView), « " + x.t + " »" + (x.d ? ", publié le " + x.d : ", dernier chiffre publié") };
   }
   /* Calendrier TradingView pour les États-Unis (séries « tv.<titre> » relevées par le robot) : dernier chiffre réel publié.
      Vérifié le 28 nov. 2026 : ventes au détail d'octobre +0,2 % comme le communiqué du Census (la mémoire Forex Factory
@@ -899,7 +899,42 @@
     all.sort(function (a, b) { return a.d < b.d ? -1 : 1; });
     var l = all[all.length - 1]; if (ageDays(l.d) > 75) return null;
     var pv = l.p !== null && l.p !== undefined ? l.p : all.length > 1 ? all[all.length - 2].a : l.a;
-    return { v: l.a, p: pv, per: shortD(l.d), src: "calendrier économique (TradingView), « " + l.t + " », publié le " + l.d };
+    return { v: l.a, p: pv, dd: l.d, per: shortD(l.d), src: "calendrier économique (TradingView), « " + l.t + " », publié le " + l.d };
+  }
+  /* 21 déc. 2026 (demande : « dès qu'une donnée sort, elle doit être actualisée aussi dans les données macro ») : quand le calendrier
+     a déjà le chiffre d'un mois plus récent que la source officielle (BLS, BEA, FRED, Eurostat, OCDE), le tableau prend celui du
+     calendrier ; la source officielle reprend la main dès qu'elle est relue. Nombre : décalage habituel, en mois, entre le mois
+     mesuré et la date de publication. */
+  var REL_US = { cpi: [/^Inflation Rate YoY$/, 1], core: [/^Core Inflation Rate YoY$/, 1], unemp: [/^Unemployment Rate$/, 1], nfp: [/^Non Farm Payrolls$/, 1], pce: [/^PCE Price Index YoY$/, 1], pcec: [/^Core PCE Price Index YoY$/, 1],
+    ppi: [/^PPI YoY$/, 1], ahe: [/^Average Hourly Earnings YoY$/, 1], wage: [/^Average Hourly Earnings YoY$/, 1], claims: [/^Initial Jobless Claims$/, 0], jolts: [/^JOLTs Job Openings$/, 2] };
+  var REL_GDP = { gdpq: /^GDP Growth Rate QoQ( Flash| Prel| Adv| 2nd Est| 3rd Est| Final)?$/, gdpy: /^GDP Growth Rate YoY( Flash| Prel| Adv| 2nd Est| 3rd Est| Final)?$/ };
+  function relAsof(k, c) {
+    var D = AUTO.derived || {}, I = (AUTO.infl_us && AUTO.infl_us.s) || {}, N = AUTO.national || {}, o = null;
+    if (c === "USD") o = { cpi: D.us_cpi, core: D.us_core, unemp: D.us_unemp, nfp: D.us_nfp, pce: D.us_pce, pcec: D.us_pce_core, ppi: I.ppi, ahe: I.ahe, wage: I.ahe, claims: fred("ICSA"), jolts: fred("JTSJOL") }[k];
+    else if (k === "cpi") o = N["cpi_" + CCODE[c]];
+    else if (k === "core" && c === "EUR") o = AUTO.core && AUTO.core.EZ;
+    return o ? String(o.last_obs || o.asof || "").slice(0, 10) : "";
+  }
+  function relNewer(k, c, o) {
+    if (!AUTO || !o) return null; var t = null, mref, as, q;
+    if (REL_GDP[k]) {
+      if (c === "USD" || !(q = /^(\d{4})-Q(\d)$/.exec(o.t || ""))) return null; /* États-Unis : le calendrier donne un rythme annualisé, autre mesure */
+      var x = tvEU(IND_CC[c], REL_GDP[k]); if (!x || !x.d || ageDays(x.d) > 120) return null;
+      var y = +x.d.slice(0, 4), qq = Math.ceil(+x.d.slice(5, 7) / 3) - 1; if (!qq) { qq = 4; y--; }
+      return y * 4 + qq > +q[1] * 4 + +q[2] ? { v: x.v, p: x.prev !== null && x.prev !== undefined ? x.prev : o.v, per: "T" + qq + " " + y, src: "calendrier économique (TradingView), « " + x.t + " », publié le " + x.d } : null;
+    }
+    var R = c === "USD" ? REL_US[k] : k === "cpi" || (k === "core" && c === "EUR") ? [null, 1] : null; if (!R) return null;
+    as = relAsof(k, c); t = c === "USD" ? tvUS(R[0]) : tvInd(k, c); if (!as || !t || !t.dd) return null;
+    if (k === "claims") { if ((Date.parse(t.dd) - Date.parse(as)) / 864e5 < 8) return null; }
+    else {
+      mref = +t.dd.slice(0, 4) * 12 + +t.dd.slice(5, 7) - R[1]; if (c === "EUR" && +t.dd.slice(8, 10) >= 25) mref++; /* estimation flash publiée en fin de mois */
+      if (mref <= +as.slice(0, 4) * 12 + +as.slice(5, 7)) return null;
+    }
+    var f = k === "jolts" ? 1000 : 1, r = { v: Math.round(t.v * f * 1000) / 1000, p: t.p === null || t.p === undefined ? o.v : Math.round(t.p * f * 1000) / 1000, per: t.per, src: t.src + " ; la source officielle prendra le relais à sa prochaine lecture", lvl: null };
+    if (k !== "claims" && Math.abs(r.v - o.v) < 0.06 && Math.abs(r.p - o.p) < 0.06) return null; /* même publication déjà lue à la source */
+    if (k === "claims") { var h = (fred("ICSA") || {}).hist || []; if (h.length > 3) r.p = h[h.length - 4][1]; } /* comme la case habituelle : il y a environ 1 mois */
+    if (["cpi", "core", "pce", "pcec"].indexOf(k) >= 0 && c === "USD") r.lvl = inflLvl(r.v);
+    return r;
   }
   function indAuto(k, c) {
     /* chiffre réel du calendrier en priorité (le plus récent), puis sources officielles, puis dernier chiffre publié */
@@ -907,7 +942,18 @@
     if (c === "USD" && k === "conf") { var uc = tvUS(/^Michigan Consumer Sentiment (Final|Prel)$/); if (uc) { uc.src = "Université du Michigan, sentiment des consommateurs ; " + uc.src; return uc; } }
     var t = c !== "USD" && ["pmim", "pmis", "retail", "trade", "conf", "unemp", "wage"].indexOf(k) >= 0 ? tvInd(k, c) : null;
     if (t && t.per !== "dernier publié") return t;
-    return indAuto0(k, c) || t || (c !== "USD" ? tvInd(k, c) : null);
+    var o_ = indAuto0(k, c), nw_ = null; try { nw_ = relNewer(k, c, o_); } catch (x) { /* calendrier pas encore lu */ }
+    return nw_ || o_ || t || (c !== "USD" ? tvInd(k, c) : null);
+  }
+  /* mémoire du calendrier + chiffres sortis depuis (3 derniers jours), lus en direct (21 déc. 2026) */
+  function ffLive() {
+    var M = AUTO.ffmem || {}, C = typeof CAL === "function" ? CAL() : null, now = Date.now(), O = null; if (!C || !C.events) return M;
+    C.events.forEach(function (e) {
+      if (!e.a) return; var t = Date.parse(e.d); if (!(t <= now) || t < now - 3 * 864e5) return;
+      var key = e.c + "|" + e.t, d = new Date(t).toISOString().slice(0, 10), m = M[key]; if (m && (m.d > d || (m.d === d && m.a !== undefined && m.a !== ""))) return;
+      if (!O) O = Object.assign({}, M); O[key] = { d: d, p: e.p, a: e.a };
+    });
+    return O || M;
   }
   function indAuto0(k, c) {
     if (!AUTO) return null;
@@ -991,7 +1037,7 @@
       return { v: l[1], p: o.length > 1 ? o[o.length - 2][1] : l[1], per: String(l[0]).replace(/^(\d{4})-Q(\d)$/, "T$2 $1").replace(/^(\d{4})-(\d{2})$/, function (a, y, mm) { return MOIS[+mm - 1]; }), src: "OCDE (indicateurs clés), " + l[0], t: l[0] };
     };
     /* Calendrier : dernier chiffre publié mémorisé par le robot (champ « précédent » de Forex Factory) */
-    var M = AUTO.ffmem || {}, ff = function (rx) {
+    var M = ffLive(), ff = function (rx) {
       /* 28 nov. 2026 : la zone euro ne prend plus le PMI français ou allemand (« French Flash Manufacturing PMI »),
          et l'indice LSEG/Ipsos n'est pas la confiance des consommateurs suivie (GfK, Westpac, Michigan…). */
       var best = null; Object.keys(M).forEach(function (key) { var p = key.split("|"), tt = p.slice(1).join("|"); if (p[0] === c && !/^\[/.test(tt) && !/^(French|German|Italian|Spanish) /.test(tt) && !/LSEG|Ipsos/.test(tt) && rx.test(tt) && (!best || M[key].d > best.d)) best = { d: M[key].d, p: M[key].p, a: M[key].a, t: tt }; });

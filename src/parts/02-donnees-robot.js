@@ -1310,6 +1310,14 @@
 
   /* ---------- Écarts de taux ---------- */
   var CCODE = { USD: "US", EUR: "EZ", GBP: "GB", JPY: "JP", CHF: "CH", AUD: "AU", CAD: "CA", NZD: "NZ" };
+  /* 21 déc. 2026 : taux décidé, lu dans le calendrier dès l'annonce (zone euro : taux de dépôt) */
+  function calRate(c) {
+    var b = null, now = Date.now(), put = function (d, v) { var t = Date.parse(d); if (v === null || v === undefined || isNaN(v) || !(t <= now) || t < now - 20 * 864e5) return; if (!b || t > b.t) b = { t: t, d: new Date(t).toISOString().slice(0, 10), v: v }; };
+    if (c === "EUR") { (((AUTO && AUTO.eu_guide && AUTO.eu_guide.tv) || {})["EU|Deposit Facility Rate"] || []).forEach(function (e) { put(e.d, e.a); }); return b; }
+    var C = typeof CAL === "function" ? CAL() : null; if (!C || !C.events || typeof tvCb !== "function") return null;
+    C.events.forEach(function (e) { if (e.c === c && e.a && (tvCb(e) || /^(Fed )?Interest Rate( Decision)?$/.test(e.t))) put(e.d, numOf(e.a)); });
+    return b;
+  }
   function policyRate(m) {
     var a = null, cc = CCODE[m.c];
     if (m.c === "USD") { var f = fedUp(); if (f) a = { v: f.v, d: f.asof, s: f.via || "FRED" }; }
@@ -1329,6 +1337,9 @@
     var nwD = nw ? nw.v - (m.c === "USD" ? a.v - 0.125 : a.v) : 0, nwStep = Math.abs(nwD / 0.25 - Math.round(nwD / 0.25)) < 0.01 && Math.abs(nwD) <= 1.0001, nwDir = !nw || nw.act === "maintien" || (nw.act === "hausse" ? nwD > 0 : nwD < 0);
     /* garde-fous : un changement de taux se fait par paliers de 0,25 point, d'un point au plus, et dans le sens annoncé */
     if (a && nw && nwStep && nwDir && nw.d > String(a.since || a.d).slice(0, 10) && Math.abs(nwD) > 0.001) a = { v: nw.v, d: nw.d, s: "décision du " + shortD(nw.d) + " annoncée dans la presse (" + nw.cb + ")", since: nw.d, prev: a.v, recent: true };
+    /* mêmes garde-fous pour le calendrier : palier de 0,25 point, un point au plus, décision plus récente que le dernier changement connu */
+    var cr = null; try { cr = calRate(m.c); } catch (x) { /* calendrier pas encore lu */ }
+    if (a && cr && cr.d > String(a.since || a.d).slice(0, 10)) { var crD = cr.v - a.v; if (Math.abs(crD) > 0.001 && Math.abs(crD) <= 1.0001 && Math.abs(crD / 0.25 - Math.round(crD / 0.25)) < 0.01) a = { v: cr.v, d: cr.d, s: "décision du " + shortD(cr.d) + " (calendrier économique)", since: cr.d, prev: a.v, recent: true }; }
     if (a && ageDays(a.d) <= 60) return { v: a.v, d: a.d, src: a.s, auto: true, since: a.since || null, prev: a.prev === undefined ? null : a.prev, recent: !!a.recent };
     return { v: m.r, d: MANUAL[0].d, src: "saisie manuelle", auto: false };
   }

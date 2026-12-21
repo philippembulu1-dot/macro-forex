@@ -98,6 +98,16 @@ Puis les restes de l'ancien aspect encore présents dans Or, En direct, Drivers 
 - Audit : `docs/AUDIT-ANALYSTE-IA.md`. Réalisé en entier (P1 à P8) : contexte enrichi daté (pricing des 8 banques centrales, contrats ZQ, taux réels, inflation anticipée, NFCI, module or, géopolitique avec statut), mémoire du narratif en ajout seulement (`data/ai-narrative.json`), rapport hebdomadaire en 15 parties (3 appels du modèle fort), mises à jour après chaque publication majeure (au plus 4 par jour), 14 fiches instruments à trois horizons, page « Veille fondamentale » dans le Briefing du matin.
 - **Validé quand** : le premier vrai rapport est lu et jugé utile.
 
+## À régler plus tard (noté le 21 déc. 2026, à ta demande)
+
+| Point | Ce qu'il faut |
+|---|---|
+| ACLED (conflits) | tes identifiants gratuits, en secrets GitHub |
+| e-Stat (inflation au Japon) | une clé gratuite, en secret GitHub |
+| OMC (commerce mondial) | une clé gratuite, en secret GitHub |
+| LBMA (prix officiel de l'or), AIE et OPEP (rapports pétrole) | bloqués par la licence : chercher un autre chiffre gratuit, sans contournement |
+| Application installée | vérifier chez toi qu'elle affiche la nouvelle version (l'installation ne s'active pas dans le navigateur de test) |
+
 ## Ce que toi seul peux faire (à tout moment)
 
 - Créer les secrets GitHub `ACLED_EMAIL` et `ACLED_PASSWORD` (conflits ACLED), `ESTAT_APP_ID` (statistiques officielles du Japon) et `WTO_API_KEY` (commerce mondial). Ce sont les 3 seules sources en panne qui peuvent être réparées (15 déc. : 321 sources sur 327 en bon état ; les 3 autres sont payantes, voir plus bas).

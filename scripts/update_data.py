@@ -3354,18 +3354,29 @@ def do_calendar(data):
             x = re.sub(r"\bnon[\s-]+", " nonx ", x).replace("manufacturers", "manufacturing")
             # ventes au détail « Core » (Forex Factory) = « Ex Autos » (TradingView) ; IPPI canadien = « PPI » chez TradingView
             x = re.sub(r"\bex[\s-]*autos?\b", " core ", x)
+            x = re.sub(r"\bex[\s-]*transp\w*", " core ", x)  # 21 déc. 2026 : biens durables hors transport
             x = re.sub(r"\bippi\b", "ppi", x)
             # sigles de Forex Factory = noms longs de TradingView
             x = re.sub(r"producer\s*(?:&|and)?\s*(?:import\s+)?prices?(?:\s+index)?", " ppi ", x)
             x = re.sub(r"\bwpi\b", " wholesale prices ", x).replace("home price", "house price")
             return set(w for w in re.findall(r"[a-z]{3,}", x) if w not in ("the", "and", "final", "prel", "flash", "rate", "index", "change"))
         PERIOD = {"mom", "yoy", "qoq"}
+        # 21 déc. 2026 : même indicateur, noms différents (Forex Factory → TradingView). Sans cette table, les créations d'emplois américaines
+        # du 4 déc. étaient refusées (mois d'avant révisé de 165K à 144K : le garde-fou croyait à un autre indicateur). Copie côté site : TV_SAME.
+        SAME = {"USD|Non-Farm Employment Change": "US|Non Farm Payrolls", "USD|ADP Non-Farm Employment Change": "US|ADP Employment Change", "USD|ADP Weekly Employment Change": "US|ADP Employment Change Weekly",
+                "USD|Unemployment Claims": "US|Initial Jobless Claims", "USD|Crude Oil Inventories": "US|EIA Crude Oil Stocks Change", "USD|Natural Gas Storage": "US|EIA Natural Gas Stocks Change",
+                "USD|Consumer Credit m/m": "US|Consumer Credit Change", "USD|HPI m/m": "US|House Price Index MoM", "EUR|M3 Money Supply y/y": "EU|M3 Money Supply Annual Growth",
+                "CAD|RMPI m/m": "CA|Raw Materials Prices MoM", "CAD|Current Account": "CA|Current Account", "NZD|FPI m/m": "NZ|Food Price Index MoM",
+                "NZD|BusinessNZ Manufacturing Index": "NZ|Business NZ PMI", "JPY|Core Machinery Orders m/m": "JP|Machinery Orders MoM"}
         def compatible(fe, e):
             """11 déc. 2026 : « CPI m/m » recevait le niveau de l'indice (328.896) et « Core CPI y/y » le chiffre m/m.
             On refuse un événement TradingView d'une autre unité (% contre niveau), d'une autre période (m/m, y/y, q/q) ou core contre non-core."""
             fw, tw = words(fe["t"]), words(e.get("title") or "")
             # 15 déc. 2026 : au moins un mot du sujet en commun (« RPI y/y » ne partageait que « y/y » avec l'inflation CPI)
-            if not ((fw & tw) - PERIOD):
+            # 21 déc. 2026 : « core » seul ne suffit plus (biens durables hors transport / PCE sous-jacent), et l'indice des prix du PIB n'est pas le PIB
+            if not ((fw & tw) - PERIOD - {"core", "corextrade", "nonx"}):
+                return False
+            if "gdp" in fw and "gdp" in tw and bool(fw & {"price", "prices"}) != bool(tw & {"price", "prices"}):
                 return False
             # votes de banque centrale « 5-0-4 » : TradingView les donne vote par vote, jamais recollés ici
             if re.match(r"^\s*\d+-\d+-\d+\s*$", str(fe.get("f") or "") or str(fe.get("p") or "")):
@@ -3440,13 +3451,22 @@ def do_calendar(data):
                 continue  # 29 nov. 2026 : TradingView a donné un « réel » avant la publication (AUD, dépenses des ménages)
             best, rej_ = None, False
             for e in tvrows:
-                if e.get("actual") is None or cur.get(e.get("country") or "", "") != fe["c"]:
+                if cur.get(e.get("country") or "", "") != fe["c"]:
+                    continue
+                # 21 déc. 2026 : la bonne ligne est cherchée parmi TOUTES les publications prévues, même sans chiffre encore : sinon, quand
+                # les lignes d'un communiqué sortent l'une après l'autre, un chiffre allait à la ligne voisine. Après 1 h, repli sur les publiées.
+                if e.get("actual") is None and (NOW - ft).total_seconds() > 3600:
                     continue
                 et = utc(e.get("date") or "")
                 if not et or abs((et - ft).total_seconds()) > (10800 if cb_ else 360):
                     continue
                 if cb_ and (et > NOW + timedelta(minutes=2) or not re.search(r"(?i)interest rate|policy rate|bank rate|cash rate|deposit|refinanc", e.get("title") or "")
                             or re.search(r"(?i)projection|reserve balances|lending|swap|mortgage", e.get("title") or "")):
+                    continue
+                same_ = SAME.get("%s|%s" % (fe["c"], fe["t"]))
+                if same_:
+                    if "%s|%s" % (e.get("country"), e.get("title")) == same_:
+                        best = ((99, 1, 1, 0), e)
                     continue
                 fw_, tw_ = words(fe["t"]), words(e.get("title") or "")
                 sc = len(fw_ & tw_)
@@ -3468,6 +3488,8 @@ def do_calendar(data):
                     best = ((sc, pm_, c_ok, -len(tw_ - fw_)), e)
             if not best and rej_:
                 refused.append("%s %s" % (fe["c"], fe["t"][:40]))
+            if best and best[1].get("actual") is None:
+                best = None  # bonne ligne trouvée, chiffre pas encore sorti
             if best:
                 e = best[1]
                 fe["a"] = tvscale(fe, e, e.get("actual")) or tvfmt(e.get("actual"), e)
@@ -9036,10 +9058,16 @@ def released(name):
     except Exception:
         last = None
     for e in ((PREVIOUS.get("calendar") or {}).get("events") or []):
-        if e.get("i") not in ("High", "Medium") or not re.fullmatch(trig[0], e.get("c") or "") or not re.search(trig[1], e.get("t") or "", re.I):
+        # 21 déc. 2026 : une publication « Low » avec un chiffre (inscriptions au chômage, revenus des ménages…) compte aussi
+        if e.get("i") not in ("High", "Medium") and not (e.get("i") == "Low" and (e.get("f") or e.get("p"))):
+            continue
+        if not re.fullmatch(trig[0], e.get("c") or "") or not re.search(trig[1], e.get("t") or "", re.I):
             continue
         try:
-            t = datetime.strptime(str(e["d"])[:16], "%Y-%m-%dT%H:%M").replace(tzinfo=timezone.utc)
+            # 21 déc. 2026 : Forex Factory donne l'heure de New York (« …T08:30:00-05:00 »). Le décalage était ignoré : les blocs étaient
+            # relus 5 h trop tôt, puis plus après la vraie publication (jusqu'à 6 h d'attente pour les données macro).
+            t = datetime.fromisoformat(str(e["d"]).replace("Z", "+00:00"))
+            t = t.replace(tzinfo=timezone.utc) if t.tzinfo is None else t.astimezone(timezone.utc)
         except Exception:
             continue
         if NOW - timedelta(minutes=150) <= t <= NOW - timedelta(minutes=2) and (last is None or last < t + timedelta(minutes=90)):
