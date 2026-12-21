@@ -173,6 +173,20 @@ const NEWS_FEEDS = [
   ["BBC Business", "marchés", "https://feeds.bbci.co.uk/news/business/rss.xml"],
   ["Al Jazeera", "monde", "https://www.aljazeera.com/xml/rss/all.xml"],
   ["BNN Bloomberg", "marchés", "https://www.bnnbloomberg.ca/arc/outboundfeeds/rss/?outputType=xml"]];
+/* 21 déc. 2026 (demande : « les articles doivent bien arriver ») : sources du fil qui ne passaient que par le robot, lues aussi en direct
+   (/n?g=1 et /n?g=2, une fois par minute pour tous les appareils). Reuters et AP n'ont pas de flux public : Google Actualités limité aux
+   3 dernières heures (4 à 15 min après la sortie, mesuré) ; le lien réel est retrouvé à l'ouverture (gnResolve). Bing : 9 h de retard, écarté. */
+const GN3 = q => "https://news.google.com/rss/search?q=" + q + "+when:3h&hl=en-US&gl=US&ceid=US:en";
+const NEWS_MORE = [
+  [["Bloomberg Économie", "marchés", "https://feeds.bloomberg.com/economics/news.rss"],
+   ["Bloomberg Politique", "monde", "https://feeds.bloomberg.com/politics/news.rss"],
+   ["BBC Monde", "monde", "https://feeds.bbci.co.uk/news/world/rss.xml"],
+   ["France 24", "monde", "https://www.france24.com/en/rss"],
+   ["NPR Économie", "marchés", "https://feeds.npr.org/1006/rss.xml"],
+   ["The Guardian Économie", "marchés", "https://www.theguardian.com/business/rss"]],
+  [["Reuters", "marchés", GN3("site:reuters.com")],
+   ["AP News", "marchés", GN3("site:apnews.com")],
+   ["The Guardian Monde", "monde", "https://www.theguardian.com/world/rss"]]];
 /* 18 déc. 2026 (demande : « les articles à la sortie de chaque article ») : les flux des « Articles du jour » lus en direct par le
    relais, une fois par minute, en 5 groupes (limite de calcul Cloudflare). Mêmes noms de sources que le robot. Sources passant par
    Google Actualités (liens à retrouver) ou filtrées (Lloyds Bank) : laissées au robot. ING : page « Latest » (le flux RSS n'a que 10 titres). */
@@ -264,12 +278,14 @@ async function eiaProxy(req) {
   } catch (e) { return new Response("erreur " + String(e && e.message || e).slice(0, 80), { status: 502, headers: h }); }
 }
 function xmlText(s) { return String(s || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&nbsp;/g, " ").replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n)).replace(/\s+/g, " ").trim(); }
-async function news(req) {
+async function news(req, ctx) {
   const h = { "Access-Control-Allow-Origin": ORIGIN, "Vary": "Origin", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "max-age=30" };
   const ip = req.headers.get("CF-Connecting-IP") || "?";
-  if (!count("n:" + ip, 3600e3, 300)) return new Response(JSON.stringify({ error: "trop de demandes" }), { status: 429, headers: h });
-  const out = [], ok = {};
-  await Promise.all(NEWS_FEEDS.map(async ([src, k, url]) => {
+  if (!count("n:" + ip, 3600e3, 900)) return new Response(JSON.stringify({ error: "trop de demandes" }), { status: 429, headers: h });
+  const out = [], ok = {}, gr = Math.max(0, Math.min(NEWS_MORE.length, parseInt(new URL(req.url).searchParams.get("g") || "0", 10) || 0));
+  const gk = new Request("https://relais.cache/newsg/" + gr), gh = gr ? await caches.default.match(gk) : null;
+  if (gh) return new Response(await gh.text(), { headers: h }); /* groupes 1 et 2 : un seul calcul par minute */
+  await Promise.all((gr ? NEWS_MORE[gr - 1] : NEWS_FEEDS).map(async ([src, k, url]) => {
     try {
       const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; MacroForexTerminal/1.0)", "Accept": "application/rss+xml, application/xml, text/xml" }, cf: { cacheTtl: 45, cacheEverything: true } });
       /* 7 déc. 2026 : si un site refuse (FinancialJuice répond parfois 429), on ressert sa dernière version reçue (gardée 30 min) */
@@ -278,21 +294,26 @@ async function news(req) {
       if (r.ok) { x = await r.text(); if (/<item[\s>]/.test(x)) await cache.put(ck, new Response(x, { headers: { "Cache-Control": "max-age=1800" } })); }
       else { const old = await cache.match(ck); if (old) { x = await old.text(); } else { ok[src] = "http " + r.status; return; } }
       if (src === "BNN Bloomberg") x = x.replace(/-0[45]00<\/pubDate>/g, "+0000</pubDate>"); /* 21 déc. 2026 : heure UTC étiquetée « -0400 » (4 h d'avance) */
-      const items = x.match(/<item[\s>][\s\S]*?<\/item>/g) || [];
+      let items = x.match(/<item[\s>][\s\S]*?<\/item>/g) || [];
+      const gn = url.startsWith("https://news.google.com/"); /* Google ne trie pas par date : les plus récents d'abord */
+      if (gn) items = items.map(i => [Date.parse((i.match(/<pubDate>([^<]+)/) || [])[1]) || 0, i]).sort((a, b) => b[0] - a[0]).map(a => a[1]);
       let n = 0;
-      items.slice(0, 40).forEach(it => {
+      items.slice(0, gr && !gn ? 25 : 40).forEach(it => {
         const g = tag => { const m = it.match(new RegExp("<" + tag + "[^>]*>([\\s\\S]*?)</" + tag + ">", "i")); return m ? m[1] : ""; };
-        const t = xmlText(g("title")).replace(/^FinancialJuice:\s*/i, ""), ts = Date.parse(xmlText(g("pubDate")) || xmlText(g("dc:date")));
+        let t = xmlText(g("title")).replace(/^FinancialJuice:\s*/i, ""); if (gn) t = t.replace(/\s+-\s+(Reuters|AP News|apnews\.com|reuters\.com)$/i, "");
+        const ts = Date.parse(xmlText(g("pubDate")) || xmlText(g("dc:date")));
         let l = xmlText(g("link")); if (!l) { const m = it.match(/<link[^>]*href="([^"]+)"/i); l = m ? m[1] : ""; }
         if (!t || isNaN(ts) || !/^https?:\/\//.test(l)) return;
-        let dx = xmlText(g("description")).slice(0, 600); if (dx === t || /^FinancialJuice/i.test(dx)) dx = "";
+        let dx = gn ? "" : xmlText(g("description")).slice(0, 600); if (dx === t || /^FinancialJuice/i.test(dx)) dx = "";
         out.push({ t: t, x: dx, l: l, ts: new Date(ts).toISOString().slice(0, 16) + "Z", src: src, k: k }); n++;
       });
       ok[src] = (typeof ok[src] === "number" ? ok[src] : 0) + n;
     } catch (e) { ok[src] = "erreur"; }
   }));
   out.sort((a, b) => (a.ts < b.ts ? 1 : -1));
-  return new Response(JSON.stringify({ at: Date.now(), ok: ok, items: out.slice(0, 220) }), { headers: h });
+  const body = JSON.stringify({ at: Date.now(), ok: ok, items: out.slice(0, 220) });
+  if (gr && out.length) ctx.waitUntil(caches.default.put(gk, new Response(body, { headers: { "Cache-Control": "max-age=50" } })));
+  return new Response(body, { headers: h });
 }
 // Traduction (3 déc. 2026) : le relais appelle le service Google gratuit (gtx) et garde chaque traduction 7 jours en mémoire
 // Cloudflare : un même titre n'est traduit qu'une fois pour tous les appareils. Réponse au même format que Google.
@@ -594,7 +615,7 @@ export default {
     if (req.method === "GET" && new URL(req.url).pathname === "/h") return history(req);
     if (req.method === "GET" && new URL(req.url).pathname === "/i") return intraday(req);
     if (req.method === "GET" && new URL(req.url).pathname === "/z") return fedfunds(req);
-    if (req.method === "GET" && new URL(req.url).pathname === "/n") return news(req);
+    if (req.method === "GET" && new URL(req.url).pathname === "/n") return news(req, ctx);
     if (req.method === "GET" && new URL(req.url).pathname === "/art") return liveArticles(req, ctx);
     if (req.method === "GET" && new URL(req.url).pathname === "/eia") return eiaProxy(req);
     if (req.method === "GET" && new URL(req.url).pathname === "/t") return translate(req);
