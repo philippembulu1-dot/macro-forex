@@ -120,7 +120,7 @@
     var d0 = new Date(); d0.setHours(0, 0, 0, 0); d0.setDate(d0.getDate() - ((d0.getDay() + 6) % 7) + 7 * CAL_WK); var wStart = d0.getTime(), wEnd = wStart + 7 * 864e5;
     c.events.forEach(function (e) { if (!e.a) { var o = officialActual(e); if (o) { e.a = o; e.ao = true; } } });
     /* chiffre publié lu sur Econoday (relevé du robot ou lecture en direct juste après l'annonce) quand Forex Factory ne l'a pas encore */
-    c.events.forEach(function (e) { if (e.a || Date.parse(e.d) > now + 30e3) return; var m = ecoFor(e); if (m && m.row && m.row.a) { e.a = m.row.a; e.ae = m.ev.live ? "direct" : "robot"; } });
+    ecoApply();
     /* précédent révisé : chiffre réel de la publication précédente du même indicateur, différent du « précédent » annoncé */
     var byK = {};
     c.events.slice().sort(function (x, y) { return Date.parse(x.d) - Date.parse(y.d); }).forEach(function (e) { var k = e.c + "|" + e.t; if (byK[k] && byK[k].a) e._prevA = byK[k].a; byK[k] = e; });

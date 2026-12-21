@@ -951,7 +951,7 @@
     C.events.forEach(function (e) {
       if (!e.a) return; var t = Date.parse(e.d); if (!(t <= now) || t < now - 3 * 864e5) return;
       var key = e.c + "|" + e.t, d = new Date(t).toISOString().slice(0, 10), m = M[key]; if (m && (m.d > d || (m.d === d && m.a !== undefined && m.a !== ""))) return;
-      if (!O) O = Object.assign({}, M); O[key] = { d: d, p: e.p, a: e.a };
+      if (!O) O = Object.assign({}, M); O[key] = { d: d, p: e.rv || e.p, a: e.a };
     });
     return O || M;
   }

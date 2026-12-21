@@ -951,7 +951,7 @@
     C.events.forEach(function (e) {
       if (!e.a) return; var t = Date.parse(e.d); if (!(t <= now) || t < now - 3 * 864e5) return;
       var key = e.c + "|" + e.t, d = new Date(t).toISOString().slice(0, 10), m = M[key]; if (m && (m.d > d || (m.d === d && m.a !== undefined && m.a !== ""))) return;
-      if (!O) O = Object.assign({}, M); O[key] = { d: d, p: e.p, a: e.a };
+      if (!O) O = Object.assign({}, M); O[key] = { d: d, p: e.rv || e.p, a: e.a };
     });
     return O || M;
   }
@@ -4708,7 +4708,7 @@
     var d0 = new Date(); d0.setHours(0, 0, 0, 0); d0.setDate(d0.getDate() - ((d0.getDay() + 6) % 7) + 7 * CAL_WK); var wStart = d0.getTime(), wEnd = wStart + 7 * 864e5;
     c.events.forEach(function (e) { if (!e.a) { var o = officialActual(e); if (o) { e.a = o; e.ao = true; } } });
     /* chiffre publié lu sur Econoday (relevé du robot ou lecture en direct juste après l'annonce) quand Forex Factory ne l'a pas encore */
-    c.events.forEach(function (e) { if (e.a || Date.parse(e.d) > now + 30e3) return; var m = ecoFor(e); if (m && m.row && m.row.a) { e.a = m.row.a; e.ae = m.ev.live ? "direct" : "robot"; } });
+    ecoApply();
     /* précédent révisé : chiffre réel de la publication précédente du même indicateur, différent du « précédent » annoncé */
     var byK = {};
     c.events.slice().sort(function (x, y) { return Date.parse(x.d) - Date.parse(y.d); }).forEach(function (e) { var k = e.c + "|" + e.t; if (byK[k] && byK[k].a) e._prevA = byK[k].a; byK[k] = e; });
@@ -11105,7 +11105,7 @@
   function ecoLivePoll() {
     var c = CAL(); if (!c || !c.events || document.hidden) return; var now = Date.now(), E = ECO(), todo = [];
     c.events.forEach(function (e) {
-      var t = Date.parse(e.d); if (e.a || !(e.i === "High" || e.i === "Medium") || t > now - 2e3 || t < now - 30 * 60e3) return;
+      var t = Date.parse(e.d); if (e.a || e.i === "Holiday" || !(e.f || e.p) || t > now - 2e3 || t < now - 30 * 60e3) return;
       var m = ecoFor(e); if (!m || !m.ev || !m.ev.fid) return; var f = m.ev.fid;
       if (ECOL.busy[f] || now - (ECOL.last[f] || 0) < (now - t < 5 * 60e3 ? 9e3 : 39e3) || todo.indexOf(f) >= 0) return; todo.push(f);
     });
@@ -11114,11 +11114,30 @@
       fetch("https://macro-agent.philippembulu1.workers.dev/eco?fid=" + f, { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
         if (!j || !j.rows || !j.rows.length || !E[f]) return; var had = (E[f].rows || []).some(function (r) { return r.a; });
         E[f].rows = j.rows; E[f].live = j.at;
-        if (!had && j.rows.some(function (r) { return r.a; })) { try { renderCal(); } catch (x) { /* calendrier pas construit */ } try { renderDashBlock("next"); renderDashBlock("rel"); } catch (x) { /* tableau de bord */ } }
+        if (!had && j.rows.some(function (r) { return r.a; })) { try { renderCal(); } catch (x) { /* calendrier pas construit */ } try { renderDashBlock("next"); renderDashBlock("rel"); } catch (x) { /* tableau de bord */ }
+          try { ecoApply(); ecoMergeAuto(); } catch (x) { /* facultatif */ } mcxAv = null; mcxKey = ""; try { renderAuto(); } catch (x) { /* page non construite */ } } /* tableau macro aussi (21 déc. 2026) */
       }).catch(function () { /* relais injoignable : le robot prendra le relais */ }).then(function () { delete ECOL.busy[f]; });
     });
   }
   setInterval(ecoLivePoll, 5000);
+  /* chiffre publié lu sur Econoday (relevé du robot ou lecture en direct), quand le calendrier ne l'a pas encore */
+  function ecoApply() {
+    var c = CAL(), now = Date.now(); if (!c || !c.events) return;
+    c.events.forEach(function (e) { if (e.a || Date.parse(e.d) > now + 30e3) return; var m = ecoFor(e); if (m && m.row && m.row.a) { e.a = m.row.a; e.ae = m.ev.live ? "direct" : "robot"; if (m.row.rv) e.rv = m.row.rv; } });
+  }
+  /* 21 déc. 2026 : PMI de S&P Global (absents de TradingView) : le chiffre d'Econoday va aussi dans les séries du tableau macro,
+     sans attendre le robot (même règle que fill_pmi : même pays, même indice, même heure, seulement si la case était vide) */
+  function ecoMergeAuto() {
+    var E = ECO(), T = (AUTO && AUTO.eu_guide && AUTO.eu_guide.tv) || {}, G = { EZ: "EU", UK: "GB" }, now = Date.now();
+    Object.keys(E).forEach(function (k) {
+      var x = E[k], t = x && Date.parse(x.d); if (!x || !/PMI/.test(x.n || "") || /ISM|Chicago|CFLP|Ivey|NBS|procure/i.test(x.n) || !(t <= now) || t < now - 5 * 864e5) return;
+      (x.rows || []).forEach(function (r) {
+        var kd = (/manufacturing|services|composite/i.exec(r.n || "") || [])[0], v = ecoVal(r.a); if (!kd || v === null || v < 20 || v > 80) return;
+        var rx = new RegExp("^" + (G[x.cc] || x.cc) + "\\|S&P Global " + kd + " PMI( Flash| Final)?$", "i");
+        Object.keys(T).forEach(function (q) { if (rx.test(q)) T[q].forEach(function (e) { if ((e.a === null || e.a === undefined) && Math.abs(Date.parse(e.d) - t) <= 20 * 6e4) { e.a = v; var pv = ecoVal(r.rv || r.pr); if (pv !== null) e.p = pv; e.live = 1; } }); });
+      });
+    });
+  }
   /* Chiffres réels en direct par TradingView (16 déc. 2026, « qu'il apparaisse directement après la news ») : pour les
      publications sans fiche Econoday (décisions de banques centrales, emploi australien…), le relais lit le calendrier
      TradingView toutes les 10 s pendant 5 min, puis toutes les 30 s jusqu'à +30 min. Mêmes règles strictes que le robot
@@ -11210,7 +11229,7 @@
     }).catch(function () { /* relais injoignable : le robot prendra le relais */ }).then(function () { TVL.busy = 0; });
   }
   /* après chaque relecture du fichier du robot : les chiffres lus en direct qu'il n'a pas encore sont remis */
-  function tvKeep() { try { tvApply(); return tvMergeAuto(Object.keys(TVL.rows).map(function (k) { return TVL.rows[k]; })); } catch (x) { return 0; } }
+  function tvKeep() { try { ecoApply(); ecoMergeAuto(); } catch (x) { /* facultatif */ } try { tvApply(); return tvMergeAuto(Object.keys(TVL.rows).map(function (k) { return TVL.rows[k]; })); } catch (x) { return 0; } }
   /* 19 déc. 2026 (demande : « quand les nouvelles données sortent, qu'elles soient établies ») : le chiffre lu en direct sur
      TradingView est aussi ajouté aux séries des indicateurs (fiche pays, comparateur, tableau des indicateurs) sans attendre le
      robot. Seulement pour une série que le robot suit déjà (même source, même titre, même pays), seulement si le chiffre est
@@ -11453,7 +11472,7 @@
   function ecoPer(s) { s = String(s || "").toLowerCase(); return /m\/m|\bmom\b|month over month|monthly/.test(s) ? "m" : /y\/y|\byoy\b|year over year|annual|12-month/.test(s) ? "y" : /q\/q|\bqoq\b|quarter over quarter|quarterly/.test(s) ? "q" : ""; }
   function ecoCore(s) { return /\bcore\b|\bex[\s-]|excluding|less food|trimmed|median/i.test(String(s || "")); }
   function ecoFor(e) {
-    if (!ECO_CCC[e.c]) return null; var t = Date.parse(e.d), E = ECO(), best = null, pre = /^(german|french|italian)\b/i.exec(e.t), cc = pre ? ECO_PRE[pre[1].toLowerCase()] : ECO_CCC[e.c];
+    if (!ECO_CCC[e.c]) return null; var t = Date.parse(e.d), E = ECO(), best = null, pre = /^(german|french|italian)\b/i.exec(e.t) || /^\[([A-Z]{2})\]/.exec(e.t), cc = pre ? ECO_PRE[pre[1].toLowerCase()] || pre[1] : ECO_CCC[e.c]; /* « [DE] … » : pays de la ligne, jamais la fiche de la zone euro */
     Object.keys(E).forEach(function (k) { var x = E[k]; if (x && x.d && (x.c || "USD") === e.c && (!x.cc || x.cc === cc || (!pre && e.c === "EUR" && x.cc === "EZ")) && Math.abs(Date.parse(x.d) - t) <= 3 * 60e3 && (x.rows || []).length) {
       var f = ecoVal(e.f), p = ecoVal(e.p0 || e.p), a = ecoVal(e.a), mm = /m\/m|MoM/i.test(e.t), yy = /y\/y|YoY/i.test(e.t), core = /Core|ex[ -]/i.test(e.t), pe = ecoPer(e.t), co = ecoCore(e.t);
       x.rows.forEach(function (r) {
@@ -15812,7 +15831,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-21T17:30:28"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-21T17:53:07"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
