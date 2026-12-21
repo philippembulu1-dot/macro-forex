@@ -9461,7 +9461,7 @@
       try {
         var walk = function (o) { if (!o || typeof o !== "object") return null; if (typeof o.articleBody === "string" && o.articleBody.length > 300) return o.articleBody; var r = null; (Array.isArray(o) ? o : Object.keys(o).map(function (k) { return o[k]; })).some(function (v) { r = walk(v); return r; }); return r; };
         var txt = sc.textContent, js; try { js = JSON.parse(txt); } catch (e1) { js = JSON.parse(txt.replace(/\r?\n/g, "\\n").replace(/[\u0000-\u001f]/g, " ")); } var body = walk(js);
-        if (body) { paras = body.split(/\n+/).map(function (x) { return x.trim(); }).filter(function (x) { return x.length > 1; }); if (paras.length < 3) paras = body.match(/(?:[^.!?]+[.!?]+["»]?\s*){1,3}/g) || [body]; return true; }
+        if (body) { paras = body.split(/\n+/).map(function (x) { return x.trim(); }).filter(function (x) { return x.length > 1; }); if (paras.length < 3) paras = rdSents(body); return true; }
       } catch (e) { /* JSON illisible */ }
       return false;
     });
@@ -9509,6 +9509,16 @@
   /* Articles réservés aux abonnés (Bloomberg, Reuters…) : même information chez un média dont la page est publique.
      1) équivalent trouvé par le robot (Google Actualités, champ « alt ») ; 2) titre proche dans le fil du terminal. */
   var RD_PW = /(^|\.)(bloomberg|bgov|businessweek|reuters|wsj|ft|barrons|marketwatch|nytimes|washingtonpost|economist|nikkei|businessinsider)\.(com|co\.uk|net)$/;
+  /* 21 déc. 2026 : paragraphes de 3 phrases sans couper « 0.5 percent », « U.S. » ni « p.m. » (même règle que le relais ; sans « lookbehind », refusé par les vieux iPhone) */
+  function rdSents(t) {
+    var L = [], keep = false, out = [];
+    String(t).replace(/([.!?]["»”’)]?)\s+(?=["“«‘(]?[A-ZÀ-Þ0-9])/g, "$1\u0001").split("\u0001").forEach(function (x) {
+      if (keep) L[L.length - 1] += " " + x; else L.push(x);
+      keep = /(?:^|[\s(."“])(?:[A-Z]|[ap]\.m|Mr|Mrs|Ms|Dr|St|Gov|Sen|Rep|Gen|Col|Lt|Sgt|Prof|Jr|Sr|vs|No|Nos|Jan|Feb|Aug|Sept|Oct|Nov|Dec)\.$/.test(x);
+    });
+    for (var i = 0; i < L.length; i += 3) out.push(L.slice(i, i + 3).join(" ").trim());
+    return out.filter(Boolean);
+  }
   function rdHost(u) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } }
   function rdWords(t) { var st = { the: 1, and: 1, for: 1, with: 1, from: 1, after: 1, over: 1, amid: 1, says: 1, said: 1, into: 1, than: 1, its: 1, that: 1, this: 1, are: 1, was: 1, new: 1 }; return (String(t).toLowerCase().match(/[a-z0-9$%']{3,}/g) || []).filter(function (w) { return !st[w]; }); }
   function rdAltLocal(it) {
@@ -9525,7 +9535,16 @@
     if (LN.art[it.l]) return show(LN.art[it.l], "Mode lecture (texte de la page publique, traduit automatiquement).");
     var realU = typeof it.u === "string" && /^https?:/.test(it.u) ? it.u : ""; /* dans le fil, « u » signale une news urgente (vrai / faux), pas une adresse */
     if (/news\.google\.com/.test(it.l) && !realU && !it.gnTry) { it.gnTry = 1; rdGn(it); return; }
-    if (/news\.google\.com/.test(it.l) && !realU) { box.hidden = false; box.innerHTML = '<p class="hint">L\'adresse de cet article sera retrouvée au prochain passage du robot ; en attendant, la fiche ci-dessous résume la prévision.</p>'; return; }
+    /* 21 déc. 2026 : Google refuse souvent de donner la vraie adresse (titres AP et Reuters récents) : le relais cherche le même article chez un média public, d'après son titre */
+    if (/news\.google\.com/.test(it.l) && !realU && !it.sTry) {
+      it.sTry = 1; box.hidden = false; box.innerHTML = '<div class="rdload"><i></i><i></i><i></i></div><p class="hint">Recherche du même article chez un média public…</p>';
+      lnGet(MF_RELAY + "/s?q=" + encodeURIComponent(it.t) + (/^Reuters/.test(it.src || "") ? "&src=Reuters" : ""), 15000).then(function (x) { var j = JSON.parse(x); if (!j.html) throw new Error("rien");
+        LN.art[it.l] = '<p class="rdalt"><b>Même information, article public de ' + esc(j.s) + "</b> : « " + esc(j.t) + " ».</p>" + rdMdSafe(j.html);
+        if ($("reader")._it === it) rdReader(it, 0);
+      }).catch(function () { if ($("reader")._it === it) rdReader(it, 0); });
+      return;
+    }
+    if (/news\.google\.com/.test(it.l) && !realU) { box.hidden = false; box.innerHTML = '<p class="hint">Le texte de cet article n\'est pas encore lisible ici ; la fiche ci-dessous donne l\'essentiel, et le lien « Page d\'origine » l\'ouvre chez la source.</p>'; return; }
     var url = realU || it.l, pw = RD_PW.test(rdHost(url)), alt = pw ? (it.alt && it.alt.l ? it.alt : rdAltLocal(it)) : null;
     /* abonnés : l'article public équivalent d'abord (rapide et lisible), la page d'origine ensuite */
     var altL = alt ? [alt].concat(it.alt === alt ? (it.alts || []) : []) : [];
@@ -15867,7 +15886,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-21T18:59:58"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-21T19:09:33"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

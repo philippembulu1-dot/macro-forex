@@ -355,14 +355,24 @@ async function gnResolve(link) {
 function htmlDecode(t) { return String(t).replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;|&#x27;/g, "'").replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n)).replace(/&#x([0-9a-f]+);/gi, (m, n) => String.fromCharCode(parseInt(n, 16))).replace(/\s+/g, " ").trim(); }
 function escH(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
 // Texte de l'article extrait côté serveur : 1) données structurées « articleBody » ; 2) paragraphes de la page (HTMLRewriter).
+/* 21 déc. 2026 : paragraphes de 3 phrases sans couper un nombre (« 0.5 percent ») ni une abréviation (« U.S. », « 1:43 p.m. ») */
+function sentGroups(t) {
+  const S = []; let keep = false;
+  String(t).split(/(?<=[.!?]["»”’)]?)\s+(?=["“«‘(]?[A-ZÀ-Þ0-9])/).forEach(x => {
+    if (keep) S[S.length - 1] += " " + x; else S.push(x);
+    keep = /(?:^|[\s(."“])(?:[A-Z]|[ap]\.m|Mr|Mrs|Ms|Dr|St|Gov|Sen|Rep|Gen|Col|Lt|Sgt|Prof|Jr|Sr|vs|No|Nos|Jan|Feb|Aug|Sept|Oct|Nov|Dec)\.$/.test(x);
+  });
+  const out = []; for (let i = 0; i < S.length; i += 3) out.push(S.slice(i, i + 3).join(" ").trim());
+  return out.filter(Boolean);
+}
 async function extractArticle(resp) {
   const html = (await resp.text()).slice(0, 2500000);
   let ab = null; /* texte des données structurées : parfois tronqué (CNBC) ; on garde la version la plus longue */
   for (const m of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
     const b = m[1].match(/"articleBody"\s*:\s*"((?:[^"\\]|\\.){300,})"/);
     if (b) { let body; try { body = JSON.parse('"' + b[1] + '"'); } catch (e) { continue; }
-      const ps = body.split(/\n+/).map(x => x.trim()).filter(x => x.length > 1); const L = ps.length >= 3 ? ps : (body.match(/(?:[^.!?]+[.!?]+["»]?\s*){1,3}/g) || [body]);
-      ab = { html: L.map(x => "<p>" + escH(x) + "</p>").join(""), how: "articleBody", n: body.length }; break; }
+      const ps = body.split(/\n+/).map(x => x.trim()).filter(x => x.length > 1); const L = ps.length >= 3 ? ps : sentGroups(body);
+      ab = { html: L.map(x => "<p>" + escH(htmlDecode(x)) + "</p>").join(""), how: "articleBody", n: body.length }; break; }
   }
   if (ab && ab.n > 2500) return ab;
   const paras = []; let cur = null, skip = 0;
@@ -374,7 +384,7 @@ async function extractArticle(resp) {
   paras.forEach(p => { const t = htmlDecode(p.t); if (!t) return; if (p.tag === "p" && t.length >= 40 && !/^(advertisement|subscribe|sign up|read more|related|share this|cookies?)/i.test(t)) out.push("<p>" + escH(t) + "</p>"); else if ((p.tag === "h2" || p.tag === "h3") && t.length > 3 && t.length < 120 && out.length) out.push("<h5>" + escH(t) + "</h5>"); });
   if ((out.join("").match(/<p>/g) || []).length < 3) { /* texte en un ou deux très longs blocs (ReliefWeb) : découpé en paragraphes de 2 à 3 phrases */
     const big = paras.map(p => htmlDecode(p.t)).filter(t => t.length >= 200);
-    if (big.join(" ").length >= 600) { out.length = 0; big.forEach(t => (t.match(/(?:[^.!?]+[.!?]+["»”]?\s*){1,3}/g) || [t]).forEach(x => out.push("<p>" + escH(x.trim()) + "</p>"))); }
+    if (big.join(" ").length >= 600) { out.length = 0; big.forEach(t => sentGroups(t).forEach(x => out.push("<p>" + escH(x.trim()) + "</p>"))); }
   }
   const pg = { html: out.join(""), how: "paragraphes" };
   return ab && ab.n >= pg.html.replace(/<[^>]+>/g, "").length ? ab : pg;
