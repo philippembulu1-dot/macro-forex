@@ -1330,6 +1330,10 @@
     if (bb && (!a || bb.d > a.d)) a = bb;
     else if (a && bb && Math.abs(a.v - bb.v) < 1e-9 && !a.since) { a.since = bb.since; a.prev = bb.prev; }
     else if (a && bb && Math.abs(a.v - bb.v) > 1e-9 && !a.since) { a.since = a.d; a.prev = bb.v; a.recent = true; } /* changement plus récent que la BRI */
+    /* le calendrier d'abord (vraie date de la décision : la presse datait celle de la BCE du 21 déc. au lieu du 17), la presse ensuite ;
+       garde-fous : palier de 0,25 point, un point au plus, décision plus récente que le dernier changement connu */
+    var cr = null; try { cr = calRate(m.c); } catch (x) { /* calendrier pas encore lu */ }
+    if (a && cr && cr.d > String(a.since || a.d).slice(0, 10)) { var crD = cr.v - a.v; if (Math.abs(crD) > 0.001 && Math.abs(crD) <= 1.0001 && Math.abs(crD / 0.25 - Math.round(crD / 0.25)) < 0.01) a = { v: cr.v, d: cr.d, s: "décision du " + shortD(cr.d) + " (calendrier économique)", since: cr.d, prev: a.v, recent: true }; }
     /* Décision annoncée dans la presse après la dernière donnée officielle (la BRI a environ une semaine de retard) */
     var nw = AUTO && AUTO.cb_news && AUTO.cb_news[m.c];
     /* 19 déc. 2026 : comparée à la date du DERNIER CHANGEMENT (la série de la BCE reste à l'ancien taux jusqu'à l'entrée en vigueur,
@@ -1337,9 +1341,6 @@
     var nwD = nw ? nw.v - (m.c === "USD" ? a.v - 0.125 : a.v) : 0, nwStep = Math.abs(nwD / 0.25 - Math.round(nwD / 0.25)) < 0.01 && Math.abs(nwD) <= 1.0001, nwDir = !nw || nw.act === "maintien" || (nw.act === "hausse" ? nwD > 0 : nwD < 0);
     /* garde-fous : un changement de taux se fait par paliers de 0,25 point, d'un point au plus, et dans le sens annoncé */
     if (a && nw && nwStep && nwDir && nw.d > String(a.since || a.d).slice(0, 10) && Math.abs(nwD) > 0.001) a = { v: nw.v, d: nw.d, s: "décision du " + shortD(nw.d) + " annoncée dans la presse (" + nw.cb + ")", since: nw.d, prev: a.v, recent: true };
-    /* mêmes garde-fous pour le calendrier : palier de 0,25 point, un point au plus, décision plus récente que le dernier changement connu */
-    var cr = null; try { cr = calRate(m.c); } catch (x) { /* calendrier pas encore lu */ }
-    if (a && cr && cr.d > String(a.since || a.d).slice(0, 10)) { var crD = cr.v - a.v; if (Math.abs(crD) > 0.001 && Math.abs(crD) <= 1.0001 && Math.abs(crD / 0.25 - Math.round(crD / 0.25)) < 0.01) a = { v: cr.v, d: cr.d, s: "décision du " + shortD(cr.d) + " (calendrier économique)", since: cr.d, prev: a.v, recent: true }; }
     if (a && ageDays(a.d) <= 60) return { v: a.v, d: a.d, src: a.s, auto: true, since: a.since || null, prev: a.prev === undefined ? null : a.prev, recent: !!a.recent };
     return { v: m.r, d: MANUAL[0].d, src: "saisie manuelle", auto: false };
   }
