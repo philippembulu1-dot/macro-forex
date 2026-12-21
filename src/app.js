@@ -6726,7 +6726,7 @@
   function lnDone(out) {
     if (!out.length && LN.items.length) return;
     out.sort(function (a, b) { return Date.parse(b.ts) - Date.parse(a.ts); });
-    LN.items = out.slice(0, 200); LN.at = Date.now();
+    LN.items = out.slice(0, 320); LN.at = Date.now();
     nwAuto();
     renderTicker(); renderDashBlock("flash"); renderDashBlock("recap"); renderDashBlock("wlive"); renderDashBlock("essentiel"); renderDashBlock("articles"); renderDashBlock("fj"); renderDashBlock("jour");
   }
@@ -6738,12 +6738,20 @@
     if (LN.relayOff && Date.now() < LN.relayOff) return pollNewsDirect();
     lnGet(MF_RELAY + "/n", 12000).then(function (x) {
       var j = JSON.parse(x); if (!j.items || j.items.length < 5) throw new Error("vide");
-      var ok = {}; Object.keys(j.ok || {}).forEach(function (k) { ok[k] = typeof j.ok[k] === "number" && j.ok[k] > 0 ? 1 : 0; }); LN.ok = ok; LN.via = "relais"; LN.relayAt = j.at;
-      var seen = {}, out = [];
-      j.items.forEach(function (i) { var x = { t: i.t, x: i.x || "", l: i.l, ts: i.ts, d: String(i.ts).slice(0, 10), src: i.src, k: i.k, u: LN_URG.test(i.t), a: lnTag(i.t), live: 1 };
+      LN.g = LN.g || {}; LN.g[0] = j; LN.via = "relais"; LN.relayAt = j.at; lnRelay();
+    }).catch(function () { LN.relayOff = Date.now() + 3 * 6e4; pollNewsDirect(); });
+    /* 21 déc. 2026 : Reuters, AP, The Guardian, BBC Monde, France 24, NPR, Bloomberg Économie et Politique aussi en direct (avant : robot seul).
+       Un groupe en panne garde sa dernière réponse 15 min ; le robot reste la 2e source. */
+    [1, 2].forEach(function (g) { lnGet(MF_RELAY + "/n?g=" + g, 15000).then(function (x) { var j = JSON.parse(x); if (!j.items || !j.items.length) return; LN.g = LN.g || {}; LN.g[g] = j; if (LN.via === "relais" && LN.g[0]) lnRelay(); }).catch(function () { /* groupe suivant à la prochaine minute */ }); });
+  }
+  function lnRelay() {
+      var ok = {}, seen = {}, out = [], all = [];
+      [0, 1, 2].forEach(function (g) { var j = LN.g[g]; if (!j || (g && Date.now() - j.at > 15 * 6e4)) return; all = all.concat(j.items); Object.keys(j.ok || {}).forEach(function (k) { if (k === "Reuters + AP") return; /* Google refuse par moments le relais : le robot fournit alors Reuters et AP */ ok[k] = typeof j.ok[k] === "number" && j.ok[k] > 0 ? 1 : 0; }); });
+      LN.ok = ok;
+      all.forEach(function (i) { if (/^(Reuters|AP News)$/.test(i.src) && !NEWS_REL.test(i.t)) return; /* fil complet de l'agence : sujets de marché et géopolitique seulement */
+        var x = { t: i.t, x: i.x || "", l: i.l, ts: i.ts, d: String(i.ts).slice(0, 10), src: i.src, k: i.k, u: LN_URG.test(i.t), a: lnTag(i.t), live: 1 };
         if (!newsRelevant(x)) return; var key = x.t.toLowerCase().replace(/\W+/g, " ").trim().slice(0, 70); if (!seen[key]) { seen[key] = 1; out.push(x); } });
       lnDone(out);
-    }).catch(function () { LN.relayOff = Date.now() + 3 * 6e4; pollNewsDirect(); });
   }
   /* 18 déc. 2026 (demande : « les articles à la sortie de chaque article ») : quand la page Actualités est ouverte, les flux des
      « Articles du jour » sont relus par le relais (5 groupes, un toutes les 12 s : chaque source une fois par minute). Un nouvel
@@ -6781,9 +6789,9 @@
     return Date.now() < GTX_KO ? relais().catch(direct) : direct().catch(relais);
   }
   /* 13 déc. 2026 : hors sujet pour un terminal de trading (sport, spectacle, faits divers), sauf si le titre parle aussi d'économie ; même règle que le robot */
-  var NW_OFF = /\b(football|soccer|Premier League|Champions League|Europa League|La Liga|Serie A|Bundesliga|Ligue 1|World Cup|FIFA|UEFA|Ballon d.Or|goalkeeper|striker|midfielder|hat-?trick|penalty shoot-?out|transfer window|NFL|NBA|MLB|NHL|WNBA|Super Bowl|touchdown|quarterback|playoffs?|tennis|Wimbledon|Roland[- ]Garros|Grand Slam|cricket|Ashes|rugby|Six Nations|Formula (One|1)|F1|Grand Prix|MotoGP|NASCAR|Olympics?|Olympic Games|Paralympic\w*|athletics|marathon|boxing|boxer|UFC|heavyweight title|golfer|PGA|LIV Golf|Ryder Cup|cyclist|Tour de France|snooker|darts|jockey|horse racing|Arsenal|Chelsea FC|Liverpool FC|Manchester United|Manchester City|Man Utd|Tottenham|Real Madrid|FC Barcelona|PSG|Bayern Munich|Juventus|Messi|Ronaldo|Mbapp\w*|Haaland|celebrit\w*|Hollywood|Oscars?|Grammys?|Emmys?|Golden Globes?|box office|red carpet|actor|actress|pop star|singer|rapper|album|film festival|TV series|reality (TV|show)|Eurovision|Kardashian\w*|Taylor Swift|Prince Harry|Meghan Markle|royal baby|horoscope|recipes?|crossword|Wordle|quiz|pantomime|fashion week|wedding|zoo|murder\w*|stabb\w*|rape[sd]?|sexual assault|manslaughter|inquest|serial killer|police hunt|knife attack|car crash|road crash|obituary|dies aged|died aged|funeral|coupe du monde|ligue des champions|jeux olympiques|meurtre|faits? divers)\b/i,
+  var NW_OFF = /\b(football|soccer|Premier League|Champions League|Europa League|La Liga|Serie A|Bundesliga|Ligue 1|World Cup|FIFA|UEFA|Ballon d.Or|goalkeeper|striker|midfielder|hat-?trick|penalty shoot-?out|transfer window|NFL|NBA|MLB|NHL|WNBA|Super Bowl|touchdown|quarterback|QB|playoffs?|tennis|Wimbledon|Roland[- ]Garros|Grand Slam|cricket|Ashes|rugby|Six Nations|Formula (One|1)|F1|Grand Prix|MotoGP|NASCAR|Olympics?|Olympic Games|Paralympic\w*|athletics|marathon|boxing|boxer|UFC|heavyweight title|golfer|PGA|LIV Golf|Ryder Cup|cyclist|Tour de France|snooker|darts|jockey|horse racing|Arsenal|Chelsea FC|Liverpool FC|Manchester United|Manchester City|Man Utd|Tottenham|Real Madrid|FC Barcelona|PSG|Bayern Munich|Juventus|Messi|Ronaldo|Mbapp\w*|Haaland|celebrit\w*|Hollywood|Oscars?|Grammys?|Emmys?|Golden Globes?|box office|red carpet|actor|actress|pop star|singer|rapper|album|film festival|TV series|reality (TV|show)|Eurovision|Kardashian\w*|Taylor Swift|Prince Harry|Meghan Markle|royal baby|horoscope|recipes?|crossword|Wordle|quiz|pantomime|fashion week|wedding|zoo|murder\w*|stabb\w*|rape[sd]?|sexual assault|manslaughter|inquest|serial killer|police hunt|knife attack|car crash|road crash|obituary|dies aged|died aged|funeral|coupe du monde|ligue des champions|jeux olympiques|meurtre|faits? divers)\b/i,
     NW_KEEP = /\b(econom\w*|GDP|inflation|tariffs?|sanctions?|central bank|interest rates?|currenc\w*|dollar|yen|bond yields?|oil prices?|recession|stocks?|shares|investors?|markets?|Wall Street|budget|deficit|sovereign)\b/i;
-  function nwOff(t) { t = String(t || ""); return NW_OFF.test(t) && !NW_KEEP.test(t); }
+  function nwOff(t) { t = String(t || ""); if (/\([A-Z0-9]{1,8}\.[A-Z]{1,3}\)\s*\|/.test(t)) return true; /* fiche de cotation Reuters */ return NW_OFF.test(t) && !NW_KEEP.test(t); }
   /* 20 déc. 2026 (lenteur) : le fil complet est recalculé au plus une fois toutes les 5 s tant que rien ne change (il était refait des dizaines de fois par page) */
   var MF_ANC = { k: "", t: 0, v: null }, MF_ALC = { k: "", t: 0, v: null };
   function mfNewsKey() { var f = (AUTO && AUTO.flash) || [], a = (AUTO && AUTO.articles) || []; return LN.items.length + "|" + (LN.items[0] ? LN.items[0].l + LN.items[0].t : "") + "|" + (AUTO && AUTO.generated) + "|" + f.length + "|" + (f[0] ? f[0].l : "") + "|" + a.length; }
@@ -6792,7 +6800,7 @@
     var seen = {}, out = [];
     /* 14 déc. 2026 : les articles géopolitiques (Reuters géopolitique, Al-Monitor) entrent aussi dans le fil : L'essentiel, filtre Géopolitique, bandeau, page Géopolitique */
     var GEOA = ((AUTO && AUTO.articles) || []).filter(function (x) { return x.k === "géopolitique" && x.t && x.l; }).map(function (x) { return Object.assign({}, x, { k: "monde", geo: true }); });
-    LN.items.concat((AUTO && AUTO.flash) || [], GEOA).forEach(function (x) { if (/^FinancialJuice:\s*/i.test(x.t)) x.t = x.t.replace(/^FinancialJuice:\s*/i, ""); if (nwOff(x.t)) return; var key = String(x.t).toLowerCase().replace(/\W+/g, " ").trim().slice(0, 70); if (!seen[key]) { seen[key] = 1; out.push(x); } });
+    LN.items.concat((AUTO && AUTO.flash) || [], GEOA).forEach(function (x) { if (/^FinancialJuice:\s*/i.test(x.t)) x.t = x.t.replace(/^FinancialJuice:\s*/i, ""); if (nwOff(x.t)) return; var key = String(x.t).toLowerCase().replace(/\W+/g, " ").trim().slice(0, 70); if (!seen[key]) { seen[key] = out.length + 1; out.push(x); } else { var o = out[seen[key] - 1]; if (o.live && /^https:\/\/news\.google\./.test(o.l) && !/^https:\/\/news\.google\./.test(x.l)) out[seen[key] - 1] = Object.assign({}, x, { live: 1, ts: o.ts, d: o.d }); /* même titre chez le robot : son lien réel et son résumé */ } });
     return out.sort(function (a, b) { return (flashTime(b) || 0) - (flashTime(a) || 0); });
   }
   function lnNew(x) { var t = flashTime(x); return x.live && t > LN.t0 - 10 * 6e4 && Date.now() - t < 20 * 6e4; }
@@ -6804,7 +6812,7 @@
     var row = L.map(function (x) { var t = new Date(flashTime(x)); return '<a href="' + esc(x.l) + '" target="_blank" rel="noopener" class="' + (x.u ? "u" : "") + '"><time>' + t.toLocaleTimeString("fr-FR", { timeZone: KIN, hour: "2-digit", minute: "2-digit" }) + "</time>" + (lnNew(x) ? "<em>nouveau</em>" : "") + esc(x.t) + "<small>" + esc(x.src) + "</small></a>"; }).join("");
     el.hidden = false;
     el.innerHTML = '<span class="ntlab"><i></i>' + (src ? "News en direct" : "News (robot)") + '</span><div class="ntvp"><div class="ntrow">' + row + '<span aria-hidden="true" class="ntdup">' + row.replace(/<a /g, '<a tabindex="-1" ') + "</span></div></div>";
-    el.title = src ? "Lu par votre navigateur toutes les 60 s (" + Object.keys(LN.ok).filter(function (k) { return LN.ok[k]; }).join(", ") + ")" : "Fil du robot (environ toutes les 12 min)";
+    el.title = src ? "Lu par votre navigateur toutes les 60 s (" + Object.keys(LN.ok).filter(function (k) { return LN.ok[k]; }).join(", ") + ")" : "Fil du robot (toutes les 15 min en journée)";
   }
 
   /* ---------- Récap de chaque session (6 nov. 2026) ---------- */
@@ -14204,7 +14212,7 @@
     var F = N.filter(function (x) { return (NW.k === "all" || x.k === NW.k) && (NW.a === "all" || (x.a || []).indexOf(NW.a) >= 0) && (!NW.urg || x.u); }).slice(0, 80);
     var live = Object.keys(LN.ok).filter(function (k) { return LN.ok[k]; }), last = N.length ? flashTime(N[0]) : null;
     var hours = {}; F.forEach(function (x) { var t = flashTime(x), d = new Date(t).toLocaleDateString("fr-FR", { timeZone: KIN, weekday: "long", day: "numeric", month: "long" }); (hours[d] = hours[d] || []).push(x); });
-    return '<section class="gxsec"><h3>Le fil en direct</h3><p class="fzst">' + (live.length ? '<span class="lv">●</span> en direct : ' + live.join(", ") + (LN.via === "relais" ? " relus chaque minute par le relais du terminal ; " : " relus par votre navigateur chaque minute ; ") : "") + "les autres sources relevées par le robot environ toutes les 12 minutes" + (last ? " · dernier titre " + nwAge(last) : "") + "</p>" +
+    return '<section class="gxsec"><h3>Le fil en direct</h3><p class="fzst">' + (live.length ? '<span class="lv">●</span> en direct : ' + live.join(", ") + (LN.via === "relais" ? " relus chaque minute par le relais du terminal ; " : " relus par votre navigateur chaque minute ; ") : "") + "les autres sources relevées par le robot (toutes les 15 min en journée, 30 min la nuit, 1 h le week-end)" + (last ? " · dernier titre " + nwAge(last) : "") + "</p>" +
       '<div class="tchd"><span class="muted">Type</span>' + tcSeg("data-nwk", NW.k, [["all", "Tout"], ["marchés", "Marchés"], ["trader", "Traders"], ["monde", "Monde"]]) + '<button type="button" class="chip" data-nwurg="1" aria-pressed="' + NW.urg + '">Urgentes seulement</button></div>' +
       '<div class="tchd"><span class="muted">Marché</span>' + tcSeg("data-nwa", NW.a, [["all", "Tous"]].concat(Object.keys(tags).sort(function (a, b) { return tags[b] - tags[a]; }).slice(0, 12).map(function (a) { return [a, nwAn(a) + " (" + tags[a] + ")"]; }))) + "</div>" +
       (F.length ? Object.keys(hours).map(function (d) { return '<h4 class="artday">' + d.replace(/^./, function (c) { return c.toUpperCase(); }) + ' <small class="muted">' + hours[d].length + '</small></h4><ul class="nwlist">' + hours[d].map(function (x) { return nwItem(x, false); }).join("") + "</ul>"; }).join("") : '<p class="hint">Aucune nouvelle pour ce filtre.</p>') + "</section>";
@@ -15859,7 +15867,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-21T18:11:43"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-21T18:59:58"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

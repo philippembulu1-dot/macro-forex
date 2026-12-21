@@ -378,3 +378,10 @@ Avant d'ajouter des indicateurs, **rechercher sur le web et citer des sources** 
   - Traduction des titres : le plafond de 60 appels par jour était atteint ; les textes rendus tels quels étaient redemandés à chaque passage et des titres encore affichés étaient retirés du dictionnaire (limite 3 000). Corrigé (`same`, tri des titres affichés).
   - Rejoué sur le calendrier du 14 déc. au 3 janv. : 427 publications, passage 2 à 4 min après chacune quand la source est à l'heure, environ 78 passages par jour de semaine et 25 le week-end.
   - Étape 2 à faire : réveil par le relais Cloudflare (clé `ROBOT_KEY` à créer par l'utilisateur), pour supprimer l'attente du relais du robot 1.
+
+### 21 déc. 2026 (soir) : articles et news, arrivée vérifiée source par source
+- **Demande** : « les articles doivent bien arriver » après le changement d'horaires du robot.
+- **Mesuré avant** : le fil en direct (relais, chaque minute) ne lisait que 9 sources ; Reuters et AP dépendaient du robot et arrivaient avec 1 à 3 h de retard. Cause : Google Actualités classe par pertinence et le robot prenait les 40 premiers titres sur 100.
+- **Relais (`/n?g=1`, `/n?g=2`)** : en plus des 9, The Guardian (économie, monde), BBC Monde, France 24, NPR, Bloomberg Économie et Politique : relus chaque minute (vérifié depuis Cloudflare). Reuters + AP par une seule demande Google, au plus toutes les 5 min : **Google refuse souvent les adresses de Cloudflare (503/429)**, donc bonus seulement ; pas de contournement.
+- **Robot** : Reuters, AP et les articles géopolitiques (Reuters, Bloomberg) demandés sur 2 à 3 h, triés par date ; titres déjà relevés gardés 24 h ; sport et fiches de cotation Reuters écartés ; 25 à 30 liens résolus au plus par source (Google freine sinon). C'est la source sûre de Reuters et AP : retard = passage du robot (15 min en journée).
+- **Bing** : ses titres Reuters / AP ont 9 h de retard ou plus ; gardé en secours seulement.

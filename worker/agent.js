@@ -286,7 +286,7 @@ async function news(req, ctx) {
   if (gh) return new Response(await gh.text(), { headers: h }); /* groupes 1 et 2 : un seul calcul par minute */
   await Promise.all((gr ? NEWS_MORE[gr - 1] : NEWS_FEEDS).map(async ([src, k, url]) => {
     try {
-      const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; MacroForexTerminal/1.0)", "Accept": "application/rss+xml, application/xml, text/xml" }, cf: { cacheTtl: 45, cacheEverything: true } });
+      const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; MacroForexTerminal/1.0)", "Accept": "application/rss+xml, application/xml, text/xml" }, cf: { cacheTtl: url.startsWith("https://news.google.com/") ? 300 : 45, cacheEverything: true } }); /* Google : une demande toutes les 5 min au plus, il refuse souvent les adresses de Cloudflare (le robot reste la source sûre de Reuters et AP) */
       /* 7 déc. 2026 : si un site refuse (FinancialJuice répond parfois 429), on ressert sa dernière version reçue (gardée 30 min) */
       const ck = new Request("https://relais.cache/news/" + encodeURIComponent(src + "|" + k)), cache = caches.default;
       let x = null;

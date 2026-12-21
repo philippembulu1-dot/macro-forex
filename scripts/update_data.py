@@ -6976,11 +6976,11 @@ ARTICLE_FEEDS = [
     # Reuters n'a pas de flux public : titres via Google Actualités, lien réel résolu (comme le fil flash) ; Bing ne donnait
     # aucun titre Reuters récent. Al-Monitor : Moyen-Orient, Iran, Golfe (pétrole, or). Écartés : ISW (anti-robots),
     # Breaking Defense (403), Middle East Eye (illisible) ; Foreign Policy trop tourné vers la politique intérieure américaine.
-    ("Reuters géopolitique", "géopolitique", ["https://news.google.com/rss/search?q=site:reuters.com+(war+OR+sanctions+OR+Iran+OR+Ukraine+OR+Russia+OR+China+OR+Taiwan+OR+Israel+OR+NATO+OR+missile)+when:1d&hl=en-US&gl=US&ceid=US:en"]),
+    ("Reuters géopolitique", "géopolitique", ["https://news.google.com/rss/search?q=site:reuters.com+(war+OR+sanctions+OR+Iran+OR+Ukraine+OR+Russia+OR+China+OR+Taiwan+OR+Israel+OR+NATO+OR+missile)+when:3h&hl=en-US&gl=US&ceid=US:en", "https://news.google.com/rss/search?q=site:reuters.com+(war+OR+sanctions+OR+Iran+OR+Ukraine+OR+Russia+OR+China+OR+Taiwan+OR+Israel+OR+NATO+OR+missile)+when:1d&hl=en-US&gl=US&ceid=US:en"]),
     ("Al-Monitor", "géopolitique", ["https://www.al-monitor.com/rss"]),
     # 14 déc. 2026 (demande de l'utilisateur : Bloomberg aussi, même forme que Reuters) : titres via Google Actualités, lien réel
     # résolu ; secours : flux public « Politique » de Bloomberg (déjà lu par le fil flash), réduit aux sujets géopolitiques.
-    ("Bloomberg géopolitique", "géopolitique", ["https://news.google.com/rss/search?q=site:bloomberg.com+(war+OR+sanctions+OR+Iran+OR+Ukraine+OR+Russia+OR+China+OR+Taiwan+OR+Israel+OR+NATO+OR+missile)+when:1d&hl=en-US&gl=US&ceid=US:en",
+    ("Bloomberg géopolitique", "géopolitique", ["https://news.google.com/rss/search?q=site:bloomberg.com+(war+OR+sanctions+OR+Iran+OR+Ukraine+OR+Russia+OR+China+OR+Taiwan+OR+Israel+OR+NATO+OR+missile)+when:3h&hl=en-US&gl=US&ceid=US:en", "https://news.google.com/rss/search?q=site:bloomberg.com+(war+OR+sanctions+OR+Iran+OR+Ukraine+OR+Russia+OR+China+OR+Taiwan+OR+Israel+OR+NATO+OR+missile)+when:1d&hl=en-US&gl=US&ceid=US:en",
                                                 "https://feeds.bloomberg.com/politics/news.rss"]),
     ("Real Investment Advice", "marchés", ["https://realinvestmentadvice.com/feed/"]),
     # 14 déc. 2026 (demande de l'utilisateur : « la Lloyd's du Royaume-Uni », les deux) : testés en local le 14 déc.
@@ -7173,7 +7173,7 @@ def do_articles(data):
                             g["l"] = u  # lien introuvable : le lien Google Actualités reste (comme avant)
                 if "news.google.com" in url and name.startswith(("Reuters", "Bloomberg")):  # 14 déc. 2026 : comme le fil flash
                     sfx = r"\s[-\u2013]\s*(Reuters|Bloomberg(\.com)?)\s*$"
-                    got = [g for g in got if re.search(sfx, g["t"]) and (g.get("ts") or "") >= lim]
+                    got = sorted([g for g in got if re.search(sfx, g["t"]) and (g.get("ts") or "") >= lim and flash_relevant(re.sub(sfx, "", g["t"]))], key=lambda g: g.get("ts") or "", reverse=True)[:30]  # 21 déc. 2026 : les plus récents d'abord (budget de 40 s, 25 gardés)
                     end_ = time.time() + 40
                     for g in got:
                         g["t"] = re.sub(sfx, "", g["t"]).strip()
@@ -7247,14 +7247,14 @@ FLASH_FEEDS = [
     ("Bloomberg", "marchés", ["https://feeds.bloomberg.com/markets/news.rss"]),
     ("Bloomberg Économie", "marchés", ["https://feeds.bloomberg.com/economics/news.rss"]),
     ("Bloomberg Politique", "monde", ["https://feeds.bloomberg.com/politics/news.rss"]),
-    ("Reuters", "marchés", ["https://news.google.com/rss/search?q=site:reuters.com+(markets+OR+business+OR+economy+OR+gold+OR+dollar)+when:1d&hl=en-US&gl=US&ceid=US:en", "https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Areuters.com+markets+OR+economy+OR+gold+OR+dollar"]),
-    ("Reuters Monde", "monde", ["https://news.google.com/rss/search?q=site:reuters.com+world+when:1d&hl=en-US&gl=US&ceid=US:en", "https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Areuters.com+world"]),
+    ("Reuters", "marchés", ["https://news.google.com/rss/search?q=site:reuters.com+(markets+OR+business+OR+economy+OR+gold+OR+dollar)+when:2h&hl=en-US&gl=US&ceid=US:en", "https://news.google.com/rss/search?q=site:reuters.com+(markets+OR+business+OR+economy+OR+gold+OR+dollar)+when:1d&hl=en-US&gl=US&ceid=US:en", "https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Areuters.com+markets+OR+economy+OR+gold+OR+dollar"]),
+    ("Reuters Monde", "monde", ["https://news.google.com/rss/search?q=site:reuters.com+world+when:2h&hl=en-US&gl=US&ceid=US:en", "https://news.google.com/rss/search?q=site:reuters.com+world+when:1d&hl=en-US&gl=US&ceid=US:en", "https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Areuters.com+world"]),
     # 3 déc. 2026 : dépêches complètes et gratuites. BNN Bloomberg = partenaire canadien de Bloomberg (articles Bloomberg News et AP) ;
     # (US News retiré le jour même : Bing ignore le filtre site: et renvoie des liens reuters.com ; le lecteur retrouve ces dépêches au cas par cas.)
     ("BNN Bloomberg", "marchés", ["https://www.bnnbloomberg.ca/arc/outboundfeeds/rss/?outputType=xml"]),
     # Ajout du 8 nov. 2026 (demande : plus de sources dont l'article se lit en entier dans le terminal)
-    ("AP News", "marchés", ["https://www.bing.com/news/search?q=site%3Aapnews.com+business+OR+economy+OR+markets&format=rss&mkt=en-US", "https://news.google.com/rss/search?hl=en-US&gl=US&ceid=US:en&q=site:apnews.com+(business+OR+economy+OR+markets)+when:1d"]),
-    ("AP Monde", "monde", ["https://www.bing.com/news/search?q=site%3Aapnews.com+world&format=rss&mkt=en-US", "https://news.google.com/rss/search?hl=en-US&gl=US&ceid=US:en&q=site:apnews.com+world+when:1d"]),
+    ("AP News", "marchés", ["https://news.google.com/rss/search?hl=en-US&gl=US&ceid=US:en&q=site:apnews.com+(business+OR+economy+OR+markets)+when:3h", "https://www.bing.com/news/search?q=site%3Aapnews.com+business+OR+economy+OR+markets&format=rss&mkt=en-US", "https://news.google.com/rss/search?hl=en-US&gl=US&ceid=US:en&q=site:apnews.com+(business+OR+economy+OR+markets)+when:1d"]),
+    ("AP Monde", "monde", ["https://news.google.com/rss/search?hl=en-US&gl=US&ceid=US:en&q=site:apnews.com+world+when:3h", "https://www.bing.com/news/search?q=site%3Aapnews.com+world&format=rss&mkt=en-US", "https://news.google.com/rss/search?hl=en-US&gl=US&ceid=US:en&q=site:apnews.com+world+when:1d"]),
     ("MarketWatch", "marchés", ["https://feeds.content.dowjones.io/public/rss/mw_bulletins"]),
     ("CNBC", "marchés", ["https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664", "https://www.cnbc.com/id/10000664/device/rss/rss.html"]),
     ("CNBC Monde", "monde", ["https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100727362"]),
@@ -7310,7 +7310,7 @@ def flash_relevant(title):
 # spectacle, faits divers, vie pratique. Écarté sur TOUS les fils, sauf si le titre parle aussi d'économie ou de marchés.
 RX_OFF = re.compile(r"\b(football|soccer|Premier League|Champions League|Europa League|Conference League|La Liga|Serie A|Bundesliga|Ligue 1|"
                     r"World Cup|FIFA|UEFA|Ballon d.Or|goalkeeper|striker|midfielder|hat-?trick|penalty shoot-?out|transfer window|"
-                    r"NFL|NBA|MLB|NHL|WNBA|Super Bowl|touchdown|quarterback|playoffs?|tennis|Wimbledon|Roland[- ]Garros|Grand Slam|"
+                    r"NFL|NBA|MLB|NHL|WNBA|Super Bowl|touchdown|quarterback|QB|playoffs?|tennis|Wimbledon|Roland[- ]Garros|Grand Slam|"
                     r"cricket|Ashes|rugby|Six Nations|Formula (One|1)|F1|Grand Prix|MotoGP|NASCAR|Olympics?|Olympic Games|Paralympic\w*|"
                     r"athletics|marathon|boxing|boxer|UFC|heavyweight title|golfer|PGA|LIV Golf|Ryder Cup|Masters champion|cyclist|Tour de France|"
                     r"snooker|darts|jockey|horse racing|racecourse|Arsenal|Chelsea FC|Liverpool FC|Manchester United|Manchester City|Man Utd|"
@@ -7327,6 +7327,8 @@ RX_KEEP = re.compile(r"\b(econom\w*|GDP|inflation|tariffs?|sanctions?|central ba
 
 def off_topic(title, summary=""):
     t = title or ""
+    if re.search(r"\([A-Z0-9]{1,8}\.[A-Z]{1,3}\)\s*\|", t):  # fiche de cotation Reuters (« … ETF (GDPW.DE) | Stock »), pas un article
+        return True
     return bool(RX_OFF.search(t) and not RX_KEEP.search(t))
 
 
@@ -7344,7 +7346,11 @@ def do_flash(data):
                 raw = http("fl_%s_%d.xml" % (re.sub(r"\W", "", name), k), url, tries=1, timeout=20)
                 if name == "BNN Bloomberg":  # 21 déc. 2026 : heure UTC mais étiquetée « -0400 » (4 h d'avance, vérifié sur leurs pages)
                     raw = re.sub(rb"-0[45]00</pubDate>", b"+0000</pubDate>", raw) if isinstance(raw, bytes) else re.sub(r"-0[45]00</pubDate>", "+0000</pubDate>", raw)
-                got = parse_feed(raw)[:40]
+                got = parse_feed(raw)
+                gn = "news.google.com" in url
+                if gn:  # 21 déc. 2026 : Google classe par pertinence, pas par date ; les 40 premiers avaient 1 à 3 h de retard
+                    got.sort(key=lambda g: g.get("ts") or "", reverse=True)
+                got = got[:40]
                 if not got:
                     raise ValueError("flux vide")
                 feed_frozen(got, k, urls)
@@ -7352,17 +7358,18 @@ def do_flash(data):
                 if name.startswith(FLASH_GEN):  # médias généralistes : faits divers, sport, culture écartés
                     got = [g for g in got if flash_relevant(g["t"])]
                 got = [g for g in got if not off_topic(g["t"])]  # 13 déc. 2026 : sport, spectacle, faits divers écartés partout
-                if name.startswith("Reuters"):
-                    got = [g for g in got if re.search(r"\s[-\u2013]\s*Reuters\s*$", g["t"])]
+                if name.startswith("Reuters") or (gn and name.startswith("AP ")):
+                    sfx = r"\s[-\u2013]\s*(Reuters|AP News|apnews\.com)\s*$"
+                    got = [g for g in got if re.search(sfx, g["t"]) and (not gn or flash_relevant(re.sub(sfx, "", g["t"])))][:25]  # sport et faits divers écartés ; 25 = plafond par source
                     end_ = time.time() + 45
                     for g in got:
-                        g["t"] = re.sub(r"\s[-\u2013]\s*Reuters\s*$", "", g["t"]).strip()
+                        g["t"] = re.sub(sfx, "", g["t"]).strip()
                         g["x"] = ""  # le résumé Google Actualités ne fait que répéter le titre
                         u = gnews_resolve(g.get("l"), end_)
                         if u:
                             g["l"] = u
                     if not got:
-                        raise ValueError("aucun titre Reuters")
+                        raise ValueError("aucun titre " + name.split()[0])
                 if "bing.com/news" in url:  # adresse réelle contenue dans le lien Bing ; on garde le seul site demandé
                     for g in got:
                         um = re.search(r"[?&]url=([^&]+)", g.get("l") or "")
@@ -7376,6 +7383,9 @@ def do_flash(data):
                 for g in got:
                     g.update({"src": FLASH_SHOW.get(name, name), "feed": name, "k": kind, "got": FLASH_GOT.get(g.get("l")) or NOW.strftime("%Y-%m-%dT%H:%MZ"), "u": bool(RX_URGENT.search(g["t"])),
                               "a": [code for code, rx in RX_ASSET if rx.search(g["t"])]})
+                if gn:  # demande limitée aux dernières heures : les titres déjà relevés (24 h) sont gardés
+                    lim_, vus = (NOW - timedelta(hours=24)).strftime("%Y-%m-%dT%H:%MZ"), set(g.get("l") for g in got)
+                    got = got + [x for x in (PREVIOUS.get("flash") or []) if x.get("feed") == name and (x.get("ts") or "") >= lim_ and x.get("l") not in vus]
                 with LOCK:
                     items.extend(got)
                 note("fl." + re.sub(r"\W", "", name).lower(), "Fil flash : " + name, "news", True, newest, url=url)
