@@ -6694,11 +6694,15 @@
     }).catch(function () { /* relais injoignable : le robot reste la source (toutes les 15 min) */ });
   }
   setInterval(pollArts, 12000);
-  /* traduction : d'abord le relais (mémoire partagée 7 jours), sinon Google directement */
+  /* traduction (21 déc. 2026) : Google directement depuis cet appareil (0,5 s) ; le relais ne sert plus que de secours, car Google limite
+     l'adresse partagée de Cloudflare (429). Si Google refuse cet appareil, le relais passe en premier pendant 10 minutes. */
+  var GTX_KO = 0;
   function gtxGet(q, sl, ms) {
-    var tail = "&tl=fr&dt=t&q=" + encodeURIComponent(q);
-    return lnGet(MF_RELAY + "/t?sl=" + sl + "&q=" + encodeURIComponent(q), ms || 10000).then(function (r) { if (String(r).charAt(0) !== "[") throw new Error("relais"); TRX.via.relais = (TRX.via.relais || 0) + 1; return r; })
-      .catch(function () { return lnGet("https://translate.googleapis.com/translate_a/single?client=gtx&sl=" + sl + tail, ms || 10000); });
+    var eq = encodeURIComponent(q), T = ms || 10000;
+    var chk = function (via) { return function (r) { if (String(r).charAt(0) !== "[") throw new Error(via); TRX.via[via] = (TRX.via[via] || 0) + 1; return r; }; };
+    var direct = function () { return lnGet("https://translate.googleapis.com/translate_a/single?client=gtx&sl=" + sl + "&tl=fr&dt=t&q=" + eq, T).then(chk("direct")).then(function (r) { GTX_KO = 0; return r; }, function (e) { GTX_KO = Date.now() + 10 * 6e4; throw e; }); };
+    var relais = function () { return lnGet(MF_RELAY + "/t?sl=" + sl + "&q=" + eq, T).then(chk("relais")); };
+    return Date.now() < GTX_KO ? relais().catch(direct) : direct().catch(relais);
   }
   /* 13 déc. 2026 : hors sujet pour un terminal de trading (sport, spectacle, faits divers), sauf si le titre parle aussi d'économie ; même règle que le robot */
   var NW_OFF = /\b(football|soccer|Premier League|Champions League|Europa League|La Liga|Serie A|Bundesliga|Ligue 1|World Cup|FIFA|UEFA|Ballon d.Or|goalkeeper|striker|midfielder|hat-?trick|penalty shoot-?out|transfer window|NFL|NBA|MLB|NHL|WNBA|Super Bowl|touchdown|quarterback|playoffs?|tennis|Wimbledon|Roland[- ]Garros|Grand Slam|cricket|Ashes|rugby|Six Nations|Formula (One|1)|F1|Grand Prix|MotoGP|NASCAR|Olympics?|Olympic Games|Paralympic\w*|athletics|marathon|boxing|boxer|UFC|heavyweight title|golfer|PGA|LIV Golf|Ryder Cup|cyclist|Tour de France|snooker|darts|jockey|horse racing|Arsenal|Chelsea FC|Liverpool FC|Manchester United|Manchester City|Man Utd|Tottenham|Real Madrid|FC Barcelona|PSG|Bayern Munich|Juventus|Messi|Ronaldo|Mbapp\w*|Haaland|celebrit\w*|Hollywood|Oscars?|Grammys?|Emmys?|Golden Globes?|box office|red carpet|actor|actress|pop star|singer|rapper|album|film festival|TV series|reality (TV|show)|Eurovision|Kardashian\w*|Taylor Swift|Prince Harry|Meghan Markle|royal baby|horoscope|recipes?|crossword|Wordle|quiz|pantomime|fashion week|wedding|zoo|murder\w*|stabb\w*|rape[sd]?|sexual assault|manslaughter|inquest|serial killer|police hunt|knife attack|car crash|road crash|obituary|dies aged|died aged|funeral|coupe du monde|ligue des champions|jeux olympiques|meurtre|faits? divers)\b/i,
@@ -15686,7 +15690,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-21T15:17:50"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-21T15:23:38"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
