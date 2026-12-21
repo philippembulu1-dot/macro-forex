@@ -1,0 +1,2252 @@
+<!DOCTYPE html>
+<html lang="nl" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+<script>var _paq = _paq || [];(function(){var u=(("https:" == document.location.protocol) ? "https://www.cpb.nl/analytics/" : "http://www.cpb.nl/analytics/");_paq.push(["setSiteId", "1"]);_paq.push(["setTrackerUrl", u+"matomo.php"]);_paq.push(["setDoNotTrack", 1]);if (!window.matomo_search_results_active) {_paq.push(["trackPageView"]);}_paq.push(["setIgnoreClasses", ["no-tracking","colorbox"]]);_paq.push(["enableLinkTracking"]);var d=document,g=d.createElement("script"),s=d.getElementsByTagName("script")[0];g.type="text/javascript";g.defer=true;g.async=true;g.src=u+"matomo.js";s.parentNode.insertBefore(g,s);})();</script>
+<meta name="MobileOptimized" content="width" />
+<meta name="HandheldFriendly" content="true" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="mimetype" content="text/html" />
+<meta name="contenttype" content="world_trade_monitor" />
+<meta name="publicationyear" content="2026" />
+<meta name="publicationdatetime" content="2026-11-25T11:00:00+00:00" />
+<meta name="publicationtimestamp" content="1795604400" />
+<meta name="author" content="" />
+<meta name="theme" content="Internationale economie" />
+<meta name="og:title" content="&lt;a href=&quot;http://www.cpb.nl/wereldhandelsmonitor/cpb-wereldhandelsmonitor-september-2026&quot;&gt;CPB Wereldhandelsmonitor september 2026&lt;/a&gt;" />
+<meta name="og:description" content="Het wereldhandelsvolume is in september 2026 met 2,4% toegenomen ten opzichte van augustus. Die maand kende een stijging van 0,1%. Dit blijkt uit de maandelijkse CPB Wereldhandelsmonitor. De invoer steeg in het eurogebied met 2,5%, in het Verenigd Koninkrijk met 6,6% en in de Verenigde Staten met 1,3%. In de opkomende economieën groeide de invoer met 1,9%, en in China met 0,9%. De uitvoer van de ontwikkelde economieën groeide met 2,0%, die van ontwikkeld Azië (excl. Japan) met 6,5% en die van het eurogebied met 1,7%. De uitvoer van de opkomende economieën als geheel groeide met 4,7%, waarbij de uitvoer uit China met 8,4% toenam en die uit Afrika en het Midden-Oosten met 8,5%.&amp;nbsp;&amp;nbsp;" />
+<meta name="og:url" content="https://www.cpb.nl/wereldhandelsmonitor/cpb-wereldhandelsmonitor-september-2026" />
+<meta name="og:image" content="https://www.cpb.nl/system/files/cpbmedia/WTM%20september%202026%20-%20NL.png" />
+<link rel="icon" href="/themes/custom/cpb/favicon.ico" type="image/vnd.microsoft.icon" />
+<link rel="alternate" hreflang="en" href="http://www.cpb.nl/en/world-trade-monitor/cpb-world-trade-monitor-september-2026" />
+<link rel="alternate" hreflang="nl" href="http://www.cpb.nl/wereldhandelsmonitor/cpb-wereldhandelsmonitor-september-2026" />
+<link rel="canonical" href="http://www.cpb.nl/wereldhandelsmonitor/cpb-wereldhandelsmonitor-september-2026" />
+<link rel="shortlink" href="http://www.cpb.nl/node/4950" />
+
+    <title>CPB Wereldhandelsmonitor september 2026 | CPB Website</title>
+    <link rel="stylesheet" media="all" href="/sites/default/files/css/css_i1nstcD4FQF0vr1kC1d7GucuX8FuhmhgSEWHZE_05pk.css?delta=0&amp;language=nl&amp;theme=cpb&amp;include=eJx9jUEOwzAIBD_kxE-qsE1jqzYgwKr6-0bNoYdEubEzqyWzYsw8hAnJbc2SliVNd6aQr9yT2VGvXUUo9-5R0F7OctsZnFrHsKOYwI5joBlsaL9AXDAIKGwKUi0WnQJ9_ZN1kszUm1UswT7mOI6pN2svrvubwdScNZ7IF_P7aYE" />
+<link rel="stylesheet" media="all" href="/sites/default/files/css/css_J1yEk7aWstLZ3EiFpbfIwock_CZPxkIF7d4FdRnDdAk.css?delta=1&amp;language=nl&amp;theme=cpb&amp;include=eJx9jUEOwzAIBD_kxE-qsE1jqzYgwKr6-0bNoYdEubEzqyWzYsw8hAnJbc2SliVNd6aQr9yT2VGvXUUo9-5R0F7OctsZnFrHsKOYwI5joBlsaL9AXDAIKGwKUi0WnQJ9_ZN1kszUm1UswT7mOI6pN2svrvubwdScNZ7IF_P7aYE" />
+
+    
+  </head>
+  <body class="path-node page-node-type-world-trade-monitor">
+        <a href="#main-content" class="visually-hidden focusable skip-link">
+      Overslaan en naar de inhoud gaan
+    </a>
+    
+      <div class="dialog-off-canvas-main-canvas" data-off-canvas-main-canvas>
+    <div class="layout-container">
+
+            
+    
+  
+<header role="banner" class="header-mobile-wrapper lg:hidden sticky top-0 z-50 flex flex-col">
+   
+
+<div id="header-top-mobile" class="header-mobile lg:hidden">
+  
+    <div class="header-mobile__container relative container">
+    
+        <div class="header-mobile__logo-area area__cpb-rijkslogo">
+      <a href="/"
+          title="Centraal Planbureau"
+          aria-label="Centraal Planbureau">
+        <img src="/themes/custom/cpb/images/rijkslogo.svg?v=4" 
+              alt="Logo van de Rijksoverheid" />
+      </a>
+    </div>
+
+        <div class="header-mobile__top-area header__top-area">
+      
+            <div class="header-mobile__branding-block inline-block">
+        <a href="/"
+            class="header-mobile__branding-link text-left link__cpb-economische-beleidsanalyse"
+            title="CPB | Economische beleidsanalyse"
+            aria-label="CPB | Economische beleidsanalyse">
+          <strong>CPB</strong>
+        </a>
+        
+        <a href="/en/world-trade-monitor/cpb-world-trade-monitor-september-2026"
+            class="header-mobile__language-switch text-secondary-medium text-sm"
+            title="Click this link to display the website in English."
+            aria-label="English">
+          | English
+        </a>
+      </div>
+
+                    
+  <button id="mobile-menu-toggle"
+          class="macro-menu-button button__menu macro-menu-button--secondary button__menu__secondary group"
+          data-menu-toggle="mobile"
+          aria-label="Menu"
+          aria-expanded="false"
+          aria-controls="mobile-menu-panel">
+    <div class="macro-menu-button__text button__menu__text group-focus:border-secondary group-focus-visible:border-secondary group-hover:border-secondary">
+      <span class="macro-menu-open-text menu-open-text">Menu</span>
+      <span class="macro-menu-close-text menu-close-text hidden">Sluiten</span>
+    </div>
+      <div class="macro-menu-bars button__menu__bars " aria-hidden="true">
+    <span class="macro-menu-bars__bar button__menu__bars__bar"></span>
+    <span class="macro-menu-bars__bar button__menu__bars__bar"></span>
+    <span class="macro-menu-bars__bar button__menu__bars__bar"></span>
+    <span class="macro-menu-bars__bar button__menu__bars__bar"></span>
+  </div>
+
+  </button>
+
+      
+    </div>
+  </div>
+
+
+  
+</div>
+</header>
+
+<header role="banner" class="header-desktop-wrapper hidden lg:block bg-white">
+   
+<div id="header-top-desktop" class="header-desktop__top-bar">
+        <div class="header-desktop__container">
+      
+                  <div class="header-desktop__branding">
+        <a href="/"
+           class="header-desktop__branding-link"
+           title="CPB | Economische beleidsanalyse"
+           aria-label="CPB | Economische beleidsanalyse">
+          <strong>CPB</strong>
+          <span class="mx-1.5" aria-hidden="true">|</span>
+          <span>Economische beleidsanalyse</span>
+        </a>
+      </div>
+
+                  <a href="/"
+         class="header-desktop__logo-link"
+         title="Centraal Planbureau"
+         aria-label="Centraal Planbureau">
+        <img src="/themes/custom/cpb/images/rijkslogo.svg?v=4" 
+             alt="Logo van de Rijksoverheid"
+             class="header-desktop__logo-img">
+        <span class="header-desktop__logo-text">Centraal Planbureau</span>
+      </a>
+
+                  <div class="header-desktop__utilities">
+        
+                <div class="header-desktop__font-controls" role="group" aria-label="Tekstgrootte">
+          <button type="button"
+                  id="font-control-100"
+                  class="header-desktop__font-control header-desktop__font-control--small"
+                  data-font-trigger="100"
+                  title="Standard text size (100%)"
+                  aria-label="Standard text size (100%)"
+                  aria-pressed="true">A</button>
+          <button type="button"
+                  id="font-control-130"
+                  class="header-desktop__font-control header-desktop__font-control--default"
+                  data-font-trigger="130"
+                  title="Medium text size (130%)"
+                  aria-label="Medium text size (130%)"
+                  aria-pressed="false">A</button>
+          <button type="button"
+                  id="font-control-160"
+                  class="header-desktop__font-control header-desktop__font-control--large"
+                  data-font-trigger="160"
+                  title="Large text size (160%)"
+                  aria-label="Large text size (160%)"
+                  aria-pressed="false">A</button>
+        </div>
+
+                <a href="/contactform/jfye3u55Cg9gfz_b?destination=/wereldhandelsmonitor/cpb-wereldhandelsmonitor-september-2026"
+           class="header-desktop__contact-link"
+           title="Contact"
+           aria-label="Contact">
+          Contact
+        </a>
+        
+                <a href="/en/world-trade-monitor/cpb-world-trade-monitor-september-2026"
+           class="header-desktop__language-switcher"
+           title="Click this link to display the website in English."
+           aria-label="English">
+          English
+        </a>
+        
+      </div>
+      
+    </div>
+</div>
+</header>
+
+    
+
+
+<div class="mobile-menu-wrapper lg:hidden absolute w-full z-40">
+  <div id="mobile-menu-panel"
+       class="header-mobile__menu-panel menu-panel__mobile z-40 -translate-y-full"
+       data-menu-panel="mobile">
+    <ul class="header-mobile__menu-list container list-none">
+      
+                                    
+        <li class="header-mobile__menu-item mb-6">
+          
+                                    <a href="/"
+     class="menu-text__mobile-main-panel nav-active-item"
+     title="Navigeer naar de voorpagina"     aria-label="Home">
+    <strong>Home</strong>  </a>
+
+                    
+        </li>
+                              
+        <li class="header-mobile__menu-item mb-6">
+          
+                                    <a href="/ramingen"
+     class="menu-text__mobile-main-panel"
+     title="Navigeer naar de pagina &#039;Ramingen&#039;"     aria-label="Ramingen">
+    <strong>Ramingen</strong>  </a>
+
+                    
+        </li>
+                              
+        <li class="header-mobile__menu-item mb-6">
+          
+                                    <a href="/publicaties"
+     class="menu-text__mobile-main-panel"
+     title="Navigeer naar de pagina &#039;Publicaties&#039;"     aria-label="Publicaties">
+    <strong>Publicaties</strong>  </a>
+
+                    
+        </li>
+                              
+        <li class="header-mobile__menu-item mb-6">
+          
+                                <button class="header-mobile__menu-toggle menu-text__mobile-main-panel"
+                    data-submenu-toggle="mobile-4"
+                    title="Navigeer naar de pagina &#039;Thema&#039;s&#039;"
+                    aria-label="Thema&#039;s"
+                    aria-expanded="false">
+              <strong>+ Thema&#039;s</strong>
+            </button>
+            
+                        <div id="mobile-submenu-4"
+                 class="header-mobile__submenu-panel menu-panel__mobile z-40 hidden opacity-0 -translate-x-full"
+                 data-submenu-panel="mobile-4">
+              <div class="container">
+                
+                                  <button class="macro-back-button list-item__return group"
+          data-submenu-close="mobile-4"
+          title="Navigeer naar de pagina &#039;Thema&#039;s&#039;"
+          aria-label="Thema&#039;s">
+    <span class="macro-back-button__text list-item__return__text group-focus:underline group-hover:underline">
+      <strong>Thema&#039;s</strong>
+    </span>
+  </button>
+
+
+                                <dl class="header-mobile__submenu-list mt-10 ml-3">
+                                                          
+                                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                            <a href="/thema/arbeidsmarkt"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de thema pagina &#039;Arbeid&#039;"
+     aria-label="Arbeidsmarkt">
+    Arbeidsmarkt
+  </a>
+
+                      </dd>
+                                        
+                                                            
+                                                          
+                                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                            <a href="https://www.cpb.nl/thema/begroting"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de thema pagina &#039;Overheidsfinanciën&#039;"
+     aria-label="Begroting">
+    Begroting
+  </a>
+
+                      </dd>
+                                        
+                                                            
+                                                          
+                                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                            <a href="https://www.cpb.nl/thema/belasting"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de thema pagina &#039;Belastingen&#039;"
+     aria-label="Belasting">
+    Belasting
+  </a>
+
+                      </dd>
+                                        
+                                                            
+                                                          
+                                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                            <a href="/thema/brede-welvaart"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de thema pagina &#039;Brede welvaart&#039;"
+     aria-label="Brede welvaart">
+    Brede welvaart
+  </a>
+
+                      </dd>
+                                        
+                                                            
+                                                          
+                                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                            <a href="https://www.cpb.nl/thema/data-science"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de thema pagina &#039;Data science team&#039;"
+     aria-label="Data science ">
+    Data science 
+  </a>
+
+                      </dd>
+                                        
+                                                            
+                                                          
+                                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                            <a href="https://www.cpb.nl/thema/internationale-economie"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de thema pagina &#039;Internationale analyse&#039;"
+     aria-label="Internationale ecnomie">
+    Internationale ecnomie
+  </a>
+
+                      </dd>
+                                        
+                                                            
+                                                          
+                                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                            <a href="https://www.cpb.nl/thema/kansengelijkheid-en-onderwijs"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de thema pagina &#039;Langetermijnverkenning&#039;"
+     aria-label="Kansenongelijkheid en onderwijs">
+    Kansenongelijkheid en onderwijs
+  </a>
+
+                      </dd>
+                                        
+                                                            
+                                                          
+                                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                            <a href="https://www.cpb.nl/thema/klimaat-en-milieu"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de thema pagina &#039;Klimaat en Milieu&#039;"
+     aria-label="Klimaat en Milieu">
+    Klimaat en Milieu
+  </a>
+
+                      </dd>
+                                        
+                                                            
+                                                          
+                                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                            <a href="https://www.cpb.nl/thema/macro-economie"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de thema pagina &#039;Macro-economie&#039;"
+     aria-label="Macro-economie">
+    Macro-economie
+  </a>
+
+                      </dd>
+                                        
+                                                            
+                                                          
+                                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                            <a href="https://www.cpb.nl/thema/marktordening"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de thema pagina &#039;Risico en regulering&#039;"
+     aria-label="Marktordening">
+    Marktordening
+  </a>
+
+                      </dd>
+                                        
+                                                            
+                                                          
+                                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                            <a href="/thema/modelkwaliteit"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de thema pagina &#039;Modelkwaliteit&#039;"
+     aria-label="Modelkwaliteit">
+    Modelkwaliteit
+  </a>
+
+                      </dd>
+                                        
+                                                            
+                                                          
+                                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                            <a href="https://www.cpb.nl/thema/productiviteit-en-kennis"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de thema pagina &#039;Kennis en Innovatie&#039;"
+     aria-label="Productiviteit en kennis">
+    Productiviteit en kennis
+  </a>
+
+                      </dd>
+                                        
+                                                            
+                                                          
+                                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                            <a href="https://www.cpb.nl/thema/sociale-zekerheid-en-inkomens"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title=""
+     aria-label="Sociale zekerheid en inkomens">
+    Sociale zekerheid en inkomens
+  </a>
+
+                      </dd>
+                                        
+                                                            
+                                                          
+                                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                            <a href="https://www.cpb.nl/thema/wonen-en-ruimte"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de thema pagina &#039;Gebouwde omgeving&#039;"
+     aria-label="Wonen en Ruimte">
+    Wonen en Ruimte
+  </a>
+
+                      </dd>
+                                        
+                                                            
+                                                          
+                                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                            <a href="/thema/zorg"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de thema pagina &#039;Zorg&#039;"
+     aria-label="Zorg">
+    Zorg
+  </a>
+
+                      </dd>
+                                        
+                                                            
+                                  </dl>
+                
+              </div>
+            </div>
+            
+                              
+        </li>
+                              
+        <li class="header-mobile__menu-item mb-6">
+          
+                                    <a href="/agenda"
+     class="menu-text__mobile-main-panel"
+     title="Navigeer naar de pagina &#039;Agenda&#039;"     aria-label="Agenda">
+    <strong>Agenda</strong>  </a>
+
+                    
+        </li>
+                              
+        <li class="header-mobile__menu-item mb-6">
+          
+                                <button class="header-mobile__menu-toggle menu-text__mobile-main-panel"
+                    data-submenu-toggle="mobile-6"
+                    title="Navigeer naar de pagina &#039;Verdieping&#039;"
+                    aria-label="Kennis &amp; context"
+                    aria-expanded="false">
+              <strong>+ Kennis &amp; context</strong>
+            </button>
+            
+                        <div id="mobile-submenu-6"
+                 class="header-mobile__submenu-panel menu-panel__mobile z-40 hidden opacity-0 -translate-x-full"
+                 data-submenu-panel="mobile-6">
+              <div class="container">
+                
+                                  <button class="macro-back-button list-item__return group"
+          data-submenu-close="mobile-6"
+          title="Navigeer naar de pagina &#039;Verdieping&#039;"
+          aria-label="Kennis &amp; context">
+    <span class="macro-back-button__text list-item__return__text group-focus:underline group-hover:underline">
+      <strong>Kennis &amp; context</strong>
+    </span>
+  </button>
+
+
+                                <dl class="header-mobile__submenu-list mt-10 ml-3">
+                                                          
+                                                            
+                                                              <dt class="header-mobile__submenu-header menu-text__mobile-sub-panel__header">
+                                                  <span class="header-mobile__submenu-header-text text-secondary-medium">Columns, artikelen en lezingen</span>
+                                              </dt>
+                      
+                                                                    <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                              <a href="/columns"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title=""
+     aria-label="Columns">
+    Columns
+  </a>
+
+                        </dd>
+                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                              <a href="https://www.cpb.nl/videos-podcasts"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title=""
+     aria-label="Video&#039;s &amp; Podcasts">
+    Video&#039;s &amp; Podcasts
+  </a>
+
+                        </dd>
+                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                              <a href="/cpb-lectures"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title=""
+     aria-label="CPB lectures">
+    CPB lectures
+  </a>
+
+                        </dd>
+                                                              
+                                                          
+                                                            
+                                                              <dt class="header-mobile__submenu-header menu-text__mobile-sub-panel__header">
+                                                  <span class="header-mobile__submenu-header-text text-secondary-medium">Meer over modellen</span>
+                                              </dt>
+                      
+                                                                    <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                              <a href="/modellen-op-het-cpb"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title=""
+     aria-label="Modellen op het CPB">
+    Modellen op het CPB
+  </a>
+
+                        </dd>
+                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                              <a href="/webtool-van-het-saffier-model"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title=""
+     aria-label="Zelf rekenen met Saffier 3.0">
+    Zelf rekenen met Saffier 3.0
+  </a>
+
+                        </dd>
+                                                              
+                                                          
+                                                            
+                                                              <dt class="header-mobile__submenu-header menu-text__mobile-sub-panel__header">
+                                                  <span class="header-mobile__submenu-header-text text-secondary-medium">Achtergrondinformatie</span>
+                                              </dt>
+                      
+                                                                    <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                              <a href="/veelgestelde-vragen#ramingen"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de verdiepingspagina &#039;Ramingen FAQ&#039;"
+     aria-label="Ramingen FAQ">
+    Ramingen FAQ
+  </a>
+
+                        </dd>
+                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                              <a href="/interactieve-dialoog-over-ongelijkheid"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de verdiepingspagina &#039;Interactieve dialoog over ongelijkheid&#039;"
+     aria-label="Interactieve dialoog over ongelijkheid">
+    Interactieve dialoog over ongelijkheid
+  </a>
+
+                        </dd>
+                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                              <a href="/veelgestelde-vragen#koopkracht"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de verdiepingspagina &#039;Koopkracht FAQ&#039;"
+     aria-label="Koopkracht FAQ">
+    Koopkracht FAQ
+  </a>
+
+                        </dd>
+                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                              <a href="/historische-collectie"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title=""
+     aria-label="Historische collectie">
+    Historische collectie
+  </a>
+
+                        </dd>
+                                                              
+                                                          
+                                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                            <a href="/zelf-rekenen-met-cpb-model-saffier"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de verdiepingspagina &#039;Zelf rekenen met CPB-model Saffier&#039;"
+     aria-label="Zelf rekenen met CPB-model Saffier">
+    Zelf rekenen met CPB-model Saffier
+  </a>
+
+                      </dd>
+                                        
+                                                            
+                                                          
+                                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                            <a href="/de-nederlandse-economie-in-historisch-perspectief"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de verdiepingspagina &#039;De Nederlandse economie in historisch perspectief&#039;"
+     aria-label="De Nederlandse economie in historisch perspectief">
+    De Nederlandse economie in historisch perspectief
+  </a>
+
+                      </dd>
+                                        
+                                                            
+                                                          
+                                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                            <a href="/tijdlijn-verkiezingen"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de verdiepingspagina &#039;Verkiezingen&#039;"
+     aria-label="Verkiezingen">
+    Verkiezingen
+  </a>
+
+                      </dd>
+                                        
+                                                            
+                                  </dl>
+                
+              </div>
+            </div>
+            
+                              
+        </li>
+                              
+        <li class="header-mobile__menu-item mb-6">
+          
+                                <button class="header-mobile__menu-toggle menu-text__mobile-main-panel"
+                    data-submenu-toggle="mobile-7"
+                    title="Navigeer naar de pagina &#039;Over ons&#039;"
+                    aria-label="Over ons"
+                    aria-expanded="false">
+              <strong>+ Over ons</strong>
+            </button>
+            
+                        <div id="mobile-submenu-7"
+                 class="header-mobile__submenu-panel menu-panel__mobile z-40 hidden opacity-0 -translate-x-full"
+                 data-submenu-panel="mobile-7">
+              <div class="container">
+                
+                                  <button class="macro-back-button list-item__return group"
+          data-submenu-close="mobile-7"
+          title="Navigeer naar de pagina &#039;Over ons&#039;"
+          aria-label="Over ons">
+    <span class="macro-back-button__text list-item__return__text group-focus:underline group-hover:underline">
+      <strong>Over ons</strong>
+    </span>
+  </button>
+
+
+                                <dl class="header-mobile__submenu-list mt-10 ml-3">
+                                                          
+                                                            
+                                                              <dt class="header-mobile__submenu-header menu-text__mobile-sub-panel__header">
+                                                  <span class="header-mobile__submenu-header-text text-secondary-medium">Wat doet het CPB?</span>
+                                              </dt>
+                      
+                                                                    <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                              <a href="/over-het-cpb"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title=""
+     aria-label="Over het CPB">
+    Over het CPB
+  </a>
+
+                        </dd>
+                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                              <a href="/geschiedenis"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de pagina &#039;Geschiedenis van het CPB&#039;"
+     aria-label="Geschiedenis van het CPB">
+    Geschiedenis van het CPB
+  </a>
+
+                        </dd>
+                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                              <a href="/agenda?facet_agenda_item_type=publication"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title=""
+     aria-label="Publicatiekalender">
+    Publicatiekalender
+  </a>
+
+                        </dd>
+                                                              
+                                                          
+                                                            
+                                                              <dt class="header-mobile__submenu-header menu-text__mobile-sub-panel__header">
+                                                  <span class="header-mobile__submenu-header-text text-secondary-medium">De mensen bij het CPB</span>
+                                              </dt>
+                      
+                                                                    <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                              <a href="/medewerkers"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de pagina &#039;Onze medewerkers&#039;"
+     aria-label="Onze medewerkers">
+    Onze medewerkers
+  </a>
+
+                        </dd>
+                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                              <a href="/met-wie-werkt-het-cpb-samen"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title=""
+     aria-label="Met wie werkt het CPB samen?">
+    Met wie werkt het CPB samen?
+  </a>
+
+                        </dd>
+                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                              <a href="/werken-bij-het-cpb"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de pagina &#039;Werken bij het CPB&#039;"
+     aria-label="Werken bij het CPB">
+    Werken bij het CPB
+  </a>
+
+                        </dd>
+                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                              <a href="/vacatures"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de pagina &#039;Vacatures&#039;"
+     aria-label="Vacatures">
+    Vacatures
+  </a>
+
+                        </dd>
+                                                              
+                                                          
+                                                            
+                                                              <dt class="header-mobile__submenu-header menu-text__mobile-sub-panel__header">
+                                                  <span class="header-mobile__submenu-header-text text-secondary-medium">Vragen of toelichting nodig?</span>
+                                              </dt>
+                      
+                                                                    <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                              <a href="/contact"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de pagina &#039;Contact&#039;"
+     aria-label="Contact">
+    Contact
+  </a>
+
+                        </dd>
+                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                              <a href="/veelgestelde-vragen"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de pagina &#039;Veelgestelde vragen&#039;"
+     aria-label="Veelgestelde vragen">
+    Veelgestelde vragen
+  </a>
+
+                        </dd>
+                                              <dd class="header-mobile__submenu-item-arrow list-item__arrow mb-2">
+                              <a href="https://www.cpb.nl/woo-verzoeken"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title=""
+     aria-label="Woo-verzoeken">
+    Woo-verzoeken
+  </a>
+
+                        </dd>
+                                                              
+                                  </dl>
+                
+              </div>
+            </div>
+            
+                              
+        </li>
+                              
+        <li class="header-mobile__menu-item mb-6">
+          
+                                    <a href="/voor-de-pers"
+     class="menu-text__mobile-main-panel"
+          aria-label="Voor de pers">
+    <strong>Voor de pers</strong>  </a>
+
+                    
+        </li>
+      
+            <li class="header-mobile__search-item mb-4">
+        <form class="cpbsearch-search flex items-center align-middle m-0 p-0" role="search" data-drupal-selector="cpbsearch-search" action="/wereldhandelsmonitor/cpb-wereldhandelsmonitor-september-2026" method="post" id="cpbsearch-search" accept-charset="UTF-8">
+  <div class="js-form-item form-item js-form-type-textfield form-type-textfield js-form-item-search-term form-item-search-term form-no-label">
+      <label for="edit-search-term" class="visually-hidden js-form-required form-required">Zoekterm</label>
+        <input placeholder="Waar bent u naar op zoek?" data-drupal-selector="edit-search-term" class="w-full p-2 focus-visible:outline-none border-b border-cpb-gray focus:border-secondary-medium hover:border-secondary-medium placeholder:antialiased text-lg text-cpb-black placeholder:text-secondary-medium form-text required" type="text" id="edit-search-term" name="search_term" value="" size="512" maxlength="128" required="required" />
+
+        </div>
+<input autocomplete="off" data-drupal-selector="form-jjkf-xvwbyjsylzg0gtfjgrtw28z-rgx3pf2glixkvc" type="hidden" name="form_build_id" value="form-Jjkf-xVWByjSyLZg0GTFJgRTW28z_rGX3pF2GlIxkVc" />
+<input data-drupal-selector="edit-cpbsearch-search" type="hidden" name="form_id" value="cpbsearch_search" />
+<div data-drupal-selector="edit-actions" class="form-actions ml-2 js-form-wrapper form-wrapper" id="edit-actions"><button data-twig-suggestion="cpb_search_submit_button" data-drupal-selector="edit-submit" class="align-middle button js-form-submit form-submit" type="submit" id="edit-submit" name="op" value="Zoeken" type="submit" aria-label="Zoeken">
+  <div>
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="black" class="w-4.5 h-4.5" aria-hidden="true">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+    </svg>
+  </div>
+</button></div>
+
+</form>
+
+
+      </li>
+
+            <li class="header-mobile__utilities-item pt-4 pb-2 border-t border-neutral-300 flex items-center justify-between">
+                <div class="header-mobile__font-controls flex items-center gap-1" role="group" aria-label="Tekstgrootte">
+          <button type="button"
+                  class="header-mobile__font-control header-mobile__font-control--small"
+                  data-font-trigger="100"
+                  title="Standard text size (100%)"
+                  aria-label="Standard text size (100%)"
+                  aria-pressed="true">A</button>
+          <button type="button"
+                  class="header-mobile__font-control header-mobile__font-control--default"
+                  data-font-trigger="130"
+                  title="Medium text size (130%)"
+                  aria-label="Medium text size (130%)"
+                  aria-pressed="false">A</button>
+          <button type="button"
+                  class="header-mobile__font-control header-mobile__font-control--large"
+                  data-font-trigger="160"
+                  title="Large text size (160%)"
+                  aria-label="Large text size (160%)"
+                  aria-pressed="false">A</button>
+        </div>
+
+                          <a href="/en/world-trade-monitor/cpb-world-trade-monitor-september-2026"
+             class="header-mobile__menu-language-switcher"
+             title="Click this link to display the website in English."
+             aria-label="English">
+            English
+          </a>
+              </li>
+      
+    </ul>
+  </div>
+</div>
+
+
+
+<div class="menu-desktop-wrapper hidden lg:block sticky top-0 z-50 bg-white">
+    <div id="nav-bar" class="menu-desktop">
+    <div class="menu-desktop__container">
+      <nav class="menu-desktop__nav" aria-label="Hoofdnavigatie">
+
+                              <a href="/"
+     class="menu-text__desktop-nav-bar nav-active-item"
+     title="Navigeer naar de voorpagina"     aria-label="Home">
+    Home  </a>
+
+                      <a href="/ramingen"
+     class="menu-text__desktop-nav-bar"
+     title="Navigeer naar de pagina &#039;Ramingen&#039;"     aria-label="Ramingen">
+    Ramingen  </a>
+
+                      <a href="/publicaties"
+     class="menu-text__desktop-nav-bar"
+     title="Navigeer naar de pagina &#039;Publicaties&#039;"     aria-label="Publicaties">
+    Publicaties  </a>
+
+                      <a href="/themas"
+     class="menu-text__desktop-nav-bar"
+     title="Navigeer naar de pagina &#039;Thema&#039;s&#039;"     aria-label="Thema&#039;s">
+    Thema&#039;s  </a>
+
+                      <a href="/agenda"
+     class="menu-text__desktop-nav-bar"
+     title="Navigeer naar de pagina &#039;Agenda&#039;"     aria-label="Agenda">
+    Agenda  </a>
+
+                      <a href="/kennis-en-context"
+     class="menu-text__desktop-nav-bar"
+     title="Navigeer naar de pagina &#039;Verdieping&#039;"     aria-label="Kennis &amp; context">
+    Kennis &amp; context  </a>
+
+                      <a href="/over-het-cpb"
+     class="menu-text__desktop-nav-bar"
+     title="Navigeer naar de pagina &#039;Over ons&#039;"     aria-label="Over ons">
+    Over ons  </a>
+
+                      <a href="/voor-de-pers"
+     class="menu-text__desktop-nav-bar"
+          aria-label="Voor de pers">
+    Voor de pers  </a>
+
+        
+                <div class="menu-desktop__right">
+
+                            
+  <button id="desktop-menu-toggle"
+          class="macro-menu-button button__menu macro-menu-button--white button__menu__white group"
+          data-menu-toggle="desktop"
+          aria-label="Menu"
+          aria-expanded="false"
+          aria-controls="desktop-menu-panel">
+    <div class="macro-menu-button__text button__menu__text group-focus:border-white group-focus-visible:border-white group-hover:border-white">
+      <span class="macro-menu-open-text menu-open-text">Menu</span>
+      <span class="macro-menu-close-text menu-close-text hidden">Sluiten</span>
+    </div>
+      <div class="macro-menu-bars button__menu__bars " aria-hidden="true">
+    <span class="macro-menu-bars__bar button__menu__bars__bar"></span>
+    <span class="macro-menu-bars__bar button__menu__bars__bar"></span>
+    <span class="macro-menu-bars__bar button__menu__bars__bar"></span>
+    <span class="macro-menu-bars__bar button__menu__bars__bar"></span>
+  </div>
+
+  </button>
+
+
+                    <button id="desktop-search-toggle"
+                  class="menu-desktop__search-toggle search-field-box"
+                  aria-label="Zoeken"
+                  aria-expanded="false"
+                  aria-controls="desktop-search-panel"
+                  data-search-toggle>
+            <span class="menu-desktop__search-text search-text">Waar bent u naar op zoek?</span>
+            <svg class="menu-desktop__search-icon search-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="#ffffff" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+            </svg>
+          </button>
+
+
+                    <div id="desktop-overlay"
+               class="menu-desktop__overlay hidden"
+               data-overlay></div>
+
+
+          
+<div id="desktop-search-panel"
+     class="menu-desktop__search-panel hidden"
+     role="region"
+     aria-label="Zoeken"
+     data-search-panel>
+  
+    <div class="menu-desktop__search-form-container">
+    <form class="cpbsearch-search container flex items-center" role="search" data-drupal-selector="cpbsearch-search-2" action="/wereldhandelsmonitor/cpb-wereldhandelsmonitor-september-2026" method="post" id="cpbsearch-search--2" accept-charset="UTF-8">
+  <div class="js-form-item form-item js-form-type-textfield form-type-textfield js-form-item-search-term form-item-search-term form-no-label">
+      <label for="edit-search-term--2" class="visually-hidden js-form-required form-required">Zoekterm</label>
+        <input placeholder="Waar bent u naar op zoek?" data-drupal-selector="edit-search-term" class="w-full py-2 focus-visible:outline-none border-b border-cpb-gray focus:border-secondary-medium hover:border-secondary-medium placeholder:antialiased text-lg text-cpb-black placeholder:text-secondary-medium form-text required" x-ref="search_input_element" autofocus="autofocus" type="text" id="edit-search-term--2" name="search_term" value="" size="512" maxlength="128" required="required" />
+
+        </div>
+<input autocomplete="off" data-drupal-selector="form-nozhgvl5fwqviswshficluj4uyvi6saficyl05jwbmk" type="hidden" name="form_build_id" value="form-nozhgvl5fwQVIswShfIcluJ4uYVi6SafIcyL05jwbmk" />
+<input data-drupal-selector="edit-cpbsearch-search-2" type="hidden" name="form_id" value="cpbsearch_search" />
+<div data-drupal-selector="edit-actions" class="form-actions js-form-wrapper form-wrapper" id="edit-actions--2"><button data-twig-suggestion="cpb_search_submit_button" data-drupal-selector="edit-submit" class="-ml-4.5 text-secondary button js-form-submit form-submit" type="submit" id="edit-submit--2" name="op" value="Zoeken" type="submit" aria-label="Zoeken">
+  <div>
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="black" class="w-4.5 h-4.5" aria-hidden="true">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+    </svg>
+  </div>
+</button></div>
+
+</form>
+
+
+  </div>
+  
+    <div class="menu-desktop__search-controls">
+    <div class="menu-desktop__search-controls-container">
+            
+  <button class="macro-close-button button__menu macro-menu-button--white button__menu__white nav-open"
+          title="Sluiten"
+          aria-label="Sluiten"
+          data-search-close>
+    <div class="macro-menu-button__text button__menu__text group-focus:border-white group-focus-visible:border-white group-hover:border-white">
+      <span class="macro-close-text-span block">Sluiten</span>
+    </div>
+      <div class="macro-menu-bars button__menu__bars " aria-hidden="true">
+    <span class="macro-menu-bars__bar button__menu__bars__bar"></span>
+    <span class="macro-menu-bars__bar button__menu__bars__bar"></span>
+    <span class="macro-menu-bars__bar button__menu__bars__bar"></span>
+    <span class="macro-menu-bars__bar button__menu__bars__bar"></span>
+  </div>
+
+  </button>
+
+    </div>
+  </div>
+</div>
+
+          
+<div id="desktop-menu-panel"
+     class="menu-desktop__menu-panel menu-panel__desktop-main hidden"
+     data-menu-panel="desktop">
+  
+    <div class="menu-desktop__menu-header">
+    <a href="/"
+       class="menu-desktop__menu-branding"
+       title="CPB | Economische beleidsanalyse"
+       aria-label="CPB | Economische beleidsanalyse">
+      <strong>CPB</strong> | Economische beleidsanalyse
+    </a>
+
+          
+  <button class="macro-close-button button__menu macro-menu-button--secondary button__menu__secondary nav-open"
+          title="Sluiten"
+          aria-label="Sluiten"
+          data-menu-close="desktop">
+    <div class="macro-menu-button__text button__menu__text group-focus:border-secondary group-focus-visible:border-secondary group-hover:border-secondary">
+      <span class="macro-close-text-span block">Sluiten</span>
+    </div>
+      <div class="macro-menu-bars button__menu__bars z-50" aria-hidden="true">
+    <span class="macro-menu-bars__bar button__menu__bars__bar"></span>
+    <span class="macro-menu-bars__bar button__menu__bars__bar"></span>
+    <span class="macro-menu-bars__bar button__menu__bars__bar"></span>
+    <span class="macro-menu-bars__bar button__menu__bars__bar"></span>
+  </div>
+
+  </button>
+
+  </div>
+
+    <div id="desktop-main-nav" class="menu-desktop__main-nav">
+    <ul class="menu-desktop__main-nav-list">
+
+                                    
+        <li class="menu-desktop__menu-item">
+          
+                                    <a href="/"
+     class="menu-text__desktop-main-panel nav-active-item"
+     title="Navigeer naar de voorpagina"     aria-label="Home">
+    <strong>Home</strong>  </a>
+
+                    
+        </li>
+                              
+        <li class="menu-desktop__menu-item">
+          
+                                    <a href="/ramingen"
+     class="menu-text__desktop-main-panel"
+     title="Navigeer naar de pagina &#039;Ramingen&#039;"     aria-label="Ramingen">
+    <strong>Ramingen</strong>  </a>
+
+                    
+        </li>
+                              
+        <li class="menu-desktop__menu-item">
+          
+                                    <a href="/publicaties"
+     class="menu-text__desktop-main-panel"
+     title="Navigeer naar de pagina &#039;Publicaties&#039;"     aria-label="Publicaties">
+    <strong>Publicaties</strong>  </a>
+
+                    
+        </li>
+                              
+        <li class="menu-desktop__menu-item">
+          
+                                <button class="menu-desktop__menu-text menu-text__desktop-main-panel"
+                    data-submenu-toggle="desktop-4"
+                    title="Navigeer naar de pagina &#039;Thema&#039;s&#039;"
+                    aria-label="Thema&#039;s"
+                    aria-expanded="false">
+              <strong>+ Thema&#039;s</strong>
+            </button>
+            
+                              
+        </li>
+                              
+        <li class="menu-desktop__menu-item">
+          
+                                    <a href="/agenda"
+     class="menu-text__desktop-main-panel"
+     title="Navigeer naar de pagina &#039;Agenda&#039;"     aria-label="Agenda">
+    <strong>Agenda</strong>  </a>
+
+                    
+        </li>
+                              
+        <li class="menu-desktop__menu-item">
+          
+                                <button class="menu-desktop__menu-text menu-text__desktop-main-panel"
+                    data-submenu-toggle="desktop-6"
+                    title="Navigeer naar de pagina &#039;Verdieping&#039;"
+                    aria-label="Kennis &amp; context"
+                    aria-expanded="false">
+              <strong>+ Kennis &amp; context</strong>
+            </button>
+            
+                              
+        </li>
+                              
+        <li class="menu-desktop__menu-item">
+          
+                                <button class="menu-desktop__menu-text menu-text__desktop-main-panel"
+                    data-submenu-toggle="desktop-7"
+                    title="Navigeer naar de pagina &#039;Over ons&#039;"
+                    aria-label="Over ons"
+                    aria-expanded="false">
+              <strong>+ Over ons</strong>
+            </button>
+            
+                              
+        </li>
+                              
+        <li class="menu-desktop__menu-item">
+          
+                                    <a href="/voor-de-pers"
+     class="menu-text__desktop-main-panel"
+          aria-label="Voor de pers">
+    <strong>Voor de pers</strong>  </a>
+
+                    
+        </li>
+      
+            <li class="menu-desktop__extra-link-item">
+        <a href="/over-het-cpb"
+           class="menu-desktop__extra-link menu-text__desktop-main-panel__sub-text"
+           title="Over het CPB"
+           aria-label="Over het CPB">
+          Over het CPB
+        </a>
+      </li>
+      <li class="menu-desktop__extra-link-item-last">
+        <a href="/contactform/jfye3u55Cg9gfz_b?destination=/wereldhandelsmonitor/cpb-wereldhandelsmonitor-september-2026"
+           class="menu-desktop__extra-link menu-text__desktop-main-panel__sub-text"
+           title="Contact"
+           aria-label="Contact">
+          Contact
+        </a>
+      </li>
+      
+    </ul>
+  </div>
+
+                                      <div id="desktop-submenu-4"
+           class="menu-desktop__submenu-panel menu-panel__desktop-sub hidden"
+           data-submenu-panel="desktop-4">
+        <dl class="menu-desktop__submenu-list">
+          
+                      
+                                      <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                    <a href="/thema/arbeidsmarkt"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de thema pagina &#039;Arbeid&#039;"
+     aria-label="Arbeidsmarkt">
+    Arbeidsmarkt
+  </a>
+
+              </dd>
+            
+                                    
+                      
+                                      <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                    <a href="https://www.cpb.nl/thema/begroting"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de thema pagina &#039;Overheidsfinanciën&#039;"
+     aria-label="Begroting">
+    Begroting
+  </a>
+
+              </dd>
+            
+                                    
+                      
+                                      <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                    <a href="https://www.cpb.nl/thema/belasting"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de thema pagina &#039;Belastingen&#039;"
+     aria-label="Belasting">
+    Belasting
+  </a>
+
+              </dd>
+            
+                                    
+                      
+                                      <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                    <a href="/thema/brede-welvaart"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de thema pagina &#039;Brede welvaart&#039;"
+     aria-label="Brede welvaart">
+    Brede welvaart
+  </a>
+
+              </dd>
+            
+                                    
+                      
+                                      <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                    <a href="https://www.cpb.nl/thema/data-science"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de thema pagina &#039;Data science team&#039;"
+     aria-label="Data science ">
+    Data science 
+  </a>
+
+              </dd>
+            
+                                    
+                      
+                                      <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                    <a href="https://www.cpb.nl/thema/internationale-economie"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de thema pagina &#039;Internationale analyse&#039;"
+     aria-label="Internationale ecnomie">
+    Internationale ecnomie
+  </a>
+
+              </dd>
+            
+                                    
+                      
+                                      <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                    <a href="https://www.cpb.nl/thema/kansengelijkheid-en-onderwijs"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de thema pagina &#039;Langetermijnverkenning&#039;"
+     aria-label="Kansenongelijkheid en onderwijs">
+    Kansenongelijkheid en onderwijs
+  </a>
+
+              </dd>
+            
+                                    
+                      
+                                      <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                    <a href="https://www.cpb.nl/thema/klimaat-en-milieu"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de thema pagina &#039;Klimaat en Milieu&#039;"
+     aria-label="Klimaat en Milieu">
+    Klimaat en Milieu
+  </a>
+
+              </dd>
+            
+                                    
+                      
+                                      <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                    <a href="https://www.cpb.nl/thema/macro-economie"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de thema pagina &#039;Macro-economie&#039;"
+     aria-label="Macro-economie">
+    Macro-economie
+  </a>
+
+              </dd>
+            
+                                    
+                      
+                                      <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                    <a href="https://www.cpb.nl/thema/marktordening"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de thema pagina &#039;Risico en regulering&#039;"
+     aria-label="Marktordening">
+    Marktordening
+  </a>
+
+              </dd>
+            
+                                    
+                      
+                                      <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                    <a href="/thema/modelkwaliteit"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de thema pagina &#039;Modelkwaliteit&#039;"
+     aria-label="Modelkwaliteit">
+    Modelkwaliteit
+  </a>
+
+              </dd>
+            
+                                    
+                      
+                                      <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                    <a href="https://www.cpb.nl/thema/productiviteit-en-kennis"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de thema pagina &#039;Kennis en Innovatie&#039;"
+     aria-label="Productiviteit en kennis">
+    Productiviteit en kennis
+  </a>
+
+              </dd>
+            
+                                    
+                      
+                                      <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                    <a href="https://www.cpb.nl/thema/sociale-zekerheid-en-inkomens"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title=""
+     aria-label="Sociale zekerheid en inkomens">
+    Sociale zekerheid en inkomens
+  </a>
+
+              </dd>
+            
+                                    
+                      
+                                      <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                    <a href="https://www.cpb.nl/thema/wonen-en-ruimte"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de thema pagina &#039;Gebouwde omgeving&#039;"
+     aria-label="Wonen en Ruimte">
+    Wonen en Ruimte
+  </a>
+
+              </dd>
+            
+                                    
+                      
+                                      <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                    <a href="/thema/zorg"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de thema pagina &#039;Zorg&#039;"
+     aria-label="Zorg">
+    Zorg
+  </a>
+
+              </dd>
+            
+                                    
+                  </dl>
+      </div>
+                            <div id="desktop-submenu-6"
+           class="menu-desktop__submenu-panel menu-panel__desktop-sub hidden"
+           data-submenu-panel="desktop-6">
+        <dl class="menu-desktop__submenu-list">
+          
+                      
+                        
+                                      <dt class="menu-desktop__submenu-header menu-text__mobile-sub-panel__header">
+                                  <span class="menu-desktop__submenu-header-text">Columns, artikelen en lezingen</span>
+                              </dt>
+
+                                            <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                      <a href="/columns"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title=""
+     aria-label="Columns">
+    Columns
+  </a>
+
+                </dd>
+                              <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                      <a href="https://www.cpb.nl/videos-podcasts"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title=""
+     aria-label="Video&#039;s &amp; Podcasts">
+    Video&#039;s &amp; Podcasts
+  </a>
+
+                </dd>
+                              <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                      <a href="/cpb-lectures"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title=""
+     aria-label="CPB lectures">
+    CPB lectures
+  </a>
+
+                </dd>
+                                      
+                      
+                        
+                                      <dt class="menu-desktop__submenu-header menu-text__mobile-sub-panel__header">
+                                  <span class="menu-desktop__submenu-header-text">Meer over modellen</span>
+                              </dt>
+
+                                            <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                      <a href="/modellen-op-het-cpb"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title=""
+     aria-label="Modellen op het CPB">
+    Modellen op het CPB
+  </a>
+
+                </dd>
+                              <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                      <a href="/webtool-van-het-saffier-model"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title=""
+     aria-label="Zelf rekenen met Saffier 3.0">
+    Zelf rekenen met Saffier 3.0
+  </a>
+
+                </dd>
+                                      
+                      
+                        
+                                      <dt class="menu-desktop__submenu-header menu-text__mobile-sub-panel__header">
+                                  <span class="menu-desktop__submenu-header-text">Achtergrondinformatie</span>
+                              </dt>
+
+                                            <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                      <a href="/veelgestelde-vragen#ramingen"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de verdiepingspagina &#039;Ramingen FAQ&#039;"
+     aria-label="Ramingen FAQ">
+    Ramingen FAQ
+  </a>
+
+                </dd>
+                              <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                      <a href="/interactieve-dialoog-over-ongelijkheid"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de verdiepingspagina &#039;Interactieve dialoog over ongelijkheid&#039;"
+     aria-label="Interactieve dialoog over ongelijkheid">
+    Interactieve dialoog over ongelijkheid
+  </a>
+
+                </dd>
+                              <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                      <a href="/veelgestelde-vragen#koopkracht"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de verdiepingspagina &#039;Koopkracht FAQ&#039;"
+     aria-label="Koopkracht FAQ">
+    Koopkracht FAQ
+  </a>
+
+                </dd>
+                              <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                      <a href="/historische-collectie"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title=""
+     aria-label="Historische collectie">
+    Historische collectie
+  </a>
+
+                </dd>
+                                      
+                      
+                                      <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                    <a href="/zelf-rekenen-met-cpb-model-saffier"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de verdiepingspagina &#039;Zelf rekenen met CPB-model Saffier&#039;"
+     aria-label="Zelf rekenen met CPB-model Saffier">
+    Zelf rekenen met CPB-model Saffier
+  </a>
+
+              </dd>
+            
+                                    
+                      
+                                      <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                    <a href="/de-nederlandse-economie-in-historisch-perspectief"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de verdiepingspagina &#039;De Nederlandse economie in historisch perspectief&#039;"
+     aria-label="De Nederlandse economie in historisch perspectief">
+    De Nederlandse economie in historisch perspectief
+  </a>
+
+              </dd>
+            
+                                    
+                      
+                                      <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                    <a href="/tijdlijn-verkiezingen"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de verdiepingspagina &#039;Verkiezingen&#039;"
+     aria-label="Verkiezingen">
+    Verkiezingen
+  </a>
+
+              </dd>
+            
+                                    
+                  </dl>
+      </div>
+                      <div id="desktop-submenu-7"
+           class="menu-desktop__submenu-panel menu-panel__desktop-sub hidden"
+           data-submenu-panel="desktop-7">
+        <dl class="menu-desktop__submenu-list">
+          
+                      
+                        
+                                      <dt class="menu-desktop__submenu-header menu-text__mobile-sub-panel__header">
+                                  <span class="menu-desktop__submenu-header-text">Wat doet het CPB?</span>
+                              </dt>
+
+                                            <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                      <a href="/over-het-cpb"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title=""
+     aria-label="Over het CPB">
+    Over het CPB
+  </a>
+
+                </dd>
+                              <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                      <a href="/geschiedenis"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de pagina &#039;Geschiedenis van het CPB&#039;"
+     aria-label="Geschiedenis van het CPB">
+    Geschiedenis van het CPB
+  </a>
+
+                </dd>
+                              <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                      <a href="/agenda?facet_agenda_item_type=publication"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title=""
+     aria-label="Publicatiekalender">
+    Publicatiekalender
+  </a>
+
+                </dd>
+                                      
+                      
+                        
+                                      <dt class="menu-desktop__submenu-header menu-text__mobile-sub-panel__header">
+                                  <span class="menu-desktop__submenu-header-text">De mensen bij het CPB</span>
+                              </dt>
+
+                                            <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                      <a href="/medewerkers"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de pagina &#039;Onze medewerkers&#039;"
+     aria-label="Onze medewerkers">
+    Onze medewerkers
+  </a>
+
+                </dd>
+                              <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                      <a href="/met-wie-werkt-het-cpb-samen"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title=""
+     aria-label="Met wie werkt het CPB samen?">
+    Met wie werkt het CPB samen?
+  </a>
+
+                </dd>
+                              <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                      <a href="/werken-bij-het-cpb"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de pagina &#039;Werken bij het CPB&#039;"
+     aria-label="Werken bij het CPB">
+    Werken bij het CPB
+  </a>
+
+                </dd>
+                              <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                      <a href="/vacatures"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de pagina &#039;Vacatures&#039;"
+     aria-label="Vacatures">
+    Vacatures
+  </a>
+
+                </dd>
+                                      
+                      
+                        
+                                      <dt class="menu-desktop__submenu-header menu-text__mobile-sub-panel__header">
+                                  <span class="menu-desktop__submenu-header-text">Vragen of toelichting nodig?</span>
+                              </dt>
+
+                                            <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                      <a href="/contact"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de pagina &#039;Contact&#039;"
+     aria-label="Contact">
+    Contact
+  </a>
+
+                </dd>
+                              <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                      <a href="/veelgestelde-vragen"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title="Navigeer naar de pagina &#039;Veelgestelde vragen&#039;"
+     aria-label="Veelgestelde vragen">
+    Veelgestelde vragen
+  </a>
+
+                </dd>
+                              <dd class="menu-desktop__submenu-arrow list-item__arrow">
+                      <a href="https://www.cpb.nl/woo-verzoeken"
+     class="macro-submenu-link list-item__arrow__text text-lg"
+     title=""
+     aria-label="Woo-verzoeken">
+    Woo-verzoeken
+  </a>
+
+                </dd>
+                                      
+                  </dl>
+      </div>
+              
+</div>
+
+        </div>
+
+      </nav>
+    </div>
+  </div>
+</div>
+
+
+  
+  
+
+  
+
+  
+
+  
+
+  <main role="main" class="flex-1 bg-cpb-gray-light">
+    <a id="main-content" tabindex="-1"></a>
+    
+    <div class="layout-content">
+        <div class="region region-content">
+    <div data-drupal-messages-fallback class="hidden"></div><div id="block-cpb-mainpagecontent" class="block block-cpbtheme block-system-main-block">
+  
+    
+      
+<article data-history-node-id="4950" class="node node--type-world-trade-monitor node--view-mode-full">
+
+  
+    
+
+  
+  <div class="node__content">
+    
+      <div class="field field--name-field-paragraphs field--type-entity-reference-revisions field--label-hidden field__items">
+              <div class="field__item"><div class="paragraph paragraph--type--title-pt paragraph--view-mode--default">
+
+  <section aria-label="Titel">
+    <div>
+  <section class="title-block">
+    <div class="title-block__container">
+      <p class="title-block__secondary-text">25 november 2026</p>
+      <h1 class="title-block__title">CPB Wereldhandelsmonitor september 2026</h1>
+    </div>
+  </section>
+</div>
+  </section>
+
+</div>
+</div>
+              <div class="field__item">
+
+    
+    
+
+  
+    
+  <div data-content-submenu-tab="main" class="paragraph paragraph--type--page-introduction-pt paragraph--view-mode--default bg-white">
+
+    
+      <section class="page-introduction">
+        <div class="page-introduction__container">
+          <div class="page-introduction__grid">
+
+            
+              
+              <div class="page-introduction__text-container md:col-span-2">
+                <div class="page-introduction__text"><p>Het wereldhandelsvolume is in september 2026 met 2,4% toegenomen ten opzichte van augustus. Die maand kende een stijging van 0,1%. Dit blijkt uit de maandelijkse CPB Wereldhandelsmonitor. De invoer steeg in het eurogebied met 2,5%, in het Verenigd Koninkrijk met 6,6% en in de Verenigde Staten met 1,3%. In de opkomende economieën groeide de invoer met 1,9%, en in China met 0,9%. De uitvoer van de ontwikkelde economieën groeide met 2,0%, die van ontwikkeld Azië (excl. Japan) met 6,5% en die van het eurogebied met 1,7%. De uitvoer van de opkomende economieën als geheel groeide met 4,7%, waarbij de uitvoer uit China met 8,4% toenam en die uit Afrika en het Midden-Oosten met 8,5%.&nbsp;<br>&nbsp;</p></div>
+              </div>
+
+            
+            
+          </div>
+        </div>
+      </section>
+
+    
+  </div>
+
+
+
+
+</div>
+              <div class="field__item"><div data-content-submenu-tab="main" class="paragraph paragraph--type--worldtrademonitor-graphics-pt paragraph--view-mode--default">
+
+  <section aria-label="Wereldhandelsmonitor grafieken">
+    <div class="lg:container py-0">
+  <div id="af-container" ></div>
+</div>
+
+  </section>
+
+</div>
+</div>
+              <div class="field__item">
+<div data-content-submenu-tab="main" class="paragraph paragraph--type--downloads-pt paragraph--view-mode--default bg-white py-2 md:py-0">
+
+  
+    
+    <section aria-label="Downloads" class="downloads-section md:grid-cols-2">
+
+              <div class="downloads-section__text-container">
+
+          
+            <div class="clearfix text-formatted field field--name-body field--type-text-with-summary field--label-hidden field__item"><p>Wereldwijde ontwikkelingen in internationale handel en industriële productie, september 2026:</p><ul class="square-primary"><li data-list-item-id="eefdc4ea2c6c8e1201bbb2b8096381066">Het wereldhandelsvolume is in september 2,4% toegenomen ten opzichte van augustus, volgend op een stijging van 0,1% in augustus (initiële schatting: 0,6%). De ontwikkeling in 2026Q3 was 2,3% (0,2% in 2026Q2).</li><li data-list-item-id="ef630c3109a90962744b1e26b9e929994">Het momentum van de wereldhandel was in september 2,3% (niet-geannualiseerd; momentum augustus: 2,4% initiële schatting: 2,7%).</li><li data-list-item-id="e5e56c32afcac9967d1d23d325eabaf56">De wereldwijde industriële productie is in september 1,3% toegenomen ten opzichte van augustus (ontwikkeling augustus: -0,3%, initiële schatting: -0,2%). De groei in 2026Q3 was 1,5% (-0,2% in 2026Q2).</li><li data-list-item-id="eb3e2d4534d842e3f8bef1a389f8eee9e">Het momentum van de wereldwijde industriële productie was in september 1,5% (niet-geannualiseerd; momentum augustus: 1,7%, gelijk aan initiële schatting).</li></ul><p>Op 24 december wordt om 12:00 uur de eerstvolgende maandelijkse CPB Wereldhandelsmonitor gepubliceerd.</p></div>
+      
+
+        </div>
+
+      
+      
+        
+        <div class="downloads-section__items-container downloads-section__items-container--padded">
+
+          <div>
+
+  <h2 class="inline-block font-bold text-xl text-cpb-black">Downloads</h2>
+
+  <ul class="divide-y mt-3 list-none m-0 p-0">
+
+    
+                  
+                        
+      <li class="pb-2 pt-2 flex align-middle">
+
+        <div class="inline-block float-left h-full mt-auto mb-auto pr-4">
+          <a href="/system/files/cpbmedia/CPB-world-trade-monitor-september-2026.xlsx" download aria-hidden="true" tabindex="-1">
+            <img class="float-left w-[80px] h-[100%]" src="/sites/default/files/media-icons/generic/generic.png" alt="" />
+          </a>  
+        </div>
+
+        <div class="inline-block float-left pl-0 h-full grow mt-auto mb-auto">
+          <span class="block text-lg md:text-xl"><a href="/system/files/cpbmedia/CPB-world-trade-monitor-september-2026.xlsx" download>Wereldhandelsmonitor september 2026</a><br/><span class="text-sm">Excel, 357.97 kB</span></span>
+        </div>  
+
+        <div class="inline-block float-right pl-2 pr-2 lg:pr-5 h-full mt-auto mb-auto">
+          <span class="block"><a href="/system/files/cpbmedia/CPB-world-trade-monitor-september-2026.xlsx" class="button-primary" download aria-label="Downloaden Wereldhandelsmonitor september 2026">Downloaden</a></span>
+        </div>  
+
+        <div class="clear-both"></div>
+
+      </li>  
+
+    
+  </ul>
+
+  <table class="table-auto mt-2 md:mt-10 w-full [&>tbody>tr:nth-child(2n)>td]:bg-inherit">
+
+    <tbody class="border-none">
+
+      
+                                
+        <tr class="border-b border-dashed border-secondary-light last:border-0">
+          <td><a href="/system/files/cpbmedia/CPB-world-trade-monitor-september-2026.pdf" download><span class="md:text-lg">Wereldhandelsmonitor september 2026 memo</span></a></td>
+          <td class="w-px px-2 text-nowrap">Pdf</td>
+          <td class="w-px px-2 text-nowrap text-right">974.81 kB</td>
+          <td class="w-px px-2 text-nowrap"><a href="/system/files/cpbmedia/CPB-world-trade-monitor-september-2026.pdf" download aria-label="Downloaden Wereldhandelsmonitor september 2026 memo">⇣</a></td>
+        </tr>
+
+      
+                                
+        <tr class="border-b border-dashed border-secondary-light last:border-0">
+          <td><a href="/system/files/cpbmedia/CPB-Memo-July2024-Technical-changes-to-WTM_3.pdf" download><span class="md:text-lg">CPB memo Technical changes to WTM</span></a></td>
+          <td class="w-px px-2 text-nowrap">Pdf</td>
+          <td class="w-px px-2 text-nowrap text-right">548.65 kB</td>
+          <td class="w-px px-2 text-nowrap"><a href="/system/files/cpbmedia/CPB-Memo-July2024-Technical-changes-to-WTM_3.pdf" download aria-label="Downloaden CPB memo Technical changes to WTM">⇣</a></td>
+        </tr>
+
+      
+                                
+        <tr class="border-b border-dashed border-secondary-light last:border-0">
+          <td><a href="/system/files/cpbmedia/CPB-Background-Document-July2024-The-CPB-World-Trade-Monitor-technical-description.pdf" download><span class="md:text-lg">Technical description</span></a></td>
+          <td class="w-px px-2 text-nowrap">Pdf</td>
+          <td class="w-px px-2 text-nowrap text-right">553.17 kB</td>
+          <td class="w-px px-2 text-nowrap"><a href="/system/files/cpbmedia/CPB-Background-Document-July2024-The-CPB-World-Trade-Monitor-technical-description.pdf" download aria-label="Downloaden Technical description">⇣</a></td>
+        </tr>
+
+      
+    </tbody>
+
+  </table>
+
+</div>
+
+        </div>
+
+      
+    </section>
+
+  </div>
+</div>
+              <div class="field__item">
+
+  
+
+<div data-content-submenu-tab="main" class="paragraph paragraph--type--wide-body-pt paragraph--view-mode--default bg-white">
+
+  
+    <section class="container py-4">
+      <div class="bg-cpb-gray-light p-6 md:p-8 overflow-hidden">
+        
+            <div class="clearfix text-formatted field field--name-field-wide-body field--type-text-with-summary field--label-hidden field__item"><p>Het CPB publiceert in opdracht van de Europese Commissie maandelijks de Wereldhandelsmonitor als instrument om de ontwikkeling van de wereldhandel te volgen. Het duurt twee maanden voordat de cijfers beschikbaar zijn. De volgende CPB Wereldhandelsmonitor over de verslagmaand oktober 2026 verschijnt op 24 december 2026. Neem bij vragen contact op met&nbsp;<a href="mailto:wtm@cpb.nl">wtm@cpb.nl</a>.</p><p>Lees ook het bijbehorende CPB Achtergronddocument 'The CPB World Trade Monitor: technical description (update 2023)'. Als u dat wilt, kunnen we u een e-mail sturen zodra een nieuwe update van de CPB Wereldhandelsmonitor verschijnt. Als u zich wilt aanmelden voor de alerteringsservice, meld u dan aan op de <a href="https://www.cpb.nl/aanmeldformulier?destination=node">aanmeldingspagina </a>voor "Publicaties voor beleidsmakers".</p><p>De Wereldhandelsmonitor wordt mede gefinancierd door DG ECFIN (directoraat-generaal Economische en financiële zaken van de Europese Commissie).</p></div>
+      
+      </div>
+    </section>
+
+  
+</div>
+</div>
+              <div class="field__item"><div data-content-submenu-tab="main" class="paragraph paragraph--type--contacts-pt paragraph--view-mode--default">
+
+  <section aria-label="Contactpersonen">
+    
+<div class="container">
+  
+  
+  <div class="contacts py-8">
+
+    <div>
+
+      <h2 class="inline-block font-bold text-xl text-cpb-black">Contactpersonen</h2>
+
+    </div>
+
+    <div class="contact-person-wrapper">
+
+      
+        
+<div class="contact-person">
+
+      <img src="/cpbuser/529/user-picture" alt="Een foto van Benjamin Wache" title="Een foto van Benjamin Wache" />
+        
+
+  <div>
+
+    <span class="font-bold">Benjamin Wache</span>
+
+    
+          <span><a href="/contactform/jfye3u55Cg9gfz_b?name=Benjamin%20Wache&amp;subject=CPB%20Wereldhandelsmonitor%20september%202026&amp;destination=/wereldhandelsmonitor/cpb-wereldhandelsmonitor-september-2026" class="link__normal">Contact</a></span>
+      
+          <span><a href="/medewerker/benjamin-wache" class="link__normal">Lees meer</a></span>
+      
+  </div>
+
+</div>
+
+
+      
+        
+<div class="contact-person">
+
+      <img src="/cpbuser/95/user-picture" alt="Een foto van Maarten van &#039;t Riet" title="Een foto van Maarten van &#039;t Riet" />
+        
+
+  <div>
+
+    <span class="font-bold">Maarten van &#039;t Riet</span>
+
+    
+          <span><a href="/contactform/jfye3u55Cg9gfz_b?name=Maarten%20van%20%27t%20Riet&amp;subject=CPB%20Wereldhandelsmonitor%20september%202026&amp;destination=/wereldhandelsmonitor/cpb-wereldhandelsmonitor-september-2026" class="link__normal">Contact</a></span>
+      
+          <span><a href="/medewerker/maarten-van-%27t-riet" class="link__normal">Lees meer</a></span>
+      
+  </div>
+
+</div>
+
+
+      
+        
+<div class="contact-person">
+
+      <img src="/cpbuser/71/user-picture" alt="Een foto van Marco Ligthart" title="Een foto van Marco Ligthart" />
+        
+
+  <div>
+
+    <span class="font-bold">Marco Ligthart</span>
+
+    
+          <span><a href="/contactform/jfye3u55Cg9gfz_b?name=Marco%20Ligthart&amp;subject=CPB%20Wereldhandelsmonitor%20september%202026&amp;destination=/wereldhandelsmonitor/cpb-wereldhandelsmonitor-september-2026" class="link__normal">Contact</a></span>
+      
+          <span><a href="/medewerker/marco-ligthart" class="link__normal">Lees meer</a></span>
+      
+  </div>
+
+</div>
+
+
+      
+        
+<div class="contact-person">
+
+      <img src="/cpbuser/472/user-picture" alt="Een foto van Loes Verstegen" title="Een foto van Loes Verstegen" />
+        
+
+  <div>
+
+    <span class="font-bold">Loes Verstegen</span>
+
+    
+          <span><a href="/contactform/jfye3u55Cg9gfz_b?name=Loes%20Verstegen&amp;subject=CPB%20Wereldhandelsmonitor%20september%202026&amp;destination=/wereldhandelsmonitor/cpb-wereldhandelsmonitor-september-2026" class="link__normal">Contact</a></span>
+      
+          <span><a href="/medewerker/loes-verstegen" class="link__normal">Lees meer</a></span>
+      
+  </div>
+
+</div>
+
+
+      
+    </div>
+
+  </div>
+
+
+</div>  
+
+  </section>
+
+</div>
+</div>
+          </div>
+  
+  </div>
+
+</article>
+
+  </div>
+
+  </div>
+
+    </div>
+    
+    
+  </main>
+
+  <footer role="contentinfo">
+    <div  data-component-id="cpb:footer">
+  <div class="footer-inner">
+
+        <div class="footer-section__newsletter">
+      <div class="footer-section__newsletter-container">
+        
+        <p class="footer-section__newsletter-text">Abonneer je op CPB-nieuwsberichten via e-mail. Je gegevens worden alleen gebruikt voor de geselecteerde lijst(en).</p>
+
+        <div class="footer-section__newsletter-actions">
+          
+
+
+                              
+      
+      
+    
+        
+
+
+    
+
+
+  <a href="/newsletters" class="after:content-['_→'] after:ml-3 after:text-[.75em] inline-block items-center px-5 py-2.5 rounded focus:no-underline hover:no-underline focus:shadow-button hover:shadow-button focus:brightness-95 hover:brightness-95 text-base font-sans transition duration-300 after:content-[&#039;_→&#039;] after:ml-3 after:text-[.75em] bg-white text-secondary-light focus:text-secondary-light hover:text-secondary-light flex w-full button__tertiary button__signup justify-center text-center">Abonneren op nieuwsbrieven</a>
+    
+
+
+       
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-section__main">
+      <nav class="footer-section__nav" aria-label="Voettekstnavigatie">
+        <div class="footer-section__grid">
+
+          <div class="footer-section__column-main">
+            <ul class="footer__nav-main">
+                                              <li>
+                  <a
+                    href="/"
+                    class="footer__main-nav__link nav-active-item"
+                    title="Navigeer naar de voorpagina"
+                    aria-label="Home"
+                    >
+                    Home
+                  </a>
+                </li>
+                                              <li>
+                  <a
+                    href="/ramingen"
+                    class="footer__main-nav__link"
+                    title="Navigeer naar de pagina &#039;Ramingen&#039;"
+                    aria-label="Ramingen"
+                    >
+                    Ramingen
+                  </a>
+                </li>
+                                              <li>
+                  <a
+                    href="/publicaties"
+                    class="footer__main-nav__link"
+                    title="Navigeer naar de pagina &#039;Publicaties&#039;"
+                    aria-label="Publicaties"
+                    >
+                    Publicaties
+                  </a>
+                </li>
+                                              <li>
+                  <a
+                    href="/themas"
+                    class="footer__main-nav__link"
+                    title="Navigeer naar de pagina &#039;Thema&#039;s&#039;"
+                    aria-label="Thema&#039;s"
+                    >
+                    Thema&#039;s
+                  </a>
+                </li>
+                                              <li>
+                  <a
+                    href="/agenda"
+                    class="footer__main-nav__link"
+                    title="Navigeer naar de pagina &#039;Agenda&#039;"
+                    aria-label="Agenda"
+                    >
+                    Agenda
+                  </a>
+                </li>
+                                              <li>
+                  <a
+                    href="/kennis-en-context"
+                    class="footer__main-nav__link"
+                    title="Navigeer naar de pagina &#039;Verdieping&#039;"
+                    aria-label="Kennis &amp; context"
+                    >
+                    Kennis &amp; context
+                  </a>
+                </li>
+                                              <li>
+                  <a
+                    href="/over-het-cpb"
+                    class="footer__main-nav__link"
+                    title="Navigeer naar de pagina &#039;Over ons&#039;"
+                    aria-label="Over ons"
+                    >
+                    Over ons
+                  </a>
+                </li>
+                                              <li>
+                  <a
+                    href="/voor-de-pers"
+                    class="footer__main-nav__link"
+                    title=""
+                    aria-label="Voor de pers"
+                    >
+                    Voor de pers
+                  </a>
+                </li>
+                
+            </ul>
+          </div>
+
+          <div class="footer-section__column-sub">
+
+            <ul class="footer__nav-sub">
+      <li class="footer__nav-sub__column-header">
+      <strong>Publicaties</strong>
+    </li>
+    
+      <li class="mt-3">
+      <a
+        href="/wereldhandelsmonitor/laatste"
+        class="footer__main-sub__link"
+        title="Navigeer naar de publicatie pagina &#039;Wereldhandelsmonitor&#039;"
+        aria-label="Wereldhandelsmonitor"
+        >
+        Wereldhandelsmonitor
+      </a>
+    </li>
+      <li class="mt-3">
+      <a
+        href="/raming/laatste"
+        class="footer__main-sub__link"
+        title="Navigeer naar de publicatie pagina &#039;Laatste raming&#039;"
+        aria-label="Laatste raming"
+        >
+        Laatste raming
+      </a>
+    </li>
+      <li class="mt-3">
+      <a
+        href="/raming/cep/laatste"
+        class="footer__main-sub__link"
+        title="Navigeer naar de publicatie pagina &#039;CEP&#039;"
+        aria-label="CEP"
+        >
+        CEP
+      </a>
+    </li>
+      <li class="mt-3">
+      <a
+        href="/raming/mev/laatste"
+        class="footer__main-sub__link"
+        title="Navigeer naar de publicatie pagina &#039;MEV&#039;"
+        aria-label="MEV"
+        >
+        MEV
+      </a>
+    </li>
+  
+      <li class="mt-3 md:mt-12">
+      <a
+        href="/publicaties"
+        class="footer__main-sub__link__see-all"
+        title="Alle Publicaties"
+        aria-label="Alle Publicaties"
+        >
+        Alle Publicaties
+      </a>
+    </li>
+  </ul>
+
+            <ul class="footer__nav-sub">
+      <li class="footer__nav-sub__column-header">
+      <strong>Thema's</strong>
+    </li>
+    
+      <li class="mt-3">
+      <a
+        href="/thema/arbeid"
+        class="footer__main-sub__link"
+        title="Navigeer naar de thema pagina &#039;Arbeid&#039;"
+        aria-label="Arbeid"
+        >
+        Arbeid
+      </a>
+    </li>
+      <li class="mt-3">
+      <a
+        href="/thema/internationale-analyse"
+        class="footer__main-sub__link"
+        title=""
+        aria-label="Internationale analyse"
+        >
+        Internationale analyse
+      </a>
+    </li>
+      <li class="mt-3">
+      <a
+        href="/thema/belastingen"
+        class="footer__main-sub__link"
+        title="Navigeer naar de thema pagina &#039;Belastingen&#039;"
+        aria-label="Belastingen"
+        >
+        Belastingen
+      </a>
+    </li>
+      <li class="mt-3">
+      <a
+        href="/thema/brede-welvaart"
+        class="footer__main-sub__link"
+        title="Navigeer naar de thema pagina &#039;Brede welvaart&#039;"
+        aria-label="Brede welvaart"
+        >
+        Brede welvaart
+      </a>
+    </li>
+      <li class="mt-3">
+      <a
+        href="/thema/data-science"
+        class="footer__main-sub__link"
+        title="Navigeer naar de thema pagina &#039;Data science team&#039;"
+        aria-label="Data science"
+        >
+        Data science
+      </a>
+    </li>
+      <li class="mt-3">
+      <a
+        href="/thema/gebouwde-omgeving"
+        class="footer__main-sub__link"
+        title="Navigeer naar de thema pagina &#039;Gebouwde omgeving&#039;"
+        aria-label="Gebouwde omgeving"
+        >
+        Gebouwde omgeving
+      </a>
+    </li>
+  
+      <li class="mt-3 md:mt-12">
+      <a
+        href="/themas"
+        class="footer__main-sub__link__see-all"
+        title="Alle Thema's"
+        aria-label="Alle Thema's"
+        >
+        Alle Thema's
+      </a>
+    </li>
+  </ul>
+
+            <ul class="footer__nav-sub">
+      <li class="footer__nav-sub__column-header">
+      <strong>Andere</strong>
+    </li>
+    
+      <li class="mt-3">
+      <a
+        href="/contact"
+        class="footer__main-sub__link"
+        title="Navigeer naar de pagina &#039;Contact&#039;"
+        aria-label="Contact"
+        >
+        Contact
+      </a>
+    </li>
+      <li class="mt-3">
+      <a
+        href="/woo-verzoeken"
+        class="footer__main-sub__link"
+        title=""
+        aria-label="Woo-verzoeken &amp; wetenschappelijke integriteit"
+        >
+        Woo-verzoeken &amp; wetenschappelijke integriteit
+      </a>
+    </li>
+      <li class="mt-3">
+      <a
+        href="https://www.ncsc.nl/contact/kwetsbaarheid-melden"
+        class="footer__main-sub__link"
+        title="Navigeer naar de pagina &#039;Kwetsbaarheid melden (CVD)&#039;"
+        aria-label="Kwetsbaarheid melden (CVD)"
+        >
+        Kwetsbaarheid melden (CVD)
+      </a>
+    </li>
+      <li class="mt-3">
+      <a
+        href="/sitemap.xml"
+        class="footer__main-sub__link"
+        title="Navigeer naar de pagina &#039;Sitemap&#039;"
+        aria-label="Sitemap"
+        >
+        Sitemap
+      </a>
+    </li>
+  
+  </ul>
+
+          </div>
+        </div>
+      </nav>
+
+      <div class="footer-section__bottom-bar">
+        <a
+          href="http://www.cpb.nl/"
+          class="footer-section__branding"
+          title="CPB | Economische beleidsanalyse"
+          aria-label="CPB | Economische beleidsanalyse"
+          >
+          <strong>CPB</strong> | Economische beleidsanalyse
+        </a>
+        <ul class="footer-section__legal-list">
+          <li class="footer-section__legal-copyright">&copy; 2026 Centraal Planbureau (CPB), alle rechten voorbehouden</li>
+                  </ul>
+      </div>
+    </div>
+  </div>
+</div>
+  </footer>
+
+</div>
+  </div>
+
+    
+    <script type="application/json" data-drupal-selector="drupal-settings-json">{"path":{"baseUrl":"\/","pathPrefix":"","currentPath":"node\/4950","currentPathIsAdmin":false,"isFront":false,"currentLanguage":"nl"},"pluralDelimiter":"\u0003","suppressDeprecationErrors":true,"matomo":{"disableCookies":false,"trackColorbox":false,"trackMailto":true},"ajaxTrustedUrl":{"form_action_p_pvdeGsVG5zNF_XLGPTvYSKCf43t8qZYSwcfZl2uzM":true},"user":{"uid":0,"permissionsHash":"c48d5cfeec990912dd52df47618ed0183582a192678ccaf433dad6b21f5a38f0"}}</script>
+<script src="/core/assets/vendor/jquery/jquery.min.js?v=4.0.0"></script>
+<script src="/sites/default/files/languages/nl__Xs-0w7j7L3psa-geowiPxHn_Ywl7o3HyjproV32ngM.js?tptzgl"></script>
+<script src="/core/misc/drupalSettingsLoader.js?v=11.4.14"></script>
+<script src="/core/misc/drupal.js?v=11.4.14"></script>
+<script src="/core/misc/drupal.init.js?v=11.4.14"></script>
+<script src="/themes/custom/cpb/js/globalStore.js?v=11.4.14"></script>
+<script src="/themes/custom/cpb/js/global-state.js?v=11.4.14"></script>
+<script src="/themes/custom/cpb/js/setfontsize.js?v=11.4.14"></script>
+<script src="/themes/custom/cpb/js/header-menu.js?v=11.4.14"></script>
+<script src="/themes/custom/cpb/js/tabs.js?v=11.4.14"></script>
+<script src="/themes/custom/cpb/js/show-more.js?v=11.4.14"></script>
+<script src="/themes/custom/cpb/js/collapsible.js?v=11.4.14"></script>
+<script src="/modules/contrib/matomo/js/matomo.js?tptzgl"></script>
+<script src="/modules/custom/worldtrademonitor/js/argumentenfabriek/wtmonitor.js?tptzgl"></script>
+
+  </body>
+</html>

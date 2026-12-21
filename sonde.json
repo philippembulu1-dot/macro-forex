@@ -1,0 +1,57 @@
+{
+ "date": "2026-12-21T16:54:06Z",
+ "resultats": [
+  {
+   "nom": "UCDP nov",
+   "url": "https://ucdp.uu.se/downloads/candidateged/GEDEvent_v26_0_11.csv",
+   "code": 200,
+   "page": "pages/01.txt",
+   "ms": 2263,
+   "cors": null,
+   "type": "text/csv",
+   "octets": 600000,
+   "debut": "id,relid,year,active_year,code_status,type_of_violence,conflict_dset_id,conflict_new_id,conflict_name,dyad_dset_id,dyad_new_id,dyad_name,side_a_dset_id,side_a_new_id,side_a,side_b_dset_id,side_b_new_id,side_b,number_of_sources,source_article,source_office,source_date,source_headline,source_original,"
+  },
+  {
+   "nom": "UCDP dec (pas encore)",
+   "url": "https://ucdp.uu.se/downloads/candidateged/GEDEvent_v26_0_12.csv",
+   "code": 404,
+   "ms": 821,
+   "cors": null,
+   "debut": ""
+  },
+  {
+   "nom": "JODI 2026",
+   "url": "https://www.jodidata.org/_resources/files/downloads/oil-data/annual-csv/primary/primaryyear2026.csv",
+   "code": 200,
+   "page": "pages/02.txt",
+   "ms": 1290,
+   "cors": null,
+   "type": "application/octet-stream",
+   "octets": 600000,
+   "debut": "REF_AREA,TIME_PERIOD,ENERGY_PRODUCT,FLOW_BREAKDOWN,UNIT_MEASURE,OBS_VALUE,ASSESSMENT_CODE\r\nAE,2026-01,CRUDEOIL,CLOSTLV,CONVBBL,7596.0000,3\r\nAE,2026-01,CRUDEOIL,CLOSTLV,KBBL,-,3\r\nAE,2026-01,CRUDEOIL,CLOSTLV,KBD,x,3\r\nAE,2026-01,CRUDEOIL,CLOSTLV,KL,-,3\r\nAE,2026-01,CRUDEOIL,CLOSTLV,KTONS,-,3\r\nAE,2026-01"
+  },
+  {
+   "nom": "CPB page sept",
+   "url": "https://www.cpb.nl/wereldhandelsmonitor/cpb-wereldhandelsmonitor-september-2026",
+   "code": 200,
+   "page": "pages/03.txt",
+   "ms": 1351,
+   "cors": null,
+   "type": "text/html; charset=utf-8",
+   "octets": 94575,
+   "debut": "<!DOCTYPE html>\n<html lang=\"nl\" dir=\"ltr\">\n  <head>\n    <meta charset=\"utf-8\" />\n<script>var _paq = _paq || [];(function(){var u=((\"https:\" == document.location.protocol) ? \"https://www.cpb.nl/analytics/\" : \"http://www.cpb.nl/analytics/\");_paq.push([\"setSiteId\", \"1\"]);_paq.push([\"setTrackerUrl\", u+\""
+  },
+  {
+   "nom": "CPB xlsx sept",
+   "url": "https://www.cpb.nl/system/files/cpbmedia/CPB-world-trade-monitor-september-2026.xlsx",
+   "code": 200,
+   "page": "pages/04.txt",
+   "ms": 1740,
+   "cors": null,
+   "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+   "octets": 366566,
+   "debut": "PK\u0003\u0004\u0014\u0000\b\b\b\u0000\u0001Rt]\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0013\u0000\u0000\u0000[Content_Types].xml͕�n�0\u0010E%�J\f,��\"t�ǲE�~��'�±-{x�}'�!Q\u0015\u0002\"�n�$���^�Q�/��$+\bQ;��~�c\tX锶�}O?�'�D\u0014V\t�,�l\u000b����ӭ��P��9+\u0011�3�Q�P��9\u000f�f\n\u0017*��\u0018��\u000b�\u0010s��^�Kg\u0011,�Xk���\r\n�4��o����L[����jT΄�FK�4�WV����(�\u0004�䲢�,�\u0000B�\u0012\u0000+���I)L\u0000�bE��d\u00060�6�>UF�MM,��\u000fTp�PϜ\u0007���h3�V��E�OQQ\u0015�\\��|�T�]V"
+  }
+ ]
+}
