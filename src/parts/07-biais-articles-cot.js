@@ -547,6 +547,8 @@
   }
   function rdHost(u) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } }
   function rdWords(t) { var st = { the: 1, and: 1, for: 1, with: 1, from: 1, after: 1, over: 1, amid: 1, says: 1, said: 1, into: 1, than: 1, its: 1, that: 1, this: 1, are: 1, was: 1, new: 1 }; return (String(t).toLowerCase().match(/[a-z0-9$%']{3,}/g) || []).filter(function (w) { return !st[w]; }); }
+  /* 21 déc. 2026 : « même information » seulement si les deux titres partagent au moins la moitié de leurs mots ; sinon l'article trouvé parle du même sujet */
+  function rdSame(a, b) { var A = rdWords(a), B = {}; rdWords(b).forEach(function (w) { B[w] = 1; }); var n = A.filter(function (w) { return B[w]; }).length; return A.length && n / A.length >= 0.5 ? "Même information" : "Article sur le même sujet (pas la même dépêche)"; }
   function rdAltLocal(it) {
     var w = rdWords(it.t); if (w.length < 3) return null; var W = {}; w.forEach(function (x) { W[x] = 1; }); var best = null, bs = 0;
     allNews().forEach(function (x) { if (x && x.alt && x.alt.l && RD_PW.test(rdHost(x.l || ""))) x = { l: x.alt.l, src: x.alt.s, t: x.t }; /* titre abonnés déjà relié à un article public */ if (!x.l || x.l === it.l || RD_PW.test(rdHost(x.l)) || /news\.google\.com/.test(x.l)) return; var w2 = rdWords(x.t), inter = 0, U = {}; w2.forEach(function (y) { if (W[y]) inter++; U[y] = 1; }); w.forEach(function (y) { U[y] = 1; }); var sc = inter / Math.max(1, Object.keys(U).length); if (sc > bs) { bs = sc; best = x; } });
@@ -565,7 +567,7 @@
     if (/news\.google\.com/.test(it.l) && !realU && !it.sTry) {
       it.sTry = 1; box.hidden = false; box.innerHTML = '<div class="rdload"><i></i><i></i><i></i></div><p class="hint">Recherche du même article chez un média public…</p>';
       lnGet(MF_RELAY + "/s?q=" + encodeURIComponent(it.t) + (/^Reuters/.test(it.src || "") ? "&src=Reuters" : ""), 15000).then(function (x) { var j = JSON.parse(x); if (!j.html) throw new Error("rien");
-        LN.art[it.l] = '<p class="rdalt"><b>Même information, article public de ' + esc(j.s) + "</b> : « " + esc(j.t) + " ».</p>" + rdMdSafe(j.html);
+        LN.art[it.l] = '<p class="rdalt"><b>' + rdSame(it.t, j.t) + ', article public de ' + esc(j.s) + "</b> : « " + esc(j.t) + " ».</p>" + rdMdSafe(j.html);
         if ($("reader")._it === it) rdReader(it, 0);
       }).catch(function () { if ($("reader")._it === it) rdReader(it, 0); });
       return;
@@ -581,7 +583,7 @@
       /* 14 déc. 2026 : le nom de la source (Reuters / Bloomberg) aide le relais à trouver les journaux qui reprennent la dépêche */
       var srcN = (/^(Reuters|Bloomberg)/.exec(it.src || "") || /(reuters|bloomberg)\.com$/.exec(rdHost(url)) || [])[1] || "";
       lnGet(MF_RELAY + "/s?q=" + encodeURIComponent(it.t) + (srcN ? "&src=" + srcN.charAt(0).toUpperCase() + srcN.slice(1).toLowerCase() : ""), 15000).then(function (x) { var j = JSON.parse(x); if (!j.html) throw new Error("rien");
-        var hh = '<p class="rdalt"><b>Même information, article public de ' + esc(j.s) + "</b> : « " + esc(j.t) + " ». L" + "\'article d" + "\'origine de " + esc(it.src || "la source") + " est réservé à ses abonnés.</p>" + rdMdSafe(j.html);
+        var hh = '<p class="rdalt"><b>' + rdSame(it.t, j.t) + ', article public de ' + esc(j.s) + "</b> : « " + esc(j.t) + " ». L" + "\'article d" + "\'origine de " + esc(it.src || "la source") + " est réservé à ses abonnés.</p>" + rdMdSafe(j.html);
         LN.art[it.l] = hh; if ($("reader")._it === it) rdReader(it, 0);
       }).catch(function () { if ($("reader")._it === it) rdReader(it, 0); });
       return;
