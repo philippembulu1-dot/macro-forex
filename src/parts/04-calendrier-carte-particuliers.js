@@ -237,7 +237,7 @@
   var MAJ = { USA: "USD", GBR: "GBP", JPN: "JPY", CHE: "CHF", AUS: "AUD", CAN: "CAD", NZL: "NZD" };
   var MAPIND = [["ship", "Trafic maritime (détroits, pétroliers)", ""], ["inf", "Inflation (dernière année)", " %"], ["gdp", "Croissance du PIB", " %"], ["unemp", "Chômage", " %"], ["ca", "Compte courant (% PIB)", " %"], ["lend", "Taux prêteur bancaire", " %"], ["res", "Réserves des banques centrales", " Md $"], ["resg", "Part de l'or dans les réserves", " %"], ["geo", "Géopolitique : tension par pays (24 h)", ""], ["gpr", "Risque géopolitique GPR (44 pays, mensuel)", ""]];
   function loadMap() {
-    var urls = AUTO_URLS.map(function (u) { return u.replace("macro.json", "world-map.json"); }), p = Promise.reject(new Error("start"));
+    var urls = ["data/world-map.json"].concat(AUTO_URLS.slice(1, -1).map(function (u) { return u.replace("macro.json", "world-map.json"); })), /* 21 déc. 2026 : fichier du site d'abord (il n'est pas sur la branche data) */ p = Promise.reject(new Error("start"));
     urls.forEach(function (u) { p = p.catch(function () { return getJson(u).then(function (j) { if (!j || !j.c) throw new Error("format"); return j; }); }); });
     return p.then(function (j) { WMAP = j; if (!curBr) renderDashBlock("g8"); drawMap(); renderReserves(); renderGeo(); renderGeo2(); }).catch(function (e) { $("mapBox").innerHTML = '<p class="note">Carte non chargée (' + esc(e && e.message) + ").</p>"; $("mapMeta").textContent = "indisponible"; });
   }

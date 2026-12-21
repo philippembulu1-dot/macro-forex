@@ -801,7 +801,7 @@
   function iaagLoadCfg() {
     if (IAG.url !== null) return;
     IAG.url = "";
-    var urls = AUTO_URLS.map(function (u) { return u.replace("data/macro.json", "ai/agent.json").replace("macro.json", "agent.json"); }), p = Promise.reject(new Error("start"));
+    var urls = ["ai/agent.json"].concat(AUTO_URLS.slice(1, -1).map(function (u) { return u.replace("data/macro.json", "ai/agent.json"); })), p = Promise.reject(new Error("start"));
     urls.forEach(function (u) { p = p.catch(function () { return getJson(u).then(function (j) { if (!j || typeof j !== "object") throw new Error("format"); return j; }); }); });
     p.then(function (j) {
       var u = String((j && j.url) || "").trim();
