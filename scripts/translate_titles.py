@@ -39,7 +39,7 @@ FEEDS = ["https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss0
          "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664",
          "https://feeds.content.dowjones.io/public/rss/mw_bulletins",
          "https://www.financialjuice.com/feed.ashx?xy=rss",
-         "https://investinglive.com/feed/news"]
+         "https://investinglive.com/feed/"]
 
 # Même idée que trWanted() dans index.html : phrase anglaise, pas déjà française
 EN = re.compile(r"\b(the|and|of|to|in|for|on|with|is|are|at|by|from|after|over|as|its|says|said|vs|will|than|amid|ahead|could|may|into|about|this|that|has|have|was|were|be)\b", re.I)

@@ -164,7 +164,8 @@ async function fedfunds(req) {
 // Cloudflare 45 s) et renvoie les titres en JSON. Évite les refus « trop de demandes » et les blocages CORS côté navigateur.
 const NEWS_FEEDS = [
   ["FinancialJuice", "marchés", "https://www.financialjuice.com/feed.ashx?xy=rss"],
-  ["investingLive", "marchés", "https://investinglive.com/feed/news"],
+  ["investingLive", "marchés", "https://investinglive.com/latest.xml"], /* 21 déc. 2026 : liste officielle des derniers articles (5 min de cache) ; leur flux RSS n'est refait qu'une fois par heure et la rubrique « news » ne couvre pas tout */
+  ["investingLive", "marchés", "https://investinglive.com/feed/"],
   ["CNBC", "marchés", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664"],
   ["CNBC", "monde", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100727362"],
   ["MarketWatch", "marchés", "https://feeds.content.dowjones.io/public/rss/mw_bulletins"],
@@ -191,13 +192,14 @@ const NEWS_MORE = [
    Google Actualités (liens à retrouver) ou filtrées (Lloyds Bank) : laissées au robot. ING : page « Latest » (le flux RSS n'a que 10 titres). */
 const ART_LIVE = [
   [["ING THINK", "banque", "ing:https://think.ing.com/latest/"],
-   ["FXStreet", "forex", "https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Afxstreet.com"],
+   ["FXStreet", "forex", "https://www.fxstreet.com/rss/news"],
    ["Investing.com forex", "forex", "https://www.investing.com/rss/news_1.rss"],
    ["Marc to Market", "forex", "https://www.marctomarket.com/feeds/posts/default?alt=rss"],
    ["Investing.com économie", "macro", "https://www.investing.com/rss/news_14.rss"],
    ["Lloyd's List (maritime)", "matières", "https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Alloydslist.com"]],
-  [["investingLive", "forex", "https://investinglive.com/feed/news"],
-   ["FXStreet analyses", "forex", "https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Afxstreet.com%2Fanalysis"],
+  [["investingLive", "forex", "https://investinglive.com/latest.xml"],
+   ["investingLive", "forex", "https://investinglive.com/feed/"],
+   ["FXStreet analyses", "forex", "https://www.fxstreet.com/rss/analysis"],
    ["Investing.com", "marchés", "https://www.investing.com/rss/news.rss"],
    ["Mining.com (or)", "matières", "https://www.mining.com/commodity/gold/feed/"],
    ["Investing.com indicateurs", "macro", "https://www.investing.com/rss/news_95.rss"],
@@ -217,9 +219,18 @@ const ART_LIVE = [
    ["Econbrowser", "macro", "https://econbrowser.com/feed"],
    ["Real Investment Advice", "marchés", "https://realinvestmentadvice.com/feed/"],
    ["Al-Monitor", "géopolitique", "https://www.al-monitor.com/rss"]]];
-const ART_SKIP = { "ZeroHedge": /zerohedge\.com\/(?:political|personal-finance|medical|technology|crypto|weather|military|energy-policy|ai|covid|news)\//,
+const ART_SKIP = { "investingLive": /investinglive\.com\/(?:education|es)\//, /* rubrique « education » : surtout des publicités de sociétés de trading */
+  "ZeroHedge": /zerohedge\.com\/(?:political|personal-finance|medical|technology|crypto|weather|military|energy-policy|ai|covid|news)\//,
   "Investing.com": /\/news\/(?:sec-filings|company-news|stock-market-news|cryptocurrency-news|insider-trading-news|analyst-ratings|earnings|transcripts|pro)\//,
   "Investing.com forex": /\/news\/(?:sec-filings|company-news|insider-trading-news)\// };
+/* plan de site « actualités » (<url> avec <news:title>) lu comme un flux ordinaire */
+function mapToFeed(x) { return x.replace(/<url>/g, "<item>").replace(/<\/url>/g, "</item>").replace(/<(\/?)loc>/g, "<$1link>").replace(/<(\/?)news:title>/g, "<$1title>").replace(/<(\/?)news:publication_date>/g, "<$1pubDate>").replace(/<xhtml:link[^>]*>/g, ""); }
+/* même article dans la liste et dans le flux : une seule ligne, avec le résumé et la photo du flux */
+function dedupLink(L) {
+  const m = new Map();
+  L.forEach(i => { const k = i.l.replace(/[?#].*$/, "").replace(/\/$/, "") + "|" + i.src, o = m.get(k); if (!o) m.set(k, i); else { if (!o.x && i.x) o.x = i.x; if (!o.img && i.img) o.img = i.img; } });
+  return [...m.values()];
+}
 function artImg(it) {
   const m = it.match(/<media:(?:content|thumbnail)[^>]*url="([^"]+)"/i) || it.match(/<enclosure[^>]*url="([^"]+\.(?:jpe?g|png|webp)[^"]*)"/i) || it.match(/<News:Image>([^<]+)</i) || it.match(/&lt;img[^&]*?src=&quot;([^&]+)&quot;/i) || it.match(/<img[^>]*src=["']([^"']+)["']/i);
   const u = m ? m[1].replace(/&amp;/g, "&") : ""; return /^https:\/\//.test(u) ? u : "";
@@ -236,7 +247,7 @@ function ingCards(x) { /* page « Latest » d'ING THINK : une carte = lien, date
 async function liveArticles(req, ctx) {
   const h = { "Access-Control-Allow-Origin": ORIGIN, "Vary": "Origin", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "max-age=30" };
   const ip = req.headers.get("CF-Connecting-IP") || "?", g = Math.max(0, Math.min(ART_LIVE.length - 1, parseInt(new URL(req.url).searchParams.get("g") || "0", 10) || 0));
-  if (!count("art:" + ip, 3600e3, 400)) return new Response(JSON.stringify({ error: "trop de demandes" }), { status: 429, headers: h });
+  if (!count("art:" + ip, 3600e3, 1200)) return new Response(JSON.stringify({ error: "trop de demandes" }), { status: 429, headers: h });
   const ck = new Request("https://relais.cache/art/" + g), cache = caches.default, hit = await cache.match(ck);
   if (hit) return new Response(await hit.text(), { headers: h }); /* un seul calcul par minute pour tous les appareils */
   const out = [], ok = {};
@@ -244,7 +255,7 @@ async function liveArticles(req, ctx) {
     try {
       const ing = url.startsWith("ing:"), r = await fetch(ing ? url.slice(4) : url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; MacroForexTerminal/1.0)", "Accept": ing ? "text/html" : "application/rss+xml, application/xml, text/xml" }, cf: { cacheTtl: 50, cacheEverything: true } });
       if (!r.ok) { ok[src] = "http " + r.status; return; }
-      const x = (await r.text()).slice(0, ing ? 400000 : 150000); /* les plus récents seulement : le robot prend le reste (limite de calcul) */
+      let x = (await r.text()).slice(0, ing ? 400000 : 150000); if (x.slice(0, 400).includes("<urlset")) x = mapToFeed(x); /* les plus récents seulement : le robot prend le reste (limite de calcul) */
       if (ing) { const c = ingCards(x); c.forEach(i => out.push(Object.assign(i, { src: src, k: k }))); ok[src] = c.length; return; }
       const items = (x.match(/<(item|entry)[\s>][\s\S]*?<\/(item|entry)>/g) || []).slice(0, 30);
       let n = 0;
@@ -260,7 +271,7 @@ async function liveArticles(req, ctx) {
       ok[src] = n;
     } catch (e) { ok[src] = "erreur"; }
   }));
-  const body = JSON.stringify({ at: Date.now(), g: g, ok: ok, items: out });
+  const body = JSON.stringify({ at: Date.now(), g: g, ok: ok, items: dedupLink(out) });
   ctx.waitUntil(cache.put(ck, new Response(body, { headers: { "Cache-Control": "max-age=50" } })));
   return new Response(body, { headers: h });
 }
@@ -288,9 +299,9 @@ async function news(req, ctx) {
     try {
       const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; MacroForexTerminal/1.0)", "Accept": "application/rss+xml, application/xml, text/xml" }, cf: { cacheTtl: url.startsWith("https://news.google.com/") ? 300 : 45, cacheEverything: true } }); /* Google : une demande toutes les 5 min au plus, il refuse souvent les adresses de Cloudflare (le robot reste la source sûre de Reuters et AP) */
       /* 7 déc. 2026 : si un site refuse (FinancialJuice répond parfois 429), on ressert sa dernière version reçue (gardée 30 min) */
-      const ck = new Request("https://relais.cache/news/" + encodeURIComponent(src + "|" + k)), cache = caches.default;
+      const ck = new Request("https://relais.cache/news/" + encodeURIComponent(src + "|" + k + (/latest\.xml/.test(url) ? "|liste" : ""))), cache = caches.default;
       let x = null;
-      if (r.ok) { x = await r.text(); if (/<item[\s>]/.test(x)) await cache.put(ck, new Response(x, { headers: { "Cache-Control": "max-age=1800" } })); }
+      if (r.ok) { x = await r.text(); if (x.slice(0, 400).includes("<urlset")) x = mapToFeed(x); if (src === "investingLive") x = x.slice(0, 120000); if (/<item[\s>]/.test(x)) await cache.put(ck, new Response(x, { headers: { "Cache-Control": "max-age=1800" } })); }
       else { const old = await cache.match(ck); if (old) { x = await old.text(); } else { ok[src] = "http " + r.status; return; } }
       if (src === "BNN Bloomberg") x = x.replace(/-0[45]00<\/pubDate>/g, "+0000</pubDate>"); /* 21 déc. 2026 : heure UTC étiquetée « -0400 » (4 h d'avance) */
       let items = x.match(/<item[\s>][\s\S]*?<\/item>/g) || [];
@@ -302,7 +313,7 @@ async function news(req, ctx) {
         let t = xmlText(g("title")).replace(/^FinancialJuice:\s*/i, ""); if (gn) t = t.replace(/\s+-\s+(Reuters|AP News|apnews\.com|reuters\.com)$/i, "");
         const ts = Date.parse(xmlText(g("pubDate")) || xmlText(g("dc:date")));
         let l = xmlText(g("link")); if (!l) { const m = it.match(/<link[^>]*href="([^"]+)"/i); l = m ? m[1] : ""; }
-        if (!t || isNaN(ts) || !/^https?:\/\//.test(l)) return;
+        if (!t || isNaN(ts) || !/^https?:\/\//.test(l) || (src === "investingLive" && ART_SKIP[src].test(l))) return;
         let dx = gn ? "" : xmlText(g("description")).slice(0, 600); if (dx === t || /^FinancialJuice/i.test(dx)) dx = "";
         const sn = gn ? (/<source[^>]*apnews\.com/.test(it) ? "AP News" : /<source[^>]*reuters\.com/.test(it) ? "Reuters" : "") : src; if (!sn) return;
         out.push({ t: t, x: dx, l: l, ts: new Date(ts).toISOString().slice(0, 16) + "Z", src: sn, k: k }); n++;
@@ -311,8 +322,8 @@ async function news(req, ctx) {
       if (!gn) ok[src] = (typeof ok[src] === "number" ? ok[src] : 0) + n;
     } catch (e) { ok[src] = "erreur"; }
   }));
-  out.sort((a, b) => (a.ts < b.ts ? 1 : -1));
-  const body = JSON.stringify({ at: Date.now(), ok: ok, items: out.slice(0, 220) });
+  const all = dedupLink(out).sort((a, b) => (a.ts < b.ts ? 1 : -1));
+  const body = JSON.stringify({ at: Date.now(), ok: ok, items: all.slice(0, 220) });
   if (gr && out.length) ctx.waitUntil(caches.default.put(gk, new Response(body, { headers: { "Cache-Control": "max-age=50" } })));
   return new Response(body, { headers: h });
 }

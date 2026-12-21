@@ -30,8 +30,8 @@ SONDES = [
     ("CNBC Monde RSS", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100727362"),
     ("CNBC Finance RSS", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664"),
     ("MarketWatch RSS", "https://feeds.content.dowjones.io/public/rss/mw_bulletins"),
-    ("investingLive RSS", "https://investinglive.com/feed/news"),
-    ("rss2json investingLive", "https://api.rss2json.com/v1/api.json?rss_url=https%3A%2F%2Finvestinglive.com%2Ffeed%2Fnews"),
+    ("investingLive liste", "https://investinglive.com/latest.xml"),
+    ("rss2json investingLive", "https://api.rss2json.com/v1/api.json?rss_url=https%3A%2F%2Finvestinglive.com%2Ffeed%2F"),
 ]
 
 

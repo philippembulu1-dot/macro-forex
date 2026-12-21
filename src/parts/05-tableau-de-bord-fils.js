@@ -525,7 +525,7 @@
     });
     if (Date.now() - LN.il > 5 * 6e4) {
       LN.il = Date.now();
-      jobs.push(lnGet("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent("https://investinglive.com/feed/news")).then(function (x) {
+      jobs.push(lnGet("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent("https://investinglive.com/feed/")).then(function (x) {
         var j = JSON.parse(x); LN.ok.investingLive = 1;
         LN.full = LN.full || {}; (j.items || []).forEach(function (i) { if (i.link && i.content) LN.full[i.link] = i.content; });
         LN.ilItems = (j.items || []).map(function (i) { var ts = Date.parse(String(i.pubDate).replace(" ", "T") + "Z"); return isNaN(ts) ? null : { t: i.title, x: String(i.description || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 600), l: i.link, ts: new Date(ts).toISOString().slice(0, 16) + "Z", d: new Date(ts).toISOString().slice(0, 10), src: "investingLive", k: "marchés", u: LN_URG.test(i.title), a: lnTag(i.title), live: 1 }; }).filter(Boolean);
@@ -581,18 +581,21 @@
     if (n) A.sort(function (a, b) { return (b.ts || "") < (a.ts || "") ? -1 : (b.ts || "") > (a.ts || "") ? 1 : 0; });
     return n;
   }
-  function pollArts() {
-    if (document.hidden || curBr !== "actus") return;
+  function pollArtsAll() { for (var k = 0; k < 5; k++) setTimeout(function () { pollArts(true); }, k * 700); } /* ouverture du site, retour sur l'onglet, page Actualités : les 5 groupes tout de suite */
+  function pollArts(now) {
+    if (document.hidden) return;
+    /* 21 déc. 2026 (demande : « pas être en retard ») : relus sur toutes les pages. Page Actualités : chaque source une fois par minute ; ailleurs : toutes les 3 minutes. */
+    LA.n = (LA.n || 0) + 1; if (!now && curBr !== "actus" && LA.n % 3) return;
     var g = LA.g; LA.g = (LA.g + 1) % 5;
     lnGet(MF_RELAY + "/art?g=" + g, 15000).then(function (x) {
       var j = JSON.parse(x); if (!j.items) return;
       Object.keys(j.ok || {}).forEach(function (k) { LA.ok[k] = j.ok[k]; }); LA.at = Date.now();
       j.items.forEach(function (i) { if (i.l && i.t && i.ts && !LA.items[i.l]) LA.items[i.l] = { t: i.t, l: i.l, x: i.x || "", ts: i.ts, d: String(i.ts).slice(0, 10), src: i.src, k: i.k, img: i.img || "", live: 1 }; });
       var lim = laSince(); Object.keys(LA.items).forEach(function (l) { if (LA.items[l].ts < lim) delete LA.items[l]; });
-      if (laMerge()) nwAuto();
+      if (laMerge()) { nwAuto(); renderTicker(); renderDashBlock("essentiel"); renderDashBlock("articles"); }
     }).catch(function () { /* relais injoignable : le robot reste la source (toutes les 15 min) */ });
   }
-  setInterval(pollArts, 12000);
+  setInterval(function () { pollArts(); }, 12000); setTimeout(pollArtsAll, 5000);
   /* traduction (21 déc. 2026) : Google directement depuis cet appareil (0,5 s) ; le relais ne sert plus que de secours, car Google limite
      l'adresse partagée de Cloudflare (429). Si Google refuse cet appareil, le relais passe en premier pendant 10 minutes. */
   var GTX_KO = 0;

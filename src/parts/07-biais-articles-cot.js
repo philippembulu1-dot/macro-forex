@@ -634,7 +634,7 @@
     var show = function (raw) { if (!$("rdFull") || $("reader")._it !== it) return; var h = rdFullHtml(raw); if (!h) return; box.innerHTML = '<h4>Article complet</h4><div class="rdbody">' + h + '</div><p class="hint">Texte complet publié par ' + esc(it.src) + " dans son propre fil d'actualité, affiché ici comme dans un lecteur de flux (traduit automatiquement).</p>"; box.hidden = false; setTimeout(rdTrBody, 0); var s = $("rdSum"); if (s) s.hidden = true; };
     if (LN.full && LN.full[it.l]) return show(LN.full[it.l]);
     box.hidden = false; box.innerHTML = '<p class="hint">Chargement de l\'article complet…</p>';
-    lnGet("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent("https://investinglive.com/feed/news"), 10000).then(function (x) {
+    lnGet("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent("https://investinglive.com/feed/"), 10000).then(function (x) {
       var j = JSON.parse(x); LN.full = LN.full || {}; (j.items || []).forEach(function (i) { if (i.link && i.content) LN.full[i.link] = i.content; });
       if (LN.full[it.l]) show(LN.full[it.l]); else rdReader(it);
     }).catch(function () { rdReader(it); });

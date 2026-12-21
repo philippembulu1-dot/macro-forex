@@ -172,7 +172,7 @@ def note(sid, label, kind, ok, asof=None, err=None, url=None):
         if _STEP.get():
             STEP_OF[sid] = _STEP.get()
         SOURCES.append({"id": sid, "label": label, "kind": kind, "ok": bool(ok), "asof": asof,
-                        "err": (fr_err(err)[:160] if err else None), "url": url, "at": now_,
+                        "err": (fr_err(err)[:160] if err else None), "url": re.sub(r"^(il|ing):", "", url) if url else url, "at": now_,
                         "okat": now_ if ok else pv.get("okat"), "fails": 0 if ok else int(pv.get("fails") or 0) + 1,
                         "blk": _STEP.get() or pv.get("blk")})  # 13 déc. 2026 : bloc d'origine, pour que le robot 2 relance le bon bloc
         # affichage immédiat : on suit la progression dans l'onglet Actions
@@ -3134,6 +3134,31 @@ def parse_feed(txt):
             pass
         out.append(item)
     return out
+
+
+def il_news(tag):
+    """investingLive (21 déc. 2026) : son flux RSS n'est refait qu'une fois par heure et la rubrique « news » en oublie ; la liste
+    officielle latest.xml (déclarée dans son robots.txt) est à jour. Résumé et photo : ceux du flux complet quand il les a déjà."""
+    root = ET.fromstring(http(tag + "_liste.xml", "https://investinglive.com/latest.xml", tries=2, timeout=25).encode("utf-8"))
+    S_, N_ = "{http://www.sitemaps.org/schemas/sitemap/0.9}", "{http://www.google.com/schemas/sitemap-news/0.9}"
+    out, seen = [], {}
+    for u in root.iter(S_ + "url"):
+        l, t, d = u.findtext(S_ + "loc"), u.findtext(".//" + N_ + "title"), u.findtext(".//" + N_ + "publication_date")
+        if l and t and d:
+            it = {"t": re.sub(r"\s+", " ", t).strip()[:200], "l": l.strip(), "d": parse_date(d), "ts": parse_ts(d)}
+            seen[it["l"].rstrip("/")] = it
+            out.append(it)
+    try:
+        for g in parse_feed(http(tag + "_flux.xml", "https://investinglive.com/feed/", tries=1, timeout=25)):
+            o = seen.get((g.get("l") or "").rstrip("/"))
+            if o:
+                o.update({k: g[k] for k in ("x", "img") if g.get(k)})
+            else:
+                out.append(g)
+    except Exception as e:
+        DIAG["il_flux"] = fr_err(e)[:100]
+    out = [g for g in out if not re.search(r"investinglive\.com/(?:education|es)/", g["l"])]  # « education » : surtout des publicités
+    return sorted(out, key=lambda g: g.get("ts") or "", reverse=True)
 
 
 # Photo d'un article (13 déc. 2026) : uniquement celle que le média met lui-même dans son flux RSS
@@ -6842,7 +6867,7 @@ def do_curves(data):
 ANALYSIS_FEEDS = [
     ("ING THINK", ["https://think.ing.com/rss/", "https://think.ing.com/feed/", "https://think.ing.com/rss"]),
     # FXStreet retiré le 31 oct. 2026 : refuse les serveurs de GitHub (403).
-    ("investingLive", ["https://investinglive.com/feed/news", "https://investinglive.com/feed/", "https://investinglive.com/rss"]),
+    ("investingLive", ["il:https://investinglive.com/latest.xml", "https://investinglive.com/feed/"]),
     # Recherche publique des banques et institutions (8 nov. 2026) : titres via Bing Actualités, adresse réelle, banque déduite du site
     ("Banques : recherche publique", ["https://www.bing.com/news/search?format=rss&mkt=en-US&q=" + urllib.parse.quote("(site:goldmansachs.com OR site:jpmorgan.com OR site:morganstanley.com OR site:ubs.com OR site:home.saxo OR site:rabobank.com OR site:economic-research.bnpparibas.com OR site:wellsfargo.com OR site:blackrock.com OR site:db.com OR site:hsbc.com) (markets OR economy OR outlook OR gold OR dollar OR rates)")]),
     ("BRI : discours des banquiers centraux", ["https://www.bis.org/doclist/cbspeeches.rss"]),
@@ -6875,7 +6900,7 @@ def do_analyses(data):
         err = None
         for k, url in enumerate(urls):
             try:
-                got = parse_feed(http("an_%s_%d.xml" % (re.sub(r"\W", "", name), k), url, tries=2, timeout=25))
+                got = il_news("an_il") if url.startswith("il:") else parse_feed(http("an_%s_%d.xml" % (re.sub(r"\W", "", name), k), url, tries=2, timeout=25))
                 if not got:
                     raise ValueError("flux vide")
                 feed_frozen(got, k, urls)
@@ -6945,7 +6970,7 @@ def do_analyses(data):
 # Chaque adresse a été testée depuis GitHub (sonde.yml, 11 déc. 2026). FXStreet refuse les serveurs (403) : titres via Bing Actualités.
 ARTICLE_FEEDS = [
     ("ING THINK", "banque", ["ing:https://think.ing.com/latest/", "https://think.ing.com/rss/", "https://think.ing.com/rss"]),  # 18 déc. 2026 : le flux RSS ne garde que 10 titres ; la page « Latest » montre toutes les publications
-    ("investingLive", "forex", ["https://investinglive.com/feed/news"]),
+    ("investingLive", "forex", ["il:https://investinglive.com/latest.xml", "https://investinglive.com/feed/"]),
     ("ActionForex", "forex", ["https://www.actionforex.com/feed/"]),
     ("ActionForex analyses", "forex", ["https://www.actionforex.com/category/contributors/fundamental-analysis/feed/"]),
     ("ActionForex technique", "forex", ["https://www.actionforex.com/category/action-insight/feed/"]),
@@ -7157,6 +7182,8 @@ def do_articles(data):
             try:
                 if url.startswith("ing:"):
                     got = ing_cards(http("art_%s_%d.html" % (re.sub(r"\W", "", name), k), url[4:], tries=2, timeout=25))
+                elif url.startswith("il:"):
+                    got = il_news("art_il")
                 else:
                     got = parse_feed(http("art_%s_%d.xml" % (re.sub(r"\W", "", name), k), url, tries=2, timeout=25))
                 if not got:
@@ -7238,7 +7265,7 @@ def do_articles(data):
 # Ajouté le 6 nov. 2026 (demande : outils de type FXOS). Chaque flux est isolé : une panne n'empêche pas les autres.
 B = "https://www.bing.com/news/search?format=rss&mkt=en-US&q="  # titres via Bing Actualités (adresse réelle dans le lien)
 FLASH_FEEDS = [
-    ("investingLive", "marchés", ["https://investinglive.com/feed/news", "https://investinglive.com/feed/"]),
+    ("investingLive", "marchés", ["il:https://investinglive.com/latest.xml", "https://investinglive.com/feed/"]),
     ("FinancialJuice", "marchés", ["https://www.financialjuice.com/feed.ashx?xy=rss"]),
     ("BBC Business", "marchés", ["https://feeds.bbci.co.uk/news/business/rss.xml"]),
     ("BBC Monde", "monde", ["https://feeds.bbci.co.uk/news/world/rss.xml"]),
@@ -7343,10 +7370,10 @@ def do_flash(data):
         err = None
         for k, url in enumerate(urls):
             try:
-                raw = http("fl_%s_%d.xml" % (re.sub(r"\W", "", name), k), url, tries=1, timeout=20)
+                raw = "" if url.startswith("il:") else http("fl_%s_%d.xml" % (re.sub(r"\W", "", name), k), url, tries=1, timeout=20)
                 if name == "BNN Bloomberg":  # 21 déc. 2026 : heure UTC mais étiquetée « -0400 » (4 h d'avance, vérifié sur leurs pages)
                     raw = re.sub(rb"-0[45]00</pubDate>", b"+0000</pubDate>", raw) if isinstance(raw, bytes) else re.sub(r"-0[45]00</pubDate>", "+0000</pubDate>", raw)
-                got = parse_feed(raw)
+                got = il_news("fl_il") if url.startswith("il:") else parse_feed(raw)
                 gn = "news.google.com" in url
                 if gn:  # 21 déc. 2026 : Google classe par pertinence, pas par date ; les 40 premiers avaient 1 à 3 h de retard
                     got.sort(key=lambda g: g.get("ts") or "", reverse=True)
