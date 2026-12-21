@@ -3846,6 +3846,87 @@ def do_econoday(data):
          TODAY if ev else None, err="; ".join(errs[:3]) or None, url="https://global.econoday.com/byweek")
 
 
+def fill_pmi(data):
+    """21 déc. 2026 : PMI de S&P Global. TradingView ne donne pas leur chiffre (licence) ; Econoday publie le résultat flash et final de
+    plusieurs pays. Il est repris dans le calendrier, dans les séries du tableau « Données macro » (eu_guide) et dans la mémoire des derniers
+    chiffres (ffmem) ; avant, la page gardait le PMI du mois précédent. Mémoire de 13 mois : « pmi_eco »."""
+    CC = {"US": ("USD", "US"), "EZ": ("EUR", "EU"), "DE": ("EUR", "DE"), "FR": ("EUR", "FR"), "IT": ("EUR", "IT"), "ES": ("EUR", "ES"), "UK": ("GBP", "GB"), "JP": ("JPY", "JP"), "AU": ("AUD", "AU"), "CA": ("CAD", "CA")}
+    kind = lambda t: next((k for k in ("manufacturing", "services", "composite", "construction") if k in t.lower()), None)
+    mem = dict(PREVIOUS.get("pmi_eco") or {})
+    for x in ((data.get("econoday") or PREVIOUS.get("econoday") or {}).get("ev") or {}).values():
+        n = x.get("n") or ""
+        if "PMI" not in n or re.search(r"ISM|Chicago|CFLP|Ivey|NBS|procure", n, re.I) or x.get("cc") not in CC:
+            continue
+        for r in x.get("rows") or []:
+            k = kind(r.get("n") or "") or (kind(n) if len(x["rows"]) == 1 else None)
+            v = num(str(r.get("a") or ""))
+            if k and v is not None and 20 <= v <= 80:
+                pv = num(str(r.get("rv") or r.get("pr") or ""))
+                mem["%s|%s|%s" % (CC[x["cc"]][1], k, x["d"][:16])] = [v, pv, num(str(r.get("cs") or ""))]
+    lim = (NOW - timedelta(days=400)).strftime("%Y-%m-%d")
+    mem = {k: v for k, v in mem.items() if k.split("|")[2] >= lim}
+    if not mem:
+        return
+    data["pmi_eco"] = mem
+    by = {}
+    for k, v in mem.items():
+        g, kd, d = k.split("|")
+        by.setdefault((g, kd), []).append((datetime.strptime(d, "%Y-%m-%dT%H:%M").replace(tzinfo=timezone.utc), v))
+    SKIP = re.compile(r"ISM|Chicago|CFLP|Ivey|NBS|procure|Business ?NZ|official", re.I)
+    def geo(cur, t):
+        m = re.match(r"\[(DE|FR|IT|ES)\]", t) or re.match(r"(German|French|Italian|Spanish)\b", t)
+        if m:
+            return {"German": "DE", "French": "FR", "Italian": "IT", "Spanish": "ES"}.get(m.group(1), m.group(1))
+        return {"USD": "US", "EUR": "EU", "GBP": "GB", "JPY": "JP", "AUD": "AU", "CAD": "CA"}.get(cur)
+    def find(g, t, d, tol):
+        if "PMI" not in t or SKIP.search(t):
+            return None
+        return next((v for d0, v in by.get((g, kind(t)), []) if d is not None and abs((d0 - d).total_seconds()) <= tol), None)
+    def when(s_):
+        try:
+            z = datetime.fromisoformat(str(s_).replace("Z", "+00:00"))
+            return (z if z.tzinfo else z.replace(tzinfo=timezone.utc)).astimezone(timezone.utc)
+        except ValueError:
+            return None
+    n = [0, 0, 0]
+    for e in (data.get("calendar") or {}).get("events") or []:
+        if e.get("a"):
+            continue
+        v = find(geo(e.get("c"), e.get("t") or ""), e.get("t") or "", when(e.get("d")), 1200)
+        if v:
+            e["a"], e["ae"] = "%g" % v[0], "robot"
+            if not e.get("p") and v[1] is not None:
+                e["p"] = "%g" % v[1]
+            n[0] += 1
+    for key, ser in ((data.get("eu_guide") or {}).get("tv") or {}).items():
+        g, t = key.split("|", 1)
+        for x in ser:
+            v = find(g, t, when(x.get("d")), 1200) if x.get("a") is None else None
+            if v:
+                x["a"], n[1] = v[0], n[1] + 1
+                x["p"] = v[1] if v[1] is not None else x.get("p")
+    for key, x in (data.get("ffmem") or {}).items():
+        cur, t = key.split("|", 1)
+        g = geo(cur, t)
+        if x.get("a") or "PMI" not in t or SKIP.search(t):
+            continue
+        v = next((v for d0, v in by.get((g, kind(t)), []) if d0.strftime("%Y-%m-%d") == x.get("d")), None)  # même jour, même pays, même indice
+        if v:
+            x["a"], n[2] = "%g" % v[0], n[2] + 1
+            if v[1] is not None:
+                x["p"] = "%g" % v[1]
+    DIAG["pmi_econoday"] = "%d chiffres en mémoire ; calendrier %d, séries %d, derniers chiffres %d" % (len(mem), n[0], n[1], n[2])
+
+
+def ffmem_sync(data):
+    """Les chiffres ajoutés au calendrier par la 2e source (cal_econoday) vont aussi dans la mémoire des derniers chiffres."""
+    mem = data.get("ffmem") or {}
+    for e in (data.get("calendar") or {}).get("events") or []:
+        x = mem.get("%s|%s" % (e.get("c"), e.get("t")))
+        if x and e.get("a") and x.get("d") == e["d"][:10]:
+            x["a"] = e["a"]
+
+
 def cal_econoday(data):
     """16 déc. 2026 (« le résultat est toujours mauvais ») : 2e source des chiffres réels du calendrier. Econoday reprend les
     communiqués officiels ligne par ligne (précédent, révisé, réel). Quand Econoday a le chiffre, il passe avant TradingView ;
@@ -9292,7 +9373,7 @@ def due(name):
     return age >= per
 
 
-RETIRED = {"geom.Splash247", "geo.adv", "geo.usgs"}  # 7 déc. 2026 : fonctions retirées du site (Splash247 lu via Google Actualités) ; 7 déc. 2026 : NGA répond de nouveau (maintenance) : remis en essai  # sources retirées (site mort) : leur ancien état n'est plus recopié (3 déc. 2026)
+RETIRED = {"acled.events", "estat.cpi", "wto.api", "geom.Splash247", "geo.adv", "geo.usgs"}  # 7 déc. 2026 : fonctions retirées du site (Splash247 lu via Google Actualités) ; 7 déc. 2026 : NGA répond de nouveau (maintenance) : remis en essai  # sources retirées (site mort) : leur ancien état n'est plus recopié (3 déc. 2026)
 
 
 def merge_previous(data):
@@ -9915,6 +9996,10 @@ def main():
             DIAG["photos"] = fr_err(e)[:120]
     if want("calendar") or want("surprises"):
         try:
+            fill_pmi(data)  # avant les surprises : PMI flash repris chez Econoday
+        except Exception as e:
+            DIAG["pmi_econoday"] = fr_err(e)[:120]
+        try:
             do_surprises(data)
         except Exception as e:
             note("surp", "Surprises économiques", "weekly", False, err=e)
@@ -9961,6 +10046,8 @@ def main():
     if data.get("calendar"):
         try:
             cal_econoday(data)  # 16 déc. 2026 : chiffres réels vérifiés par une 2e source (après les blocs calendrier et Econoday)
+            ffmem_sync(data)
+            fill_pmi(data)  # une 2e fois, après la mémoire des derniers chiffres
         except Exception as e:
             DIAG["cal_eco"] = fr_err(e)[:120]
     if want("reactions") or want("calendar"):
