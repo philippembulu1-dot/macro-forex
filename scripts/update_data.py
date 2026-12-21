@@ -3418,6 +3418,16 @@ def do_calendar(data):
             return (u_ if len(u_) <= 2 and not u_.isalpha() else "") + (("%.4g" % x_) if abs(x_) < 1e4 else ("%.0f" % x_)) + m_.group(1)
         tvrows = j.get("result") or []
         refused = []
+        # 21 déc. 2026 : semaine de fête, les sources se contredisent sur le jour des inscriptions au chômage US (23 ou 24 déc.).
+        # On garde la date de Forex Factory, sauf si TradingView a déjà PUBLIÉ le chiffre dans les 48 h qui précèdent.
+        for fe in evs:
+            ft = utc(fe["d"])
+            if fe["c"] != "USD" or fe["t"] != "Unemployment Claims" or fe.get("a") or not ft or ft <= NOW:
+                continue
+            for e in tvrows:
+                et = utc(e.get("date") or "")
+                if e.get("country") == "US" and e.get("title") == "Initial Jobless Claims" and e.get("actual") is not None and et and et <= NOW and 0 < (ft - et).total_seconds() <= 48 * 3600:
+                    fe["d0"], fe["d"] = fe["d"], (e.get("date") or "").replace(".000Z", "Z")
         for fe in evs:
             if fe.get("a") or fe.get("src"):
                 continue
@@ -3473,8 +3483,13 @@ def do_calendar(data):
             DIAG["cal_tv_refus"] = "chiffre TradingView écarté (autre indicateur probable) : " + ", ".join(sorted(set(refused))[:12])
         for e in tvrows:
             d = e.get("date") or ""
-            if not d or (ff_start <= d[:10] <= ff_end):
-                continue  # semaine déjà couverte par Forex Factory
+            if not d:
+                continue
+            if ff_start <= d[:10] <= ff_end:  # semaine déjà couverte par Forex Factory…
+                # … sauf les indices régionaux de la Fed qu'il ne liste pas (21 déc. 2026 : l'indice de Chicago manquait)
+                rg = re.match(r"(Chicago|Dallas|Kansas) Fed (?:National Activity|Manufacturing|Composite) Index$", e.get("title") or "")
+                if not rg or e.get("country") != "US" or any(x["c"] == "USD" and x["d"][:10] == d[:10] and rg.group(1) in x["t"] for x in evs):
+                    continue
             c = e.get("country") or ""
             t = (e.get("title") or "")[:80]
             if c in ("DE", "FR", "IT", "ES"):

@@ -1031,7 +1031,7 @@
     ["Ifo Business Climate", "Climat des affaires Ifo"], ["ZEW Economic Sentiment", "Sentiment économique ZEW"],
     ["ISM Manufacturing PMI", "ISM manufacturier"], ["ISM Services PMI", "ISM services"], ["Non-Manufacturing PMI", "PMI non manufacturier"],
     ["Manufacturing PMI", "PMI manufacturier"], ["Services PMI", "PMI services"], ["Chicago PMI", "PMI de Chicago"],
-    ["Empire State Manufacturing Index", "Indice manufacturier Empire State"], ["Philly Fed Manufacturing Index", "Indice manufacturier de la Fed de Philadelphie"],
+    ["Chicago Fed National Activity Index", "Activité nationale (Fed de Chicago)"], ["Dallas Fed Manufacturing Index", "Indice manufacturier de la Fed de Dallas"], ["Kansas Fed Manufacturing Index", "Indice manufacturier de la Fed de Kansas City"], ["Kansas Fed Composite Index", "Indice composite de la Fed de Kansas City"], ["Empire State Manufacturing Index", "Indice manufacturier Empire State"], ["Philly Fed Manufacturing Index", "Indice manufacturier de la Fed de Philadelphie"],
     ["Core Retail Sales", "Ventes au détail hors auto"], ["Retail Sales", "Ventes au détail"], ["Core Durable Goods Orders", "Commandes de biens durables hors transport"],
     ["Durable Goods Orders", "Commandes de biens durables"], ["Industrial Production", "Production industrielle"], ["Trade Balance", "Balance commerciale"],
     ["Current Account", "Compte courant"], ["Building Permits", "Permis de construire"], ["Housing Starts", "Mises en chantier"], ["Existing Home Sales", "Ventes de logements anciens"],

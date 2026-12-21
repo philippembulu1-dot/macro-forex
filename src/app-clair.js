@@ -5561,7 +5561,7 @@
     ["Ifo Business Climate", "Climat des affaires Ifo"], ["ZEW Economic Sentiment", "Sentiment économique ZEW"],
     ["ISM Manufacturing PMI", "ISM manufacturier"], ["ISM Services PMI", "ISM services"], ["Non-Manufacturing PMI", "PMI non manufacturier"],
     ["Manufacturing PMI", "PMI manufacturier"], ["Services PMI", "PMI services"], ["Chicago PMI", "PMI de Chicago"],
-    ["Empire State Manufacturing Index", "Indice manufacturier Empire State"], ["Philly Fed Manufacturing Index", "Indice manufacturier de la Fed de Philadelphie"],
+    ["Chicago Fed National Activity Index", "Activité nationale (Fed de Chicago)"], ["Dallas Fed Manufacturing Index", "Indice manufacturier de la Fed de Dallas"], ["Kansas Fed Manufacturing Index", "Indice manufacturier de la Fed de Kansas City"], ["Kansas Fed Composite Index", "Indice composite de la Fed de Kansas City"], ["Empire State Manufacturing Index", "Indice manufacturier Empire State"], ["Philly Fed Manufacturing Index", "Indice manufacturier de la Fed de Philadelphie"],
     ["Core Retail Sales", "Ventes au détail hors auto"], ["Retail Sales", "Ventes au détail"], ["Core Durable Goods Orders", "Commandes de biens durables hors transport"],
     ["Durable Goods Orders", "Commandes de biens durables"], ["Industrial Production", "Production industrielle"], ["Trade Balance", "Balance commerciale"],
     ["Current Account", "Compte courant"], ["Building Permits", "Permis de construire"], ["Housing Starts", "Mises en chantier"], ["Existing Home Sales", "Ventes de logements anciens"],
@@ -15696,7 +15696,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-21T15:36:52"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-21T15:55:16"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
