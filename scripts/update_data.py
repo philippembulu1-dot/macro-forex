@@ -10,7 +10,7 @@ Règles :
 Test hors ligne : MF_MOCK_DIR=<dossier> lit des fichiers au lieu d'Internet.
 Diagnostic : MF_ONLY=fred,cot,... ne lance que certaines sources."""
 import csv
-import gzip, io, json, os, re, sys, time, statistics, threading, urllib.request, urllib.parse
+import gzip, io, json, os, re, sys, time, statistics, threading, urllib.request, urllib.parse, urllib.error, zipfile
 import html as _html
 import contextvars
 from concurrent.futures import ThreadPoolExecutor as _TPE, wait
@@ -2522,6 +2522,38 @@ def probe_credit(data):
 CC2CUR = {"US": "USD", "EZ": "EUR", "GB": "GBP", "JP": "JPY", "CH": "CHF", "AU": "AUD", "CA": "CAD", "NZ": "NZD"}
 
 
+def apply_published(data):
+    """21 déc. 2026 : inflation telle qu'elle a été annoncée (calendrier TradingView, bloc « euguide ») quand notre source calcule ou retarde.
+    Japon : le fichier e-Stat est resté en base 2020 (2,7 %) alors que le Japon publie en base 2025 (2,5 %). Sous-jacente : l'OCDE s'était
+    arrêtée à 2021 pour le Japon et à août 2026 pour les États-Unis, et sa définition n'est pas celle de l'ONS (3,0 % contre 2,8 % annoncé)."""
+    tv = (data.get("eu_guide") or {}).get("tv") or {}
+    def pub(key):
+        r = [x for x in tv.get(key) or [] if x.get("a") is not None and x.get("d", "") <= NOW.strftime("%Y-%m-%dT%H:%M:%SZ")]
+        if not r:
+            return None
+        x = r[-1]
+        y, m = int(x["d"][:4]), int(x["d"][5:7]) - 1  # publié le mois suivant le mois mesuré
+        return {"v": x["a"], "prev": x.get("p"), "asof": "%d-%02d-01" % ((y, m) if m else (y - 1, 12)), "via": "chiffre annoncé (calendrier TradingView)", "src": "https://www.tradingview.com/economic-calendar/"}
+    nat, core, did = data.setdefault("national", {}), data.setdefault("core", {}), []
+    r = pub("JP|Inflation Rate YoY")
+    if r and (nat.get("cpi_JP") or {}).get("asof", "") <= r["asof"]:
+        nat["cpi_JP"] = r
+        did.append("inflation JP")
+    for cc in ("JP", "GB"):
+        r = pub(cc + "|Core Inflation Rate YoY")
+        if r and (core.get(cc) or {}).get("asof", "") <= r["asof"]:
+            core[cc] = r
+            did.append("sous-jacente " + cc)
+    D = (data.get("derived") or {}).get("us_core")
+    if D and D.get("v") is not None and (core.get("US") or {}).get("asof", "") <= D["asof"]:
+        core["US"] = {"v": D["v"], "prev": D.get("prev"), "asof": D["asof"], "via": "BLS"}
+        did.append("sous-jacente US")
+    old = (NOW - timedelta(days=240)).strftime("%Y-%m-%d")
+    for cc in [c for c, v in core.items() if v.get("asof", "") < old]:  # jamais un chiffre de plus de 8 mois présenté comme actuel
+        did.append("%s retiré (%s)" % (cc, core.pop(cc)["asof"]))
+    DIAG["chiffres_annonces"] = ", ".join(did)
+
+
 def do_core(data):
     """Inflation sous-jacente (hors alimentation et énergie) des 8 économies : OCDE (SDMX) + Eurostat pour la zone euro ;
     inflation du Japon : BRI (série longue des prix), absente de l'API de l'OCDE."""
@@ -3367,7 +3399,8 @@ def do_calendar(data):
                 "USD|Unemployment Claims": "US|Initial Jobless Claims", "USD|Crude Oil Inventories": "US|EIA Crude Oil Stocks Change", "USD|Natural Gas Storage": "US|EIA Natural Gas Stocks Change",
                 "USD|Consumer Credit m/m": "US|Consumer Credit Change", "USD|HPI m/m": "US|House Price Index MoM", "EUR|M3 Money Supply y/y": "EU|M3 Money Supply Annual Growth",
                 "CAD|RMPI m/m": "CA|Raw Materials Prices MoM", "CAD|Current Account": "CA|Current Account", "NZD|FPI m/m": "NZ|Food Price Index MoM",
-                "NZD|BusinessNZ Manufacturing Index": "NZ|Business NZ PMI", "JPY|Core Machinery Orders m/m": "JP|Machinery Orders MoM"}
+                "NZD|BusinessNZ Manufacturing Index": "NZ|Business NZ PMI", "JPY|Core Machinery Orders m/m": "JP|Machinery Orders MoM",
+                "CAD|NHPI m/m": "CA|New Housing Price Index MoM", "JPY|SPPI y/y": "JP|Services PPI YoY"}
         def compatible(fe, e):
             """11 déc. 2026 : « CPI m/m » recevait le niveau de l'indice (328.896) et « Core CPI y/y » le chiffre m/m.
             On refuse un événement TradingView d'une autre unité (% contre niveau), d'une autre période (m/m, y/y, q/q) ou core contre non-core."""
@@ -3433,7 +3466,7 @@ def do_calendar(data):
         # On garde la date de Forex Factory, sauf si TradingView a déjà PUBLIÉ le chiffre dans les 48 h qui précèdent.
         for fe in evs:
             ft = utc(fe["d"])
-            if fe["c"] != "USD" or fe["t"] != "Unemployment Claims" or fe.get("a") or not ft or ft <= NOW:
+            if fe["c"] != "USD" or fe["t"] != "Unemployment Claims" or fe.get("a") or not ft:  # aussi après la date de Forex Factory, sinon le chiffre disparaissait le lendemain
                 continue
             for e in tvrows:
                 et = utc(e.get("date") or "")
@@ -5312,13 +5345,166 @@ def do_ukho(data):
         note("ukho.nav", "Avis de navigation en vigueur (UKHO)", "daily", False, err=e, url=url)
 
 
+# ---------- Remplaçants officiels sans clé (21 déc. 2026) : UCDP (à la place d'ACLED), JODI (production, à la place des tableaux OPEP / AIE), CPB (à la place de l'OMC)
+UCDP_A3 = {"Afghanistan": "AFG", "Azerbaijan": "AZE", "Bangladesh": "BGD", "Benin": "BEN", "Brazil": "BRA", "Burkina Faso": "BFA", "Burundi": "BDI", "Cameroon": "CMR", "Central African Republic": "CAF", "Chad": "TCD",
+           "Colombia": "COL", "DR Congo (Zaire)": "COD", "Ecuador": "ECU", "Egypt": "EGY", "Ethiopia": "ETH", "Haiti": "HTI", "Honduras": "HND", "India": "IND", "Indonesia": "IDN", "Iran": "IRN", "Iraq": "IRQ", "Israel": "ISR",
+           "Jordan": "JOR", "Kenya": "KEN", "Kuwait": "KWT", "Lebanon": "LBN", "Libya": "LBY", "Mali": "MLI", "Mexico": "MEX", "Mozambique": "MOZ", "Myanmar (Burma)": "MMR", "Niger": "NER", "Nigeria": "NGA", "Pakistan": "PAK",
+           "Philippines": "PHL", "Russia (Soviet Union)": "RUS", "Saudi Arabia": "SAU", "Somalia": "SOM", "South Africa": "ZAF", "South Sudan": "SSD", "Sudan": "SDN", "Syria": "SYR", "Thailand": "THA", "Togo": "TGO",
+           "Turkey": "TUR", "Uganda": "UGA", "Ukraine": "UKR", "Venezuela": "VEN", "Yemen (North Yemen)": "YEM", "United Arab Emirates": "ARE", "Qatar": "QAT", "Oman": "OMN", "Bahrain": "BHR", "Eritrea": "ERI", "Ghana": "GHA",
+           "Papua New Guinea": "PNG"}
+JODI_NM = {"SA": "Arabie saoudite", "US": "États-Unis", "CA": "Canada", "CN": "Chine", "BR": "Brésil", "KZ": "Kazakhstan", "NO": "Norvège", "KW": "Koweït", "NG": "Nigeria", "LY": "Libye", "VE": "Venezuela", "DZ": "Algérie",
+           "MX": "Mexique", "AO": "Angola", "GB": "Royaume-Uni", "OM": "Oman", "QA": "Qatar", "IQ": "Irak", "AE": "Émirats arabes unis", "IR": "Iran", "RU": "Russie", "GY": "Guyana", "AZ": "Azerbaïdjan"}
+
+
+def _months_back(n, start=1):
+    y, m = NOW.year, NOW.month - start
+    for _ in range(n):
+        while m <= 0:
+            y, m = y - 1, m + 12
+        yield y, m
+        m -= 1
+
+
+def do_altsrc(data):
+    old = PREVIOUS.get("altsrc") or {}
+    out = dict(old)
+    # 1. UCDP « Candidate Events » (université d'Uppsala, licence CC BY 4.0) : un fichier par mois, environ trois semaines après la fin du mois
+    U = "https://ucdp.uu.se/downloads/"
+    try:
+        def ged(y, m):
+            raw = http_raw("ucdp_%d_%d.csv" % (y, m), U + "candidateged/GEDEvent_v%d_0_%d.csv" % (y % 100, m), timeout=90).decode("utf-8", "replace")
+            c, mo = {}, "%d-%02d" % (y, m)
+            for r in csv.DictReader(io.StringIO(raw)):
+                if (r.get("date_start") or "")[:7] != mo:
+                    continue
+                k = c.setdefault(r.get("country") or "?", [0, 0, 0])
+                k[0] += 1
+                k[1] += int(num(r.get("best")) or 0)
+                k[2] += int(num(r.get("deaths_civilians")) or 0)
+            if not c:
+                raise ValueError("fichier vide")
+            return c
+        cur = None
+        for y, m in _months_back(4):
+            mo = "%d-%02d-01" % (y, m)
+            if (old.get("ucdp") or {}).get("asof") == mo:
+                cur = "gardé"
+                break
+            try:
+                cur = ged(y, m)
+                break
+            except urllib.error.HTTPError as e:
+                if e.code != 404:
+                    raise
+        if cur is None:
+            raise ValueError("aucun fichier mensuel publié")
+        if cur != "gardé":
+            try:
+                prv = ged(*((y, m - 1) if m > 1 else (y - 1, 12)))
+            except Exception:
+                prv = {}
+            rows = sorted(([UCDP_A3.get(k), k, v[0], v[1], v[2], prv[k][1] if k in prv else (0 if prv else None)] for k, v in cur.items()), key=lambda z: (-z[3], -z[2]))
+            out["ucdp"] = {"asof": mo, "n": sum(v[0] for v in cur.values()), "dead": sum(v[1] for v in cur.values()), "civ": sum(v[2] for v in cur.values()),
+                           "dead_prev": sum(v[1] for v in prv.values()) if prv else None, "rows": rows, "src": "UCDP Candidate Events Dataset, université d'Uppsala (CC BY 4.0), chiffres provisoires"}
+        note("ucdp.ged", "Conflits armés : événements et morts par pays (UCDP, université d'Uppsala ; remplace ACLED, sans clé)", "monthlylag2", True, out["ucdp"]["asof"], url=U)
+    except Exception as e:
+        note("ucdp.ged", "Conflits armés : événements et morts par pays (UCDP, université d'Uppsala)", "monthlylag2", False, err=e, url=U)
+    # 2. JODI Oil : production de pétrole brut déclarée par les États (secrétariat commun OPEP, AIE, ONU, Eurostat…), en milliers de barils par jour
+    J = "https://www.jodidata.org/oil/database/data-downloads.aspx"
+    try:
+        by = {}
+        for nm in (["%d.csv" % (NOW.year - 1), "primaryyear%d.csv" % NOW.year]):
+            try:
+                raw = http_raw("jodi_" + nm, "https://www.jodidata.org/_resources/files/downloads/oil-data/annual-csv/primary/" + nm, timeout=120).decode("utf-8-sig", "replace")
+            except urllib.error.HTTPError as e:  # en janvier, le fichier de la nouvelle année n'existe pas encore
+                DIAG["jodi_" + nm] = "HTTP %d" % e.code
+                continue
+            for r in csv.DictReader(io.StringIO(raw)):
+                if r.get("ENERGY_PRODUCT") == "CRUDEOIL" and r.get("FLOW_BREAKDOWN") == "INDPROD" and r.get("UNIT_MEASURE") == "KBD" and r.get("REF_AREA") in JODI_NM:
+                    v = num(r.get("OBS_VALUE"))
+                    if v:
+                        by.setdefault(r["REF_AREA"], {})[r["TIME_PERIOD"]] = (round(v), r.get("ASSESSMENT_CODE"))
+        lim = "%d-%02d" % list(_months_back(8))[-1]
+        rows = []
+        for a, ser in by.items():
+            t = max(ser)
+            if t < lim:
+                continue
+            y, m = int(t[:4]), int(t[5:7])
+            pm, py = "%d-%02d" % ((y, m - 1) if m > 1 else (y - 1, 12)), "%d-%02d" % (y - 1, m)
+            rows.append([a, JODI_NM[a], t, ser[t][0], ser[pm][0] if pm in ser else None, ser[py][0] if py in ser else None, ser[t][1]])
+        if len(rows) < 6:
+            raise ValueError("trop peu de pays (%d)" % len(rows))
+        rows.sort(key=lambda z: -z[3])
+        out["jodi"] = {"asof": max(r[2] for r in rows) + "-01", "rows": rows, "abs": sorted(JODI_NM[a] for a in JODI_NM if a not in {r[0] for r in rows}), "src": "JODI Oil World Database (déclarations officielles des États)"}
+        note("jodi.crude", "Production de pétrole brut par pays (JODI, déclarations des États ; à la place des tableaux de l'OPEP et de l'AIE)", "monthlylag2", True, out["jodi"]["asof"], url=J)
+    except Exception as e:
+        note("jodi.crude", "Production de pétrole brut par pays (JODI)", "monthlylag2", False, err=e, url=J)
+    # 3. CPB World Trade Monitor (bureau de planification des Pays-Bas) : volume du commerce mondial, vers le 25 de chaque mois
+    C = "https://www.cpb.nl/wereldhandelsmonitor/cpb-wereldhandelsmonitor-%s-%d"
+    NL = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"]
+    try:
+        got = None
+        for y, m in _months_back(5):
+            if (old.get("cpb") or {}).get("asof") == "%d-%02d-01" % (y, m):
+                got = "gardé"
+                break
+            pg = C % (NL[m - 1], y)
+            try:
+                h = http("cpb_%d_%d.html" % (y, m), pg, tries=1, timeout=40)
+            except urllib.error.HTTPError as e:
+                if e.code == 404:
+                    continue
+                raise
+            x = re.search(r'href="([^"]+\.xlsx)"', h)
+            if not x:
+                continue
+            got = http_raw("cpb_%d_%d.xlsx" % (y, m), "https://www.cpb.nl" + x.group(1) if x.group(1).startswith("/") else x.group(1), timeout=60)
+            break
+        if got is None:
+            raise ValueError("aucune édition trouvée")
+        if got != "gardé":
+            z, n = zipfile.ZipFile(io.BytesIO(got)), "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+            ss = ["".join(t.text or "" for t in q.iter(n + "t")) for q in ET.fromstring(z.read("xl/sharedStrings.xml")).iter(n + "si")]
+            head, ser = {}, {}
+            for row in ET.fromstring(z.read("xl/worksheets/sheet1.xml")).iter(n + "row"):
+                cells = {}
+                for q in row.iter(n + "c"):
+                    v = q.find(n + "v")
+                    if v is not None and v.text:
+                        cells[re.sub(r"\d", "", q.get("r"))] = ss[int(v.text)] if q.get("t") == "s" else v.text
+                if not head and any(re.match(r"\d{4}m\d\d$", str(v)) for v in cells.values()):
+                    head = {k: v.replace("m", "-") for k, v in cells.items() if re.match(r"\d{4}m\d\d$", str(v))}
+                elif head and re.match(r"(tgz|mgz|xgz)_\w+_qnmi_sn$", str(cells.get("C") or "")):
+                    ser[cells["C"]] = {head[k]: float(v) for k, v in cells.items() if k in head and num(v) is not None}
+            W = ser["tgz_w1_qnmi_sn"]
+            ts = sorted(W)
+            def ch(a, t0, k):
+                i = ts.index(t0) - k
+                return round((a[t0] / a[ts[i]] - 1) * 100, 1) if i >= 0 and ts[i] in a else None
+            T, rows = ts[-1], []
+            for code, nm in (("tgz_w1", "Commerce mondial"), ("mgz_us", "Importations : États-Unis"), ("mgz_e6", "Importations : zone euro"), ("mgz_gb", "Importations : Royaume-Uni"), ("mgz_jp", "Importations : Japon"),
+                             ("mgz_cn", "Importations : Chine"), ("xgz_us", "Exportations : États-Unis"), ("xgz_e6", "Exportations : zone euro"), ("xgz_jp", "Exportations : Japon"), ("xgz_cn", "Exportations : Chine")):
+                a = ser.get(code + "_qnmi_sn")
+                if a and T in a:
+                    rows.append([nm, round(a[T], 1), ch(a, T, 1), ch(a, T, 12)])
+            q3 = lambda i: sum(W[t] for t in ts[i - 3:i]) / 3
+            out["cpb"] = {"asof": T + "-01", "rows": rows, "m3": round((q3(len(ts)) / q3(len(ts) - 3) - 1) * 100, 1), "hist": [[t + "-01", round(W[t], 1)] for t in ts[-36:]], "url": pg,
+                          "src": "CPB World Trade Monitor (volumes corrigés des saisons, 2021 = 100)"}
+        note("cpb.wtm", "Commerce mondial : volume mensuel (CPB World Trade Monitor ; à la place de l'API de l'OMC, sans clé)", "monthlylag2", True, out["cpb"]["asof"], url=out["cpb"].get("url"))
+    except Exception as e:
+        note("cpb.wtm", "Commerce mondial : volume mensuel (CPB World Trade Monitor)", "monthlylag2", False, err=e, url="https://www.cpb.nl/en")
+    if out:
+        data["altsrc"] = out
+
+
 # ---------- Connecteurs à clé : e-Stat (Japon), ACLED (conflits), OMC (API). Inactifs tant que la clé n'est pas dans les secrets GitHub.
 def do_keyed(data):
     out = dict(PREVIOUS.get("keyed") or {})
     # e-Stat : IPC du Japon (base 2020, mensuel, ensemble du pays). Codes à vérifier dès réception de la clé.
     app = os.environ.get("ESTAT_APP_ID", "").strip()
     if not app:
-        note_state("estat.cpi", "Japon : IPC officiel (e-Stat, Statistics Bureau) : en attente de la clé ESTAT_APP_ID", "monthly", "attente_cle", url="https://www.e-stat.go.jp/api/en")
+        DIAG["cle_estat"] = "facultative, absente : remplaçant sans clé en service"
     else:
         try:
             u = "https://api.e-stat.go.jp/rest/3.0/app/json/getStatsData?appId=%s&statsDataId=0003427113&cdArea=00000&cdTab=3&cdCat01=0001&limit=24" % urllib.parse.quote(app)
@@ -5335,7 +5521,7 @@ def do_keyed(data):
     # ACLED : uniquement des décomptes agrégés (pas de redistribution des événements bruts), sous réserve des conditions d'utilisation
     em, pw = os.environ.get("ACLED_EMAIL", "").strip(), os.environ.get("ACLED_PASSWORD", "").strip()
     if not (em and pw):
-        note_state("acled.events", "Conflits : événements ACLED : en attente des identifiants ACLED_EMAIL et ACLED_PASSWORD", "weekly", "attente_cle", url="https://acleddata.com/api-documentation/getting-started")
+        DIAG["cle_acled"] = "facultative, absente : remplaçant sans clé en service"
     else:
         try:
             req = urllib.request.Request("https://acleddata.com/oauth/token", data=urllib.parse.urlencode({"username": em, "password": pw, "grant_type": "password", "client_id": "acled"}).encode(), headers={"Content-Type": "application/x-www-form-urlencoded"})
@@ -5357,7 +5543,7 @@ def do_keyed(data):
     # OMC : API officielle (statistiques de commerce, droits de douane)
     wk = os.environ.get("WTO_API_KEY", "").strip()
     if not wk:
-        note_state("wto.api", "Commerce mondial : API officielle de l'OMC : en attente de la clé WTO_API_KEY", "monthly", "attente_cle", url="https://apiportal.wto.org/")
+        DIAG["cle_wto"] = "facultative, absente : remplaçant sans clé en service"
     else:
         try:
             req = urllib.request.Request("https://api.wto.org/timeseries/v1/data?i=ITS_MTV_AX&r=000&p=000&ps=2024,2025,2026&fmt=json&mode=full&lang=1&max=50", headers={"Ocp-Apim-Subscription-Key": wk, "User-Agent": UA})
@@ -5369,8 +5555,8 @@ def do_keyed(data):
             note("wto.api", "Commerce mondial : API officielle de l'OMC", "monthly", False, err=e, url="https://apiportal.wto.org/")
     # sources sous licence : signalées, non collectées
     note_state("lbma.gold", "Prix de l'or LBMA (référence de Londres) : licence nécessaire, lien vers la publication officielle seulement", "daily", "licence", url="https://www.lbma.org.uk/prices-and-data/lbma-gold-price")
-    note_state("iea.omr", "AIE : rapport mensuel sur le pétrole (chiffres) : site protégé contre les robots et données détaillées sous licence ; titres seulement", "monthly", "licence", url="https://www.iea.org/data-and-statistics/")
-    note_state("opec.momr", "OPEP : rapport mensuel (chiffres) : site protégé contre les robots ; titres seulement", "monthly", "indisponible", url="https://www.opec.org/")
+    note_state("iea.omr", "AIE : rapport mensuel sur le pétrole (chiffres) : données détaillées sous licence ; titres seulement, production par pays reprise chez JODI", "monthly", "licence", url="https://www.iea.org/data-and-statistics/")
+    note_state("opec.momr", "OPEP : rapport mensuel (chiffres) : site protégé contre les robots ; titres seulement, production par pays reprise chez JODI", "monthly", "indisponible", url="https://www.opec.org/")
     if out:
         data["keyed"] = out
 
@@ -9014,7 +9200,7 @@ def do_move(data):
 
 # Fréquence de chaque bloc (8 nov. 2026) : l'utile au jour le jour à chaque passage, le lent moins souvent.
 # Minutes minimales entre deux mises à jour d'un bloc (0 = à chaque passage). Le week-end, tout ce qui n'est pas 0 est espacé ×3.
-PERIOD = {"bankcalls": 55, "calendar": 0, "flash": 0, "markets": 0, "econoday": 0, "ais": 0, "navwarn": 55, "maroff": 55, "tradereg": 115, "officials": 25, "goldx": 175, "boc": 115, "nbs": 175, "wgc": 355, "spgpmi": 355, "ukho": 115, "keyed": 355, "eiawpsr": 55, "ustfiscal": 55, "entsog": 175, "comtrade": 115, "sdnv": 1435, "usni": 355, "riskthermo": 55, "fng": 25, "rss": 25, "retail": 0, "intraday": 25, "geo": 25,
+PERIOD = {"bankcalls": 55, "calendar": 0, "flash": 0, "markets": 0, "econoday": 0, "ais": 0, "navwarn": 55, "maroff": 55, "tradereg": 115, "officials": 25, "goldx": 175, "boc": 115, "nbs": 175, "wgc": 355, "spgpmi": 355, "ukho": 115, "keyed": 355, "altsrc": 715, "eiawpsr": 55, "ustfiscal": 55, "entsog": 175, "comtrade": 115, "sdnv": 1435, "usni": 355, "riskthermo": 55, "fng": 25, "rss": 25, "retail": 0, "intraday": 25, "geo": 25,
           "crosses": 55, "daily": 55, "zq": 55, "curves": 55, "fred": 55, "move": 55, "euro": 55, "analyses": 55, "cbnews": 55,
           "videos": 115, "national": 175, "cot": 175, "cot2": 175, "fredapi": 175, "fredx": 175, "consensus": 175, "cbgold": 1435, "cbwatch": 175, "fedspeak": 115, "cbtools": 355, "hicpez": 355,
           "policy": 355, "shipping": 355, "goldetf": 355, "ism": 355, "euguide": 355, "ofr": 355,
@@ -9676,7 +9862,7 @@ def main():
             DIAG["acces"] = fr_err(e)[:120]
     data = {"fred": {}, "derived": {}, "oecd": {}, "national": {}, "cot": {}, "news": [], "restored": RESTORED}
     steps = [("fred", do_fred), ("oecd", do_oecd), ("national", do_national), ("cot", do_cot), ("fng", do_fng),
-             ("rss", do_rss), ("articles", do_articles), ("bankcalls", do_bankcalls), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("ais", do_ais), ("tradereg", do_trade_reg), ("officials", do_officials), ("goldx", do_gold_extra), ("boc", do_boc_valet), ("nbs", do_nbs), ("wgc", do_wgc), ("spgpmi", do_spg_pmi), ("ukho", do_ukho), ("keyed", do_keyed), ("navwarn", do_navwarn), ("eiawpsr", do_eia_wpsr), ("ustfiscal", do_treasury_fiscal), ("entsog", do_entsog), ("comtrade", do_comtrade), ("sdnv", do_sdn_vessels), ("usni", do_usni), ("riskthermo", do_riskthermo), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("tic", do_tic), ("jgb", do_jgb), ("dossiers", do_dossiers), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
+             ("rss", do_rss), ("articles", do_articles), ("bankcalls", do_bankcalls), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("ais", do_ais), ("tradereg", do_trade_reg), ("officials", do_officials), ("goldx", do_gold_extra), ("boc", do_boc_valet), ("nbs", do_nbs), ("wgc", do_wgc), ("spgpmi", do_spg_pmi), ("ukho", do_ukho), ("keyed", do_keyed), ("altsrc", do_altsrc), ("navwarn", do_navwarn), ("eiawpsr", do_eia_wpsr), ("ustfiscal", do_treasury_fiscal), ("entsog", do_entsog), ("comtrade", do_comtrade), ("sdnv", do_sdn_vessels), ("usni", do_usni), ("riskthermo", do_riskthermo), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("tic", do_tic), ("jgb", do_jgb), ("dossiers", do_dossiers), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
              ("wgcproj", lambda d: (do_wgc(d), do_wgc_figures(d))), ("ecbproj", lambda d: (do_projections(d), do_ecb_proj_table(d))), ("geo", do_geo), ("euro", do_euro), ("deficits", do_deficits), ("move", do_move), ("ism", do_ism), ("blsinfl", do_bls_infl), ("bankcot", do_bank_cot), ("euguide", do_euro_guide), ("guideauto", do_guide_auto)]
     # Widget Dukascopy : testé le 30 oct. 2026, le site refuse les serveurs de GitHub (403) ; non affiché faute de vérification.
     def run(step):
@@ -9740,6 +9926,10 @@ def main():
         do_core(data)  # après les autres blocs : utilise l'inflation sous-jacente américaine déjà lue
     except Exception as e:
         note("core.cpi", "Inflation sous-jacente des 8 économies", "monthly", False, err=e)
+    try:
+        apply_published(data)  # le chiffre annoncé prime sur un calcul maison ou une série arrêtée
+    except Exception as e:
+        DIAG["chiffres_annonces"] = fr_err(e)[:120]
     if want("geo"):
         try:
             geo_note(data)  # après les autres blocs : utilise le VIX et le trafic des détroits

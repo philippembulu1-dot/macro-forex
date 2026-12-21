@@ -81,7 +81,7 @@
     "USD|Unemployment Claims": "US|Initial Jobless Claims", "USD|Crude Oil Inventories": "US|EIA Crude Oil Stocks Change", "USD|Natural Gas Storage": "US|EIA Natural Gas Stocks Change",
     "USD|Consumer Credit m/m": "US|Consumer Credit Change", "USD|HPI m/m": "US|House Price Index MoM", "EUR|M3 Money Supply y/y": "EU|M3 Money Supply Annual Growth",
     "CAD|RMPI m/m": "CA|Raw Materials Prices MoM", "CAD|Current Account": "CA|Current Account", "NZD|FPI m/m": "NZ|Food Price Index MoM",
-    "NZD|BusinessNZ Manufacturing Index": "NZ|Business NZ PMI", "JPY|Core Machinery Orders m/m": "JP|Machinery Orders MoM" };
+    "NZD|BusinessNZ Manufacturing Index": "NZ|Business NZ PMI", "JPY|Core Machinery Orders m/m": "JP|Machinery Orders MoM", "CAD|NHPI m/m": "CA|New Housing Price Index MoM", "JPY|SPPI y/y": "JP|Services PPI YoY" };
   function tvMatch(e, rows) {
     var ft = Date.parse(e.d), cb = tvCb(e), fw = tvW(e.t), pre = /^(german|french|italian|spanish)\b/i.exec(e.t), best = null, now = Date.now();
     if (/^\s*\d+-\d+-\d+\s*$/.test(String(e.f || "") || String(e.p || ""))) return null; /* votes « 5-0-4 » */
