@@ -14163,6 +14163,36 @@
       (F.length ? Object.keys(hours).map(function (d) { return '<h4 class="artday">' + d.replace(/^./, function (c) { return c.toUpperCase(); }) + ' <small class="muted">' + hours[d].length + '</small></h4><ul class="nwlist">' + hours[d].map(function (x) { return nwItem(x, false); }).join("") + "</ul>"; }).join("") : '<p class="hint">Aucune nouvelle pour ce filtre.</p>') + "</section>";
   }
   /* Sources officielles (3 déc. 2026) : stocks pétroliers EIA, adjudications et dette du Trésor, publications des institutions (niveau 1) */
+  /* ---------- Sources officielles sans clé (21 déc. 2026) : pétrole (JODI), commerce mondial (CPB), conflits (UCDP). Bloc « altsrc » du robot ---------- */
+  var ALT_CTY; /* nom français d'un pays (code à 3 lettres) */
+  function altCty(a3, en) {
+    if (!ALT_CTY) { ALT_CTY = {}; "AFG AF,AZE AZ,BGD BD,BEN BJ,BRA BR,BFA BF,BDI BI,CMR CM,CAF CF,TCD TD,COL CO,COD CD,ECU EC,EGY EG,ETH ET,HTI HT,HND HN,IND IN,IDN ID,IRN IR,IRQ IQ,ISR IL,JOR JO,KEN KE,KWT KW,LBN LB,LBY LY,MLI ML,MEX MX,MOZ MZ,MMR MM,NER NE,NGA NG,PAK PK,PHL PH,RUS RU,SAU SA,SOM SO,ZAF ZA,SSD SS,SDN SD,SYR SY,THA TH,TGO TG,TUR TR,UGA UG,UKR UA,VEN VE,YEM YE,ARE AE,QAT QA,OMN OM,BHR BH,ERI ER,GHA GH,PNG PG".split(",").forEach(function (x) { ALT_CTY[x.slice(0, 3)] = x.slice(4); }); }
+    try { return ALT_CTY[a3] ? new Intl.DisplayNames(["fr"], { type: "region" }).of(ALT_CTY[a3]) : en; } catch (x) { return en; }
+  }
+  function altMon(d) { return new Date(String(d).slice(0, 7) + "-15T12:00:00Z").toLocaleDateString("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" }); }
+  function altSec() {
+    var X = AUTO && AUTO.altsrc, h = ""; if (!X) return "";
+    var lvl = '<span class="nwlvl l1">niveau 1 · source officielle</span>', nf = function (n) { return Math.round(n).toLocaleString("fr-FR"); };
+    var sg = function (n, d, u, inv) { return n === null || n === undefined ? "–" : '<span class="' + (n === 0 ? "" : (n > 0) !== !!inv ? "up" : "down") + '">' + (n > 0 ? "+" : n < 0 ? "−" : "") + (d ? fmt(Math.abs(n), d) : nf(Math.abs(n))) + (u || "") + "</span>"; };
+    var J = X.jodi; if (J && J.rows) {
+      var bg = J.rows.filter(function (r) { return r[2] + "-01" === J.asof && r[4] !== null; }).sort(function (a, b) { return Math.abs(b[3] - b[4]) - Math.abs(a[3] - a[4]); })[0];
+      h += '<section class="gxsec"><div class="nwhd"><h3>Production de pétrole brut par pays</h3>' + lvl + "</div>" +
+        (bg ? "<p>En " + altMon(J.asof) + ", le plus gros changement vient de : <b>" + esc(bg[1]) + "</b>, " + (bg[3] > bg[4] ? "+" : "−") + nf(Math.abs(bg[3] - bg[4])) + " milliers de barils par jour sur un mois. Plus de production pèse sur le prix du pétrole, moins de production le soutient.</p>" : "") +
+        '<div class="tbl"><table class="gxt"><thead><tr><th>Pays</th><th>Mois</th><th class="r">Production (milliers b/j)</th><th class="r">Sur 1 mois</th><th class="r">Sur 1 an</th></tr></thead><tbody>' +
+        J.rows.slice(0, 14).map(function (r) { return "<tr><td><b>" + esc(r[1]) + "</b></td><td><small>" + esc(altMon(r[2])) + '</small></td><td class="r num">' + nf(r[3]) + '</td><td class="r num">' + sg(r[4] === null ? null : r[3] - r[4], 0) + '</td><td class="r num">' + sg(r[5] === null ? null : r[3] - r[5], 0) + "</td></tr>"; }).join("") +
+        '</tbody></table></div><p class="hint">Source : <a href="https://www.jodidata.org/oil/" data-ext="1" target="_blank" rel="noopener">JODI ↗</a>, chiffres déclarés par les États eux-mêmes, environ deux mois après. Sans chiffre récent : ' + esc((J.abs || []).join(", ")) + ".</p></section>"; }
+    var C = X.cpb; if (C && C.rows && C.rows.length) { var w = C.rows[0];
+      h += '<section class="gxsec"><div class="nwhd"><h3>Commerce mondial de marchandises</h3>' + lvl + '</div><div class="ksts">' + kTile("Volume en " + altMon(C.asof), fmt(w[1], 1), "indice, 2021 = 100") + kTile("Sur 1 mois", (w[2] >= 0 ? "+" : "−") + fmt(Math.abs(w[2]), 1) + " %", "", w[2] >= 0 ? "up" : "down") + kTile("Sur 1 an", (w[3] >= 0 ? "+" : "−") + fmt(Math.abs(w[3]), 1) + " %", "", w[3] >= 0 ? "up" : "down") + kTile("3 mois contre les 3 précédents", (C.m3 >= 0 ? "+" : "−") + fmt(Math.abs(C.m3), 1) + " %", "", C.m3 >= 0 ? "up" : "down") + "</div>" +
+        '<div class="uchart" id="p2cpb"></div><div class="tbl"><table class="gxt"><thead><tr><th>Volume</th><th class="r">Indice</th><th class="r">Sur 1 mois</th><th class="r">Sur 1 an</th></tr></thead><tbody>' +
+        C.rows.slice(1).map(function (r) { return "<tr><td><b>" + esc(r[0]) + '</b></td><td class="r num">' + fmt(r[1], 1) + '</td><td class="r num">' + sg(r[2], 1, " %") + '</td><td class="r num">' + sg(r[3], 1, " %") + "</td></tr>"; }).join("") +
+        '</tbody></table></div><p class="hint">Source : <a href="' + esc(C.url || "https://www.cpb.nl/en") + '" data-ext="1" target="_blank" rel="noopener">CPB World Trade Monitor ↗</a> (Pays-Bas), volumes corrigés des saisons, environ deux mois après. Un commerce qui accélère aide surtout les monnaies liées aux exportations (AUD, NZD, CAD).</p></section>'; }
+    var U = X.ucdp; if (U && U.rows) {
+      h += '<section class="gxsec"><div class="nwhd"><h3>Conflits armés par pays</h3><span class="nwlvl l1">niveau 1 · université d\'Uppsala</span></div><div class="ksts">' + kTile("Morts en " + altMon(U.asof), nf(U.dead), U.dead_prev ? "mois précédent : " + nf(U.dead_prev) : "") + kTile("dont civils", nf(U.civ), "identifiés comme tels") + kTile("Événements violents", nf(U.n), "") + "</div>" +
+        '<div class="tbl"><table class="gxt"><thead><tr><th>Pays</th><th class="r">Morts</th><th class="r">Mois précédent</th><th class="r">Événements</th></tr></thead><tbody>' +
+        U.rows.slice(0, 12).map(function (r) { return "<tr><td><b>" + esc(altCty(r[0], r[1])) + '</b></td><td class="r num">' + nf(r[3]) + '</td><td class="r num">' + (r[5] === null ? "–" : nf(r[5])) + '</td><td class="r num">' + nf(r[2]) + "</td></tr>"; }).join("") +
+        '</tbody></table></div><p class="hint">Source : <a href="https://ucdp.uu.se/" data-ext="1" target="_blank" rel="noopener">UCDP ↗</a> (licence CC BY 4.0). Sont comptés les événements commencés dans le mois. Estimations provisoires, révisées ensuite ; une partie des événements est encore en vérification.</p></section>'; }
+    return h;
+  }
   /* ---------- Phase 2 des sources (7 déc. 2026) : données officielles ajoutées, affichées avec leur date et leur limite ---------- */
   function p2Off() {
     var h = "", A = AUTO || {}, lvl = '<span class="nwlvl l1">niveau 1 · source officielle</span>';
@@ -14190,9 +14220,11 @@
       h += '<section class="gxsec"><div class="nwhd"><h3>Avis de navigation en vigueur (UKHO)</h3>' + lvl + '</div><div class="tbl"><table class="gxt"><thead><tr><th>Référence</th><th>Émis</th><th>Zone</th><th>Type</th><th>Avis</th></tr></thead><tbody>' +
         M.map(function (x) { return "<tr><td>" + esc(x.ref) + "</td><td><small>" + esc(x.dtg) + "</small></td><td><small>" + esc(x.zone) + "</small></td><td><small>" + esc(x.cat) + "</small></td><td>" + esc(x.t) + "</td></tr>"; }).join("") +
         '</tbody></table></div><p class="hint">Couvre l\'Atlantique Nord-Est et les côtes britanniques. Pour le Golfe, la mer Rouge et Ormuz : avis UKMTO, MARAD et CENTCOM dans la rubrique Géopolitique (NGA, le service mondial américain, est remis en essai).</p></section>'; }
-    return h;
+    return h + altSec();
   }
-  function p2Charts() { var P = AUTO && AUTO.wgc && AUTO.wgc.prem; if (!P || !$("p2prem")) return; anaChart($("p2prem"), [{ main: true, label: "Inde", color: "#9d6f00", width: 2, pts: (P.india || []).slice(-90) }, { label: "Chine", color: "#277ab4", width: 1.8, pts: (P.china || []).slice(-90) }], { h: 200, dec: 1, unit: " $", tags: true, zoom: true }); }
+  function p2Charts() {
+    var CW = AUTO && AUTO.altsrc && AUTO.altsrc.cpb; if (CW && CW.hist && $("p2cpb")) anaChart($("p2cpb"), [{ main: true, label: "Commerce mondial", color: "#277ab4", width: 2, pts: CW.hist }], { h: 200, dec: 1, tags: true, zoom: true });
+    var P = AUTO && AUTO.wgc && AUTO.wgc.prem; if (!P || !$("p2prem")) return; anaChart($("p2prem"), [{ main: true, label: "Inde", color: "#9d6f00", width: 2, pts: (P.india || []).slice(-90) }, { label: "Chine", color: "#277ab4", width: 1.8, pts: (P.china || []).slice(-90) }], { h: 200, dec: 1, unit: " $", tags: true, zoom: true }); }
   /* Suivi des intégrations (phase 2) : statut réel relevé par le robot, jamais déclaré sans test */
   var P2_INT = [["boc.rate", "Banque du Canada : taux directeur", "Banque centrale", "API Valet", "non", "https://www.bankofcanada.ca/valet/docs", ""], ["boc.cpi", "Banque du Canada : inflation", "Banque centrale", "API Valet", "non", "https://www.bankofcanada.ca/valet/docs", ""],
     ["boc.usdcad", "Banque du Canada : USD/CAD", "Banque centrale", "API Valet", "non", "https://www.bankofcanada.ca/valet/docs", ""], ["nbs.china", "Chine : NBS (IPC, PPI, PMI, production, ventes, investissement)", "Statistique officielle", "communiqués publics, texte", "non", "https://www.stats.gov.cn/english/PressRelease/", "commerce extérieur (Douanes) non couvert"],
@@ -15780,7 +15812,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-21T17:22:15"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-21T17:30:28"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
