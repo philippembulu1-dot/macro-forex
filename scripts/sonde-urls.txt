@@ -1,14 +1,6 @@
-# Sonde du 18 déc. 2026 : pannes récurrentes signalées par le robot 2 (Liberty Street, ReliefWeb, Nasdaq, Econbrowser, ING). Format : nom | adresse (relance)
-Liberty Street | https://libertystreeteconomics.newyorkfed.org/feed/
-ReliefWeb updates | https://reliefweb.int/updates/rss.xml
-ReliefWeb Bing | https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Areliefweb.int
-ReliefWeb reports | https://reliefweb.int/updates/rss.xml?view=reports
-OCHA site | https://www.unocha.org/rss.xml
-Nasdaq commodities | https://www.nasdaq.com/feed/rssoutbound?category=Commodities
-Nasdaq commodities Bing | https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Anasdaq.com+commodities+OR+gold+OR+oil
-Nasdaq GLD api | https://api.nasdaq.com/api/quote/GLD/info?assetclass=etf
-Nasdaq GLD summary | https://api.nasdaq.com/api/quote/GLD/summary?assetclass=etf
-Econbrowser | https://econbrowser.com/feed
-Econbrowser Bing | https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Aeconbrowser.com
-ING think | https://think.ing.com/rss
-FXStreet Bing | https://www.bing.com/news/search?format=rss&mkt=en-US&q=site%3Afxstreet.com
+# Sonde du 21 déc. 2026 : remplaçants officiels sans clé de l'ACLED, de l'OPEP / AIE et de l'OMC. Format : nom | adresse
+UCDP nov | https://ucdp.uu.se/downloads/candidateged/GEDEvent_v26_0_11.csv
+UCDP dec (pas encore) | https://ucdp.uu.se/downloads/candidateged/GEDEvent_v26_0_12.csv
+JODI 2026 | https://www.jodidata.org/_resources/files/downloads/oil-data/annual-csv/primary/primaryyear2026.csv
+CPB page sept | https://www.cpb.nl/wereldhandelsmonitor/cpb-wereldhandelsmonitor-september-2026
+CPB xlsx sept | https://www.cpb.nl/system/files/cpbmedia/CPB-world-trade-monitor-september-2026.xlsx
