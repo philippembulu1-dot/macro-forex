@@ -184,8 +184,7 @@ const NEWS_MORE = [
    ["France 24", "monde", "https://www.france24.com/en/rss"],
    ["NPR Économie", "marchés", "https://feeds.npr.org/1006/rss.xml"],
    ["The Guardian Économie", "marchés", "https://www.theguardian.com/business/rss"]],
-  [["Reuters", "marchés", GN3("site:reuters.com")],
-   ["AP News", "marchés", GN3("site:apnews.com")],
+  [["Reuters + AP", "marchés", GN3("(site:reuters.com+OR+site:apnews.com)")], /* une seule demande : Google refuse la 2e (429) quand elles partent ensemble */
    ["The Guardian Monde", "monde", "https://www.theguardian.com/world/rss"]]];
 /* 18 déc. 2026 (demande : « les articles à la sortie de chaque article ») : les flux des « Articles du jour » lus en direct par le
    relais, une fois par minute, en 5 groupes (limite de calcul Cloudflare). Mêmes noms de sources que le robot. Sources passant par
@@ -298,16 +297,18 @@ async function news(req, ctx) {
       const gn = url.startsWith("https://news.google.com/"); /* Google ne trie pas par date : les plus récents d'abord */
       if (gn) items = items.map(i => [Date.parse((i.match(/<pubDate>([^<]+)/) || [])[1]) || 0, i]).sort((a, b) => b[0] - a[0]).map(a => a[1]);
       let n = 0;
-      items.slice(0, gr && !gn ? 25 : 40).forEach(it => {
+      items.slice(0, gn ? 60 : gr ? 25 : 40).forEach(it => {
         const g = tag => { const m = it.match(new RegExp("<" + tag + "[^>]*>([\\s\\S]*?)</" + tag + ">", "i")); return m ? m[1] : ""; };
         let t = xmlText(g("title")).replace(/^FinancialJuice:\s*/i, ""); if (gn) t = t.replace(/\s+-\s+(Reuters|AP News|apnews\.com|reuters\.com)$/i, "");
         const ts = Date.parse(xmlText(g("pubDate")) || xmlText(g("dc:date")));
         let l = xmlText(g("link")); if (!l) { const m = it.match(/<link[^>]*href="([^"]+)"/i); l = m ? m[1] : ""; }
         if (!t || isNaN(ts) || !/^https?:\/\//.test(l)) return;
         let dx = gn ? "" : xmlText(g("description")).slice(0, 600); if (dx === t || /^FinancialJuice/i.test(dx)) dx = "";
-        out.push({ t: t, x: dx, l: l, ts: new Date(ts).toISOString().slice(0, 16) + "Z", src: src, k: k }); n++;
+        const sn = gn ? (/<source[^>]*apnews\.com/.test(it) ? "AP News" : /<source[^>]*reuters\.com/.test(it) ? "Reuters" : "") : src; if (!sn) return;
+        out.push({ t: t, x: dx, l: l, ts: new Date(ts).toISOString().slice(0, 16) + "Z", src: sn, k: k }); n++;
+        if (gn) ok[sn] = (ok[sn] || 0) + 1;
       });
-      ok[src] = (typeof ok[src] === "number" ? ok[src] : 0) + n;
+      if (!gn) ok[src] = (typeof ok[src] === "number" ? ok[src] : 0) + n;
     } catch (e) { ok[src] = "erreur"; }
   }));
   out.sort((a, b) => (a.ts < b.ts ? 1 : -1));
