@@ -3720,6 +3720,27 @@ html.mf-wco header.top.mftop .clocks, html.mf-wco header.top.mftop [tabindex] { 
 .rdr.ffx .rdpan { animation: ffxB .24s ease-out backwards; }
 #cqx.ffx > *, #pqx.ffx > *, #bcx.ffx > * { animation: ffxZ .34s ease-out backwards; }
 @media (prefers-reduced-motion: reduce) { .ffx, .ffx *, .ffx *::after { animation: none !important; } .ffx .dtop h2::after, .ffx .anattl h1::after, .ffx .rdt::after { display: none; } }
+.mgwrap.open .mgover.mgout { animation: mgOutK .15s ease-in both; pointer-events: none; }
+@keyframes mgOutK { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.985); } }
+/* effet de sortie : l'inverse de l'entrée (contenu, puis titre et curseur, puis la fiche) */
+@keyframes ffoT { from { clip-path: inset(-10% 0 -10% 0); } to { clip-path: inset(-10% 100% -10% 0); } }
+@keyframes ffoC { from { left: 100%; } to { left: 0; } }
+@keyframes ffoB { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(8px); } }
+@keyframes ffoP { from { opacity: 1; } to { opacity: 0; } }
+@keyframes ffoZ { from { opacity: 0; filter: blur(7px); transform: scale(1.012); } to { opacity: 1; filter: none; transform: none; } }
+.ffo { pointer-events: none; }
+.ffo .dtop h2, .ffo .anattl h1, .ffo .rdt { position: relative; width: fit-content; animation: ffoT .22s steps(16) .05s both; }
+.ffo .dtop h2::after, .ffo .anattl h1::after, .ffo .rdt::after { content: ""; position: absolute; top: .12em; bottom: .12em; width: .5em; margin-left: -.5em; background: #f2b01e; animation: ffoC .22s steps(16) .05s both; }
+.drawer.ffo > *:not(.dtop), .anaov.ffo .anain > *:not(.anabar), .rdr.ffo .rdcols, .rdr.ffo .rdtags { animation: ffoB .17s ease-in both; }
+.drawer.ffo { visibility: visible; transition: none; animation: ffoD .17s .19s ease-in both; }
+@keyframes ffoD { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(40%); } }
+@media (min-width: 701px) { .drawer.ffo { animation-name: ffoDC; } }
+@keyframes ffoDC { from { opacity: 1; transform: translateX(-50%); } to { opacity: 0; transform: translateX(-50%) scale(.975); } }
+.dback { transition: opacity .2s .12s; } .dback.on { transition-delay: 0s; }
+.anaov.ffo { display: block; animation: ffoP .13s .22s ease-in both; }
+.rdr[hidden].ffo { display: flex; animation: ffoP .13s .22s ease-in both; }
+#cqx.ffback > *, #pqx.ffback > *, #bcx.ffback > * { animation: ffoZ .3s ease-out backwards; }
+@media (prefers-reduced-motion: reduce) { .ffback > * { animation: none !important; } }
 /* réglages propres au thème clair (couleurs écrites telles quelles) */
 /*clair:non*/
 html.theme-clair .dback, html.theme-clair .rdr > .rdbg { background: rgba(74,64,40,.30); }

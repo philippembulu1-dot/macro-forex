@@ -973,6 +973,8 @@
     MG.anim = { t0: performance.now(), l0: l0, l1: l1, a0: MG.lat, a1: a1, then: then }; MG.last = 0; mgKick();
   }
   function mgOpen(c) {
+    if (MG.out) MG.out(true); /* fermeture en cours : terminée tout de suite */
+    if (!MG.cc) MG.back = [MG.lon, MG.lat];
     MG.auto = false;
     mgGoTo(c, function () {
       MG.cc = c; MG.typed = ""; var w = $("mgWrap"), o = $("mgOver"); if (!w || !o) return;
@@ -982,7 +984,20 @@
       var wr = $("mgWrap"); if (wr && wr.getBoundingClientRect().top < 0) wr.scrollIntoView({ block: "start" });
     });
   }
-  function mgClose() { clearInterval(MG.tw); MG.cc = ""; MG.typed = ""; var w = $("mgWrap"), o = $("mgOver"); if (w) w.classList.remove("open"); if (o) o.innerHTML = ""; mgMarkList(); MG.auto = true; mgKick(); }
+  /* 21 déc. 2026 : fermeture = l'ouverture à l'envers (le contenu s'efface, le nom du pays se détape, le globe revient où il était) */
+  function mgClose() {
+    if (MG.out) return; clearInterval(MG.tw);
+    var w = $("mgWrap"), o = $("mgOver"), el = $("mgTitle"), bd = o && o.querySelector(".mgbody");
+    var fin = MG.out = function (vite) {
+      MG.out = null; clearInterval(MG.tw); MG.cc = ""; MG.typed = ""; if (w) w.classList.remove("open"); if (o) { o.classList.remove("mgout"); o.innerHTML = ""; } mgMarkList();
+      if (vite) return; var b = MG.back; MG.back = null; if (!b || !mgLive()) { MG.auto = true; mgKick(); return; }
+      var l0 = MG.lon, l1 = b[0]; while (l1 - l0 > Math.PI) l1 -= 2 * Math.PI; while (l1 - l0 < -Math.PI) l1 += 2 * Math.PI;
+      MG.anim = { t0: performance.now(), l0: l0, l1: l1, a0: MG.lat, a1: b[1], then: function () { MG.auto = true; } }; MG.last = 0; mgKick();
+    };
+    if (!el || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) { fin(); return; }
+    if (bd) bd.classList.remove("on"); var t = el.textContent, i = t.length, pas = Math.max(1, Math.ceil(i / 9));
+    MG.tw = setInterval(function () { i -= pas; el.textContent = t.slice(0, Math.max(0, i)); if (i > 0) return; clearInterval(MG.tw); if (o) o.classList.add("mgout"); setTimeout(function () { if (MG.out === fin) fin(); }, 150); }, 28);
+  }
   function mgMarkList() { Array.prototype.forEach.call(document.querySelectorAll(".mglist [data-mgcc]"), function (b) { b.classList.toggle("on", b.getAttribute("data-mgcc") === MG.cc); }); }
   function mgDrawFile() { if (!MG.cc || MG.typed !== MG.cc) return; var save = MCX.cc; MCX.cc = MG.cc; try { mpDraw(); } finally { MCX.cc = save; } }
   function mgHit(ev) {

@@ -510,8 +510,21 @@
   /* 21 déc. 2026 : effet d'ouverture des fiches, le même dans toutes les rubriques : fond flouté, titre qui s'écrit, puis contenu.
      Fait en CSS (le texte n'est pas modifié : la traduction et la lecture d'écran ne sont pas gênées) ; moins d'une demi-seconde. */
   function ficheFx(box) {
-    if (!box) return; clearTimeout(box._fx); box.classList.remove("ffx"); void box.offsetWidth; box.classList.add("ffx");
+    if (!box) return; clearTimeout(box._fx); clearTimeout(box._fo); box._fo = 0; box.classList.remove("ffx", "ffo", "ffback"); void box.offsetWidth; box.classList.add("ffx");
     box._fx = setTimeout(function () { box.classList.remove("ffx"); }, 900);
+  }
+  /* effet de sortie (21 déc. 2026, demande de l'utilisateur) : l'inverse de l'entrée. Le contenu redescend, le titre s'efface de droite
+     à gauche avec son curseur, puis la fiche disparaît (un tiers de seconde). La page derrière est utilisable tout de suite. */
+  function ficheOut(box, fin) {
+    var done = function () { box._fo = 0; box.classList.remove("ffo"); if (fin) fin(); };
+    if (!box) return; clearTimeout(box._fx); clearTimeout(box._fo); box.classList.remove("ffx");
+    if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) { done(); return; }
+    box.classList.add("ffo"); box._fo = setTimeout(done, 360);
+  }
+  /* retour d'une fiche intégrée à la page (COT, particuliers, banques centrales) vers la liste : le même fondu, en recul */
+  function ficheBack(box) {
+    if (!box) return; clearTimeout(box._fx); box.classList.remove("ffx", "ffback"); void box.offsetWidth; box.classList.add("ffback");
+    box._fx = setTimeout(function () { box.classList.remove("ffback"); }, 500);
   }
   function openDetail(o) {
     var back = $("dback"), dr = $("drawer"), neuf = !dr.classList.contains("on") || dr._t !== o.t; dr._t = o.t;
@@ -532,7 +545,7 @@
     lastFocus = document.activeElement; $("dclose").focus();
   }
   var lastFocus = null;
-  function closeDetail() { $("dback").classList.remove("on"); $("drawer").classList.remove("on"); $("drawer").setAttribute("aria-hidden", "true"); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+  function closeDetail() { if ($("drawer").classList.contains("on")) ficheOut($("drawer")); $("dback").classList.remove("on"); $("drawer").classList.remove("on"); $("drawer").setAttribute("aria-hidden", "true"); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
   function detFor(key) {
     var k = key.split(":"), type = k[0], id = k.slice(1).join(":");
     if (type === "eg") {

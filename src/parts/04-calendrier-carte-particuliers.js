@@ -965,9 +965,9 @@
     var v = e.target.closest && e.target.closest("[data-pqv]"); if (v) { e.preventDefault(); PQ.a = v.dataset.pqv; try { localStorage.setItem("mf-pq-a", PQ.a); } catch (x) { /* facultatif */ } pqRender(); return; }
     var t = e.target.closest && e.target.closest("[data-pqtab],[data-pqa],[data-pqall]"); if (!t) return; e.preventDefault();
     if (t.dataset.pqall) { PQ.all = PQ.all ? 0 : 1; pqRender(); return; }
-    if (t.dataset.pqtab) PQ.tab = t.dataset.pqtab; else { PQ.a = t.dataset.pqa; PQ.tab = "paire"; try { localStorage.setItem("mf-pq-a", PQ.a); } catch (x) { /* facultatif */ } }
+    var was = PQ.tab; if (t.dataset.pqtab) PQ.tab = t.dataset.pqtab; else { PQ.a = t.dataset.pqa; PQ.tab = "paire"; try { localStorage.setItem("mf-pq-a", PQ.a); } catch (x) { /* facultatif */ } }
     try { localStorage.setItem("mf-pq-tab", PQ.tab); } catch (x) { /* facultatif */ }
-    pqRender(); if (t.dataset.pqa) { var b = $("pqx"); ficheFx(b); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); }
+    pqRender(); if (was === "paire" && PQ.tab !== "paire") ficheBack($("pqx")); if (t.dataset.pqa) { var b = $("pqx"); ficheFx(b); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); }
   });
   document.addEventListener("change", function (e) { var t = e.target; if (t.dataset && t.dataset.pqsel) { PQ.a = t.value; try { localStorage.setItem("mf-pq-a", PQ.a); } catch (x) { /* facultatif */ } pqRender(); } });
 

@@ -1493,7 +1493,7 @@
     if (!keepScroll) $("anaClose").focus({ preventScroll: true });
     return true;
   }
-  function closeAna() { anaRO.forEach(function (r) { r.disconnect(); }); anaRO = []; var ov = $("anaOv"); if (ov) { ov.classList.remove("on"); ov.innerHTML = ""; } document.documentElement.classList.remove("anaopen"); }
+  function closeAna() { anaRO.forEach(function (r) { r.disconnect(); }); anaRO = []; var ov = $("anaOv"); var fin = function () { if (ov && ov.classList.contains("on")) return; if (ov) ov.innerHTML = ""; document.documentElement.classList.remove("anaopen"); }; if (ov && ov.classList.contains("on")) { ov.classList.remove("on"); ficheOut(ov, fin); } else if (!ov || !ov._fo) fin(); }
   document.addEventListener("click", function (e) {
     var t = e.target; if (!t || !t.closest) return;
     var ov = $("anaOv"), inside = ov && ov.contains(t);

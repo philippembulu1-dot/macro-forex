@@ -62,3 +62,5 @@ Validée par l'utilisateur à partir de la vue d'analyse des indicateurs, inspir
 ## Thème clair (21 déc. 2026)
 - Fabriqué par `scripts/theme_clair.py` (lancé par `build_app.py`) : `styles/clair.css` et `src/app-clair.js`, jamais modifiés à la main. On écrit toujours les couleurs du thème sombre ; la version claire est calculée.
 - Couleurs à garder telles quelles (drapeaux, réglages propres au clair) : entre `/*clair:non*/` et `/*clair:oui*/`.
+
+Fiches qui s'ouvrent au clic : entrée avec `ficheFx(box)`, sortie avec `ficheOut(box, fin)` (l'inverse de l'entrée) ; toute nouvelle fiche utilise les deux.

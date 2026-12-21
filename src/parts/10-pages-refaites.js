@@ -314,8 +314,8 @@
       '<section class="gxsec"><h3>Comment lire cette rubrique</h3><ul class="gxlist"><li><b>Taux directeur</b> : le taux actuel et la date du dernier changement.</li><li><b>« Le marché parie sur… »</b> : la probabilité de la prochaine décision, calculée à partir des contrats à terme sur les taux courts.</li><li><b>Attendu sur 12 mois</b> : où le marché voit le taux dans un an ; la différence avec aujourd\'hui dit si la banque est plutôt en train de monter (« faucon ») ou de baisser (« colombe ») ses taux.</li><li><b>Inflation contre cible</b> : une inflation au-dessus de la cible pousse la banque à monter ses taux.</li></ul></section>';
   }
   document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-bctab],[data-bcsel],[data-bcc]"); if (!t) return; e.preventDefault();
-    if (t.dataset.bctab) BC.tab = t.dataset.bctab; else { BC.c = t.dataset.bcsel || t.dataset.bcc; BC.tab = "banque"; }
-    bcSave(); bcRender(); if (!t.dataset.bctab) ficheFx($("bcx")); if (t.dataset.bcsel) { var b = $("bcx"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); } });
+    var was = BC.tab; if (t.dataset.bctab) BC.tab = t.dataset.bctab; else { BC.c = t.dataset.bcsel || t.dataset.bcc; BC.tab = "banque"; }
+    bcSave(); bcRender(); if (!t.dataset.bctab) ficheFx($("bcx")); else if (was === "banque" && BC.tab !== "banque") ficheBack($("bcx")); if (t.dataset.bcsel) { var b = $("bcx"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); } });
   /* ---------- Taux et courbes (refait le 3 déc. 2026) : les taux maintenant, courbes, règle de Taylor, zone euro, écarts entre pays ---------- */
   var TC = { tab: "now", cmp: "m1", per: 182, rper: 365 }, TC_CV = {};
   try { TC.tab = localStorage.getItem("mf-tc") || "now"; var tq = JSON.parse(localStorage.getItem("mf-tc2") || "{}"); ["cmp", "per", "rper"].forEach(function (k) { if (tq[k]) TC[k] = tq[k]; }); } catch (x) { /* facultatif */ }

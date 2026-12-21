@@ -557,9 +557,9 @@
   document.addEventListener("click", function (e) {
     var cv = e.target.closest && e.target.closest("[data-cqv]"); if (cv) { e.preventDefault(); CQ.a = cv.dataset.cqv; try { localStorage.setItem("mf-cq-a", CQ.a); } catch (x) { /* facultatif */ } cqRender(); return; }
     var t = e.target.closest && e.target.closest("[data-cqtab],[data-cqa]"); if (!t) return; e.preventDefault();
-    if (t.dataset.cqtab) CQ.tab = t.dataset.cqtab; else { CQ.a = t.dataset.cqa; CQ.tab = "marche"; try { localStorage.setItem("mf-cq-a", CQ.a); } catch (x) { /* facultatif */ } }
+    var was = CQ.tab; if (t.dataset.cqtab) CQ.tab = t.dataset.cqtab; else { CQ.a = t.dataset.cqa; CQ.tab = "marche"; try { localStorage.setItem("mf-cq-a", CQ.a); } catch (x) { /* facultatif */ } }
     try { localStorage.setItem("mf-cq-tab", CQ.tab); } catch (x) { /* facultatif */ }
-    cqRender(); if (t.dataset.cqa) { var b = $("cqx"); ficheFx(b); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); }
+    cqRender(); if (was === "marche" && CQ.tab !== "marche") ficheBack($("cqx")); if (t.dataset.cqa) { var b = $("cqx"); ficheFx(b); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); }
   });
   document.addEventListener("change", function (e) { var t = e.target; if (t.dataset && t.dataset.cqsel) { CQ.a = t.value; try { localStorage.setItem("mf-cq-a", CQ.a); } catch (x) { /* facultatif */ } cqRender(); } });
   /* ---------- COT « Tableau » (13 déc. 2026) : vue simple en un écran, par famille de marchés ----------

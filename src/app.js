@@ -1493,7 +1493,7 @@
     if (!keepScroll) $("anaClose").focus({ preventScroll: true });
     return true;
   }
-  function closeAna() { anaRO.forEach(function (r) { r.disconnect(); }); anaRO = []; var ov = $("anaOv"); if (ov) { ov.classList.remove("on"); ov.innerHTML = ""; } document.documentElement.classList.remove("anaopen"); }
+  function closeAna() { anaRO.forEach(function (r) { r.disconnect(); }); anaRO = []; var ov = $("anaOv"); var fin = function () { if (ov && ov.classList.contains("on")) return; if (ov) ov.innerHTML = ""; document.documentElement.classList.remove("anaopen"); }; if (ov && ov.classList.contains("on")) { ov.classList.remove("on"); ficheOut(ov, fin); } else if (!ov || !ov._fo) fin(); }
   document.addEventListener("click", function (e) {
     var t = e.target; if (!t || !t.closest) return;
     var ov = $("anaOv"), inside = ov && ov.contains(t);
@@ -2484,9 +2484,9 @@
   document.addEventListener("click", function (e) {
     var cv = e.target.closest && e.target.closest("[data-cqv]"); if (cv) { e.preventDefault(); CQ.a = cv.dataset.cqv; try { localStorage.setItem("mf-cq-a", CQ.a); } catch (x) { /* facultatif */ } cqRender(); return; }
     var t = e.target.closest && e.target.closest("[data-cqtab],[data-cqa]"); if (!t) return; e.preventDefault();
-    if (t.dataset.cqtab) CQ.tab = t.dataset.cqtab; else { CQ.a = t.dataset.cqa; CQ.tab = "marche"; try { localStorage.setItem("mf-cq-a", CQ.a); } catch (x) { /* facultatif */ } }
+    var was = CQ.tab; if (t.dataset.cqtab) CQ.tab = t.dataset.cqtab; else { CQ.a = t.dataset.cqa; CQ.tab = "marche"; try { localStorage.setItem("mf-cq-a", CQ.a); } catch (x) { /* facultatif */ } }
     try { localStorage.setItem("mf-cq-tab", CQ.tab); } catch (x) { /* facultatif */ }
-    cqRender(); if (t.dataset.cqa) { var b = $("cqx"); ficheFx(b); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); }
+    cqRender(); if (was === "marche" && CQ.tab !== "marche") ficheBack($("cqx")); if (t.dataset.cqa) { var b = $("cqx"); ficheFx(b); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); }
   });
   document.addEventListener("change", function (e) { var t = e.target; if (t.dataset && t.dataset.cqsel) { CQ.a = t.value; try { localStorage.setItem("mf-cq-a", CQ.a); } catch (x) { /* facultatif */ } cqRender(); } });
   /* ---------- COT « Tableau » (13 déc. 2026) : vue simple en un écran, par famille de marchés ----------
@@ -4262,6 +4262,8 @@
     MG.anim = { t0: performance.now(), l0: l0, l1: l1, a0: MG.lat, a1: a1, then: then }; MG.last = 0; mgKick();
   }
   function mgOpen(c) {
+    if (MG.out) MG.out(true); /* fermeture en cours : terminée tout de suite */
+    if (!MG.cc) MG.back = [MG.lon, MG.lat];
     MG.auto = false;
     mgGoTo(c, function () {
       MG.cc = c; MG.typed = ""; var w = $("mgWrap"), o = $("mgOver"); if (!w || !o) return;
@@ -4271,7 +4273,20 @@
       var wr = $("mgWrap"); if (wr && wr.getBoundingClientRect().top < 0) wr.scrollIntoView({ block: "start" });
     });
   }
-  function mgClose() { clearInterval(MG.tw); MG.cc = ""; MG.typed = ""; var w = $("mgWrap"), o = $("mgOver"); if (w) w.classList.remove("open"); if (o) o.innerHTML = ""; mgMarkList(); MG.auto = true; mgKick(); }
+  /* 21 déc. 2026 : fermeture = l'ouverture à l'envers (le contenu s'efface, le nom du pays se détape, le globe revient où il était) */
+  function mgClose() {
+    if (MG.out) return; clearInterval(MG.tw);
+    var w = $("mgWrap"), o = $("mgOver"), el = $("mgTitle"), bd = o && o.querySelector(".mgbody");
+    var fin = MG.out = function (vite) {
+      MG.out = null; clearInterval(MG.tw); MG.cc = ""; MG.typed = ""; if (w) w.classList.remove("open"); if (o) { o.classList.remove("mgout"); o.innerHTML = ""; } mgMarkList();
+      if (vite) return; var b = MG.back; MG.back = null; if (!b || !mgLive()) { MG.auto = true; mgKick(); return; }
+      var l0 = MG.lon, l1 = b[0]; while (l1 - l0 > Math.PI) l1 -= 2 * Math.PI; while (l1 - l0 < -Math.PI) l1 += 2 * Math.PI;
+      MG.anim = { t0: performance.now(), l0: l0, l1: l1, a0: MG.lat, a1: b[1], then: function () { MG.auto = true; } }; MG.last = 0; mgKick();
+    };
+    if (!el || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) { fin(); return; }
+    if (bd) bd.classList.remove("on"); var t = el.textContent, i = t.length, pas = Math.max(1, Math.ceil(i / 9));
+    MG.tw = setInterval(function () { i -= pas; el.textContent = t.slice(0, Math.max(0, i)); if (i > 0) return; clearInterval(MG.tw); if (o) o.classList.add("mgout"); setTimeout(function () { if (MG.out === fin) fin(); }, 150); }, 28);
+  }
   function mgMarkList() { Array.prototype.forEach.call(document.querySelectorAll(".mglist [data-mgcc]"), function (b) { b.classList.toggle("on", b.getAttribute("data-mgcc") === MG.cc); }); }
   function mgDrawFile() { if (!MG.cc || MG.typed !== MG.cc) return; var save = MCX.cc; MCX.cc = MG.cc; try { mpDraw(); } finally { MCX.cc = save; } }
   function mgHit(ev) {
@@ -5553,9 +5568,9 @@
     var v = e.target.closest && e.target.closest("[data-pqv]"); if (v) { e.preventDefault(); PQ.a = v.dataset.pqv; try { localStorage.setItem("mf-pq-a", PQ.a); } catch (x) { /* facultatif */ } pqRender(); return; }
     var t = e.target.closest && e.target.closest("[data-pqtab],[data-pqa],[data-pqall]"); if (!t) return; e.preventDefault();
     if (t.dataset.pqall) { PQ.all = PQ.all ? 0 : 1; pqRender(); return; }
-    if (t.dataset.pqtab) PQ.tab = t.dataset.pqtab; else { PQ.a = t.dataset.pqa; PQ.tab = "paire"; try { localStorage.setItem("mf-pq-a", PQ.a); } catch (x) { /* facultatif */ } }
+    var was = PQ.tab; if (t.dataset.pqtab) PQ.tab = t.dataset.pqtab; else { PQ.a = t.dataset.pqa; PQ.tab = "paire"; try { localStorage.setItem("mf-pq-a", PQ.a); } catch (x) { /* facultatif */ } }
     try { localStorage.setItem("mf-pq-tab", PQ.tab); } catch (x) { /* facultatif */ }
-    pqRender(); if (t.dataset.pqa) { var b = $("pqx"); ficheFx(b); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); }
+    pqRender(); if (was === "paire" && PQ.tab !== "paire") ficheBack($("pqx")); if (t.dataset.pqa) { var b = $("pqx"); ficheFx(b); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); }
   });
   document.addEventListener("change", function (e) { var t = e.target; if (t.dataset && t.dataset.pqsel) { PQ.a = t.value; try { localStorage.setItem("mf-pq-a", PQ.a); } catch (x) { /* facultatif */ } pqRender(); } });
 
@@ -9626,7 +9641,7 @@
     var L = allNews().filter(function (x) { if (x.l === it.l) return false; var sc = 0, wm = 0; (x.a || []).forEach(function (a) { if (A.indexOf(a) >= 0) sc += 1; }); var lg = 0; words.forEach(function (w) { if (new RegExp("\\b" + w + "\\b").test(String(x.t).toLowerCase())) { sc += 2; wm++; if (w.length >= 7) lg++; } }); x._sc = sc; return wm >= 2 || lg >= 1 || (wm >= 1 && sc >= 3); }).sort(function (a, b) { return b._sc - a._sc || flashTime(b) - flashTime(a); }).slice(0, 5);
     return L.length ? '<div class="rdrel"><h4>Sur le même sujet</h4><ul class="flash">' + L.map(function (x) { return '<li class="artli-ph">' + (typeof nwPh === "function" ? nwPh(x, "artth") : "") + '<span class="ft num">' + new Date(flashTime(x)).toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + '</span><a href="' + esc(x.l) + '" target="_blank" rel="noopener">' + esc(x.t) + "</a>" + (x.x ? '<p class="fx">' + esc(x.x.slice(0, 180)) + "</p>" : "") + '<span class="fs">' + esc(x.src) + "</span></li>"; }).join("") + "</ul></div>" : "";
   }
-  function rdClose() { var box = $("reader"); if (!box || box.hidden) return; box.hidden = true; box.innerHTML = ""; document.body.classList.remove("rdon"); if (box._back && box._back.focus) try { box._back.focus(); } catch (e) { /* élément disparu */ } }
+  function rdClose() { var box = $("reader"); if (!box || box.hidden) return; box.hidden = true; ficheOut(box, function () { if (!box.hidden) return; box.innerHTML = ""; document.body.classList.remove("rdon"); }); if (box._back && box._back.focus) try { box._back.focus(); } catch (e) { /* élément disparu */ } }
   document.addEventListener("click", function (e) {
     if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
     var c = e.target.closest && e.target.closest("[data-rdclose],[data-rdtr],[data-rdretry]");
@@ -10521,8 +10536,21 @@
   /* 21 déc. 2026 : effet d'ouverture des fiches, le même dans toutes les rubriques : fond flouté, titre qui s'écrit, puis contenu.
      Fait en CSS (le texte n'est pas modifié : la traduction et la lecture d'écran ne sont pas gênées) ; moins d'une demi-seconde. */
   function ficheFx(box) {
-    if (!box) return; clearTimeout(box._fx); box.classList.remove("ffx"); void box.offsetWidth; box.classList.add("ffx");
+    if (!box) return; clearTimeout(box._fx); clearTimeout(box._fo); box._fo = 0; box.classList.remove("ffx", "ffo", "ffback"); void box.offsetWidth; box.classList.add("ffx");
     box._fx = setTimeout(function () { box.classList.remove("ffx"); }, 900);
+  }
+  /* effet de sortie (21 déc. 2026, demande de l'utilisateur) : l'inverse de l'entrée. Le contenu redescend, le titre s'efface de droite
+     à gauche avec son curseur, puis la fiche disparaît (un tiers de seconde). La page derrière est utilisable tout de suite. */
+  function ficheOut(box, fin) {
+    var done = function () { box._fo = 0; box.classList.remove("ffo"); if (fin) fin(); };
+    if (!box) return; clearTimeout(box._fx); clearTimeout(box._fo); box.classList.remove("ffx");
+    if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) { done(); return; }
+    box.classList.add("ffo"); box._fo = setTimeout(done, 360);
+  }
+  /* retour d'une fiche intégrée à la page (COT, particuliers, banques centrales) vers la liste : le même fondu, en recul */
+  function ficheBack(box) {
+    if (!box) return; clearTimeout(box._fx); box.classList.remove("ffx", "ffback"); void box.offsetWidth; box.classList.add("ffback");
+    box._fx = setTimeout(function () { box.classList.remove("ffback"); }, 500);
   }
   function openDetail(o) {
     var back = $("dback"), dr = $("drawer"), neuf = !dr.classList.contains("on") || dr._t !== o.t; dr._t = o.t;
@@ -10543,7 +10571,7 @@
     lastFocus = document.activeElement; $("dclose").focus();
   }
   var lastFocus = null;
-  function closeDetail() { $("dback").classList.remove("on"); $("drawer").classList.remove("on"); $("drawer").setAttribute("aria-hidden", "true"); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+  function closeDetail() { if ($("drawer").classList.contains("on")) ficheOut($("drawer")); $("dback").classList.remove("on"); $("drawer").classList.remove("on"); $("drawer").setAttribute("aria-hidden", "true"); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
   function detFor(key) {
     var k = key.split(":"), type = k[0], id = k.slice(1).join(":");
     if (type === "eg") {
@@ -13481,8 +13509,8 @@
       '<section class="gxsec"><h3>Comment lire cette rubrique</h3><ul class="gxlist"><li><b>Taux directeur</b> : le taux actuel et la date du dernier changement.</li><li><b>« Le marché parie sur… »</b> : la probabilité de la prochaine décision, calculée à partir des contrats à terme sur les taux courts.</li><li><b>Attendu sur 12 mois</b> : où le marché voit le taux dans un an ; la différence avec aujourd\'hui dit si la banque est plutôt en train de monter (« faucon ») ou de baisser (« colombe ») ses taux.</li><li><b>Inflation contre cible</b> : une inflation au-dessus de la cible pousse la banque à monter ses taux.</li></ul></section>';
   }
   document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-bctab],[data-bcsel],[data-bcc]"); if (!t) return; e.preventDefault();
-    if (t.dataset.bctab) BC.tab = t.dataset.bctab; else { BC.c = t.dataset.bcsel || t.dataset.bcc; BC.tab = "banque"; }
-    bcSave(); bcRender(); if (!t.dataset.bctab) ficheFx($("bcx")); if (t.dataset.bcsel) { var b = $("bcx"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); } });
+    var was = BC.tab; if (t.dataset.bctab) BC.tab = t.dataset.bctab; else { BC.c = t.dataset.bcsel || t.dataset.bcc; BC.tab = "banque"; }
+    bcSave(); bcRender(); if (!t.dataset.bctab) ficheFx($("bcx")); else if (was === "banque" && BC.tab !== "banque") ficheBack($("bcx")); if (t.dataset.bcsel) { var b = $("bcx"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "start" }); } });
   /* ---------- Taux et courbes (refait le 3 déc. 2026) : les taux maintenant, courbes, règle de Taylor, zone euro, écarts entre pays ---------- */
   var TC = { tab: "now", cmp: "m1", per: 182, rper: 365 }, TC_CV = {};
   try { TC.tab = localStorage.getItem("mf-tc") || "now"; var tq = JSON.parse(localStorage.getItem("mf-tc2") || "{}"); ["cmp", "per", "rper"].forEach(function (k) { if (tq[k]) TC[k] = tq[k]; }); } catch (x) { /* facultatif */ }
@@ -15831,7 +15859,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-21T17:53:07"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-21T17:57:24"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
