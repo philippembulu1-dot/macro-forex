@@ -14,6 +14,7 @@ import gzip, io, json, os, re, sys, time, statistics, threading, urllib.request,
 import html as _html
 import contextvars
 from concurrent.futures import ThreadPoolExecutor as _TPE, wait
+import planning  # horaires des robots (scripts/planning.py)
 _STEP = contextvars.ContextVar("mf_step", default=None)   # 13 déc. 2026 : bloc en cours, connu de note() même dans les sous-tâches
 STEP_OF = {}   # source -> bloc qui l'a produite (pour la seconde chance)
 
@@ -4365,7 +4366,7 @@ def do_ais(data):
         msgs, last = None, None
         for essai in range(3):  # le serveur d'aisstream répond de façon irrégulière : jusqu'à trois tentatives
             try:
-                msgs = ws_listen("stream.aisstream.io", "/v0/stream", sub, int(os.environ.get("MF_AIS_SECONDS", "75")))
+                msgs = ws_listen("stream.aisstream.io", "/v0/stream", sub, int(os.environ.get("MF_AIS_SECONDS", "120")))
                 break
             except Exception as e:
                 last = e
@@ -4397,8 +4398,8 @@ def do_ais(data):
             pos[mm] = [round(lat, 4), round(lon, 4), body.get("Sog"), body.get("Cog"), body.get("NavigationalStatus"), (md.get("ShipName") or "").strip()[:24], NOW.strftime("%Y-%m-%dT%H:%MZ")]
         if err and not pos:
             raise ValueError("aisstream : " + err)
-        # navires vus au passage précédent (moins de 60 min) gardés avec leur vraie heure
-        lim = (NOW - timedelta(minutes=60)).strftime("%Y-%m-%dT%H:%MZ")
+        # navires vus au relevé précédent (moins de 100 min ; un relevé par heure depuis le 21 déc. 2026) gardés avec leur vraie heure
+        lim = (NOW - timedelta(minutes=100)).strftime("%Y-%m-%dT%H:%MZ")
         for v in old.get("v") or []:
             mm = str(v[0])
             if mm not in pos and (v[7] or "") >= lim:
@@ -9282,9 +9283,9 @@ def do_move(data):
 
 # Fréquence de chaque bloc (8 nov. 2026) : l'utile au jour le jour à chaque passage, le lent moins souvent.
 # Minutes minimales entre deux mises à jour d'un bloc (0 = à chaque passage). Le week-end, tout ce qui n'est pas 0 est espacé ×3.
-PERIOD = {"bankcalls": 55, "calendar": 0, "flash": 0, "markets": 0, "econoday": 0, "ais": 0, "navwarn": 55, "maroff": 55, "tradereg": 115, "officials": 25, "goldx": 175, "boc": 115, "nbs": 175, "wgc": 355, "spgpmi": 355, "ukho": 115, "keyed": 355, "altsrc": 715, "eiawpsr": 55, "ustfiscal": 55, "entsog": 175, "comtrade": 115, "sdnv": 1435, "usni": 355, "riskthermo": 55, "fng": 25, "rss": 25, "retail": 0, "intraday": 25, "geo": 25,
+PERIOD = {"bankcalls": 55, "calendar": 0, "flash": 0, "markets": 0, "econoday": 0, "ais": 55, "navwarn": 55, "maroff": 55, "tradereg": 115, "officials": 25, "goldx": 175, "boc": 115, "nbs": 175, "wgc": 355, "spgpmi": 355, "ukho": 115, "keyed": 355, "altsrc": 715, "eiawpsr": 355, "ustfiscal": 55, "entsog": 175, "comtrade": 115, "sdnv": 1435, "usni": 355, "riskthermo": 55, "fng": 25, "rss": 25, "retail": 0, "intraday": 25, "geo": 25,
           "crosses": 55, "daily": 55, "zq": 55, "curves": 55, "fred": 55, "move": 55, "euro": 55, "analyses": 55, "cbnews": 55,
-          "videos": 115, "national": 175, "cot": 175, "cot2": 175, "fredapi": 175, "fredx": 175, "consensus": 175, "cbgold": 1435, "cbwatch": 175, "fedspeak": 115, "cbtools": 355, "hicpez": 355,
+          "videos": 115, "national": 175, "cot": 355, "cot2": 355, "fredapi": 175, "fredx": 175, "consensus": 175, "cbgold": 1435, "cbwatch": 175, "fedspeak": 115, "cbtools": 355, "hicpez": 355,
           "policy": 355, "shipping": 355, "goldetf": 355, "ism": 355, "euguide": 355, "ofr": 355,
           "oecd": 715, "kei": 715, "world": 715, "blsinfl": 715, "bankcot": 715, "bea": 715, "oecdsdmx": 715,
           "tic": 715, "jgb": 1435, "dossiers": 55, "reserves": 1435, "deficits": 1435, "g8": 1435, "fomc": 1435, "wgcproj": 1435, "ecbproj": 1435}
@@ -9298,6 +9299,7 @@ SCHED = dict(PREVIOUS.get("sched") or {})
 NON_US = "EUR|GBP|JPY|CHF|AUD|CAD|NZD"
 CB_RX = r"Interest Rate Decision|Rate Statement|Cash Rate|Bank Rate|Policy Rate|Federal Funds|Deposit Facility|Main Refinancing"
 RELEASE_TRIGGERS = {
+    "eiawpsr": ("USD", r"Crude Oil|EIA "),  # 21 déc. 2026 : stocks américains, lus à leur sortie (mercredi, décalés les semaines fériées) au lieu de toutes les heures
     "fred": ("USD", r"CPI|Inflation Rate|Non[- ]?Farm|Unemployment Rate|Average Hourly"),
     "blsinfl": ("USD", r"CPI|Inflation Rate|PPI|Import Price|Average Hourly|Employment Cost"),
     "bea": ("USD", r"PCE|GDP|Personal (Income|Spending)"),
@@ -9318,13 +9320,20 @@ TRIGGERED = set()
 
 def released(name):
     trig = RELEASE_TRIGGERS.get(name)
-    if not trig:
+    if not trig and name not in planning.FIXED:
         return False
     last = SCHED.get(name)
     try:
         last = datetime.strptime(last, "%Y-%m-%dT%H:%MZ").replace(tzinfo=timezone.utc) if last else None
     except Exception:
         last = None
+    # 21 déc. 2026 : rendez-vous fixes absents du calendrier (rapport COT) ; avant, il pouvait attendre plusieurs heures le vendredi soir
+    for n, t in planning.fixed(NOW):
+        if n == name and NOW - timedelta(minutes=150) <= t <= NOW - timedelta(minutes=1) and (last is None or last < t + timedelta(minutes=90)):
+            DIAG.setdefault("declenche", {})[name] = "rendez-vous fixe (%s)" % t.strftime("%Y-%m-%dT%H:%MZ")
+            return True
+    if not trig:
+        return False
     for e in ((PREVIOUS.get("calendar") or {}).get("events") or []):
         # 21 déc. 2026 : une publication « Low » avec un chiffre (inscriptions au chômage, revenus des ménages…) compte aussi
         if e.get("i") not in ("High", "Medium") and not (e.get("i") == "Low" and (e.get("f") or e.get("p"))):
@@ -9338,7 +9347,7 @@ def released(name):
             t = t.replace(tzinfo=timezone.utc) if t.tzinfo is None else t.astimezone(timezone.utc)
         except Exception:
             continue
-        if NOW - timedelta(minutes=150) <= t <= NOW - timedelta(minutes=2) and (last is None or last < t + timedelta(minutes=90)):
+        if NOW - timedelta(minutes=150) <= t <= NOW - timedelta(minutes=1) and (last is None or last < t + timedelta(minutes=90)):
             DIAG.setdefault("declenche", {})[name] = "%s %s (%s)" % (e.get("c"), e.get("t"), str(e["d"])[:16])
             return True
     return False
@@ -9350,6 +9359,8 @@ def due(name):
         return True
     if released(name):  # une publication qui le concerne vient de sortir
         TRIGGERED.add(name)
+        return True
+    if name == "ais" and ((PREVIOUS.get("risk_thermo") or {}).get("score") or 0) >= 75:  # tension : navires relevés à chaque passage
         return True
     # bloc dont les données attendues manquent encore (nouvelle série ajoutée au robot) : on le relance tout de suite
     if name == "ism" and not any("jobless" in k.lower() for k in ((PREVIOUS.get("ism") or {}).get("series") or {})):

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Robot 2 : le réparateur (13 déc. 2026, demande de l'utilisateur).
 
-Il passe juste après chaque passage du robot 1 (le robot 1 le lance à la fin de son travail) et une fois par heure en secours.
+Depuis le 21 déc. 2026, le robot 1 le lance seulement s'il a du travail (« --besoin » : panne réparable, chiffre douteux, publication
+qui vient de sortir) et au moins toutes les 2 h pour un contrôle complet ; un horaire GitHub sert de secours.
 1. Contrôle la publication du robot 1 (fichier lisible, passage récent) ; relance le robot 1 s'il est arrêté.
 2. Classe chaque source en échec selon sa cause : panne passagère, adresse changée, site qui refuse GitHub,
    programme à corriger, clé ou licence à fournir (ces deux dernières ne se réparent pas seules : elles sont seulement suivies).
@@ -30,6 +31,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import planning  # horaires des robots (scripts/planning.py)
 from datetime import datetime, timedelta, timezone
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -168,7 +170,7 @@ def check_publication(m):
         age = (NOW - datetime.strptime(m["generated"][:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc)).total_seconds() / 60
     except Exception:
         age = 9999
-    lim = 100 if WEEKEND else 45
+    lim = 110 if WEEKEND or planning.holiday(NOW, (m.get("calendar") or {}).get("events") or []) or (NOW.weekday() == 4 and NOW.hour >= 22) else 60  # 21 déc. 2026 : un passage par heure le week-end, toutes les 30 min la nuit
     STATE["robot1_age"] = round(age)
     if age > lim:
         pb = "dernier passage publié il y a %d min (normal : moins de %d min)" % (age, lim)
@@ -464,7 +466,7 @@ def rerun(blocks):
         json.dump({"carnet": CARNET, "ecarts": ECARTS}, f)  # le robot 1 essaie les nouvelles adresses et écarte les chiffres déjà jugés faux
     out = os.path.join(tmp, "repair.json")
     env = dict(os.environ, MF_ONLY=",".join(sorted(blocks)), MF_OUT=os.path.join(tmp, "macro.json"), MF_OUT_CACHE=os.path.join(tmp, "robot-cache.json"),
-               MF_REPAIR_OUT=out, MF_BUDGET="240", PYTHONUNBUFFERED="1")
+               MF_REPAIR_OUT=out, MF_AIS_SECONDS="75", MF_BUDGET="240", PYTHONUNBUFFERED="1")
     for k, f in (("MF_OUT_SEAS", "seasonal.json"), ("MF_OUT_HIST", "macro-history.json"), ("MF_OUT_SURP", "surprises.json"), ("MF_OUT_TA", "macro-ta.json"),
                  ("MF_OUT_ETF", "gold-etf.json"), ("MF_OUT_REACT", "reactions.json"), ("MF_OUT_GEO", "geo-history.json")):
         env[k] = os.path.join(tmp, f)  # le mode réparation n'écrit jamais dans les vrais fichiers du site
@@ -624,5 +626,40 @@ def main():
         len(SEEN), len(fixed), ", ".join(rerun_blocks) or "aucun", " ".join(files), time.time() - T0), flush=True)
 
 
+def besoin():
+    """21 déc. 2026 : le robot 1 pose la question à la fin de son passage ; le robot 2 n'est lancé que s'il a du travail.
+    Aucune action ici (ni relance, ni alerte, ni fichier écrit). Réponse : la raison, ou « » si rien à faire."""
+    m = load("macro.json")
+    if not isinstance(m, dict) or not m.get("sources"):
+        return "fichier du robot 1 illisible"
+    try:
+        age = (NOW - datetime.strptime(STATE["generated"], "%Y-%m-%dT%H:%MZ").replace(tzinfo=timezone.utc)).total_seconds() / 60
+    except Exception:
+        age = 9999
+    if age >= 115:
+        return "contrôle complet (toutes les 2 h)"
+    fixable = lambda c: c not in ("cle", "licence")
+    bad = {x["id"]: x for x in m["sources"] if isinstance(x, dict) and x.get("id") and not x.get("ok") and not str(x["id"]).startswith("robot.")}
+    keys = [sid for sid, x in bad.items() if fixable(classify(x))] + ["num:" + x[1] for x in check_numbers(m)]
+    # nouveau problème : tout de suite, trois passages de suite ; problème qui dure : une fois par heure
+    hot = [k for k in keys if STREAK.get(k, 0) < 3 or age >= 55]
+    if hot:
+        return "à réparer ou à vérifier : " + ", ".join(hot[:4])
+    gone = [p.get("id") for p in STATE.get("problems") or [] if fixable(p.get("cause")) and p.get("id") not in keys]
+    if gone:
+        return "problème disparu, journal à mettre à jour : " + ", ".join(str(x) for x in gone[:4])
+    for e in (m.get("calendar") or {}).get("events") or []:
+        t = planning.when(e)
+        if t and e.get("i") in ("High", "Medium") and e.get("a") and timedelta(0) <= NOW - t <= timedelta(minutes=12):
+            return "chiffre qui vient de sortir : %s %s" % (e.get("c"), e.get("t"))
+    return ""
+
+
 if __name__ == "__main__":
+    if "--besoin" in sys.argv:
+        try:
+            print(besoin())
+        except Exception as x:
+            print("contrôle impossible (%s)" % str(x)[:80])  # dans le doute, le robot 2 passe
+        sys.exit(0)
     main()

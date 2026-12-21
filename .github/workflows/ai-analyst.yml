@@ -20,7 +20,6 @@ on:
       - ".github/workflows/ai-analyst.yml"
 permissions:
   contents: write
-  actions: write   # relais : relancer le passage suivant (GitHub saute beaucoup de passages horaires)
 # 8 déc. 2026 : un passage est resté « en file d'attente » 4 h (chaîne de relance coupée) ; un envoi sur ce fichier en relance un.
 concurrency:
   group: ai-analyst
@@ -60,33 +59,5 @@ jobs:
           git config user.email "actions@users.noreply.github.com"
           # Un échec de publication ne doit jamais faire échouer le site : on le signale sans bloquer
           bash scripts/publish_data.sh "Analyste IA : mise à jour" ai-analyst.json ai-state.json ai-context.json tr.json ai-narrative.json || echo "Publication impossible ce passage-ci"
-  relais:
-    # 7 déc. 2026 : le cron horaire ne tournait que 2 à 3 fois par jour, d'où des récaps de séance en retard.
-    # Ce relais demande le passage suivant 20 min après la fin de celui-ci. Un passage sans tâche due ne fait aucun appel à l'IA
-    # (le plafond d'appels du jour, ai/config.json, reste la seule limite de coût).
-    needs: analyse
-    if: always() && github.ref == 'refs/heads/main'
-    concurrency:
-      group: ai-analyst-relay
-      cancel-in-progress: true
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v5   # 8 déc. 2026 : seulement le surveillant des passages
-        with:
-          sparse-checkout: scripts/watchdog.sh
-          sparse-checkout-cone-mode: false
-      - name: Demander le passage suivant
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          sleep 1200
-          bash scripts/watchdog.sh || true   # passages bloqués annulés (un passage coincé arrêtait toute la chaîne)
-          n=0
-          for st in queued pending waiting requested in_progress; do
-            k=$(gh run list -R "$GITHUB_REPOSITORY" -w ai-analyst.yml -s $st --json createdAt --jq '[.[] | select((now - (.createdAt | fromdateiso8601)) < 1800)] | length' 2>/dev/null || echo 0)   # 12 déc. 2026 : un passage « zombie » en attente depuis le 7 déc. bloquait tous les relais ; on ne compte que les attentes de moins de 30 min
-            n=$((n + ${k:-0}))
-          done
-          # le passage en cours est celui-ci (le relais) : on ne relance que s'il n'y en a pas d'autre
-          if [ "$n" -gt 1 ]; then echo "Un passage attend déjà : pas de relais"; exit 0; fi
-          gh workflow run ai-analyst.yml -R "$GITHUB_REPOSITORY" --ref main && echo "Passage suivant demandé" || echo "Relais impossible (le cron prendra le relais)"
+# 21 déc. 2026 : le relais (une machine attendait 20 min après chaque passage) est retiré. Le robot 1 lance cet analyste dès qu'une
+# tâche est due (ai_analyst.py avec AI_CHECK=1) ; le cron horaire et scripts/watchdog.sh servent de secours.

@@ -29,6 +29,7 @@ STATE_PATH = os.environ.get("AI_STATE", os.path.join(ROOT, "data", "ai-state.jso
 CTX_PATH = os.environ.get("AI_CTX", os.path.join(ROOT, "data", "ai-context.json"))
 MOCK = os.environ.get("AI_MOCK") == "1"
 DRY = os.environ.get("AI_DRY") == "1"
+CHECK = os.environ.get("AI_CHECK") == "1"   # 21 déc. 2026 : le robot 1 demande seulement s'il y a du travail (aucun appel à l'IA, rien d'autre écrit que le contexte de l'agent)
 FORCE = set(x for x in os.environ.get("AI_FORCE", "").split(",") if x)
 DISCLAIMER = "Analyse indicative générée par IA, pas un conseil financier."
 
@@ -1515,6 +1516,21 @@ RET_SCHEMA = """Schéma JSON exact à produire :
 Contraintes : un élément dans « paires » pour CHAQUE paire du contexte (avec son code exact), dans l'ordre du contexte. Le biais est la lecture à contre-courant, indicative, jamais une consigne."""
 
 
+def titles_due():
+    """Titres anglais nouveaux à traduire d'avance : au moins 20, ou quelques-uns qui attendent depuis 1 h."""
+    try:
+        import translate_titles as T
+        st = load_json(T.OUT, {})
+        if st.get("day") == TODAY and st.get("calls", 0) >= T.MAX_PER_DAY:
+            return ""
+        n = len(T.missing(T.collect(feeds=False), st))
+        old = parse_ts(st.get("generated"))
+        return "%d titres à traduire" % n if n >= 20 or (n and (not old or NOW - old > timedelta(minutes=60))) else ""
+    except Exception as e:
+        print("Titres non comptés : %s" % e)
+        return ""
+
+
 def main():
     cfg = load_json(CFG_PATH, None)
     if not cfg:
@@ -1540,10 +1556,13 @@ def main():
     lim = cfg["limits"]
     run = Runner(cfg, state)
 
-    if not MOCK and not DRY and not run.key:
+    if not MOCK and not DRY and not CHECK and not run.key:
         print("Clé %s absente : analyste IA non activé (le site affichera « non activé »)." % cfg["providers"][run.prov]["secret"])
         return 0
     bo = parse_ts(state.get("backoff_until"))
+    if bo and bo > NOW and CHECK:
+        print("BESOIN=%s" % titles_due())
+        return 0
     if bo and bo > NOW and not FORCE and not MOCK and not DRY:
         print("Pause jusqu'à %s UTC (%s)." % (iso(bo), state.get("last_error", "")))
         return 0
@@ -1634,6 +1653,12 @@ def main():
         print("Veille reportée : données du robot trop anciennes (%s)" % d.get("generated"))
         vdue = None
     print("Tâches prévues : %s%s ; appels du jour : %d/%d" % (", ".join(t[0] for t in tasks) or "aucune", " + veille (%s)" % vdue if vdue else "", state["calls"], lim["max_calls_per_day"]))
+    if CHECK:
+        names = [t[0] for t in tasks] + (["veille"] if vdue else [])
+        if state["calls"] >= lim["max_calls_per_day"]:
+            names = []
+        print("BESOIN=%s" % (", ".join(names) or titles_due()))
+        return 0
     if DRY:
         vc = build_veille_context(d, cfg, dict(react, _surprises=surprise_lines()))
         print("Taille du contexte de la veille : %d caractères (≈ %d mots)" % (len(vc), len(vc.split())))

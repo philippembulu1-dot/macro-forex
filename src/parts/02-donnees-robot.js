@@ -747,7 +747,7 @@
       h += '<div class="pad"><p class="warn">Le fichier du robot est introuvable' + (autoErr ? " (" + esc(autoErr) + ")" : "") + ". Le robot n'a probablement pas encore tourné : suivez le guide d'installation (Actions → Mise à jour des données → Run workflow).</p></div>";
       meta = "robot : aucun fichier";
     } else {
-      // 13 déc. 2026 : seuils resserrés (le robot passe toutes les 20 min environ, toutes les heures le week-end)
+      // 13 déc. 2026 : seuils resserrés (rythme : scripts/planning.py)
       var wk = [0, 6].indexOf(new Date().getUTCDay()) >= 0, lim = wk ? 4 : 2;
       var st = age <= lim ? "ok" : age <= 6 ? "old" : "ko";
       var ageTxt = age < 1 / 60 ? "à l'instant" : age < 1 ? "il y a " + Math.round(age * 60) + " min" : age < 48 ? "il y a " + Math.floor(age) + " h " + String(Math.floor((age % 1) * 60)).padStart(2, "0") : "il y a " + Math.round(age / 24) + " j";
@@ -757,7 +757,7 @@
       var lab = function (id) { var s0 = (AUTO.sources || []).filter(function (x) { return x.id === id; })[0]; return s0 ? s0.label : id; };
       h += '<div class="rbhero rb-' + st + '"><div class="rbmain"><span class="rbl">Dernier passage du robot</span><b class="rbt">' + esc(hm) + '</b><span class="rbd">' + esc(dd) + " · heure de Kinshasa · " + esc(ageTxt) + "</span></div>" +
         '<div class="rbside">' + badge(st, st === "ok" ? "robot actif" : st === "old" ? "robot en retard" : "robot arrêté ?") +
-        "<span>Rythme normal : toutes les 20 min environ en semaine, toutes les heures le week-end. Alerte si plus de " + lim + " h sans passage.</span>" +
+        "<span>Rythme normal : juste après chaque publication, toutes les 15 min en journée, 30 min la nuit, 1 h le week-end et les jours fériés. Alerte si plus de " + lim + " h sans passage.</span>" +
         (dg.seconde_chance ? "<span>Dernière seconde chance : " + esc(dg.seconde_chance) + "</span>" : "") +
         "<span>" + (sa.length ? "Pannes durables (alerte envoyée) : " + sa.map(function (k) { return esc(lab(k)); }).join(" ; ") : "Aucune panne durable en ce moment.") + "</span></div></div>";
       h += '<div id="r2box" class="r2box">' + r2Html() + "</div>"; /* 13 déc. 2026 : robot 2 (réparateur) */
@@ -798,7 +798,7 @@
   function r2Html() {
     var J = R2J;
     var head = '<div class="r2head"><h3>Robot 2 · le réparateur</h3><span class="r2when">' + (J ? "dernier contrôle " + r2Ago(J.generated) : R2_AT === 1 ? "lecture…" : "pas encore de contrôle publié") + "</span></div>";
-    var intro = '<p class="r2intro">Il passe après chaque passage du robot 1 : il classe chaque panne, relance seulement le bloc concerné et cherche une nouvelle adresse quand un flux a changé. Quand un chiffre paraît faux (saut anormal, date impossible), il le vérifie auprès d’une 2e source (BCE, Binance, Coinbase, FRED) : faux → il le retire du site ; vrai → il le garde ; pas de 2e source → « à vérifier ». Il n’invente jamais un chiffre. Si une panne dure, il vous alerte sur le téléphone.</p>';
+    var intro = '<p class="r2intro">Il passe dès qu\'une source tombe en panne, qu\'un chiffre paraît douteux ou qu\'une publication vient de sortir, et au moins toutes les 2 h : il classe chaque panne, relance seulement le bloc concerné et cherche une nouvelle adresse quand un flux a changé. Quand un chiffre paraît faux (saut anormal, date impossible), il le vérifie auprès d’une 2e source (BCE, Binance, Coinbase, FRED) : faux → il le retire du site ; vrai → il le garde ; pas de 2e source → « à vérifier ». Il n’invente jamais un chiffre. Si une panne dure, il vous alerte sur le téléphone.</p>';
     if (!J) return head + intro;
     var L = J.last || {}, P = J.problems || [], day = Date.now() - 864e5, JR = (J.journal || []).slice().reverse();
     var fixedDay = JR.filter(function (e) { return (e.res === "réparé" || e.res === "corrigé") && Date.parse(e.at) >= day; }).length;

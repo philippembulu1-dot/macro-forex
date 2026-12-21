@@ -1,13 +1,13 @@
 name: Robot 2 (réparateur)
 # 13 déc. 2026 (demande de l'utilisateur) : un deuxième robot qui contrôle le travail du robot 1 et répare ce qui peut l'être.
-# Lancé par le robot 1 à la fin de chaque passage (étape « Lancer le robot 2 ») et une fois par heure en secours.
+# Depuis le 21 déc. 2026 : lancé par le robot 1 seulement s'il a du travail (robot2.py --besoin) et au moins toutes les 2 h ; cron en secours.
 # Il classe chaque panne, cherche une nouvelle adresse pour les flux cassés (carnet lu par le robot 1), relance SEULEMENT
 # les blocs concernés, contrôle les chiffres (2e source : un chiffre faux est retiré du site ; 14 déc. 2026 : plus de fiches GitHub),
 # et publie son journal dans data/robot2.json (page « Données » du site). Détail : scripts/robot2.py.
 on:
   workflow_dispatch:
   schedule:
-    - cron: "41 * * * *"
+    - cron: "41 */2 * * *"
 permissions:
   contents: write   # publier robot2.json (et macro.json réparé) sur la branche data
   actions: write    # relancer le robot 1 s'il est arrêté

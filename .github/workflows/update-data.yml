@@ -1,14 +1,15 @@
 name: Mise à jour des données
 # Étape 3b (29 nov. 2026) : fin de la boucle continue.
-# - Un passage court (quelques minutes) toutes les 15 min en semaine, toutes les heures le week-end. Chaque bloc du robot
+# - 21 déc. 2026 : les horaires sont dans scripts/planning.py (90 s après chaque publication ; 15 min le jour, 30 min la nuit,
+#   1 h le week-end et les jours fériés). Le relais attend jusqu'à cette heure ; le cron ci-dessous n'est qu'un secours (étape « garde »).
+# - Chaque bloc du robot
 #   garde son propre rythme (PERIOD dans update_data.py) et est relu tout de suite après une publication qui le concerne
 #   (RELEASE_TRIGGERS) : les données lentes ne sont pas relues à chaque passage.
 # - Les données sont publiées sur la branche « data » (un seul commit, réécrit à chaque passage) : main ne grossit plus.
 # - Une fois par jour, un instantané des fichiers principaux est posé sur main (secours si la branche data est illisible).
 on:
   schedule:
-    - cron: "*/15 * * * 1-5"   # semaine : GitHub retarde parfois les passages de 5 à 30 min ; le panneau « Fraîcheur » reste l'arbitre
-    - cron: "7 * * * 0,6"    # week-end (marchés fermés) : une fois par heure
+    - cron: "9,39 * * * *"   # secours : ne fait rien si le passage prévu n'est pas en retard
   workflow_dispatch:
   push:
     branches: [main]
@@ -27,14 +28,14 @@ jobs:
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      go: ${{ steps.garde.outputs.go }}
+      next: ${{ steps.plan.outputs.next }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - name: Lecteur de fichiers Excel (indice géopolitique GPR)
-        run: |
-          pip install --quiet xlrd==2.0.1 || echo "xlrd indisponible, l'indice GPR sera noté en échec"
       - name: Reprendre les dernières données publiées (branche data)
         run: |
           # le robot part de sa dernière publication : mémoires, historiques et horaires des blocs
@@ -45,7 +46,17 @@ jobs:
           for i in 1 2 3 4; do if git fetch -q origin data; then ok=1; break; fi; echo "Lecture de la branche data impossible (essai $i), nouvel essai"; sleep $((i * 10)); done
           if [ "$ok" = 1 ]; then git checkout -q FETCH_HEAD -- data/ && git reset -q && echo "Données reprises de la branche data"
           else echo "::error::Branche data illisible : passage arrêté sans rien publier pour ne pas écraser l'historique"; exit 1; fi
+      - name: Garde (cron de secours)
+        id: garde
+        run: |
+          go=oui; if [ "${{ github.event_name }}" = "schedule" ]; then go=$(python scripts/planning.py garde || echo oui); fi
+          echo "Passage : $go"; echo "go=$go" >> "$GITHUB_OUTPUT"
+      - name: Lecteur de fichiers Excel (indice géopolitique GPR)
+        if: steps.garde.outputs.go != 'non'
+        run: |
+          pip install --quiet xlrd==2.0.1 || echo "xlrd indisponible, l'indice GPR sera noté en échec"
       - name: Récupérer les données
+        if: steps.garde.outputs.go != 'non'
         env:
           PYTHONUNBUFFERED: "1"
           MYFXBOOK_EMAIL: ${{ secrets.MYFXBOOK_EMAIL }}
@@ -64,12 +75,25 @@ jobs:
           ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
           MF_FULL: ${{ github.event_name == 'push' && '1' || '0' }}
         run: python scripts/update_data.py
+      - name: Heure du prochain passage et contexte de l'agent
+        id: plan
+        if: steps.garde.outputs.go != 'non'
+        env:
+          AI_CHECK: "1"
+        run: |
+          # le contexte de l'agent (data/ai-context.json) suit les données du robot, même quand l'analyste IA n'est pas lancé
+          python scripts/ai_analyst.py > /tmp/ia.txt 2>&1 || true
+          tail -5 /tmp/ia.txt
+          echo "ia=$(sed -n 's/^BESOIN=//p' /tmp/ia.txt | tail -1)" >> "$GITHUB_OUTPUT"
+          echo "next=$(python scripts/planning.py ecrire || true)" >> "$GITHUB_OUTPUT"
       - name: Publier sur la branche data
+        if: steps.garde.outputs.go != 'non'
         run: |
           git config user.name "macro-forex-robot"
           git config user.email "actions@users.noreply.github.com"
-          bash scripts/publish_data.sh "Données mises à jour" macro.json calendar.json geo-journal.json ais.json comtrade.json seasonal.json macro-ta.json macro-history.json surprises.json reactions.json gold-etf.json geo-history.json cot-history.json acces.json robot-cache.json sd-index.json $(cd data && ls sd-*.json 2>/dev/null | grep -v sd-index.json | tr '\n' ' ')
+          bash scripts/publish_data.sh "Données mises à jour" plan.json ai-context.json macro.json calendar.json geo-journal.json ais.json comtrade.json seasonal.json macro-ta.json macro-history.json surprises.json reactions.json gold-etf.json geo-history.json cot-history.json acces.json robot-cache.json sd-index.json $(cd data && ls sd-*.json 2>/dev/null | grep -v sd-index.json | tr '\n' ' ')
       - name: Instantané quotidien sur main (secours)
+        if: steps.garde.outputs.go != 'non'
         run: |
           git config user.name "macro-forex-robot"
           git config user.email "actions@users.noreply.github.com"
@@ -94,23 +118,28 @@ jobs:
             sleep 5
           done
           echo "Instantané impossible aujourd'hui (non bloquant)"; exit 0
-      - name: Lancer le robot 2 (réparateur)
-        # 13 déc. 2026 : le robot 2 contrôle ce passage et répare ce qui peut l'être (.github/workflows/robot-2.yml)
-        if: always() && github.ref == 'refs/heads/main'
+      - name: Lancer le robot 2 et l'analyste IA s'ils ont du travail
+        # 21 déc. 2026 : avant, le robot 2 passait après chaque passage (17 passages utiles sur 157) et l'analyste IA toutes les 20 min
+        if: always() && github.ref == 'refs/heads/main' && steps.garde.outputs.go != 'non'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run robot-2.yml -R "$GITHUB_REPOSITORY" --ref main || echo "Robot 2 non lancé (non bloquant)"
+          IA: ${{ steps.plan.outputs.ia }}
+        run: |
+          r2="passage du robot 1 en échec"
+          if [ "${{ job.status }}" = "success" ]; then r2=$(python scripts/robot2.py --besoin | tail -1); fi
+          if [ -n "$r2" ]; then echo "Robot 2 lancé : $r2"; gh workflow run robot-2.yml -R "$GITHUB_REPOSITORY" --ref main || echo "Robot 2 non lancé (non bloquant)"; else echo "Robot 2 : rien à faire"; fi
+          if [ -n "$IA" ]; then echo "Analyste IA lancé : $IA"; gh workflow run ai-analyst.yml -R "$GITHUB_REPOSITORY" --ref main || echo "Analyste IA non lancé (non bloquant)"; else echo "Analyste IA : rien à faire"; fi
   # Relais de secours (29 nov. 2026) : le cron de GitHub saute souvent des passages (1 seul en 10 h le 29 nov.).
-  # Après chaque passage, on attend 10 min (semaine) ou 40 min (week-end), puis on relance le robot si aucun passage
+  # Après chaque passage, on attend l'heure donnée par scripts/planning.py, puis on relance le robot si aucun passage
   # n'attend déjà. Le cron reste en place : si la chaîne casse, il la relance au passage suivant.
   relais:
     needs: update
-    if: always()
+    if: always() && needs.update.outputs.go != 'non'
     concurrency:   # un seul relais à la fois : le plus récent remplace l'ancien (pas de chaînes en double)
       group: update-relay
       cancel-in-progress: true
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v5   # 8 déc. 2026 : seulement le surveillant des passages
         with:
@@ -119,29 +148,12 @@ jobs:
       - name: Demander le passage suivant
         env:
           GH_TOKEN: ${{ github.token }}
+          NEXT: ${{ needs.update.outputs.next }}
         run: |
-          # Attente normale : 10 min (semaine) ou 20 min (week-end). Si une publication d'impact moyen ou fort tombe avant,
-          # on se cale 90 s après elle : le chiffre réel arrive sur le site 2 à 3 min après sa publication.
-          python3 - > /tmp/wait <<'PY'
-          import datetime as dt, json, os, sys, urllib.request
-          now = dt.datetime.now(dt.timezone.utc)
-          w = 1200 if now.isoweekday() >= 6 else 600
-          try:
-              u = "https://raw.githubusercontent.com/%s/data/data/calendar.json" % os.environ["GITHUB_REPOSITORY"]
-              cal = json.load(urllib.request.urlopen(u, timeout=20))
-              for e in (cal.get("calendar") or {}).get("events") or []:
-                  if e.get("i") not in ("High", "Medium") or e.get("a"):
-                      continue
-                  t = dt.datetime.fromisoformat(e["d"].replace("Z", "+00:00")).astimezone(dt.timezone.utc)
-                  s = (t - now).total_seconds() + 90
-                  if 30 < s < w:
-                      w = s
-                      print("Calé sur :", e.get("c"), e.get("t"), e["d"], file=sys.stderr)
-          except Exception as x:
-              print("Calendrier illisible :", x, file=sys.stderr)
-          print(int(max(60, w)))
-          PY
-          w=$(cat /tmp/wait); echo "Attente : $w s"; sleep "$w"
+          # heure absente (passage en échec) : 10 min
+          w=$(( $(date -u -d "${NEXT:-+10 minutes}" +%s) - $(date -u +%s) )) || w=600
+          [ "$w" -lt 5 ] && w=5; [ "$w" -gt 3900 ] && w=3900
+          echo "Attente : $w s (jusqu'à ${NEXT:-dans 10 min})"; sleep "$w"
           bash scripts/watchdog.sh || true   # passages bloqués annulés, analyste IA relancé s'il est arrêté depuis 3 h
           n=0
           for st in queued pending waiting requested; do

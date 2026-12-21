@@ -2674,7 +2674,7 @@
       h += '<div class="pad"><p class="warn">Le fichier du robot est introuvable' + (autoErr ? " (" + esc(autoErr) + ")" : "") + ". Le robot n'a probablement pas encore tourné : suivez le guide d'installation (Actions → Mise à jour des données → Run workflow).</p></div>";
       meta = "robot : aucun fichier";
     } else {
-      // 13 déc. 2026 : seuils resserrés (le robot passe toutes les 20 min environ, toutes les heures le week-end)
+      // 13 déc. 2026 : seuils resserrés (rythme : scripts/planning.py)
       var wk = [0, 6].indexOf(new Date().getUTCDay()) >= 0, lim = wk ? 4 : 2;
       var st = age <= lim ? "ok" : age <= 6 ? "old" : "ko";
       var ageTxt = age < 1 / 60 ? "à l'instant" : age < 1 ? "il y a " + Math.round(age * 60) + " min" : age < 48 ? "il y a " + Math.floor(age) + " h " + String(Math.floor((age % 1) * 60)).padStart(2, "0") : "il y a " + Math.round(age / 24) + " j";
@@ -2684,7 +2684,7 @@
       var lab = function (id) { var s0 = (AUTO.sources || []).filter(function (x) { return x.id === id; })[0]; return s0 ? s0.label : id; };
       h += '<div class="rbhero rb-' + st + '"><div class="rbmain"><span class="rbl">Dernier passage du robot</span><b class="rbt">' + esc(hm) + '</b><span class="rbd">' + esc(dd) + " · heure de Kinshasa · " + esc(ageTxt) + "</span></div>" +
         '<div class="rbside">' + badge(st, st === "ok" ? "robot actif" : st === "old" ? "robot en retard" : "robot arrêté ?") +
-        "<span>Rythme normal : toutes les 20 min environ en semaine, toutes les heures le week-end. Alerte si plus de " + lim + " h sans passage.</span>" +
+        "<span>Rythme normal : juste après chaque publication, toutes les 15 min en journée, 30 min la nuit, 1 h le week-end et les jours fériés. Alerte si plus de " + lim + " h sans passage.</span>" +
         (dg.seconde_chance ? "<span>Dernière seconde chance : " + esc(dg.seconde_chance) + "</span>" : "") +
         "<span>" + (sa.length ? "Pannes durables (alerte envoyée) : " + sa.map(function (k) { return esc(lab(k)); }).join(" ; ") : "Aucune panne durable en ce moment.") + "</span></div></div>";
       h += '<div id="r2box" class="r2box">' + r2Html() + "</div>"; /* 13 déc. 2026 : robot 2 (réparateur) */
@@ -2725,7 +2725,7 @@
   function r2Html() {
     var J = R2J;
     var head = '<div class="r2head"><h3>Robot 2 · le réparateur</h3><span class="r2when">' + (J ? "dernier contrôle " + r2Ago(J.generated) : R2_AT === 1 ? "lecture…" : "pas encore de contrôle publié") + "</span></div>";
-    var intro = '<p class="r2intro">Il passe après chaque passage du robot 1 : il classe chaque panne, relance seulement le bloc concerné et cherche une nouvelle adresse quand un flux a changé. Quand un chiffre paraît faux (saut anormal, date impossible), il le vérifie auprès d’une 2e source (BCE, Binance, Coinbase, FRED) : faux → il le retire du site ; vrai → il le garde ; pas de 2e source → « à vérifier ». Il n’invente jamais un chiffre. Si une panne dure, il vous alerte sur le téléphone.</p>';
+    var intro = '<p class="r2intro">Il passe dès qu\'une source tombe en panne, qu\'un chiffre paraît douteux ou qu\'une publication vient de sortir, et au moins toutes les 2 h : il classe chaque panne, relance seulement le bloc concerné et cherche une nouvelle adresse quand un flux a changé. Quand un chiffre paraît faux (saut anormal, date impossible), il le vérifie auprès d’une 2e source (BCE, Binance, Coinbase, FRED) : faux → il le retire du site ; vrai → il le garde ; pas de 2e source → « à vérifier ». Il n’invente jamais un chiffre. Si une panne dure, il vous alerte sur le téléphone.</p>';
     if (!J) return head + intro;
     var L = J.last || {}, P = J.problems || [], day = Date.now() - 864e5, JR = (J.journal || []).slice().reverse();
     var fixedDay = JR.filter(function (e) { return (e.res === "réparé" || e.res === "corrigé") && Date.parse(e.at) >= day; }).length;
@@ -7942,11 +7942,11 @@
   var GX_AKC = { tk: ["pétrolier", "#cd4158"], cg: ["cargo (conteneurs, vrac)", "#277ab4"], pa: ["passagers", "#048f5d"], mil: ["militaire", "#19160e"], fi: ["pêche", "#845bbd"], ot: ["autre", "#373122"], "?": ["type inconnu", "#635e51"] };
   function gxAk(t) { t = +t; return !t && t !== 0 ? "?" : t >= 80 && t <= 89 ? "tk" : t >= 70 && t <= 79 ? "cg" : t >= 60 && t <= 69 ? "pa" : t === 35 ? "mil" : t === 30 ? "fi" : t ? "ot" : "?"; }
   function gxAisAge() { return AIS && AIS.generated ? Math.round((Date.now() - Date.parse(AIS.generated)) / 6e4) : null; }
-  function gxAisFresh() { var a = gxAisAge(); return a === null ? null : a <= 45; }
+  function gxAisFresh() { var a = gxAisAge(); return a === null ? null : a <= 75; }
   function gxAisZoneHtml(zid, short) {
     var z = AIS && AIS.zones && AIS.zones[zid]; if (!z) return "";
     if (!z.n && !z.day_n) return short ? '<span class="gxais old">AIS : zone non couverte par les stations gratuites</span>' : '<p class="gxaisp old"><b>En direct (AIS)</b> · ' + esc(z.fr) + " : aucune station AIS gratuite ne capte cette zone pour l'instant. Ce n'est pas un comptage : le passage n'est pas forcément vide. Voir l'état FMI PortWatch et les titres ci-dessous.</p>";
-    var a = gxAisAge(), old = a > 45, t = "<b>" + z.n + "</b> navire" + (z.n > 1 ? "s" : "") + " vu" + (z.n > 1 ? "s" : "") + (z.tk ? ", dont " + z.tk + " pétrolier" + (z.tk > 1 ? "s" : "") + (z.tkstop ? " (" + z.tkstop + " à l'arrêt)" : "") : "") + (z.cg ? ", " + z.cg + " cargo" + (z.cg > 1 ? "s" : "") : "") + (z.mil ? ", " + z.mil + " militaire" + (z.mil > 1 ? "s" : "") : "") + (z.stop ? " · " + z.stop + " à l'arrêt au total" : "");
+    var a = gxAisAge(), old = a > 75, t = "<b>" + z.n + "</b> navire" + (z.n > 1 ? "s" : "") + " vu" + (z.n > 1 ? "s" : "") + (z.tk ? ", dont " + z.tk + " pétrolier" + (z.tk > 1 ? "s" : "") + (z.tkstop ? " (" + z.tkstop + " à l'arrêt)" : "") : "") + (z.cg ? ", " + z.cg + " cargo" + (z.cg > 1 ? "s" : "") : "") + (z.mil ? ", " + z.mil + " militaire" + (z.mil > 1 ? "s" : "") : "") + (z.stop ? " · " + z.stop + " à l'arrêt au total" : "");
     var dy = typeof z.day_n === "number" ? " · aujourd'hui : " + z.day_n + " navires distincts" + (z.day_tk ? " (dont " + z.day_tk + " pétroliers)" : "") + (z.yday ? " ; hier : " + z.yday[0] + (z.yday[1] ? " (" + z.yday[1] + " pétroliers)" : "") : "") : "";
     t += dy;
     if (short) return '<span class="gxais' + (old ? " old" : "") + '">AIS ' + (old ? "ancien" : "en direct") + " : " + t.replace(/<\/?b>/g, "") + "</span>";
@@ -15859,7 +15859,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-21T17:57:24"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-21T18:11:43"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

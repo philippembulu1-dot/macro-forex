@@ -2,7 +2,7 @@
 # Surveillant des passages (étape 6 du plan, 8 déc. 2026), lancé par les relais des workflows.
 # 1. Un passage resté « en file d'attente » plus de 30 min est annulé : sinon le relais croit qu'un passage attend
 #    et ne relance plus rien (la chaîne s'arrête, c'est ce qui a bloqué l'analyste IA 4 h le 7 déc.).
-# 2. Si l'analyste IA n'a fini aucun passage depuis 3 h, un passage est demandé.
+# 2. Si l'analyste IA n'a fini aucun passage depuis 6 h, un passage est demandé (21 déc. 2026 : il ne passe plus que s'il a du travail).
 # Chaque action est signalée sur le téléphone (ntfy), au plus une fois par heure pour le même problème.
 # Utilise seulement le jeton temporaire du workflow (GH_TOKEN = github.token). Ne fait jamais échouer le relais.
 set -u
@@ -54,7 +54,7 @@ last=$(gh run list -R "$REPO" -w ai-analyst.yml -s completed -L 1 --json created
 if [ -n "$last" ] && [ "$last" != "null" ]; then
   age=$(( (now - $(date -u -d "$last" +%s)) / 60 ))
   echo "Analyste IA : dernier passage terminé il y a $age min"
-  if [ "$age" -ge 180 ]; then
+  if [ "$age" -ge 360 ]; then
     busy=0
     for st in queued pending waiting requested in_progress; do
       k=$(gh run list -R "$REPO" -w ai-analyst.yml -s "$st" --json databaseId --jq length 2>/dev/null || echo 0)
@@ -62,7 +62,7 @@ if [ -n "$last" ] && [ "$last" != "null" ]; then
     done
     if [ "$busy" -eq 0 ]; then
       gh workflow run ai-analyst.yml -R "$REPO" --ref main >/dev/null 2>&1 && echo "Passage de l'analyste IA demandé"
-      if [ "${minute#0}" -lt 15 ]; then
+      if [ "$age" -ge 720 ] && [ "${minute#0}" -lt 15 ]; then
         alerte "Terminal : analyste IA arrêté" "Aucun passage de l'analyste IA depuis $((age / 60)) h. Un passage vient d'être relancé."
       fi
     fi

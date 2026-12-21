@@ -7,8 +7,8 @@ Historique complet du projet (sources vérifiées, pièges, décisions, détail 
 - Site : https://philippembulu1-dot.github.io/macro-forex/ — dépôt `philippembulu1-dot/macro-forex`, on travaille directement sur **`main`** (pousser soi-même, sans demander ; jamais de force-push).
 - Focus : or (XAU/USD), indices, 8 devises majeures. Budget zéro : tout gratuit, sans carte bancaire.
 - Site : `index.html` (coquille), **`src/parts/*.js`** (programme en 11 modules, assemblés en `src/app.js` par `python scripts/build_app.py` ; ne jamais modifier `src/app.js` directement), **`styles/app.css`** (style), `sw.js` (application installable).
-- Robot : `scripts/update_data.py` (Python standard), workflow `.github/workflows/update-data.yml` (toutes les 15 min en semaine, 1 h le week-end, + job « relais » qui relance le passage suivant car le cron GitHub saute des passages). Données publiées sur la branche **`data`** (un seul commit réécrit), instantané quotidien sur `main`. Le robot ne tourne que depuis `main`.
-- Autres : `ai-analyst.yml` (analyste IA, horaire), `sonde.yml` (tester une adresse depuis GitHub avant de la déclarer utilisable), `site-audit.yml` (audit du vrai site), `desktop/` (application Windows).
+- Robot : `scripts/update_data.py` (Python standard), workflow `.github/workflows/update-data.yml` (horaires dans `scripts/planning.py` : 90 s après chaque publication, 15 min le jour, 30 min la nuit, 1 h le week-end et les jours fériés ; le job « relais » attend cette heure puis relance, le cron n'est qu'un secours ; robot 2 et analyste IA lancés par le robot 1 seulement s'ils ont du travail). Données publiées sur la branche **`data`** (un seul commit réécrit), instantané quotidien sur `main`. Le robot ne tourne que depuis `main`.
+- Autres : `ai-analyst.yml` (analyste IA), `sonde.yml` (tester une adresse depuis GitHub avant de la déclarer utilisable), `site-audit.yml` (audit du vrai site), `desktop/` (application Windows).
 
 ## Règles non négociables
 1. Pas de journal de trading.

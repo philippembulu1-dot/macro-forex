@@ -91,7 +91,14 @@ def feed_titles(url):
     return out[:60]
 
 
-def collect():
+def missing(texts, st):
+    """Textes sans traduction. « same » : textes que l'IA rend tels quels (noms propres…) ; avant le 21 déc. 2026, ils étaient
+    redemandés à chaque passage et usaient le quota du jour pour rien."""
+    tr, same = st.get("tr") or {}, st.get("same") or {}
+    return [t for t in texts if t not in tr and t not in same]
+
+
+def collect(feeds=True):
     texts = []
     try:
         with open(DATA, encoding="utf-8") as f:
@@ -105,7 +112,7 @@ def collect():
                 texts += [x for x in SENT.split(norm(ev.get(k) or "")) if x]
     except Exception as e:
         print("macro.json illisible :", e)
-    for u in FEEDS:
+    for u in FEEDS if feeds else []:
         try:
             texts += feed_titles(u)
         except Exception as e:
@@ -167,7 +174,8 @@ def main():
     texts = collect()
     for t in texts:
         seen[t] = today
-    todo = [t for t in texts if t not in tr]
+    same = st.get("same") or {}
+    todo = missing(texts, st)
     print("%d textes repérés, %d déjà traduits, %d à traduire" % (len(texts), len(texts) - len(todo), len(todo)))
 
     key = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -195,6 +203,8 @@ def main():
                 b = norm(b)
                 if b and b != a:
                     tr[a] = b
+                else:
+                    same[a] = today
             st["model"] = model
             time.sleep(4)
         if todo and calls >= MAX_PER_DAY:
@@ -204,10 +214,13 @@ def main():
     lim = (now.timestamp() - KEEP_DAYS * 86400)
     keep = {k: v for k, v in tr.items() if k in seen and datetime.strptime(seen[k], "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp() >= lim}
     if len(keep) > MAX_ENTRIES:
-        keep = dict(sorted(keep.items(), key=lambda kv: seen[kv[0]], reverse=True)[:MAX_ENTRIES])
+        # 21 déc. 2026 : les titres encore affichés d'abord ; sinon ils étaient retirés, puis retraduits à chaque passage
+        cur = set(texts)
+        keep = dict(sorted(keep.items(), key=lambda kv: (kv[0] in cur, seen[kv[0]]), reverse=True)[:MAX_ENTRIES])
     seen = {k: seen[k] for k in keep}
     out = {"generated": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "day": day, "calls": calls, "model": st.get("model"),
-           "count": len(keep), "pending": len([t for t in texts if t not in keep]), "error": err, "tr": keep, "seen": seen}
+           "count": len(keep), "pending": len([t for t in texts if t not in keep and t not in same]), "error": err, "tr": keep, "seen": seen,
+           "same": {k: v for k, v in same.items() if k in set(texts) or v == today}}
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     print("tr.json : %d traductions, %d en attente%s" % (len(keep), out["pending"], (" — " + err) if err else ""))
