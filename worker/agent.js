@@ -241,6 +241,8 @@ const ART_SKIP = { "investingLive": /investinglive\.com\/(?:education|es)\//, /*
 function feedCf(url, sec) { const t = /^https:\/\/news\.google\.com\//.test(url) ? 300 : /fxstreet\.com/.test(url) ? 300 : sec; return { cacheEverything: true, cacheTtlByStatus: { "200-299": t, "300-399": 0, "400-599": t >= 300 ? 300 : 60 } }; }
 /* 22 déc. 2026 : un site qui répond « trop de demandes » (429) ou « indisponible » (503) n'est plus redemandé chaque minute : pause
    (durée qu'il indique, sinon 3 min pour FinancialJuice, 15 min pour FXStreet, 5 min pour les autres) ; sa dernière bonne version est resservie. */
+/* date sans fuseau (Investing.com : « 2026-12-22 08:24:41 », heure UTC) : lue en UTC partout */
+function pdt(s) { s = xmlText(s).trim(); if (/^\d{4}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d)?$/.test(s)) s = s.replace(" ", "T") + "Z"; return Date.parse(s); }
 const pauseKey = url => new Request("https://relais.cache/pause/" + encodeURIComponent(url));
 async function feedFetch(url, init) {
   if (await caches.default.match(pauseKey(url))) return { ok: false, status: 429, paused: true };
@@ -278,21 +280,21 @@ async function liveArticles(req, ctx) {
   if (!count("art:" + ip, 3600e3, 1200)) return new Response(JSON.stringify({ error: "trop de demandes" }), { status: 429, headers: h });
   const ck = new Request("https://relais.cache/art/" + g), cache = caches.default, hit = await cache.match(ck);
   if (hit) return new Response(await hit.text(), { headers: h }); /* un seul calcul par minute pour tous les appareils */
-  const out = [], ok = {};
+  const out = [], ok = {}, vieux = {};
   await Promise.all(ART_LIVE[g].map(async ([src, k, url]) => {
     try {
       const ing = url.startsWith("ing:"), r = await feedFetch(ing ? url.slice(4) : url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; MacroForexTerminal/1.0)", "Accept": ing ? "text/html" : "application/rss+xml, application/xml, text/xml" }, cf: feedCf(url, 50) });
       /* 21 déc. 2026 : un site refuse par moments : sa dernière bonne version est resservie (gardée 1 h) */
       const lk = new Request("https://relais.cache/artf/" + encodeURIComponent(url)); let raw;
       if (r.ok) { raw = await r.text(); if (/<(?:item|entry|url)[\s>]|class="card/.test(raw)) await cache.put(lk, new Response(raw, { headers: { "Cache-Control": "max-age=3600" } })); }
-      else { const old = await cache.match(lk); if (!old) { ok[src] = "http " + r.status; return; } raw = await old.text(); }
+      else { const old = await cache.match(lk); if (!old) { ok[src] = "http " + r.status; return; } raw = await old.text(); vieux[src] = r.paused ? "pause" : "http " + r.status; }
       let x = raw.slice(0, ing ? 400000 : 150000); if (x.slice(0, 400).includes("<urlset")) x = mapToFeed(x); /* les plus récents seulement : le robot prend le reste (limite de calcul) */
       if (ing) { const c = ingCards(x); c.forEach(i => out.push(Object.assign(i, { src: src, k: k }))); ok[src] = c.length; return; }
-      const items = (x.match(/<(item|entry)[\s>][\s\S]*?<\/(item|entry)>/g) || []).map(i => [Date.parse(xmlText((i.match(/<(?:pubDate|dc:date|published|updated)>([\s\S]*?)<\//) || [])[1])) || 0, i]).sort((a, b) => b[0] - a[0]).map(a => a[1]).slice(0, 30); /* plus récents d'abord (certains flux ne sont pas triés) */
+      const items = (x.match(/<(item|entry)[\s>][\s\S]*?<\/(item|entry)>/g) || []).map(i => [pdt((i.match(/<(?:pubDate|dc:date|published|updated)>([\s\S]*?)<\//) || [])[1]) || 0, i]).sort((a, b) => b[0] - a[0]).map(a => a[1]).slice(0, 30); /* plus récents d'abord (certains flux ne sont pas triés) */
       let n = 0;
       items.forEach(it => {
         const gt = tag => { const m = it.match(new RegExp("<" + tag + "[^>]*>([\\s\\S]*?)</" + tag + ">", "i")); return m ? m[1] : ""; };
-        const t = xmlText(gt("title")), ts = Date.parse(xmlText(gt("pubDate")) || xmlText(gt("dc:date")) || xmlText(gt("published")) || xmlText(gt("updated")));
+        const t = xmlText(gt("title")), ts = pdt(xmlText(gt("pubDate")) || xmlText(gt("dc:date")) || xmlText(gt("published")) || xmlText(gt("updated")));
         let l = xmlText(gt("link")); if (!l) { const m = it.match(/<link[^>]*rel=['"]alternate['"][^>]*href=['"]([^'"]+)['"]/i) || it.match(/<link[^>]*href=['"]([^'"]+)['"]/i); l = m ? m[1].replace(/&amp;/g, "&") : ""; }
         const um = l.match(/[?&]url=([^&]+)/); if (/bing\.com/.test(l) && um) l = decodeURIComponent(um[1]); /* Bing : adresse réelle de l'article */
         if (!t || isNaN(ts) || !/^https?:\/\//.test(l) || (ART_SKIP[src] && ART_SKIP[src].test(l))) return;
@@ -302,7 +304,7 @@ async function liveArticles(req, ctx) {
       ok[src] = n;
     } catch (e) { ok[src] = "erreur"; }
   }));
-  const body = JSON.stringify({ at: Date.now(), g: g, ok: ok, items: dedupLink(out) });
+  const body = JSON.stringify({ at: Date.now(), g: g, ok: ok, vieux: vieux, items: dedupLink(out) });
   ctx.waitUntil(cache.put(ck, new Response(body, { headers: { "Cache-Control": "max-age=50" } })));
   return new Response(body, { headers: h });
 }
@@ -323,7 +325,7 @@ async function news(req, ctx) {
   const h = { "Access-Control-Allow-Origin": ORIGIN, "Vary": "Origin", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "max-age=30" };
   const ip = req.headers.get("CF-Connecting-IP") || "?";
   if (!count("n:" + ip, 3600e3, 900)) return new Response(JSON.stringify({ error: "trop de demandes" }), { status: 429, headers: h });
-  const out = [], ok = {}, gr = Math.max(0, Math.min(NEWS_MORE.length, parseInt(new URL(req.url).searchParams.get("g") || "0", 10) || 0));
+  const out = [], ok = {}, vieux = {}, gr = Math.max(0, Math.min(NEWS_MORE.length, parseInt(new URL(req.url).searchParams.get("g") || "0", 10) || 0));
   const gk = new Request("https://relais.cache/newsg/" + gr), gh = gr ? await caches.default.match(gk) : null;
   if (gh) return new Response(await gh.text(), { headers: h }); /* groupes 1 et 2 : un seul calcul par minute */
   await Promise.all((gr ? NEWS_MORE[gr - 1] : NEWS_FEEDS).map(async ([src, k, url]) => {
@@ -333,17 +335,17 @@ async function news(req, ctx) {
       const ck = new Request("https://relais.cache/news/" + encodeURIComponent(src + "|" + k + (/latest\.xml/.test(url) ? "|liste" : /investing\.com/.test(url) ? "|" + url : ""))), cache = caches.default;
       let x = null;
       if (r.ok) { x = await r.text(); if (x.slice(0, 400).includes("<urlset")) x = mapToFeed(x); if (src === "investingLive") x = x.slice(0, 120000); if (/<item[\s>]/.test(x)) await cache.put(ck, new Response(x, { headers: { "Cache-Control": "max-age=1800" } })); }
-      else { const old = await cache.match(ck); if (old) { x = await old.text(); } else { if (typeof ok[src] !== "number") ok[src] = "http " + r.status; return; } }
+      else { const old = await cache.match(ck); if (old) { x = await old.text(); vieux[src] = r.paused ? "pause" : "http " + r.status; } else { if (typeof ok[src] !== "number") ok[src] = "http " + r.status; return; } }
       if (src === "BNN Bloomberg") x = x.replace(/-0[45]00<\/pubDate>/g, "+0000</pubDate>"); /* 21 déc. 2026 : heure UTC étiquetée « -0400 » (4 h d'avance) */
       let items = x.match(/<item[\s>][\s\S]*?<\/item>/g) || [];
       if (src === "Reuters" && /investing\.com/.test(url)) items = items.filter(i => /<author>\s*(?:<!\[CDATA\[)?\s*Reuters\b/i.test(i)); /* dépêches Reuters seulement */
       const gn = url.startsWith("https://news.google.com/"); /* Google (et The Guardian, 22 déc. 2026) ne trient pas par date : les plus récents d'abord */
-      items = items.map(i => [Date.parse(xmlText((i.match(/<(?:pubDate|dc:date)>([\s\S]*?)<\//) || [])[1])) || 0, i]).sort((a, b) => b[0] - a[0]).map(a => a[1]);
+      items = items.map(i => [pdt((i.match(/<(?:pubDate|dc:date)>([\s\S]*?)<\//) || [])[1]) || 0, i]).sort((a, b) => b[0] - a[0]).map(a => a[1]);
       let n = 0;
       items.slice(0, gn ? 60 : gr ? 25 : 40).forEach(it => {
         const g = tag => { const m = it.match(new RegExp("<" + tag + "[^>]*>([\\s\\S]*?)</" + tag + ">", "i")); return m ? m[1] : ""; };
         let t = xmlText(g("title")).replace(/^FinancialJuice:\s*/i, ""); if (gn) t = t.replace(/\s+-\s+(Reuters|AP News|apnews\.com|reuters\.com)$/i, "");
-        const ts = Date.parse(xmlText(g("pubDate")) || xmlText(g("dc:date")));
+        const ts = pdt(xmlText(g("pubDate")) || xmlText(g("dc:date")));
         let l = xmlText(g("link")); if (!l) { const m = it.match(/<link[^>]*href="([^"]+)"/i); l = m ? m[1] : ""; }
         if (!t || isNaN(ts) || !/^https?:\/\//.test(l) || (src === "investingLive" && ART_SKIP[src].test(l))) return;
         let dx = gn ? "" : xmlText(g("description")).slice(0, 600); if (dx === t || /^FinancialJuice/i.test(dx)) dx = "";
@@ -355,7 +357,7 @@ async function news(req, ctx) {
     } catch (e) { ok[src] = "erreur"; }
   }));
   const all = dedupLink(out).sort((a, b) => (a.ts < b.ts ? 1 : -1));
-  const body = JSON.stringify({ at: Date.now(), ok: ok, items: all.slice(0, 220) });
+  const body = JSON.stringify({ at: Date.now(), ok: ok, vieux: vieux, items: all.slice(0, 220) }); /* vieux : sources resservies depuis leur dernière bonne version (refus ou pause) */
   if (gr && out.length) ctx.waitUntil(caches.default.put(gk, new Response(body, { headers: { "Cache-Control": "max-age=50" } })));
   return new Response(body, { headers: h });
 }

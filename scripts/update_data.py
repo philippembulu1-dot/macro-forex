@@ -7291,7 +7291,7 @@ FLASH_FEEDS = [
     ("DW", "marchés", ["https://rss.dw.com/rdf/rss-en-bus", "https://rss.dw.com/rdf/rss-en-all"]),
     ("NPR Économie", "marchés", ["https://feeds.npr.org/1006/rss.xml"]),
     # Sites de traders (8 nov. 2026) : flux direct d'abord ; si le site refuse les serveurs de GitHub, titres via Bing Actualités (adresse réelle)
-    ("FXStreet", "trader", ["https://www.fxstreet.com/rss/news", B + "site%3Afxstreet.com"]),
+    ("FXStreet", "trader", ["https://www.fxstreet.com/rss/news", "https://news.google.com/rss/search?q=site:fxstreet.com+when:6h&hl=en-US&gl=US&ceid=US:en", B + "site%3Afxstreet.com"]),  # 22 déc. 2026 : FXStreet refuse GitHub ; Google (environ 15 min) avant Bing (7 h)
     ("FXEmpire", "trader", ["https://www.fxempire.com/api/v1/en/articles/rss/news", B + "site%3Afxempire.com"]),
     ("Investing.com", "trader", ["https://www.investing.com/rss/news_1.rss", B + "site%3Ainvesting.com+forex+OR+gold+OR+dollar"]),
     ("MarketPulse (OANDA)", "trader", ["https://www.marketpulse.com/feed/", B + "site%3Amarketpulse.com"]),
@@ -7386,6 +7386,14 @@ def do_flash(data):
                 if name.startswith(FLASH_GEN):  # médias généralistes : faits divers, sport, culture écartés
                     got = [g for g in got if flash_relevant(g["t"])]
                 got = [g for g in got if not off_topic(g["t"])]  # 13 déc. 2026 : sport, spectacle, faits divers écartés partout
+                if gn and not name.startswith(("Reuters", "AP ")):  # 22 déc. 2026 : autre site lu par Google (FXStreet) : suffixe retiré, lien réel retrouvé
+                    end_ = time.time() + 30
+                    for g in got:
+                        g["t"] = re.sub(r"\s[-\u2013]\s*(FXStreet|FX Street)\s*$", "", g["t"]).strip()
+                        g["x"] = ""
+                        u = gnews_resolve(g.get("l"), end_)
+                        if u:
+                            g["l"] = u
                 if name.startswith("Reuters") or (gn and name.startswith("AP ")):
                     sfx = r"\s[-\u2013]\s*(Reuters|AP News|apnews\.com)\s*$"
                     got = [g for g in got if re.search(sfx, g["t"]) and (not gn or flash_relevant(re.sub(sfx, "", g["t"])))][:25]  # sport et faits divers écartés ; 25 = plafond par source
