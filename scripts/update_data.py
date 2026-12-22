@@ -7370,7 +7370,8 @@ def do_flash(data):
         err = None
         for k, url in enumerate(urls):
             try:
-                raw = "" if url.startswith("il:") else http("fl_%s_%d.xml" % (re.sub(r"\W", "", name), k), url, tries=1, timeout=20)
+                direct = not re.search(r"news\.google\.com|bing\.com", url)  # 22 déc. 2026 : flux du site relu 2 fois avant Bing (Action Forex : 8 h de retard par Bing)
+                raw = "" if url.startswith("il:") else http("fl_%s_%d.xml" % (re.sub(r"\W", "", name), k), url, tries=2 if direct else 1, timeout=25 if direct else 20)
                 if name == "BNN Bloomberg":  # 21 déc. 2026 : heure UTC mais étiquetée « -0400 » (4 h d'avance, vérifié sur leurs pages)
                     raw = re.sub(rb"-0[45]00</pubDate>", b"+0000</pubDate>", raw) if isinstance(raw, bytes) else re.sub(r"-0[45]00</pubDate>", "+0000</pubDate>", raw)
                 got = il_news("fl_il") if url.startswith("il:") else parse_feed(raw)

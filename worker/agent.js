@@ -186,7 +186,14 @@ const NEWS_MORE = [
    ["NPR Économie", "marchés", "https://feeds.npr.org/1006/rss.xml"],
    ["The Guardian Économie", "marchés", "https://www.theguardian.com/business/rss"]],
   [["Reuters + AP", "marchés", GN3("(site:reuters.com+OR+site:apnews.com)")], /* une seule demande : Google refuse la 2e (429) quand elles partent ensemble */
-   ["The Guardian Monde", "monde", "https://www.theguardian.com/world/rss"]]];
+   ["The Guardian Monde", "monde", "https://www.theguardian.com/world/rss"]],
+  /* 22 déc. 2026 (demande : « pas que ces deux mais les autres aussi ») : sources du fil lues jusqu'ici par le robot seul (15 à 60 min) ;
+     mêmes noms que le robot. Action Forex passait par Bing (8 h de retard) quand son flux ne répondait pas aux serveurs de GitHub. */
+  [["Action Forex", "trader", "https://www.actionforex.com/feed/"],
+   ["FXEmpire", "trader", "https://www.fxempire.com/api/v1/en/articles/rss/news"],
+   ["Investing.com", "trader", "https://www.investing.com/rss/news_1.rss"],
+   ["MarketPulse (OANDA)", "trader", "https://www.marketpulse.com/feed/"],
+   ["DW", "marchés", "https://rss.dw.com/rdf/rss-en-bus"]]];
 /* 18 déc. 2026 (demande : « les articles à la sortie de chaque article ») : les flux des « Articles du jour » lus en direct par le
    relais, une fois par minute, en 5 groupes (limite de calcul Cloudflare). Mêmes noms de sources que le robot. Sources passant par
    Google Actualités (liens à retrouver) ou filtrées (Lloyds Bank) : laissées au robot. ING : page « Latest » (le flux RSS n'a que 10 titres). */
@@ -212,7 +219,8 @@ const ART_LIVE = [
    ["BabyPips", "forex", "https://www.babypips.com/feed.rss"],
    ["Wolf Street", "macro", "https://wolfstreet.com/feed/"],
    ["OilPrice", "matières", "https://oilprice.com/rss/main"],
-   ["SCMP économie (Chine)", "macro", "https://www.scmp.com/rss/92/feed"]],
+   ["SCMP économie (Chine)", "macro", "https://www.scmp.com/rss/92/feed"],
+   ["Fed de New York (Liberty Street)", "macro", "https://libertystreeteconomics.newyorkfed.org/feed/"]],
   [["ActionForex technique", "forex", "https://www.actionforex.com/category/action-insight/feed/"],
    ["FXEmpire", "forex", "https://www.fxempire.com/api/v1/en/articles/rss/forecasts"],
    ["Econbrowser", "macro", "https://econbrowser.com/feed"],
@@ -261,7 +269,7 @@ async function liveArticles(req, ctx) {
       else { const old = await cache.match(lk); if (!old) { ok[src] = "http " + r.status; return; } raw = await old.text(); }
       let x = raw.slice(0, ing ? 400000 : 150000); if (x.slice(0, 400).includes("<urlset")) x = mapToFeed(x); /* les plus récents seulement : le robot prend le reste (limite de calcul) */
       if (ing) { const c = ingCards(x); c.forEach(i => out.push(Object.assign(i, { src: src, k: k }))); ok[src] = c.length; return; }
-      const items = (x.match(/<(item|entry)[\s>][\s\S]*?<\/(item|entry)>/g) || []).slice(0, 30);
+      const items = (x.match(/<(item|entry)[\s>][\s\S]*?<\/(item|entry)>/g) || []).map(i => [Date.parse(xmlText((i.match(/<(?:pubDate|dc:date|published|updated)>([\s\S]*?)<\//) || [])[1])) || 0, i]).sort((a, b) => b[0] - a[0]).map(a => a[1]).slice(0, 30); /* plus récents d'abord (certains flux ne sont pas triés) */
       let n = 0;
       items.forEach(it => {
         const gt = tag => { const m = it.match(new RegExp("<" + tag + "[^>]*>([\\s\\S]*?)</" + tag + ">", "i")); return m ? m[1] : ""; };
@@ -309,8 +317,8 @@ async function news(req, ctx) {
       else { const old = await cache.match(ck); if (old) { x = await old.text(); } else { ok[src] = "http " + r.status; return; } }
       if (src === "BNN Bloomberg") x = x.replace(/-0[45]00<\/pubDate>/g, "+0000</pubDate>"); /* 21 déc. 2026 : heure UTC étiquetée « -0400 » (4 h d'avance) */
       let items = x.match(/<item[\s>][\s\S]*?<\/item>/g) || [];
-      const gn = url.startsWith("https://news.google.com/"); /* Google ne trie pas par date : les plus récents d'abord */
-      if (gn) items = items.map(i => [Date.parse((i.match(/<pubDate>([^<]+)/) || [])[1]) || 0, i]).sort((a, b) => b[0] - a[0]).map(a => a[1]);
+      const gn = url.startsWith("https://news.google.com/"); /* Google (et The Guardian, 22 déc. 2026) ne trient pas par date : les plus récents d'abord */
+      items = items.map(i => [Date.parse(xmlText((i.match(/<(?:pubDate|dc:date)>([\s\S]*?)<\//) || [])[1])) || 0, i]).sort((a, b) => b[0] - a[0]).map(a => a[1]);
       let n = 0;
       items.slice(0, gn ? 60 : gr ? 25 : 40).forEach(it => {
         const g = tag => { const m = it.match(new RegExp("<" + tag + "[^>]*>([\\s\\S]*?)</" + tag + ">", "i")); return m ? m[1] : ""; };
