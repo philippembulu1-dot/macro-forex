@@ -921,7 +921,9 @@
       if (c === "USD" || !(q = /^(\d{4})-Q(\d)$/.exec(o.t || ""))) return null; /* États-Unis : le calendrier donne un rythme annualisé, autre mesure */
       var x = tvEU(IND_CC[c], REL_GDP[k]); if (!x || !x.d || ageDays(x.d) > 120) return null;
       var y = +x.d.slice(0, 4), qq = Math.ceil(+x.d.slice(5, 7) / 3) - 1; if (!qq) { qq = 4; y--; }
-      return y * 4 + qq > +q[1] * 4 + +q[2] ? { v: x.v, p: x.prev !== null && x.prev !== undefined ? x.prev : o.v, per: "T" + qq + " " + y, src: "calendrier économique (TradingView), « " + x.t + " », publié le " + x.d } : null;
+      /* 22 déc. 2026 : une révision du même trimestre (2e estimation, chiffre définitif) remplace aussi l'ancien chiffre (Royaume-Uni : T3 définitif 0,6 % le 22 déc., l'OCDE avait encore 0,7 %) */
+      var cq = y * 4 + qq, oq = +q[1] * 4 + +q[2], rev = cq === oq && Math.abs(x.v - o.v) >= 0.05 && ageDays(x.d) <= 60;
+      return cq > oq || rev ? { v: x.v, p: x.prev !== null && x.prev !== undefined ? x.prev : rev ? o.p : o.v, per: "T" + qq + " " + y, src: "calendrier économique (TradingView), « " + x.t + " », publié le " + x.d + (rev ? " (chiffre plus récent pour le même trimestre)" : "") } : null;
     }
     var R = c === "USD" ? REL_US[k] : k === "cpi" || (k === "core" && c === "EUR") ? [null, 1] : null; if (!R) return null;
     as = relAsof(k, c); t = c === "USD" ? tvUS(R[0]) : tvInd(k, c); if (!as || !t || !t.dd) return null;
