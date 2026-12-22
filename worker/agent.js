@@ -244,9 +244,16 @@ function feedCf(url, sec) { const t = /^https:\/\/news\.google\.com\//.test(url)
 /* date sans fuseau (Investing.com : « 2026-12-22 08:24:41 », heure UTC) : lue en UTC partout */
 function pdt(s) { s = xmlText(s).trim(); if (/^\d{4}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d)?$/.test(s)) s = s.replace(" ", "T") + "Z"; return Date.parse(s); }
 const pauseKey = url => new Request("https://relais.cache/pause/" + encodeURIComponent(url));
+/* 22 déc. 2026 (« avant ça marchait ») : FinancialJuice et FXStreet refusaient le relais après une matinée de tests (dizaines d'appels).
+   Chaque flux est maintenant gardé par le relais lui-même avec son heure de lecture : jamais redemandé avant son délai minimum, quel que
+   soit le nombre d'appareils ou d'appels (FinancialJuice 75 s, FXStreet et Google 5 min, les autres 45 s). */
+const feedMin = url => /^https:\/\/news\.google\.com\//.test(url) || /fxstreet\.com/.test(url) ? 300 : /financialjuice/.test(url) ? 75 : 45;
 async function feedFetch(url, init) {
-  if (await caches.default.match(pauseKey(url))) return { ok: false, status: 429, paused: true };
+  const c = caches.default, lk = new Request("https://relais.cache/last/" + encodeURIComponent(url)), last = await c.match(lk);
+  if (last && Date.now() - (+last.headers.get("x-at") || 0) < feedMin(url) * 1000) { const t = await last.text(); return { ok: true, status: 200, cached: true, text: async () => t }; }
+  if (await c.match(pauseKey(url))) return { ok: false, status: 429, paused: true };
   const r = await fetch(url, init);
+  if (r.ok) { const t = await r.text(); await c.put(lk, new Response(t, { headers: { "Cache-Control": "max-age=7200", "x-at": String(Date.now()) } })); return { ok: true, status: r.status, text: async () => t }; }
   if (r.status === 429 || r.status === 503) {
     const ra = parseInt(r.headers.get("Retry-After") || "", 10), def = /financialjuice/.test(url) ? 180 : /fxstreet/.test(url) ? 900 : 300;
     await caches.default.put(pauseKey(url), new Response("1", { headers: { "Cache-Control": "max-age=" + Math.min(1800, ra > 0 ? ra : def) } }));
@@ -326,7 +333,7 @@ async function news(req, ctx) {
   const ip = req.headers.get("CF-Connecting-IP") || "?";
   if (!count("n:" + ip, 3600e3, 900)) return new Response(JSON.stringify({ error: "trop de demandes" }), { status: 429, headers: h });
   const out = [], ok = {}, vieux = {}, gr = Math.max(0, Math.min(NEWS_MORE.length, parseInt(new URL(req.url).searchParams.get("g") || "0", 10) || 0));
-  const gk = new Request("https://relais.cache/newsg/" + gr), gh = gr ? await caches.default.match(gk) : null;
+  const gk = new Request("https://relais.cache/newsg/" + gr), gh = await caches.default.match(gk); /* 22 déc. 2026 : groupe 0 aussi, un calcul pour tous */
   if (gh) return new Response(await gh.text(), { headers: h }); /* groupes 1 et 2 : un seul calcul par minute */
   await Promise.all((gr ? NEWS_MORE[gr - 1] : NEWS_FEEDS).map(async ([src, k, url]) => {
     try {
@@ -358,7 +365,7 @@ async function news(req, ctx) {
   }));
   const all = dedupLink(out).sort((a, b) => (a.ts < b.ts ? 1 : -1));
   const body = JSON.stringify({ at: Date.now(), ok: ok, vieux: vieux, items: all.slice(0, 220) }); /* vieux : sources resservies depuis leur dernière bonne version (refus ou pause) */
-  if (gr && out.length) ctx.waitUntil(caches.default.put(gk, new Response(body, { headers: { "Cache-Control": "max-age=50" } })));
+  if (out.length) ctx.waitUntil(caches.default.put(gk, new Response(body, { headers: { "Cache-Control": "max-age=" + (gr ? 50 : 40) } })));
   return new Response(body, { headers: h });
 }
 // Traduction (3 déc. 2026) : le relais appelle le service Google gratuit (gtx) et garde chaque traduction 7 jours en mémoire
