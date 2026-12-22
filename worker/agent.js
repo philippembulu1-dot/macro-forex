@@ -238,7 +238,7 @@ const ART_SKIP = { "investingLive": /investinglive\.com\/(?:education|es)\//, /*
   "Investing.com": /\/news\/(?:sec-filings|company-news|stock-market-news|cryptocurrency-news|insider-trading-news|analyst-ratings|earnings|transcripts|pro)\//,
   "Investing.com forex": /\/news\/(?:sec-filings|company-news|insider-trading-news)\// };
 /* durée de mémoire d'un flux : Google 5 min, FXStreet 10 min et une seule adresse (ils refusent les demandes trop fréquentes, 429), les autres à chaque minute ; un refus est gardé une minute (5 pour ces deux-là) */
-function feedCf(url, sec) { const t = /^https:\/\/news\.google\.com\//.test(url) ? 300 : /fxstreet\.com/.test(url) ? 300 : sec; return { cacheEverything: true, cacheTtlByStatus: { "200-299": t, "300-399": 0, "400-599": t >= 300 ? 300 : 60 } }; }
+function feedCf(url, sec) { const t = /^https:\/\/news\.google\.com\//.test(url) ? 300 : /fxstreet\.com/.test(url) ? 600 : /financialjuice/.test(url) ? 90 : sec; /* 22 déc. 2026 : FinancialJuice accepte environ 1 lecture par minute et par adresse ; FXStreet refuse dès 5 min */ return { cacheEverything: true, cacheTtlByStatus: { "200-299": t, "300-399": 0, "400-599": t >= 300 ? 300 : 60 } }; }
 /* 22 déc. 2026 : un site qui répond « trop de demandes » (429) ou « indisponible » (503) n'est plus redemandé chaque minute : pause
    (durée qu'il indique, sinon 3 min pour FinancialJuice, 15 min pour FXStreet, 5 min pour les autres) ; sa dernière bonne version est resservie. */
 /* date sans fuseau (Investing.com : « 2026-12-22 08:24:41 », heure UTC) : lue en UTC partout */
