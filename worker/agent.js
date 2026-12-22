@@ -193,7 +193,14 @@ const NEWS_MORE = [
    ["FXEmpire", "trader", "https://www.fxempire.com/api/v1/en/articles/rss/news"],
    ["Investing.com", "trader", "https://www.investing.com/rss/news_1.rss"],
    ["MarketPulse (OANDA)", "trader", "https://www.marketpulse.com/feed/"],
-   ["DW", "marchés", "https://rss.dw.com/rdf/rss-en-bus"]]];
+   ["DW", "marchés", "https://rss.dw.com/rdf/rss-en-bus"]],
+  /* 22 déc. 2026 (demande : « règle ça » sur Reuters en retard) : Google refuse le plus souvent le relais (429). Investing.com republie les
+     dépêches Reuters (auteur « Reuters ») dans ses flux publics : seules celles-ci sont gardées. L'AP n'a pas d'équivalent (son site refuse les robots). */
+  [["Reuters", "monde", "https://www.investing.com/rss/news_287.rss"],
+   ["Reuters", "monde", "https://www.investing.com/rss/news_289.rss"],
+   ["Reuters", "marchés", "https://www.investing.com/rss/news_14.rss"],
+   ["Reuters", "marchés", "https://www.investing.com/rss/news.rss"],
+   ["Reuters", "marchés", "https://www.investing.com/rss/news_11.rss"]]];
 /* 18 déc. 2026 (demande : « les articles à la sortie de chaque article ») : les flux des « Articles du jour » lus en direct par le
    relais, une fois par minute, en 5 groupes (limite de calcul Cloudflare). Mêmes noms de sources que le robot. Sources passant par
    Google Actualités (liens à retrouver) ou filtrées (Lloyds Bank) : laissées au robot. ING : page « Latest » (le flux RSS n'a que 10 titres). */
@@ -231,7 +238,19 @@ const ART_SKIP = { "investingLive": /investinglive\.com\/(?:education|es)\//, /*
   "Investing.com": /\/news\/(?:sec-filings|company-news|stock-market-news|cryptocurrency-news|insider-trading-news|analyst-ratings|earnings|transcripts|pro)\//,
   "Investing.com forex": /\/news\/(?:sec-filings|company-news|insider-trading-news)\// };
 /* durée de mémoire d'un flux : Google 5 min, FXStreet 10 min et une seule adresse (ils refusent les demandes trop fréquentes, 429), les autres à chaque minute ; un refus est gardé une minute (5 pour ces deux-là) */
-function feedCf(url, sec) { const t = /^https:\/\/news\.google\.com\//.test(url) ? 300 : /fxstreet\.com/.test(url) ? 600 : sec; return { cacheEverything: true, cacheTtlByStatus: { "200-299": t, "300-399": 0, "400-599": t >= 300 ? 300 : 60 } }; }
+function feedCf(url, sec) { const t = /^https:\/\/news\.google\.com\//.test(url) ? 300 : /fxstreet\.com/.test(url) ? 300 : sec; return { cacheEverything: true, cacheTtlByStatus: { "200-299": t, "300-399": 0, "400-599": t >= 300 ? 300 : 60 } }; }
+/* 22 déc. 2026 : un site qui répond « trop de demandes » (429) ou « indisponible » (503) n'est plus redemandé chaque minute : pause
+   (durée qu'il indique, sinon 3 min pour FinancialJuice, 15 min pour FXStreet, 5 min pour les autres) ; sa dernière bonne version est resservie. */
+const pauseKey = url => new Request("https://relais.cache/pause/" + encodeURIComponent(url));
+async function feedFetch(url, init) {
+  if (await caches.default.match(pauseKey(url))) return { ok: false, status: 429, paused: true };
+  const r = await fetch(url, init);
+  if (r.status === 429 || r.status === 503) {
+    const ra = parseInt(r.headers.get("Retry-After") || "", 10), def = /financialjuice/.test(url) ? 180 : /fxstreet/.test(url) ? 900 : 300;
+    await caches.default.put(pauseKey(url), new Response("1", { headers: { "Cache-Control": "max-age=" + Math.min(1800, ra > 0 ? ra : def) } }));
+  }
+  return r;
+}
 /* plan de site « actualités » (<url> avec <news:title>) lu comme un flux ordinaire */
 function mapToFeed(x) { return x.replace(/<url>/g, "<item>").replace(/<\/url>/g, "</item>").replace(/<(\/?)loc>/g, "<$1link>").replace(/<(\/?)news:title>/g, "<$1title>").replace(/<(\/?)news:publication_date>/g, "<$1pubDate>").replace(/<xhtml:link[^>]*>/g, ""); }
 /* même article dans la liste et dans le flux : une seule ligne, avec le résumé et la photo du flux */
@@ -262,10 +281,10 @@ async function liveArticles(req, ctx) {
   const out = [], ok = {};
   await Promise.all(ART_LIVE[g].map(async ([src, k, url]) => {
     try {
-      const ing = url.startsWith("ing:"), r = await fetch(ing ? url.slice(4) : url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; MacroForexTerminal/1.0)", "Accept": ing ? "text/html" : "application/rss+xml, application/xml, text/xml" }, cf: feedCf(url, 50) });
+      const ing = url.startsWith("ing:"), r = await feedFetch(ing ? url.slice(4) : url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; MacroForexTerminal/1.0)", "Accept": ing ? "text/html" : "application/rss+xml, application/xml, text/xml" }, cf: feedCf(url, 50) });
       /* 21 déc. 2026 : un site refuse par moments : sa dernière bonne version est resservie (gardée 1 h) */
       const lk = new Request("https://relais.cache/artf/" + encodeURIComponent(url)); let raw;
-      if (r.ok) { raw = await r.text(); if (/fxstreet\.com/.test(url)) await cache.put(lk, new Response(raw, { headers: { "Cache-Control": "max-age=3600" } })); }
+      if (r.ok) { raw = await r.text(); if (/<(?:item|entry|url)[\s>]|class="card/.test(raw)) await cache.put(lk, new Response(raw, { headers: { "Cache-Control": "max-age=3600" } })); }
       else { const old = await cache.match(lk); if (!old) { ok[src] = "http " + r.status; return; } raw = await old.text(); }
       let x = raw.slice(0, ing ? 400000 : 150000); if (x.slice(0, 400).includes("<urlset")) x = mapToFeed(x); /* les plus récents seulement : le robot prend le reste (limite de calcul) */
       if (ing) { const c = ingCards(x); c.forEach(i => out.push(Object.assign(i, { src: src, k: k }))); ok[src] = c.length; return; }
@@ -309,14 +328,15 @@ async function news(req, ctx) {
   if (gh) return new Response(await gh.text(), { headers: h }); /* groupes 1 et 2 : un seul calcul par minute */
   await Promise.all((gr ? NEWS_MORE[gr - 1] : NEWS_FEEDS).map(async ([src, k, url]) => {
     try {
-      const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; MacroForexTerminal/1.0)", "Accept": "application/rss+xml, application/xml, text/xml" }, cf: feedCf(url, 45) }); /* Google : une demande toutes les 5 min au plus, il refuse souvent les adresses de Cloudflare (le robot reste la source sûre de Reuters et AP) */
+      const r = await feedFetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; MacroForexTerminal/1.0)", "Accept": "application/rss+xml, application/xml, text/xml" }, cf: feedCf(url, 45) }); /* Google : une demande toutes les 5 min au plus, il refuse souvent les adresses de Cloudflare (le robot reste la source sûre de Reuters et AP) */
       /* 7 déc. 2026 : si un site refuse (FinancialJuice répond parfois 429), on ressert sa dernière version reçue (gardée 30 min) */
-      const ck = new Request("https://relais.cache/news/" + encodeURIComponent(src + "|" + k + (/latest\.xml/.test(url) ? "|liste" : ""))), cache = caches.default;
+      const ck = new Request("https://relais.cache/news/" + encodeURIComponent(src + "|" + k + (/latest\.xml/.test(url) ? "|liste" : /investing\.com/.test(url) ? "|" + url : ""))), cache = caches.default;
       let x = null;
       if (r.ok) { x = await r.text(); if (x.slice(0, 400).includes("<urlset")) x = mapToFeed(x); if (src === "investingLive") x = x.slice(0, 120000); if (/<item[\s>]/.test(x)) await cache.put(ck, new Response(x, { headers: { "Cache-Control": "max-age=1800" } })); }
-      else { const old = await cache.match(ck); if (old) { x = await old.text(); } else { ok[src] = "http " + r.status; return; } }
+      else { const old = await cache.match(ck); if (old) { x = await old.text(); } else { if (typeof ok[src] !== "number") ok[src] = "http " + r.status; return; } }
       if (src === "BNN Bloomberg") x = x.replace(/-0[45]00<\/pubDate>/g, "+0000</pubDate>"); /* 21 déc. 2026 : heure UTC étiquetée « -0400 » (4 h d'avance) */
       let items = x.match(/<item[\s>][\s\S]*?<\/item>/g) || [];
+      if (src === "Reuters" && /investing\.com/.test(url)) items = items.filter(i => /<author>\s*(?:<!\[CDATA\[)?\s*Reuters\b/i.test(i)); /* dépêches Reuters seulement */
       const gn = url.startsWith("https://news.google.com/"); /* Google (et The Guardian, 22 déc. 2026) ne trient pas par date : les plus récents d'abord */
       items = items.map(i => [Date.parse(xmlText((i.match(/<(?:pubDate|dc:date)>([\s\S]*?)<\//) || [])[1])) || 0, i]).sort((a, b) => b[0] - a[0]).map(a => a[1]);
       let n = 0;

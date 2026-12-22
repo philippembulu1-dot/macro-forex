@@ -395,3 +395,6 @@ Avant d'ajouter des indicateurs, **rechercher sur le web et citer des sources** 
   - Articles du jour : Fed de New York (Liberty Street) ajoutée au relais (groupe 3).
   - Fausses alertes de la mesure : BNN Bloomberg (heure déjà corrigée par le relais), Marc to Market (date de mise à jour du blog, pas d'article neuf).
   - Restent au robot seul (Google ou Bing, qui refusent souvent le relais) : Reuters Monde, AP Monde, Reuters et Bloomberg géopolitique, Nasdaq matières, Lloyds Bank, World Gold Council.
+- **« Règle ça » sur les 3 limites (22 déc., 9 h 50)** :
+  - Reuters : nouveau groupe `/n?g=4` du relais, dépêches Reuters republiées par Investing.com (flux publics World, Politics, Economy, All News, Commodities ; seuls les articles dont l'auteur est « Reuters » sont gardés). Google reste la 2e voie (robot). L'AP n'a pas d'équivalent public (apnews.com refuse les robots, 403) : reste au robot via Google.
+  - FinancialJuice et FXStreet : `feedFetch` met une source en pause quand elle répond 429/503 (durée Retry-After, sinon 3 min FinancialJuice, 15 min FXStreet, 5 min les autres) au lieu de redemander chaque minute ; la dernière bonne version est resservie (maintenant pour tous les flux des articles du jour). FXStreet relu toutes les 5 min (avant 10).

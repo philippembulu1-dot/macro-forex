@@ -6741,13 +6741,13 @@
       LN.g = LN.g || {}; LN.g[0] = j; LN.via = "relais"; LN.relayAt = j.at; lnRelay();
     }).catch(function () { LN.relayOff = Date.now() + 3 * 6e4; pollNewsDirect(); });
     /* 21 déc. 2026 : Reuters, AP, The Guardian, BBC Monde, France 24, NPR, Bloomberg Économie et Politique aussi en direct (avant : robot seul).
-       22 déc. 2026 : groupe 3 = Action Forex, FXEmpire, Investing.com, MarketPulse, DW.
+       22 déc. 2026 : groupe 3 = Action Forex, FXEmpire, Investing.com, MarketPulse, DW ; groupe 4 = dépêches Reuters republiées par Investing.com.
        Un groupe en panne garde sa dernière réponse 15 min ; le robot reste la 2e source. */
-    [1, 2, 3].forEach(function (g) { lnGet(MF_RELAY + "/n?g=" + g, 15000).then(function (x) { var j = JSON.parse(x); if (!j.items || !j.items.length) return; LN.g = LN.g || {}; LN.g[g] = j; if (LN.via === "relais" && LN.g[0]) lnRelay(); }).catch(function () { /* groupe suivant à la prochaine minute */ }); });
+    [1, 2, 3, 4].forEach(function (g) { lnGet(MF_RELAY + "/n?g=" + g, 15000).then(function (x) { var j = JSON.parse(x); if (!j.items || !j.items.length) return; LN.g = LN.g || {}; LN.g[g] = j; if (LN.via === "relais" && LN.g[0]) lnRelay(); }).catch(function () { /* groupe suivant à la prochaine minute */ }); });
   }
   function lnRelay() {
       var ok = {}, seen = {}, out = [], all = [];
-      [0, 1, 2, 3].forEach(function (g) { var j = LN.g[g]; if (!j || (g && Date.now() - j.at > 15 * 6e4)) return; all = all.concat(j.items); Object.keys(j.ok || {}).forEach(function (k) { if (k === "Reuters + AP") return; /* Google refuse par moments le relais : le robot fournit alors Reuters et AP */ ok[k] = typeof j.ok[k] === "number" && j.ok[k] > 0 ? 1 : 0; }); });
+      [0, 1, 2, 3, 4].forEach(function (g) { var j = LN.g[g]; if (!j || (g && Date.now() - j.at > 15 * 6e4)) return; all = all.concat(j.items); Object.keys(j.ok || {}).forEach(function (k) { if (k === "Reuters + AP") return; /* Google refuse par moments le relais : le robot fournit alors Reuters et AP */ ok[k] = typeof j.ok[k] === "number" && j.ok[k] > 0 ? 1 : 0; }); });
       LN.ok = ok;
       all.forEach(function (i) { if (/^(Reuters|AP News)$/.test(i.src) && !NEWS_REL.test(i.t)) return; /* fil complet de l'agence : sujets de marché et géopolitique seulement */
         var x = { t: i.t, x: i.x || "", l: i.l, ts: i.ts, d: String(i.ts).slice(0, 10), src: i.src, k: i.k, u: LN_URG.test(i.t), a: lnTag(i.t), live: 1 };
@@ -15892,7 +15892,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-22T08:24:46"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-22T08:44:08"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];
