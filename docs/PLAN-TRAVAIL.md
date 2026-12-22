@@ -38,12 +38,12 @@ Créé le 8 déc. 2026 après le diagnostic complet du terminal, puis revu aprè
 
 ## Les étapes, dans l'ordre
 
-### Étape 1 : économiser les données mobiles — FAITE le 8 déc. (en attente de ta validation)
+### Étape 1 : économiser les données mobiles — FAITE le 8 déc., validée le 22 déc.
 - **Problème** : le site relit `macro.json` (environ 690 Ko) toutes les 5 min, même s'il n'a pas changé. Jusqu'à environ 60 Mo par jour, écran ouvert.
 - **Travail** : le robot publie un petit fichier `version` de quelques octets. Le site ne relit le gros fichier que si la version a changé. La relecture s'arrête aussi quand l'onglet est caché.
 - **Validé quand** : une relecture sans changement coûte moins de 1 Ko, et les données restent à jour (badge de fraîcheur correct).
 
-### Étape 2 : contrôle automatique avant chaque envoi — FAITE le 8 déc. (en attente de ta validation)
+### Étape 2 : contrôle automatique avant chaque envoi — FAITE le 8 déc., validée le 22 déc.
 - **Problème** : aucun test automatique ; une erreur de syntaxe ou un nom de variable en double peut vider une page sans prévenir.
 - **Travail** : un automatisme GitHub qui vérifie à chaque envoi :
   - la syntaxe de `app.js` (Node sur GitHub) et du robot (Python) ;
@@ -94,7 +94,7 @@ Puis les restes de l'ancien aspect encore présents dans Or, En direct, Drivers 
   - Fed du 9 déc. : TradingView avait bien le chiffre (4,25 %). Défaut trouvé et corrigé le 15 déc. : une décision de banque centrale dont l'heure varie (BoJ : 03:30 UTC chez Forex Factory, 02:30 chez TradingView) ne recevait pas son chiffre. **À constater en vrai** : BoE et BCE le 17 déc., BoJ le 18 déc.
   - Calendrier : faux chiffres réels corrigés le 15 déc. (PPI, ZEW, Tankan) et garde-fou ajouté ; l'analyste IA refait l'analyse d'une publication si son chiffre est corrigé après coup.
 
-### Mission « analyste IA institutionnel » — FAITE le 8 déc. (en attente de ta validation)
+### Mission « analyste IA institutionnel » — FAITE le 8 déc., validée le 22 déc.
 - Audit : `docs/AUDIT-ANALYSTE-IA.md`. Réalisé en entier (P1 à P8) : contexte enrichi daté (pricing des 8 banques centrales, contrats ZQ, taux réels, inflation anticipée, NFCI, module or, géopolitique avec statut), mémoire du narratif en ajout seulement (`data/ai-narrative.json`), rapport hebdomadaire en 15 parties (3 appels du modèle fort), mises à jour après chaque publication majeure (au plus 4 par jour), 14 fiches instruments à trois horizons, page « Veille fondamentale » dans le Briefing du matin.
 - **Validé quand** : le premier vrai rapport est lu et jugé utile.
 
