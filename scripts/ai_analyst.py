@@ -1057,7 +1057,7 @@ def gold_lines(d):
             a = L[-1]["aum"]
             w = L[-6]["aum"] if len(L) >= 6 else L[0]["aum"]
             m = L[-21]["aum"] if len(L) >= 21 else L[0]["aum"]
-            out.append("- Encours du fonds or %s (chiffre publié par l'émetteur) : variation sur 5 jours %s %%, sur 20 jours %s %%%s" % (lab, fnum((a / w - 1) * 100 if w else None, 2), fnum((a / m - 1) * 100 if m else None, 2), tagl("émetteur du fonds", L[-1].get("d"), etat_of(L[-1].get("d"), 4))))
+            out.append("- Parts en circulation du fonds or %s (chiffre publié par l'émetteur ; hausse = entrées d'argent) : variation sur 5 jours %s %%, sur 20 jours %s %%%s" % (lab, fnum((a / w - 1) * 100 if w else None, 2), fnum((a / m - 1) * 100 if m else None, 2), tagl("émetteur du fonds", L[-1].get("d"), etat_of(L[-1].get("d"), 4))))
         else:
             out.append("- Flux du fonds or %s : %s" % (lab, ND))
     cb = (d.get("cbgold") or {}).get("c") or {}

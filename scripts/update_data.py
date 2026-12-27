@@ -9,6 +9,7 @@ Règles :
 
 Test hors ligne : MF_MOCK_DIR=<dossier> lit des fichiers au lieu d'Internet.
 Diagnostic : MF_ONLY=fred,cot,... ne lance que certaines sources."""
+import base64
 import csv
 import gzip, io, json, os, re, sys, time, statistics, threading, urllib.request, urllib.parse, urllib.error, zipfile
 import html as _html
@@ -764,16 +765,50 @@ def boc_cpi():
     return last2(obs)
 
 
+BIS_BULK, BIS_LOCK = {}, threading.Lock()
+
+
+def bis_bulk(flow):
+    """27 déc. 2026 : fichier complet de la BRI (data.bis.org, une ligne par série, une colonne par date ; 285 à 465 ko), téléchargé une
+    seule fois par passage. L'interface stats.bis.org répond 503 depuis le 23 déc. ; ce fichier porte les mêmes chiffres.
+    Renvoie {série: [(date, valeur), ...]}, par exemple « D:JP »."""
+    with BIS_LOCK:
+        got = BIS_BULK.get(flow)
+        if got is None:
+            try:
+                z = zipfile.ZipFile(io.BytesIO(http_bytes("https://data.bis.org/static/bulk/%s_csv_col.zip" % flow, timeout=40)))
+                rows = csv.reader(io.TextIOWrapper(z.open(z.namelist()[0]), encoding="utf-8-sig"))
+                head = next(rows)
+                si = head.index("Series")
+                cols = [(i, h) for i, h in enumerate(head) if i > si and re.match(r"\d{4}(-\d\d){0,2}$", h)]
+                got = {}
+                for r in rows:
+                    L = [(h, num(r[i])) for i, h in cols if i < len(r) and r[i] not in ("", "NaN")]
+                    got[r[si]] = sorted(o for o in L if o[1] is not None)
+                if not got:
+                    raise ValueError("fichier BRI vide")
+            except Exception as e:
+                got = e
+            BIS_BULK[flow] = got
+    if isinstance(got, Exception):
+        raise got
+    return got
+
+
 def bis_rate(cc):
     """Taux directeur publié par la BRI (Banque des règlements internationaux), série quotidienne WS_CBPOL."""
     start = (NOW - timedelta(days=1100)).strftime("%Y-%m-%d")  # 3 ans : historique des décisions (28 nov. 2026)
     last = None
-    for url in ("https://stats.bis.org/api/v2/data/dataflow/BIS/WS_CBPOL/1.0/D.%s?startPeriod=%s&format=csv" % (cc, start),
+    for url in (None, "https://stats.bis.org/api/v2/data/dataflow/BIS/WS_CBPOL/1.0/D.%s?startPeriod=%s&format=csv" % (cc, start),
                 "https://stats.bis.org/api/v1/data/WS_CBPOL/D.%s?startPeriod=%s&format=csv" % (cc, start)):
         try:
-            txt = http("bis_%s.csv" % cc, url, tries=1, timeout=25)
-            rows = list(csv.DictReader(io.StringIO(txt)))
-            obs = [(r.get("TIME_PERIOD", "")[:10], num(r.get("OBS_VALUE"))) for r in rows if r.get("TIME_PERIOD")]
+            if url is None:   # fichier complet d'abord ; l'interface ne sert plus que de secours
+                txt = "fichier complet : série D:%s vide" % cc
+                obs = [o for o in bis_bulk("WS_CBPOL").get("D:" + cc, []) if o[0] >= start]
+            else:
+                txt = http("bis_%s.csv" % cc, url, tries=1, timeout=25)
+                rows = list(csv.DictReader(io.StringIO(txt)))
+                obs = [(r.get("TIME_PERIOD", "")[:10], num(r.get("OBS_VALUE"))) for r in rows if r.get("TIME_PERIOD")]
             obs = sorted(o for o in obs if o[1] is not None)
             if not obs:
                 DIAG["bis_" + cc] = txt[:160]
@@ -809,6 +844,12 @@ def bis_monthly(cc):
     """12 déc. 2026 : taux directeur en fin de mois sur 20 ans (BRI, WS_CBPOL mensuel, ~150 ko) pour les cycles longs.
     La série quotidienne sur 20 ans pèse 2 Mo par banque : trop lente pour le robot."""
     start = (NOW - timedelta(days=7400)).strftime("%Y-%m")
+    try:
+        obs = [[d, v] for d, v in bis_bulk("WS_CBPOL").get("M:" + cc, []) if d >= start]
+        if len(obs) >= 24:
+            return obs
+    except Exception as e:
+        DIAG["bis_bulk"] = fr_err(e)[:100]
     txt = http("bism_%s.csv" % cc, "https://stats.bis.org/api/v1/data/WS_CBPOL/M.%s?startPeriod=%s&format=csv" % (cc, start), tries=2, timeout=30)
     obs = sorted((r.get("TIME_PERIOD", "")[:7], num(r.get("OBS_VALUE"))) for r in csv.DictReader(io.StringIO(txt)) if r.get("TIME_PERIOD"))
     obs = [[d, v] for d, v in obs if v is not None]
@@ -839,10 +880,14 @@ def do_policy(data):
             DIAG["bis_" + cc] = fr_err(e)[:120]
     with ThreadPoolExecutor(4) as ex:
         list(ex.map(one, BIS_CB))
+    if len(out) < len(BIS_CB):   # banque non lue à ce passage : dernier chiffre gardé, avec sa date
+        for cur, v in (PREVIOUS.get("policy") or {}).items():
+            out.setdefault(cur, dict(v, kept=True))
     data["policy"] = out
-    newest = max((v["asof"] for v in out.values()), default=None)
-    note("bis.policy", "Taux directeurs des 8 banques centrales (BRI, publiés avec environ une semaine de retard) %d/8" % len(out), "weekly", len(out) > 0, newest,
-         err=None if out else "aucune réponse", url="https://data.bis.org/topics/CBPOL")
+    fresh = [v for v in out.values() if not v.get("kept")]
+    newest = max((v["asof"] for v in fresh), default=None)
+    note("bis.policy", "Taux directeurs des 8 banques centrales (BRI, publiés avec environ une semaine de retard) %d/8" % len(fresh), "weekly", len(fresh) > 0, newest,
+         err=None if fresh else "aucune réponse", url="https://data.bis.org/topics/CBPOL")
 
 
 def ohlc_rows(r, fmt_, nd):
@@ -1019,17 +1064,40 @@ def workdays_since(d):
     return n
 
 
-def nasdaq_shares(tick):
-    """Parts en circulation d'un ETF (API publique de Nasdaq.com, sans clé)."""
-    url = "https://api.nasdaq.com/api/quote/%s/summary?assetclass=etf" % tick
-    j = json.loads(http("nq_%s.json" % tick, url, tries=2, timeout=20, headers={"Accept": "application/json, text/plain, */*", "Origin": "https://www.nasdaq.com", "Referer": "https://www.nasdaq.com/"}))
-    sd = ((j.get("data") or {}).get("summaryData") or {})
-    g = lambda k: num(re.sub(r"[^\d.]", "", str((sd.get(k) or {}).get("value", "")))) if sd.get(k) else None
-    aum, mcap, pc = g("AUM"), g("MarketCap"), g("PreviousClose")
-    if not aum and not mcap:
-        DIAG["nq_" + tick] = json.dumps(sd)[:300]
-        raise ValueError("encours (AUM) absent")
-    return {"aum": aum, "mcap": mcap, "pc": pc, "raw": str((sd.get("AUM") or {}).get("value", ""))[:30]}
+def gld_shares():
+    """27 déc. 2026 : GLD, fichier officiel de State Street (valeur d'une part et parts en circulation, chaque jour depuis le lancement)."""
+    z = zipfile.ZipFile(io.BytesIO(http_bytes("https://www.ssga.com/library-content/products/fund-data/etfs/us/navhist-us-en-gld.xlsx", timeout=40)))
+    ss = [_html.unescape(re.sub(r"<[^>]+>", "", x)) for x in re.findall(r"<si>(.*?)</si>", z.read("xl/sharedStrings.xml").decode("utf-8"), re.S)]
+    out, head = [], None
+    for r in re.findall(r"<row.*?</row>", z.read("xl/worksheets/sheet1.xml").decode("utf-8"), re.S):
+        c = [ss[int(v)] if 't="s"' in a else v for a, v in re.findall(r"<c ([^>]*)><v>(.*?)</v>", r)]
+        if c[:3] == ["Date", "NAV", "Shares Outstanding"]:
+            head = True
+        elif head and len(c) >= 3 and re.match(r"\d\d-\w{3}-\d{4}$", c[0]):
+            nav, sh = num(c[1]), num(c[2])
+            if nav and sh:
+                out.append(etf_row(datetime.strptime(c[0], "%d-%b-%Y").strftime("%Y-%m-%d"), sh, nav))
+    if len(out) < 20:
+        raise ValueError("fichier State Street : format inattendu")
+    return sorted(out, key=lambda o: o["d"])[-300:]
+
+
+def iau_shares():
+    """27 déc. 2026 : IAU, page officielle iShares (parts en circulation et taille du fonds, à la date indiquée par BlackRock)."""
+    pg = http("ish_iau.htm", "https://www.ishares.com/us/products/239561/ishares-gold-trust-fund", tries=2, timeout=30)
+    t = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.sub(r"<script.*?</script>", " ", pg, flags=re.S)))
+    a = re.search(r"Shares Outstanding ([\d,]{9,}) as of (\w{3} \d{1,2}, \d{4})", t)
+    b = re.search(r"Net Assets of Fund \$([\d,.]+) M as of (\w{3} \d{1,2}, \d{4})", t)
+    if not a or not b or a.group(2) != b.group(2):
+        raise ValueError("page iShares : parts ou taille introuvables")
+    sh = num(a.group(1).replace(",", ""))
+    return [etf_row(datetime.strptime(a.group(2), "%b %d, %Y").strftime("%Y-%m-%d"), sh, num(b.group(1).replace(",", "")) * 1e6 / sh)]
+
+
+def etf_row(d, sh, nav):
+    """« aum » porte le nombre de parts : le site en tire les flux (variation des parts × taille). Avant le 27 déc. 2026, Nasdaq y mettait
+    l'encours en dollars : un simple mouvement du prix de l'or était compté comme un flux."""
+    return {"d": d, "aum": sh, "mcap": round(sh * nav), "px": round(nav, 4), "off": 1}
 
 
 def do_goldetf(data):
@@ -1048,7 +1116,7 @@ def do_goldetf(data):
         note("etf.gld", "Or détenu par l'ETF GLD (SPDR, archive officielle, tonnes)", "daily", True, arc[-1][0], url="https://www.spdrgoldshares.com/usa/historical-data/")
         ok_any = True
     except Exception as e:
-        DIAG["etf_gld"] = "archive SPDR refusée (PDF ou 404) : remplacée par l'encours Nasdaq"
+        DIAG["etf_gld"] = "archive SPDR refusée (PDF ou 404) : remplacée par les parts publiées par l'émetteur"
     try:
         sn = ishares_snapshot("239561", "ishares-gold-trust-fund", "IAU")
         lst = st["snap"].setdefault("IAU", [])
@@ -1060,41 +1128,19 @@ def do_goldetf(data):
         note("etf.iau", "ETF IAU (iShares) : parts et or détenu, mémorisés chaque jour", "daily", True, sn["d"], url="https://www.ishares.com/us/products/239561/ishares-gold-trust-fund")
         ok_any = True
     except Exception as e:
-        DIAG["etf_iau"] = "fiche iShares refusée : remplacée par l'encours Nasdaq"
-    # Parts en circulation de GLD et IAU (Nasdaq) : mémorisées chaque jour ; flux = variation des parts × cours
-    for tick in ("GLD", "IAU"):
-        lab = "ETF %s : encours et capitalisation (Nasdaq), mémorisés chaque jour" % tick
-        last = (st["snap"].get(tick + "_nq") or [{}])[-1]
-        if last.get("d") == TODAY and last.get("aum"):  # 18 déc. 2026 : relevé du jour déjà obtenu : inutile de redemander
-            note("etf.nq." + tick, lab, "daily", True, TODAY, url="https://www.nasdaq.com/market-activity/etf/%s" % tick.lower())
-            ok_any = True
-            continue
+        DIAG["etf_iau"] = "fiche iShares refusée : remplacée par les parts publiées par l'émetteur"
+    # Parts en circulation de GLD et IAU, publiées par les émetteurs (Nasdaq ne répond plus depuis le 17 déc. 2026)
+    for tick, fn, src, url in (("GLD", gld_shares, "State Street", "https://www.ssga.com/us/en/intermediary/etfs/spdr-gold-shares-gld"),
+                               ("IAU", iau_shares, "iShares", "https://www.ishares.com/us/products/239561/ishares-gold-trust-fund")):
+        lab = "ETF %s : parts en circulation et taille du fonds (%s, officiel)" % (tick, src)
+        lst = {r["d"]: r for r in st["snap"].get(tick + "_nq") or [] if r.get("off")}   # anciens relevés Nasdaq (en dollars) écartés
         try:
-            sh = nasdaq_shares(tick)  # encours (AUM) et capitalisation : flux = variation de l'encours non expliquée par le prix
-            px = None
-            try:
-                rj = json.loads(http("yq_%s.json" % tick, "https://query1.finance.yahoo.com/v8/finance/chart/%s?interval=1d&range=5d" % tick, tries=1, timeout=15))
-                px = (rj["chart"]["result"][0].get("meta") or {}).get("regularMarketPrice")
-            except Exception:
-                pass
-            lst = st["snap"].setdefault(tick + "_nq", [])
-            row = {"d": TODAY, "aum": sh["aum"], "mcap": sh["mcap"], "pc": sh["pc"], "px": px, "raw": sh["raw"]}
-            if lst and lst[-1]["d"] == TODAY:
-                lst[-1] = row
-            else:
-                lst.append(row)
-            st["snap"][tick + "_nq"] = lst[-500:]
-            note("etf.nq." + tick, "ETF %s : encours et capitalisation (Nasdaq), mémorisés chaque jour" % tick, "daily", True, TODAY, url="https://www.nasdaq.com/market-activity/etf/%s" % tick.lower())
+            lst.update({r["d"]: r for r in fn()})
+            st["snap"][tick + "_nq"] = [lst[d] for d in sorted(lst)][-500:]
+            note("etf.nq." + tick, lab, "daily", True, max(lst), url=url)
             ok_any = True
         except Exception as e:
-            # 18 déc. 2026 : Nasdaq répond mal aux serveurs de GitHub par moments (des heures). Le dernier relevé réussi reste affiché
-            # avec SA date ; nouvel essai à chaque passage. Panne signalée seulement si aucun relevé depuis 3 jours ouvrés.
-            ld = last.get("d")
-            if ld and last.get("aum") and workdays_since(ld) <= 3:
-                DIAG["etf_nq_" + tick] = "Nasdaq sans réponse (%s) : dernier relevé du %s gardé" % (fr_err(e)[:60], ld)
-                note("etf.nq." + tick, lab + " (dernier relevé réussi le %s ; Nasdaq répond mal aux serveurs de GitHub, nouvel essai à chaque passage)" % ld, "daily", True, ld, url="https://www.nasdaq.com/market-activity/etf/%s" % tick.lower())
-            else:
-                note("etf.nq." + tick, lab, "daily", False, err=e, url="https://www.nasdaq.com/market-activity/etf/%s" % tick.lower())
+            note("etf.nq." + tick, lab, "daily", False, err=e, url=url)
     st["generated"] = NOW.strftime("%Y-%m-%dT%H:%M:%SZ")
     with open(OUT_ETF, "w", encoding="utf-8") as f:
         json.dump(st, f, ensure_ascii=False, separators=(",", ":"))
@@ -2638,8 +2684,13 @@ def do_core(data):
     # Japon : inflation globale (BRI)
     try:
         url = "https://stats.bis.org/api/v2/data/dataflow/BIS/WS_LONG_CPI/1.0/M.JP.771?startPeriod=%d-01&format=csv" % (NOW.year - 2)
-        rows = list(csv.DictReader(io.StringIO(http("bis_cpi_jp.csv", url, tries=2, timeout=30))))
-        obs = sorted((r["TIME_PERIOD"][:7] + "-01", num(r.get("OBS_VALUE"))) for r in rows if r.get("TIME_PERIOD") and num(r.get("OBS_VALUE")) is not None)
+        try:   # fichier complet de la BRI d'abord (27 déc. 2026), interface en secours
+            obs = [(d + "-01", v) for d, v in bis_bulk("WS_LONG_CPI").get("M:JP:771", []) if d >= "%d-01" % (NOW.year - 2)]
+        except Exception as e:
+            DIAG["bis_bulk_cpi"] = fr_err(e)[:100]
+            obs = []
+        rows = [] if obs else list(csv.DictReader(io.StringIO(http("bis_cpi_jp.csv", url, tries=2, timeout=30))))
+        obs = obs or sorted((r["TIME_PERIOD"][:7] + "-01", num(r.get("OBS_VALUE"))) for r in rows if r.get("TIME_PERIOD") and num(r.get("OBS_VALUE")) is not None)
         if not obs:
             raise ValueError("aucune valeur")
         res = last2(obs)
@@ -5789,7 +5840,7 @@ def do_alerts(data):
         feed.insert(0, {"t": title, "x": body[:300], "l": link, "ts": NOW.strftime("%Y-%m-%dT%H:%MZ")})
         try:
             req = urllib.request.Request("https://ntfy.sh/" + NTFY_TOPIC, data=body[:400].encode("utf-8"), method="POST",
-                                         headers={"Title": title.encode("latin-1", "replace").decode("latin-1"), "Priority": prio, "Tags": "warning", "Click": link})
+                                         headers={"Title": "=?UTF-8?B?%s?=" % base64.b64encode(title.encode("utf-8")).decode(), "Priority": prio, "Tags": "warning", "Click": link})
             urllib.request.urlopen(req, timeout=15).read()
             n += 1
         except Exception as e:
