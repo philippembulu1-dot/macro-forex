@@ -1686,6 +1686,41 @@ CBW = [("USD", "federal-reserve"), ("EUR", "european-central-bank"), ("GBP", "ba
        ("CHF", "swiss-national-bank"), ("AUD", "reserve-bank-of-australia"), ("CAD", "bank-of-canada"), ("NZD", "reserve-bank-of-new-zealand")]
 
 
+def asx_path(h, txt):
+    """27 déc. 2026 : Australie, trajectoire réunion par réunion. La page donne les contrats ASX à 30 jours (taux moyen de chaque mois)
+    et les dates de la RBA ; même méthode que pour la Fed (CME) : un mois sans réunion donne le taux exact, sinon la moyenne du mois
+    est partagée entre avant et après la décision (applicable le lendemain)."""
+    M3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+    def shift(ym, k):
+        n = int(ym[:4]) * 12 + int(ym[5:]) - 1 + k
+        return "%d-%02d" % (n // 12, n % 12 + 1)
+    avg = {}
+    for e, v in re.findall(r'expiry:"(\d{4}-\d{2})-\d{2}",impliedRate:([\d.]+)', h):
+        avg.setdefault(e, float(v))   # 1re série = aujourd'hui ; les suivantes sont des comparaisons anciennes
+    meets = sorted(set("%s-%02d-%02d" % (y, M3.index(m) + 1, int(d)) for m, d, y in re.findall(r"(%s) (\d{1,2}), (\d{4}) RBA Board Meeting" % "|".join(M3), txt)))
+    meets = [d for d in meets if d >= TODAY]
+    if len(avg) < 6 or not meets:
+        return []
+    busy = {d[:7] for d in meets}
+    free = {ym: v for ym, v in avg.items() if ym not in busy}   # mois sans réunion à venir
+    out, s = [], free.get(shift(meets[0][:7], -1))
+    for d in meets:
+        ym, N = d[:7], int(d[8:])
+        if ym not in avg or s is None:
+            break
+        D = (datetime.strptime(shift(ym, 1), "%Y-%m") - datetime.strptime(ym, "%Y-%m")).days
+        if shift(ym, 1) in free:
+            e = free[shift(ym, 1)]
+        elif (D - N) / D >= 0.2:
+            e = (avg[ym] - N / D * s) / ((D - N) / D)
+        else:
+            break   # réunion trop près de la fin du mois, sans mois repère ensuite : calcul trop fragile
+        out.append({"d": d, "rate": round(e, 2), "step": round((e - s) * 100, 1), "pmove": round(min(abs(e - s) / 0.25, 1) * 100, 1), "up": None, "same": None, "down": None})
+        s = e
+    return out
+
+
 def do_cbwatch(data):
     out, errs = {}, []
     for cur, slug in CBW:
@@ -1719,6 +1754,10 @@ def do_cbwatch(data):
                     rows.append({"d": dd, "rate": float(exp.group(1)), "step": float(step.group(1).replace("−", "-")) if step else None,
                                  "pmove": float(pct.group(1)) if pct else None, "up": float(hi_.group(1)) if hi_ else None,
                                  "same": float(fl_.group(1)) if fl_ else None, "down": float(lo_.group(1)) if lo_ else None})
+            if not rows and cur == "AUD":
+                rows = asx_path(h, txt)
+                if rows:
+                    row["via"] = "calcul du terminal, contrats ASX 30 jours"
             if rows:
                 row["path"] = rows
             out[cur] = row
@@ -5082,8 +5121,14 @@ def do_eia_wpsr(data):
             return
         except Exception as e2:
             DIAG["eia_dnav"] = fr_err(e2)[:100]
+        try:
+            if eia_from_bulk(data):
+                note("eia.wpsr", "Stocks pétroliers hebdomadaires américains (EIA, téléchargement officiel sans clé)", "weekly", True, data["eia"]["asof"], url=EIA_BULK + "PET.zip")
+                return
+        except Exception as e3:
+            DIAG["eia_bulk"] = fr_err(e3)[:100]
         if PREVIOUS.get("eia"):
-            data["eia"] = PREVIOUS["eia"]
+            data["eia"] = data.get("eia") or PREVIOUS["eia"]
             # 19 déc. 2026 : eia.gov refuse tout le monde (403) depuis le 18 déc. La dernière publication reste la plus récente
             # tant que la suivante n'est pas due (semaine close le vendredi, publiée le mercredi suivant : asof + 12 jours).
             # Panne signalée seulement si une publication attendue manque.
@@ -5100,6 +5145,56 @@ def do_eia_wpsr(data):
 
 EIA_FRED = [("WCRSTUS1", "Crude Oil"), ("WCESTUS1", "Commercial (Excluding SPR)"), ("WCSSTUS1", "Strategic Petroleum Reserve (SPR)"), ("WGTSTUS1", "Total Motor Gasoline"),
             ("WDISTUS1", "Distillate Fuel Oil"), ("WKJSTUS1", "Kerosene-Type Jet Fuel"), ("WPRSTUS1", "Propane/Propylene"), ("WTESTUS1", "Total Stocks (Excluding SPR)")]
+
+
+EIA_BULK = "https://www.eia.gov/opendata/bulk/"
+EIA_UA = "Python-urllib/3"   # service prévu pour les programmes : le robot s'y présente comme tel (se présenter en navigateur = refus 403)
+
+
+def eia_from_bulk(data):
+    """27 déc. 2026 : téléchargement en bloc de l'EIA, prévu pour les programmes et sans clé (« An API key is not required to use the
+    bulk download facility »). Fichier du pétrole : 55 Mo, téléchargé seulement si l'EIA l'a mis à jour depuis la dernière lecture
+    (date lue dans manifest.txt, 28 ko). Renvoie True si une semaine plus récente a été trouvée."""
+    man = json.loads(http("eia_manifest.json", EIA_BULK + "manifest.txt", tries=2, timeout=30, headers={"User-Agent": EIA_UA}))
+    stamp = man["dataset"]["PET"]["last_updated"]
+    old = PREVIOUS.get("eia") or {}
+    if old.get("bulk") == stamp:
+        return False
+    names = {("PET.%s.W" % sid): k for sid, k in EIA_FRED}
+    heads = tuple(('{"series_id":"%s"' % n).encode() for n in names)
+    ser = {}
+    z = zipfile.ZipFile(io.BytesIO(http_bytes(EIA_BULK + "PET.zip", timeout=60, ua=EIA_UA)))
+    with z.open(z.namelist()[0]) as f:   # lu ligne par ligne : le fichier décompressé est très gros
+        for l in f:
+            if l.startswith(heads):
+                j = json.loads(l)
+                ser[names[j["series_id"]]] = sorted(("%s-%s-%s" % (d[:4], d[4:6], d[6:8]), float(v)) for d, v in j["data"] if v is not None)
+                if len(ser) == len(names):
+                    break
+    if len(ser) < 4:
+        raise ValueError("fichier EIA : séries manquantes")
+    d0 = max(L[-1][0] for L in ser.values())
+    if d0 <= (old.get("asof") or ""):
+        data["eia"] = dict(old, bulk=stamp)
+        return False
+    fr, out, d1, ydate = dict(EIA_ROWS), [], None, None
+    tgt = datetime.strptime(d0, "%Y-%m-%d") - timedelta(days=364)
+    gap = lambda o: abs((datetime.strptime(o[0], "%Y-%m-%d") - tgt).days)
+    m = lambda v: round(v / 1000.0, 1)   # milliers de barils → millions
+    for _, k in EIA_FRED:
+        L = ser.get(k)
+        if not L or len(L) < 2 or L[-1][0] != d0:
+            continue
+        b = min(L, key=gap)
+        ya = m(b[1]) if gap(b) <= 4 else None
+        d1, ydate = L[-2][0], b[0] if ya is not None else ydate
+        out.append({"k": k, "n": fr[k], "v": m(L[-1][1]), "prev": m(L[-2][1]), "ch": round((L[-1][1] - L[-2][1]) / 1000.0, 1),
+                    "yago": ya, "chy": round((L[-1][1] - b[1]) / 1000.0, 1) if ya is not None else None})
+    if len(out) < 4:
+        raise ValueError("fichier EIA : lignes manquantes")
+    data["eia"] = {"asof": d0, "prev": d1, "yago": ydate, "unit": "millions de barils", "rows": out, "bulk": stamp,
+                   "src": "EIA, stocks hebdomadaires américains (téléchargement officiel)", "url": "https://www.eia.gov/petroleum/supply/weekly/"}
+    return True
 
 
 def eia_from_dnav(data):
@@ -8319,8 +8414,8 @@ def gnews_resolve(link, budget_end):
         return None
 
 
-def http_bytes(url, timeout=40):
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
+def http_bytes(url, timeout=40, ua=None):
+    req = urllib.request.Request(url, headers={"User-Agent": ua or UA})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read()
 
