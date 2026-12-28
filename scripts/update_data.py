@@ -9692,7 +9692,7 @@ def due(name):
     return age >= per
 
 
-RETIRED = {"acled.events", "estat.cpi", "wto.api", "geom.Splash247", "geo.adv", "geo.usgs"}  # 7 déc. 2026 : fonctions retirées du site (Splash247 lu via Google Actualités) ; 7 déc. 2026 : NGA répond de nouveau (maintenance) : remis en essai  # sources retirées (site mort) : leur ancien état n'est plus recopié (3 déc. 2026)
+RETIRED = {"lbma.gold", "iea.omr", "opec.momr", "acled.events", "estat.cpi", "wto.api", "geom.Splash247", "geo.adv", "geo.usgs"}  # 7 déc. 2026 : fonctions retirées du site (Splash247 lu via Google Actualités) ; 7 déc. 2026 : NGA répond de nouveau (maintenance) : remis en essai  # sources retirées (site mort) : leur ancien état n'est plus recopié (3 déc. 2026)
 
 
 def merge_previous(data):
