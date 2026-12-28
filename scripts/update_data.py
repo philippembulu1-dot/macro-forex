@@ -10,6 +10,7 @@ Règles :
 Test hors ligne : MF_MOCK_DIR=<dossier> lit des fichiers au lieu d'Internet.
 Diagnostic : MF_ONLY=fred,cot,... ne lance que certaines sources."""
 import base64
+import email.utils
 import csv
 import gzip, io, json, os, re, sys, time, statistics, threading, urllib.request, urllib.parse, urllib.error, zipfile
 import html as _html
@@ -1725,7 +1726,7 @@ def cad_from_markets():
     """28 déc. 2026 : Banque du Canada, prochaine réunion. Central Bank Watch ne publie rien pour elle et la Bourse de Montréal
     interdit de republier ses contrats CORRA ou d'en tirer des calculs. On prend donc la moyenne de deux marchés de prévision
     publics (Kalshi et Polymarket) ; ce ne sont pas des contrats de taux, le site le dit."""
-    got, meets = {}, {}
+    got, meets, pmall = {}, {}, []
     try:
         L = json.loads(http("kalshi_cad.json", "https://api.elections.kalshi.com/trade-api/v2/markets?" + urllib.parse.urlencode(
             {"series_ticker": "KXCBDECISIONCANADA", "status": "open", "limit": "100"}), tries=2, timeout=20)).get("markets") or []
@@ -1743,29 +1744,35 @@ def cad_from_markets():
     try:
         E = json.loads(poly_get("poly_cad.json", "https://gamma-api.polymarket.com/public-search?" + urllib.parse.urlencode(
             {"q": "bank of canada decision", "limit_per_type": "10", "events_status": "active"}))).get("events") or []
-        E = [x for x in E if re.match(r"Bank of Canada Decision in ", x.get("title") or "") and (x.get("endDate") or "")[:10] >= TODAY]
-        ev = min(E, key=lambda x: x["endDate"])
-        bp, q = {"50+ bps decrease": -50, "25 bps decrease": -25, "No Change": 0, "25 bps increase": 25, "50+ bps increase": 50}, {}
-        for x in ev.get("markets") or []:
-            if x.get("groupItemTitle") in bp:
-                q[bp[x["groupItemTitle"]]] = float(json.loads(x["outcomePrices"])[json.loads(x["outcomes"]).index("Yes")])
-        if len(q) == 5 and 0.9 <= sum(q.values()) <= 1.1:
-            got["Polymarket"], meets["Polymarket"] = q, ev["endDate"][:10]
+        bp = {"50+ bps decrease": -50, "25 bps decrease": -25, "No Change": 0, "25 bps increase": 25, "50+ bps increase": 50}
+        for ev in sorted((x for x in E if re.match(r"Bank of Canada Decision in ", x.get("title") or "") and (x.get("endDate") or "")[:10] >= TODAY), key=lambda x: x["endDate"]):
+            q = {}
+            for x in ev.get("markets") or []:
+                if x.get("groupItemTitle") in bp:
+                    q[bp[x["groupItemTitle"]]] = float(json.loads(x["outcomePrices"])[json.loads(x["outcomes"]).index("Yes")])
+            if len(q) == 5 and 0.9 <= sum(q.values()) <= 1.1:
+                pmall.append((ev["endDate"][:10], q))
+        if pmall:
+            meets["Polymarket"], got["Polymarket"] = pmall[0]
     except Exception as e:
         DIAG["cad_poly"] = fr_err(e)[:100]
     if not got:
         raise ValueError("aucun marché lisible pour la Banque du Canada")
     meet = min(meets.values())
     use = [k for k in got if meets[k] == meet]
-    P = {b: sum(got[k][b] / sum(got[k].values()) for k in use) / len(use) for b in (-50, -25, 0, 25, 50)}
+    first = {b: sum(got[k][b] / sum(got[k].values()) for k in use) / len(use) for b in (-50, -25, 0, 25, 50)}
     rate = float(json.loads(http("boc_v39079.json", "https://www.bankofcanada.ca/valet/observations/V39079/json?recent=1", tries=2, timeout=20))["observations"][-1]["V39079"]["v"])
-    step = sum(b * p for b, p in P.items())
-    up, same, down = 100 * (P[25] + P[50]), 100 * P[0], 100 * (P[-25] + P[-50])
-    p, what = max((same, "no change"), (up, "hike"), (down, "cut"))
-    return {"meet": meet, "what": what, "p": round(p, 1), "asof": TODAY, "url": "https://kalshi.com/markets/kxcbdecisioncanada", "pm": True,
-            "via": "marchés de prévision " + " et ".join(use), "each": {k: {str(b): round(100 * v, 1) for b, v in got[k].items()} for k in use},
-            "path": [{"d": meet, "rate": round(rate + step / 100, 3), "step": round(step, 1), "pmove": round(100 - same, 1),
-                      "up": round(up, 1), "same": round(same, 1), "down": round(down, 1)}]}
+    # réunions suivantes : Polymarket seul (marchés ouverts jusqu'à 3 réunions à l'avance, moins échangés)
+    path = []
+    for d, P in [(meet, first)] + [(d, {b: v / sum(q.values()) for b, v in q.items()}) for d, q in pmall if d > meet]:
+        step = sum(b * p for b, p in P.items())
+        rate += step / 100
+        up, same, down = 100 * (P[25] + P[50]), 100 * P[0], 100 * (P[-25] + P[-50])
+        path.append({"d": d, "rate": round(rate, 3), "step": round(step, 1), "pmove": round(100 - same, 1), "up": round(up, 1), "same": round(same, 1), "down": round(down, 1)})
+    x = path[0]
+    p, what = max((x["same"], "no change"), (x["up"], "hike"), (x["down"], "cut"))
+    return {"meet": meet, "what": what, "p": p, "asof": TODAY, "url": "https://kalshi.com/markets/kxcbdecisioncanada", "pm": True,
+            "via": "marchés de prévision " + " et ".join(use), "each": {k: {str(b): round(100 * v, 1) for b, v in got[k].items()} for k in use}, "path": path}
 
 
 def do_cbwatch(data):
@@ -5694,6 +5701,21 @@ def do_refs(data):
         note("wb.gold", lab, "monthly", False, err=e, url=url)
     if g:
         out["gold"] = g
+    # bilans des banques centrales sans série FRED : fichier complet de la BRI, relu une fois par jour
+    lab, url = "Bilans des banques centrales (BRI) : Royaume-Uni, Suisse, Canada, Australie, Nouvelle-Zélande", "https://data.bis.org/topics/CBTA"
+    try:
+        if (old.get("cbta") or {}).get("d") != TODAY:
+            B, S = bis_bulk("WS_CBTA"), {}
+            for cc, cur in (("GB", "GBP"), ("CH", "CHF"), ("CA", "CAD"), ("AU", "AUD"), ("NZ", "NZD")):
+                h = [[d + "-01", round(v, 1)] for d, v in B.get("M:%s:B:XDC:%s:B" % (cc, cur), []) if re.match(r"\d{4}-\d\d$", d)]
+                if len(h) > 13:
+                    S[cur] = h[-49:]
+            if len(S) < 5:
+                raise ValueError("séries manquantes : %d sur 5" % len(S))
+            out["cbta"] = {"d": TODAY, "s": S}
+        note("bis.cbta", lab, "monthlylag2", True, min(h[-1][0] for h in out["cbta"]["s"].values()), url=url)
+    except Exception as e:
+        note("bis.cbta", lab, "monthlylag2", False, err=e, url=url)
     if out:
         data["refs"] = out
 
@@ -8933,13 +8955,15 @@ def geo_extra(g):
         note("geo.pm", "Marchés de prédiction géopolitiques (Polymarket)", "daily", False, err=e, url="https://polymarket.com/")
     # 3. Sanctions : actions récentes du Trésor américain (OFAC), sinon titres de presse
     try:
-        txt = http("ofac_recent.html", "https://ofac.treasury.gov/recent-actions", timeout=30)
+        # 28 déc. 2026 : la page ne contient plus la liste (chargée après coup) ; flux RSS officiel du même site
         items = []
-        for m in re.finditer(r'href="(/recent-actions/(\d{8})[^"]*)"[^>]*>(.*?)</a>', txt, re.S):
-            t = strip_html(m.group(3))
-            d = m.group(2)
-            if t and len(t) > 8:
-                items.append({"t": t[:200], "l": "https://ofac.treasury.gov" + m.group(1), "d": d[:4] + "-" + d[4:6] + "-" + d[6:]})
+        for x in ET.fromstring(http("ofac_rss.xml", "https://ofac.treasury.gov/recent-actions/index.xml", timeout=30).encode("utf-8")).iter("item"):
+            t, l = strip_html(x.findtext("title")), (x.findtext("link") or "").strip()
+            m = re.search(r"/recent-actions/(\d{8})", l)
+            d = m.group(1) if m else email.utils.parsedate_to_datetime(x.findtext("pubDate")).strftime("%Y%m%d")
+            if t and len(t) > 8 and l:
+                items.append({"t": t[:200], "l": l, "d": d[:4] + "-" + d[4:6] + "-" + d[6:]})
+        items.sort(key=lambda x: x["d"], reverse=True)
         if not items:
             raise ValueError("page lue mais aucune action trouvée")
         g["sanc"] = {"src": "OFAC (Trésor américain)", "it": items[:12]}

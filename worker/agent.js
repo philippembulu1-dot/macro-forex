@@ -71,14 +71,14 @@ const YQ = { "XAU=": "GC=F", "@GC.1": "GC=F", "@SI.1": "SI=F", ".DXY": "DX-Y.NYB
 // Le comptant XAU/USD vient de CNBC, lu ici côté serveur ; s'il manque, on retombe sur le contrat (champ « y » = "GC=F").
 const CNBC_H = { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0" } };
 const cnbcN = v => { const n = parseFloat(String(v === undefined || v === null ? "" : v).replace(/[%,\s]/g, "")); return isNaN(n) ? null : n; };
-async function goldSpot() {
+async function goldSpot(sym) { /* sym : « US2Y » = taux américain à 2 ans (28 déc. 2026, le contrat Yahoo 2YY=F reste figé) */
   try {
-    const r = await fetch("https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=XAU%3D&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json", Object.assign({ cf: { cacheTtlByStatus: { "200-299": 15, "400-599": 0 }, cacheEverything: true } }, CNBC_H));
+    const r = await fetch("https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=" + (sym || "XAU%3D") + "&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json", Object.assign({ cf: { cacheTtlByStatus: { "200-299": 15, "400-599": 0 }, cacheEverything: true } }, CNBC_H));
     if (!r.ok) return null;
     const q = ((((await r.json()) || {}).FormattedQuoteResult || {}).FormattedQuote || [])[0]; if (!q || q.code) return null;
     const v = cnbcN(q.last), c = q.change === "UNCH" ? 0 : cnbcN(q.change), pc = cnbcN(q.previous_day_closing), t = Date.parse(String(q.last_time || "").replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
     if (!v || isNaN(t)) return null;
-    return { v: v, p: pc !== null ? pc : c !== null ? Math.round((v - c) * 1000) / 1000 : null, t: t, y: "XAU=", dl: 0, n: "Or au comptant (XAU/USD)", s: "CNBC", hi: cnbcN(q.high), lo: cnbcN(q.low) };
+    return { v: v, p: pc !== null ? pc : c !== null ? Math.round((v - c) * 1000) / 1000 : null, t: t, y: sym || "XAU=", dl: 0, n: sym ? "Taux US 2 ans" : "Or au comptant (XAU/USD)", s: "CNBC", hi: cnbcN(q.high), lo: cnbcN(q.low) };
   } catch (e) { return null; }
 }
 async function goldSpotBars(r) {
@@ -107,7 +107,7 @@ async function quotes(req) {
   const syms = (new URL(req.url).searchParams.get("s") || "").split(",").filter(x => YQ[x]).slice(0, 45), out = {};
   await Promise.all(syms.map(async x => {
     try {
-      if (x === "XAU=") { const g = await goldSpot(); if (g) { out[x] = g; return; } }
+      if (x === "XAU=" || x === "US2Y") { const g = await goldSpot(x === "US2Y" ? x : ""); if (g) { out[x] = g; return; } }
       const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(YQ[x]) + "?interval=1m&range=1d", { headers: { "User-Agent": "Mozilla/5.0" }, cf: { cacheTtl: 15, cacheEverything: true } });
       if (!r.ok) return;
       const j = await r.json(), m = j && j.chart && j.chart.result && j.chart.result[0] && j.chart.result[0].meta;
