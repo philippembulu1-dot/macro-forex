@@ -650,7 +650,8 @@
       '<div class="pzcard pztop">' + pzStack(V) + '<p class="pzlead">' + pzLead(V) + "</p></div>" + pzKpis(V) +
       pzCard("Probabilité de chaque niveau de taux après la réunion", "Barres ambre = aujourd'hui ; plus claires ou grises = avant. Survolez pour le détail, cliquez pour épingler.", pzBars(V), pzCmpBtns(V)) +
       pzCard("Probabilité de chaque décision, réunion par réunion", "Pour la réunion elle-même (pas cumulé). Cliquez une ligne pour l'afficher au-dessus. Cumul = variation attendue depuis le taux actuel.", pzTable(V)) +
-      (c === "USD" ? "" : pzCard("Trajectoire attendue du taux", "Taux implicite après chaque réunion. Si la courbe du jour passe au-dessus de l'ancienne, le marché attend une banque plus ferme.", '<div class="uchart" id="pzPath"></div>')) +
+      (c === "USD" || V.M.meets.length < 2 ? "" : pzCard("Trajectoire attendue du taux", "Taux implicite après chaque réunion. Si la courbe du jour passe au-dessus de l'ancienne, le marché attend une banque plus ferme.", '<div class="uchart" id="pzPath"></div>')) +
+      (AUTO.cbprob && AUTO.cbprob.b && AUTO.cbprob.b[c] && AUTO.cbprob.b[c].pm ? '<p class="hint"><b>Attention :</b> pour cette banque, les probabilités viennent de marchés de prévision publics (Kalshi et Polymarket, moyenne des deux), pas de contrats de taux. Seule la prochaine réunion est disponible.</p>' : "") +
       '<p class="hint pzmeth">Méthode CME : la variation attendue à chaque réunion se répartit entre les deux pas de 25 pb voisins, puis se combine d\'une réunion à l\'autre. Comparaisons : photos quotidiennes du robot (trajectoire complète depuis le 7 déc., prochaine réunion depuis le 29 nov. pour les banques hors Fed).</p></section>' +
       (c === "USD" ? fzHtml().replace('<section class="gxsec" id="fzsec">', '<section class="gxsec" id="fzsec"><p class="hint">Détail Fed : trajectoire comparée et évolution séance par séance.</p>') : "");
   }
@@ -1096,6 +1097,7 @@
   }
   function p2Charts() {
     var CW = AUTO && AUTO.altsrc && AUTO.altsrc.cpb; if (CW && CW.hist && $("p2cpb")) anaChart($("p2cpb"), [{ main: true, label: "Commerce mondial", color: "#5aa9e6", width: 2, pts: CW.hist }], { h: 200, dec: 1, tags: true, zoom: true });
+    refsDraw();
     var P = AUTO && AUTO.wgc && AUTO.wgc.prem; if (!P || !$("p2prem")) return; anaChart($("p2prem"), [{ main: true, label: "Inde", color: "#f2b01e", width: 2, pts: (P.india || []).slice(-90) }, { label: "Chine", color: "#5aa9e6", width: 1.8, pts: (P.china || []).slice(-90) }], { h: 200, dec: 1, unit: " $", tags: true, zoom: true }); }
   /* Suivi des intégrations (phase 2) : statut réel relevé par le robot, jamais déclaré sans test */
   var P2_INT = [["boc.rate", "Banque du Canada : taux directeur", "Banque centrale", "API Valet", "non", "https://www.bankofcanada.ca/valet/docs", ""], ["boc.cpi", "Banque du Canada : inflation", "Banque centrale", "API Valet", "non", "https://www.bankofcanada.ca/valet/docs", ""],
@@ -1105,8 +1107,10 @@
     ["nga.warn", "Avis de navigation NGA (monde)", "Maritime", "API publique", "non", "https://msi.nga.mil/", "service en maintenance au 7 déc."], ["estat.csv.jp", "Japon : IPC officiel (e-Stat)", "Statistique officielle", "fichier public", "non", "https://www.e-stat.go.jp/en/statistics/00200573", "ancienne base 2020 : le chiffre annoncé (calendrier) est affiché en priorité"],
     ["ucdp.ged", "Conflits armés (UCDP, université d'Uppsala)", "Géopolitique", "fichiers publics", "non", "https://ucdp.uu.se/downloads/", "remplace ACLED ; mensuel, chiffres provisoires"], ["cpb.wtm", "Commerce mondial (CPB World Trade Monitor)", "Commerce", "fichier public", "non", "https://www.cpb.nl/en", "remplace l'API de l'OMC ; environ deux mois de retard"],
     ["jodi.crude", "Production de pétrole par pays (JODI)", "Énergie", "fichier public", "non", "https://www.jodidata.org/oil/", "remplace les tableaux OPEP et AIE ; Russie, Irak, Iran et Émirats ne déclarent pas"],
-    ["lbma.gold", "Prix de l'or LBMA", "Or", "aucune (licence)", "licence", "https://www.lbma.org.uk/prices-and-data/lbma-gold-price", "lien seulement"], ["iea.omr", "AIE : chiffres du rapport pétrole", "Énergie", "aucune", "licence", "https://www.iea.org/data-and-statistics/", "titres seulement (Google Actualités)"],
-    ["opec.momr", "OPEP : chiffres du rapport mensuel", "Énergie", "aucune", "non", "https://www.opec.org/", "site protégé contre les robots ; titres seulement"]];
+    ["eia.steo", "Pétrole mondial (EIA, rapport STEO)", "Énergie", "téléchargement officiel", "non", "https://www.eia.gov/outlooks/steo/", "remplace les rapports AIE (payant) et OPEP (fermé aux robots) ; derniers mois estimés par l'EIA"],
+    ["nbp.gold", "Or : prix officiel quotidien (Banque de Pologne)", "Or", "API publique", "non", "https://nbp.pl/en/statistic-and-financial-reporting/price-of-gold/", "remplace le prix LBMA (licence payante) ; converti en dollars par le terminal"],
+    ["wb.gold", "Or : moyenne mensuelle (Banque mondiale)", "Or", "fichier public", "non", "https://www.worldbank.org/en/research/commodity-markets", "un chiffre par mois"],
+    ["cad.mkt", "Banque du Canada : probabilités", "Banque centrale", "API publiques Kalshi et Polymarket", "non", "https://kalshi.com/markets/kxcbdecisioncanada", "prochaine réunion seulement"]];
   function p2Track() {
     var S = {}; ((AUTO && AUTO.sources) || []).forEach(function (x) { S[x.id] = x; });
     var lim = { daily: 5, weekly: 14, monthly: 75, monthlylag2: 140 }, st = function (r) { /* la date d'une donnée mensuelle est celle du mois mesuré, publié 1 à 2 mois plus tard */ var s = S[r[0]]; if (!s) return ["pas encore testé", "#8d877a"];
@@ -1116,6 +1120,32 @@
     var f = function (t) { return t ? new Date(Date.parse(t)).toLocaleString("fr-FR", { timeZone: KIN, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "–"; };
     return '<section class="gxsec"><h3>Suivi des nouvelles intégrations (phase 2)</h3><p class="hint">Statut relevé par le robot à chaque passage depuis GitHub : rien n\'est « opérationnel » sans un vrai relevé réussi. Les clés se créent dans les secrets GitHub, jamais dans le terminal.</p><div class="tbl"><table class="gxt nwsrc"><thead><tr><th>Source</th><th>Catégorie</th><th>Méthode</th><th>Clé</th><th>Statut</th><th>Dernière collecte réussie</th><th>Dernière donnée</th><th>Fréquence</th><th>Limites</th><th>Dernière erreur</th></tr></thead><tbody>' +
       P2_INT.map(function (r) { var s = S[r[0]] || {}, z = st(r); return '<tr><td><a href="' + esc(r[5]) + '" data-ext="1" target="_blank" rel="noopener"><b>' + esc(r[1]) + "</b> ↗</a></td><td><small>" + esc(r[2]) + "</small></td><td><small>" + esc(r[3]) + "</small></td><td><small>" + esc(r[4]) + '</small></td><td><span style="color:' + z[1] + '">● ' + z[0] + "</span></td><td><small>" + f(s.okat) + "</small></td><td><small>" + esc(s.asof ? String(s.asof).slice(0, 10) : "–") + "</small></td><td><small>" + esc({ daily: "quotidienne", weekly: "hebdomadaire", monthly: "mensuelle", monthlylag2: "mensuelle" }[s.kind] || s.kind || "–") + "</small></td><td><small>" + esc(r[6] || "–") + '</small></td><td><small class="muted">' + esc(s.ok ? "–" : String(s.err || "–").slice(0, 90)) + "</small></td></tr>"; }).join("") + "</tbody></table></div></section>";
+  }
+  /* 28 déc. 2026 : pétrole mondial (EIA STEO) et or de référence (Banque de Pologne, Banque mondiale), robot do_refs → AUTO.refs */
+  function refsHtml(lvl) {
+    var R = (AUTO && AUTO.refs) || {}, O = R.oil, G = R.gold, h = "", mo = function (d) { return new Date(d.slice(0, 7) + "-15T12:00Z").toLocaleDateString("fr-FR", { month: "short", year: "numeric" }); };
+    if (O && O.s && O.s.sup) {
+      var cur = O.asof.slice(0, 7), ends = O.s.sup.h[O.s.sup.h.length - 1][0].slice(0, 7), mes = O.s.sup.last || cur, at = function (k, m) { var x = O.s[k] && O.s[k].h.filter(function (r) { return r[0].slice(0, 7) === m; })[0]; return x ? x[1] : null; };
+      var su = at("sup", cur), de = at("dem", cur), gap = su !== null && de !== null ? su - de : null;
+      var row = function (k) { var x = O.s[k]; if (!x) return ""; var dc = k === "oecd" ? 0 : k === "brent" ? 0 : 1; return "<tr><td>" + esc(x.n) + ' <small class="muted">' + esc(x.u) + "</small></td>" + [mes, cur, ends].map(function (m) { var v = at(k, m); return '<td class="r num">' + (v === null ? "–" : fmt(v, k === "spare" ? 2 : dc)) + "</td>"; }).join("") + "</tr>"; };
+      h += '<section class="gxsec"><div class="nwhd"><h3>Pétrole mondial : offre, demande et OPEP (EIA, chaque mois)</h3>' + lvl + "</div>" +
+        (gap === null ? "" : "<p>En " + mo(cur) + ", l'EIA estime la production mondiale à <b>" + fmt(su, 1) + "</b> millions de barils par jour et la consommation à <b>" + fmt(de, 1) + "</b> : " + (Math.abs(gap) < 0.3 ? "marché presque <b>équilibré</b>." : gap > 0 ? "<b>surplus de " + fmt(gap, 1) + "</b>, plutôt baissier pour le pétrole." : "<b>déficit de " + fmt(-gap, 1) + "</b>, plutôt haussier pour le pétrole.") + "</p>") +
+        '<div class="tbl"><table class="gxt"><thead><tr><th>Mesure</th><th class="r">' + mo(mes) + '<br><small>dernier mois mesuré *</small></th><th class="r">' + mo(cur) + '<br><small>estimation</small></th><th class="r">' + mo(ends) + '<br><small>prévision</small></th></tr></thead><tbody>' + ["sup", "dem", "opec", "opecp", "spare", "oecd", "brent"].map(row).join("") +
+        '</tbody></table></div><h4>Production de brut des pays de l\'OPEP</h4><div class="tbl"><table class="gxt"><tbody>' + ["sa", "iq", "ir", "kw", "ng", "ly", "ve"].map(function (k) { var x = O.s[k]; if (!x) return ""; var L = x.h.filter(function (r) { return r[0].slice(0, 7) <= cur; }), a = L[L.length - 1], b = L.filter(function (r) { return r[0].slice(0, 7) === mes; })[0]; return a ? "<tr><td>" + esc(x.n) + '</td><td class="r num">' + fmt(a[1], 2) + '</td><td class="r"><small>' + mo(a[0]) + (a[0].slice(0, 7) > mes ? ", estimation" : "") + '</small></td><td class="r"><small>' + (b ? mo(b[0]) + " : " + fmt(b[1], 2) : "") + "</small></td></tr>" : ""; }).join("") +
+        '</tbody></table></div><h4>Offre et demande mondiales</h4><div class="uchart" id="refOil"></div><p class="hint">Source : <a href="' + esc(O.url) + '" data-ext="1" target="_blank" rel="noopener">' + esc(O.src) + "</a>, publié le " + shortD(O.asof).replace(/\.$/, "") + ". * Pour la consommation mondiale, le dernier mois mesuré est plus ancien" + (O.s.dem.last ? " (" + mo(O.s.dem.last) + ")" : "") + " : le reste est estimé par l'EIA. Ce rapport remplace ceux de l'AIE (payant) et de l'OPEP (fermé aux robots) ; leurs chiffres peuvent être un peu différents.</p></section>";
+    }
+    if (G && (G.d || G.m)) {
+      var d = G.d && G.d[G.d.length - 1], p = G.d && G.d[G.d.length - 2], m = G.m && G.m[G.m.length - 1], m0 = G.m && G.m[G.m.length - 2], ch = function (a, b) { var x = (a / b - 1) * 100; return (x >= 0 ? "+" : "−") + fmt(Math.abs(x), 1) + " %"; };
+      h += '<section class="gxsec"><div class="nwhd"><h3>Or : prix officiels de référence</h3>' + lvl + '</div><div class="ksts">' +
+        (d ? kTile("Dernier prix officiel (Banque de Pologne)", fmt(d[1], 0) + " $", "publié le " + shortD(d[0]) + (p ? " · " + ch(d[1], p[1]) + " sur un jour" : "")) : "") + (m ? kTile("Moyenne du mois (Banque mondiale)", fmt(m[1], 0) + " $", mo(m[0]) + (m0 ? " · " + ch(m[1], m0[1]) + " sur un mois" : "")) : "") +
+        '</div><div class="uchart" id="refGold"></div><p class="hint">Le prix LBMA de Londres est sous licence payante. La Banque nationale de Pologne publie chaque jour ouvré le prix du gramme d\'or en zlotys ; le terminal le convertit en dollars l\'once avec le taux officiel du même jour. Il reflète surtout la séance de la veille : c\'est un repère officiel, pas le prix exact de Londres ni un cours en direct (environ 1 % d\'écart en moyenne avec la clôture de la veille).</p></section>';
+    }
+    return h;
+  }
+  function refsDraw() {
+    var R = (AUTO && AUTO.refs) || {}, S = R.oil && R.oil.s, G = R.gold;
+    if (S && $("refOil")) anaChart($("refOil"), [{ main: true, label: "Production", color: "#5aa9e6", width: 2, pts: S.sup.h }, { label: "Consommation", color: "#f2b01e", width: 2, pts: S.dem.h }], { h: 220, dec: 1, tags: true, zoom: true });
+    if (G && G.d && $("refGold")) anaChart($("refGold"), [{ main: true, label: "Or", color: "#f2b01e", width: 2, pts: G.d }], { h: 200, dec: 0, unit: " $", tags: true, zoom: true });
   }
   function nwTabOff() {
     var E = AUTO && AUTO.eia, U = (AUTO && AUTO.ust_auct) || {}, O = (AUTO && AUTO.officials) || [], h = p2Off();
@@ -1129,6 +1159,7 @@
         E.rows.map(function (r) { return "<tr><td>" + esc(r.n) + '</td><td class="r num">' + fmt(r.v, 1) + '</td><td class="r num ' + (r.ch > 0 ? "down" : r.ch < 0 ? "up" : "") + '">' + (r.ch >= 0 ? "+" : "−") + fmt(Math.abs(r.ch), 1) + '</td><td class="r num">' + (typeof r.chy === "number" ? (r.chy >= 0 ? "+" : "−") + fmt(Math.abs(r.chy), 1) : "–") + "</td></tr>"; }).join("") +
         '</tbody></table></div><p class="hint">Source : ' + esc(E.src) + ", semaine close le " + shortD(E.asof) + " (publié le mercredi suivant, données hebdomadaires : pas du temps réel). Comparaison : semaine du " + shortD(E.prev) + " et même semaine il y a un an (" + shortD(E.yago) + ").</p></section>";
     }
+    h += refsHtml(lvl);
     if (U.auctions && U.auctions.length) {
       var cp = U.auctions.filter(function (r) { return r.type !== "Bill"; }).slice(0, 8), bl = U.auctions.filter(function (r) { return r.type === "Bill"; }).slice(0, 6);
       var row = function (r) { return "<tr><td>" + shortD(r.d) + "</td><td><b>" + esc(r.term) + '</b> <small class="muted">' + esc(r.type === "Bill" ? "bon" : r.type === "Note" ? "note" : r.type === "Bond" ? "obligation" : r.type) + '</small></td><td class="r num">' + fmt(r.y, 3) + ' %</td><td class="r num">' + (r.btc ? fmt(r.btc, 2) : "–") + '</td><td class="r num">' + (r.ind !== null && r.ind !== undefined ? fmt(r.ind, 1) + " %" : "–") + '</td><td class="r num">' + (r.amt ? fmt(r.amt, 0) + " Md$" : "–") + "</td></tr>"; };

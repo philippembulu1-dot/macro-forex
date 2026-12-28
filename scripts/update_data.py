@@ -1721,6 +1721,53 @@ def asx_path(h, txt):
     return out
 
 
+def cad_from_markets():
+    """28 déc. 2026 : Banque du Canada, prochaine réunion. Central Bank Watch ne publie rien pour elle et la Bourse de Montréal
+    interdit de republier ses contrats CORRA ou d'en tirer des calculs. On prend donc la moyenne de deux marchés de prévision
+    publics (Kalshi et Polymarket) ; ce ne sont pas des contrats de taux, le site le dit."""
+    got, meets = {}, {}
+    try:
+        L = json.loads(http("kalshi_cad.json", "https://api.elections.kalshi.com/trade-api/v2/markets?" + urllib.parse.urlencode(
+            {"series_ticker": "KXCBDECISIONCANADA", "status": "open", "limit": "100"}), tries=2, timeout=20)).get("markets") or []
+        ev = min((x["close_time"][:10], x["event_ticker"]) for x in L if x["close_time"][:10] >= TODAY)
+        bp, q = {"C25P": -50, "C25": -25, "HOLD": 0, "H25": 25, "H25P": 50}, {}
+        for x in L:
+            k = x["ticker"].rsplit("-", 1)[-1]
+            if x["event_ticker"] == ev[1] and k in bp:
+                b, a = num(x.get("yes_bid_dollars")), num(x.get("yes_ask_dollars"))
+                q[bp[k]] = (a + b) / 2 if a and b else 0.0   # pas d'acheteur : issue comptée à 0
+        if len(q) == 5 and 0.9 <= sum(q.values()) <= 1.1:
+            got["Kalshi"], meets["Kalshi"] = q, ev[0]
+    except Exception as e:
+        DIAG["cad_kalshi"] = fr_err(e)[:100]
+    try:
+        E = json.loads(poly_get("poly_cad.json", "https://gamma-api.polymarket.com/public-search?" + urllib.parse.urlencode(
+            {"q": "bank of canada decision", "limit_per_type": "10", "events_status": "active"}))).get("events") or []
+        E = [x for x in E if re.match(r"Bank of Canada Decision in ", x.get("title") or "") and (x.get("endDate") or "")[:10] >= TODAY]
+        ev = min(E, key=lambda x: x["endDate"])
+        bp, q = {"50+ bps decrease": -50, "25 bps decrease": -25, "No Change": 0, "25 bps increase": 25, "50+ bps increase": 50}, {}
+        for x in ev.get("markets") or []:
+            if x.get("groupItemTitle") in bp:
+                q[bp[x["groupItemTitle"]]] = float(json.loads(x["outcomePrices"])[json.loads(x["outcomes"]).index("Yes")])
+        if len(q) == 5 and 0.9 <= sum(q.values()) <= 1.1:
+            got["Polymarket"], meets["Polymarket"] = q, ev["endDate"][:10]
+    except Exception as e:
+        DIAG["cad_poly"] = fr_err(e)[:100]
+    if not got:
+        raise ValueError("aucun marché lisible pour la Banque du Canada")
+    meet = min(meets.values())
+    use = [k for k in got if meets[k] == meet]
+    P = {b: sum(got[k][b] / sum(got[k].values()) for k in use) / len(use) for b in (-50, -25, 0, 25, 50)}
+    rate = float(json.loads(http("boc_v39079.json", "https://www.bankofcanada.ca/valet/observations/V39079/json?recent=1", tries=2, timeout=20))["observations"][-1]["V39079"]["v"])
+    step = sum(b * p for b, p in P.items())
+    up, same, down = 100 * (P[25] + P[50]), 100 * P[0], 100 * (P[-25] + P[-50])
+    p, what = max((same, "no change"), (up, "hike"), (down, "cut"))
+    return {"meet": meet, "what": what, "p": round(p, 1), "asof": TODAY, "url": "https://kalshi.com/markets/kxcbdecisioncanada", "pm": True,
+            "via": "marchés de prévision " + " et ".join(use), "each": {k: {str(b): round(100 * v, 1) for b, v in got[k].items()} for k in use},
+            "path": [{"d": meet, "rate": round(rate + step / 100, 3), "step": round(step, 1), "pmove": round(100 - same, 1),
+                      "up": round(up, 1), "same": round(same, 1), "down": round(down, 1)}]}
+
+
 def do_cbwatch(data):
     out, errs = {}, []
     for cur, slug in CBW:
@@ -1764,6 +1811,14 @@ def do_cbwatch(data):
         except Exception as e:
             errs.append("%s : %s" % (cur, fr_err(e)[:60]))
         time.sleep(1)  # délai demandé par le site (robots.txt : Crawl-delay 1)
+    ncbw = len(out)
+    if not (out.get("CAD") or {}).get("path"):
+        try:
+            out["CAD"] = cad_from_markets()
+            errs = [x for x in errs if not x.startswith("CAD")]
+            note("cad.mkt", "Banque du Canada : probabilités de la prochaine réunion (Kalshi et Polymarket)", "daily", True, TODAY, url="https://kalshi.com/markets/kxcbdecisioncanada")
+        except Exception as e:
+            note("cad.mkt", "Banque du Canada : probabilités de la prochaine réunion (Kalshi et Polymarket)", "daily", False, err=e, url="https://kalshi.com/markets/kxcbdecisioncanada")
     # Historique quotidien des probabilités (29 nov. 2026) : une photo par jour et par banque, 120 jours, pour suivre
     # comment les attentes évoluent et mesurer la surprise le jour de la décision.
     # r6 / r12 : taux attendu dans 6 et 12 mois (dernière réunion avant l'horizon), seulement si le chemin publié
@@ -1791,7 +1846,7 @@ def do_cbwatch(data):
         ph[cur] = h[-40:]
     if out:
         data["cbprob"] = {"b": out, "hist": hist, "ph": ph, "src": "Central Bank Watch (calcul à partir des contrats à terme de taux courts)", "fetched": NOW.strftime("%Y-%m-%dT%H:%MZ")}
-    note("cbw.prob", "Probabilités de taux des banques centrales (Central Bank Watch, site tiers) %d/8" % len(out), "daily", bool(out),
+    note("cbw.prob", "Probabilités de taux des banques centrales (Central Bank Watch, site tiers) %d/8" % ncbw, "daily", bool(ncbw),
          max((v["asof"] for v in out.values()), default=None), err="; ".join(errs)[:160] if not out else None, url="https://centralbank.watch/")
     if errs:
         DIAG["cbw"] = errs
@@ -5579,6 +5634,70 @@ def do_spg_pmi(data):
 
 
 # ---------- Sécurité maritime : avis officiels UKHO (NAVAREA I, côtes britanniques)
+# 28 déc. 2026 : remplaçants gratuits des sources fermées. Pétrole mondial : rapport mensuel de l'EIA (STEO), à la place des
+# rapports payants ou protégés de l'AIE et de l'OPEP. Or : prix officiel quotidien de la Banque nationale de Pologne (calculé
+# d'après Londres) et moyenne mensuelle de la Banque mondiale, à la place du prix LBMA sous licence.
+STEO = [("PAPR_WORLD", "sup", "Production mondiale", "M b/j"), ("PATC_WORLD", "dem", "Consommation mondiale", "M b/j"),
+        ("COPR_OPEC", "opec", "Production de brut de l'OPEP", "M b/j"), ("COPR_OPECPLUS", "opecp", "Production de brut de l'OPEP+", "M b/j"),
+        ("COPS_OPEC", "spare", "Capacité de réserve de l'OPEP", "M b/j"), ("PASC_OECD_T3", "oecd", "Stocks commerciaux de l'OCDE", "M barils"),
+        ("BREPUUS", "brent", "Prix du Brent", "$"), ("COPR_SA", "sa", "Arabie saoudite", "M b/j"), ("COPR_IZ", "iq", "Irak", "M b/j"),
+        ("COPR_IR", "ir", "Iran", "M b/j"), ("COPR_KU", "kw", "Koweït", "M b/j"), ("COPR_NI", "ng", "Nigeria", "M b/j"),
+        ("COPR_LY", "ly", "Libye", "M b/j"), ("COPR_VE", "ve", "Venezuela", "M b/j")]
+
+
+def do_refs(data):
+    old = PREVIOUS.get("refs") or {}
+    out = dict(old)
+    lab, url = "Pétrole mondial : offre, demande, OPEP (EIA, rapport mensuel STEO ; à la place de l'AIE et de l'OPEP)", "https://www.eia.gov/outlooks/steo/"
+    try:
+        stamp = json.loads(http("eia_manifest.json", EIA_BULK + "manifest.txt", tries=2, timeout=30, headers={"User-Agent": EIA_UA}))["dataset"]["STEO"]["last_updated"]
+        if (old.get("oil") or {}).get("bulk") != stamp:
+            z, S = zipfile.ZipFile(io.BytesIO(http_bytes(EIA_BULK + "STEO.zip", timeout=60, ua=EIA_UA))), {}
+            heads = {('{"series_id":"STEO.%s.M"' % s).encode(): (k, n, u) for s, k, n, u in STEO}
+            with z.open(z.namelist()[0]) as f:
+                for l in f:
+                    h = next((x for x in heads if l.startswith(x)), None)
+                    if h:
+                        j, (k, n, u) = json.loads(l), heads[h]
+                        lh = str(j.get("lastHistoricalPeriod") or "")
+                        S[k] = {"n": n, "u": u, "last": "%s-%s" % (lh[:4], lh[4:6]) if len(lh) == 6 else None,
+                                "h": sorted([d[:4] + "-" + d[4:6] + "-01", round(float(v), 2)] for d, v in j["data"] if v is not None and d >= str(NOW.year - 2))}
+            if not all(k in S for k in ("sup", "dem", "opec", "opecp")):
+                raise ValueError("séries manquantes dans le fichier")
+            out["oil"] = {"asof": stamp[:10], "bulk": stamp, "s": S, "src": "EIA, Short-Term Energy Outlook", "url": url}
+        note("eia.steo", lab, "monthly", True, out["oil"]["asof"], url=url)
+    except Exception as e:
+        note("eia.steo", lab, "monthly", False, err=e, url=url)
+    g = dict(old.get("gold") or {})
+    lab, url = "Or : prix officiel quotidien de la Banque nationale de Pologne (à la place du prix LBMA)", "https://nbp.pl/en/statistic-and-financial-reporting/price-of-gold/"
+    try:
+        P = json.loads(http("nbp_gold.json", "https://api.nbp.pl/api/cenyzlota/last/90/?format=json", tries=2, timeout=30))
+        U = {x["effectiveDate"]: x["mid"] for x in json.loads(http("nbp_usd.json", "https://api.nbp.pl/api/exchangerates/rates/a/usd/last/90/?format=json", tries=2, timeout=30))["rates"]}
+        h = [[x["data"], round(x["cena"] * 31.1034768 / U[x["data"]], 1)] for x in P if U.get(x["data"])]
+        if len(h) < 20:
+            raise ValueError("série trop courte")
+        g["d"] = h
+        note("nbp.gold", lab, "daily", True, h[-1][0], url=url)
+    except Exception as e:
+        note("nbp.gold", lab, "daily", False, err=e, url=url)
+    lab, url = "Or : moyenne mensuelle officielle (Banque mondiale)", "https://www.worldbank.org/en/research/commodity-markets"
+    try:
+        m = re.search(r'https://thedocs\.worldbank\.org/[^"\s]+?CMO-Historical-Data-Monthly\.xlsx', http("wb_cmo.htm", url, tries=2, timeout=30))
+        if not m:
+            raise ValueError("fichier mensuel introuvable sur la page")
+        R = xlsx_rows(http_raw("wb_cmo.xlsx", m.group(0), timeout=60), 2)
+        col = next(c for r in R[:10] for c, v in r.items() if str(v).strip() == "Gold")
+        h = [[r["A"][:4] + "-" + r["A"][5:7] + "-01", round(float(r[col]), 1)] for r in R if re.match(r"\d{4}M\d{2}$", str(r.get("A") or "")) and num(r.get(col))]
+        g["m"] = h[-60:]
+        note("wb.gold", lab, "monthly", True, h[-1][0], url=url)
+    except Exception as e:
+        note("wb.gold", lab, "monthly", False, err=e, url=url)
+    if g:
+        out["gold"] = g
+    if out:
+        data["refs"] = out
+
+
 def do_ukho(data):
     url = "https://msi.admiralty.co.uk/RadioNavigationalWarnings"
     try:
@@ -5807,10 +5926,6 @@ def do_keyed(data):
             note_state("wto.api", "Commerce mondial : API officielle de l'OMC", "monthly", "ok" if ds else "partiel", TODAY, url="https://apiportal.wto.org/")
         except Exception as e:
             note("wto.api", "Commerce mondial : API officielle de l'OMC", "monthly", False, err=e, url="https://apiportal.wto.org/")
-    # sources sous licence : signalées, non collectées
-    note_state("lbma.gold", "Prix de l'or LBMA (référence de Londres) : licence nécessaire, lien vers la publication officielle seulement", "daily", "licence", url="https://www.lbma.org.uk/prices-and-data/lbma-gold-price")
-    note_state("iea.omr", "AIE : rapport mensuel sur le pétrole (chiffres) : données détaillées sous licence ; titres seulement, production par pays reprise chez JODI", "monthly", "licence", url="https://www.iea.org/data-and-statistics/")
-    note_state("opec.momr", "OPEP : rapport mensuel (chiffres) : site protégé contre les robots ; titres seulement, production par pays reprise chez JODI", "monthly", "indisponible", url="https://www.opec.org/")
     if out:
         data["keyed"] = out
 
@@ -9475,7 +9590,7 @@ def do_move(data):
 
 # Fréquence de chaque bloc (8 nov. 2026) : l'utile au jour le jour à chaque passage, le lent moins souvent.
 # Minutes minimales entre deux mises à jour d'un bloc (0 = à chaque passage). Le week-end, tout ce qui n'est pas 0 est espacé ×3.
-PERIOD = {"bankcalls": 55, "calendar": 0, "flash": 0, "markets": 0, "econoday": 0, "ais": 55, "navwarn": 55, "maroff": 55, "tradereg": 115, "officials": 25, "goldx": 175, "boc": 115, "nbs": 175, "wgc": 355, "spgpmi": 355, "ukho": 115, "keyed": 355, "altsrc": 715, "eiawpsr": 355, "ustfiscal": 55, "entsog": 175, "comtrade": 115, "sdnv": 1435, "usni": 355, "riskthermo": 55, "fng": 25, "rss": 25, "retail": 0, "intraday": 25, "geo": 25,
+PERIOD = {"bankcalls": 55, "calendar": 0, "flash": 0, "markets": 0, "econoday": 0, "ais": 55, "navwarn": 55, "maroff": 55, "tradereg": 115, "officials": 25, "goldx": 175, "boc": 115, "nbs": 175, "wgc": 355, "spgpmi": 355, "ukho": 115, "refs": 175, "keyed": 355, "altsrc": 715, "eiawpsr": 355, "ustfiscal": 55, "entsog": 175, "comtrade": 115, "sdnv": 1435, "usni": 355, "riskthermo": 55, "fng": 25, "rss": 25, "retail": 0, "intraday": 25, "geo": 25,
           "crosses": 55, "daily": 55, "zq": 55, "curves": 55, "fred": 55, "move": 55, "euro": 55, "analyses": 55, "cbnews": 55,
           "videos": 115, "national": 175, "cot": 355, "cot2": 355, "fredapi": 175, "fredx": 175, "consensus": 175, "cbgold": 1435, "cbwatch": 175, "fedspeak": 115, "cbtools": 355, "hicpez": 355,
           "policy": 355, "shipping": 355, "goldetf": 355, "ism": 355, "euguide": 355, "ofr": 355,
@@ -10147,7 +10262,7 @@ def main():
             DIAG["acces"] = fr_err(e)[:120]
     data = {"fred": {}, "derived": {}, "oecd": {}, "national": {}, "cot": {}, "news": [], "restored": RESTORED}
     steps = [("fred", do_fred), ("oecd", do_oecd), ("national", do_national), ("cot", do_cot), ("fng", do_fng),
-             ("rss", do_rss), ("articles", do_articles), ("bankcalls", do_bankcalls), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("ais", do_ais), ("tradereg", do_trade_reg), ("officials", do_officials), ("goldx", do_gold_extra), ("boc", do_boc_valet), ("nbs", do_nbs), ("wgc", do_wgc), ("spgpmi", do_spg_pmi), ("ukho", do_ukho), ("keyed", do_keyed), ("altsrc", do_altsrc), ("navwarn", do_navwarn), ("eiawpsr", do_eia_wpsr), ("ustfiscal", do_treasury_fiscal), ("entsog", do_entsog), ("comtrade", do_comtrade), ("sdnv", do_sdn_vessels), ("usni", do_usni), ("riskthermo", do_riskthermo), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("tic", do_tic), ("jgb", do_jgb), ("dossiers", do_dossiers), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
+             ("rss", do_rss), ("articles", do_articles), ("bankcalls", do_bankcalls), ("calendar", do_calendar), ("markets", do_markets), ("econoday", do_econoday), ("hicpez", do_hicp_ez), ("world", do_world), ("videos", do_videos), ("shipping", do_shipping), ("ais", do_ais), ("tradereg", do_trade_reg), ("officials", do_officials), ("goldx", do_gold_extra), ("boc", do_boc_valet), ("nbs", do_nbs), ("wgc", do_wgc), ("spgpmi", do_spg_pmi), ("ukho", do_ukho), ("refs", do_refs), ("keyed", do_keyed), ("altsrc", do_altsrc), ("navwarn", do_navwarn), ("eiawpsr", do_eia_wpsr), ("ustfiscal", do_treasury_fiscal), ("entsog", do_entsog), ("comtrade", do_comtrade), ("sdnv", do_sdn_vessels), ("usni", do_usni), ("riskthermo", do_riskthermo), ("curves", do_curves), ("analyses", do_analyses), ("g8", do_g8), ("flash", do_flash), ("retail", do_retail), ("reserves", do_reserves), ("daily", do_daily), ("policy", do_policy), ("intraday", do_intraday), ("crosses", do_crosses), ("goldetf", do_goldetf), ("cot2", do_cot_detail), ("zq", do_zq), ("ofr", do_ofr), ("bea", do_bea), ("oecdsdmx", do_oecd_sdmx), ("fredapi", do_fred_api), ("fredx", do_fred_extra), ("cbgold", do_cb_gold), ("tic", do_tic), ("jgb", do_jgb), ("dossiers", do_dossiers), ("cbwatch", do_cbwatch), ("fedspeak", do_fedspeak), ("cbtools", do_cbtools), ("fomc", do_fomc_dates), ("consensus", do_consensus_news), ("cbnews", do_cb_news), ("kei", do_kei),
              ("wgcproj", lambda d: (do_wgc(d), do_wgc_figures(d))), ("ecbproj", lambda d: (do_projections(d), do_ecb_proj_table(d))), ("geo", do_geo), ("euro", do_euro), ("deficits", do_deficits), ("move", do_move), ("ism", do_ism), ("blsinfl", do_bls_infl), ("bankcot", do_bank_cot), ("euguide", do_euro_guide), ("guideauto", do_guide_auto)]
     # Widget Dukascopy : testé le 30 oct. 2026, le site refuse les serveurs de GitHub (403) ; non affiché faute de vérification.
     def run(step):
