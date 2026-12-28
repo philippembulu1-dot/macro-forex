@@ -391,7 +391,8 @@
       var t = Date.parse(d), near = MEETINGS.filter(function (x) { return x.c === c && Math.abs(Date.parse(x.d) - t) <= 4 * 864e5; })[0];
       if (near) near.auto = 1; else MEETINGS.push({ d: d, b: CBN[c], c: c, auto: 1 }); /* date officielle connue gardée (ex. BoJ : le robot donne le 1er jour de réunion) */
     };
-    Object.keys(P).forEach(function (c) { add(c, P[c].meet); (P[c].path || []).forEach(function (r) { add(c, r.d); }); });
+    var fo = (AUTO.fomc || []).length >= 4; /* Fed : calendrier officiel seul (le site tiers annonce des dates différentes fin 2027) */
+    Object.keys(P).forEach(function (c) { if (c === "USD" && fo) return; add(c, P[c].meet); (P[c].path || []).forEach(function (r) { add(c, r.d); }); });
     (AUTO.fomc || []).forEach(function (d) { add("USD", d); });
   }
   function renderMacro() {

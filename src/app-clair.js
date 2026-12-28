@@ -391,7 +391,8 @@
       var t = Date.parse(d), near = MEETINGS.filter(function (x) { return x.c === c && Math.abs(Date.parse(x.d) - t) <= 4 * 864e5; })[0];
       if (near) near.auto = 1; else MEETINGS.push({ d: d, b: CBN[c], c: c, auto: 1 }); /* date officielle connue gardée (ex. BoJ : le robot donne le 1er jour de réunion) */
     };
-    Object.keys(P).forEach(function (c) { add(c, P[c].meet); (P[c].path || []).forEach(function (r) { add(c, r.d); }); });
+    var fo = (AUTO.fomc || []).length >= 4; /* Fed : calendrier officiel seul (le site tiers annonce des dates différentes fin 2027) */
+    Object.keys(P).forEach(function (c) { if (c === "USD" && fo) return; add(c, P[c].meet); (P[c].path || []).forEach(function (r) { add(c, r.d); }); });
     (AUTO.fomc || []).forEach(function (d) { add("USD", d); });
   }
   function renderMacro() {
@@ -12874,6 +12875,13 @@
     months.forEach(function (ym) { if (!meet[ym]) { start[ym] = end[ym] = avg[ym]; } });
     var nextYm = function (ym) { var y = +ym.slice(0, 4), m = +ym.slice(5, 7) + 1; if (m > 12) { m = 1; y++; } return y + "-" + String(m).padStart(2, "0"); };
     var prevYm = function (ym) { var y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1; if (m < 1) { m = 12; y--; } return y + "-" + String(m).padStart(2, "0"); };
+    /* 27 déc. 2026 : mois dont la réunion est déjà passée : sa moyenne mélange l'ancien et le nouveau taux ; on en déduit le taux d'après la réunion */
+    var past = {}; MEETINGS.filter(function (m) { return m.c === "USD" && m.d <= today; }).forEach(function (m) { past[m.d.slice(0, 7)] = m; });
+    months.forEach(function (ym) {
+      var pm = past[ym], pv = prevYm(ym); if (!pm || meet[ym] || end[pv] === undefined) return;
+      var D = dim(ym), N = +pm.d.slice(8, 10), M = D - N; if (M / D < 0.2) return;
+      start[ym] = end[pv]; end[ym] = (avg[ym] - (N / D) * start[ym]) / (M / D);
+    });
     /* Mois avec réunion : à rebours depuis une ancre si le mois suivant n'a pas de réunion, sinon à partir de la fin du mois précédent */
     var out = [];
     months.forEach(function (ym) {
@@ -12897,7 +12905,7 @@
       res.push({ d: o.d, t: o.t, chg: o.chg, single: Object.keys(one).map(function (s) { return { s: +s, p: one[s] }; }), cumul: cumul, rate: o.end });
     });
     var lastT = months.map(function (ym) { return Z[ym].t; }).filter(Boolean).sort().pop();
-    return { res: res, up: cur.v, asof: asOf || lastT, effr: avg[months[0]] };
+    return { res: res, up: cur.v, asof: asOf || lastT, effr: out[0].start }; /* taux en vigueur juste avant la prochaine réunion (avant le 27 déc. : moyenne du plus vieux contrat, un mois déjà expiré) */
   }
   function renderFedWatch() {
     var box = $("fwBody"); if (!box) return;
@@ -13697,19 +13705,39 @@
     if (back === "d1") ref = M.ds[M.ds.length - 2];
     else if (back) { var tgt = pzIso(back === "w1" ? 7 : 30); ref = M.ds.filter(function (d) { return d <= tgt; }).pop(); }
     var F = back ? (ref && M.by[ref]) : M.F; if (!F) return null;
+    if (back) return pzRebase(F.res.map(function (r) { return [r.d, r.rate, r.chg * 100]; }), M.F.effr, M.F.up, "contrats à terme fed funds (CBOT)", ref);
     var toObj = function (arr) { var o = {}; arr.forEach(function (x) { o[x.s] = x.p; }); return o; };
     return { up: F.up, src: "contrats à terme fed funds (CBOT)", asof: ref, meets: F.res.slice(0, 9).map(function (r) {
       return { d: r.d, rate: r.rate, cum: (r.rate - F.effr) * 100, single: toObj(r.single), cumul: toObj(r.cumul) }; }) };
   }
+  /* 27 déc. 2026 : trajectoire ancienne mesurée depuis le taux ACTUEL (base), sinon une décision prise entre-temps
+     passait pour un changement d'avis du marché */
+  function pzRebase(path, base, up, src, asof) {
+    path = path.filter(function (x) { return x[0] && x[1] !== null && x[1] !== undefined; });
+    if (!path.length) return null;
+    return pzFromPath([[path[0][0], path[0][1], (path[0][1] - base) * 100]].concat(path.slice(1)), up, src, asof);
+  }
+  /* photos à écarter : après une décision, la source garde quelques jours ses anciens contrats et ajoute la hausse déjà faite
+     à la réunion suivante (ex. BoJ du 18 au 22 déc. 2026 : 39,8 = 16,0 déjà décidés + 23,8) */
+  function pzPhotos(c) {
+    var L = (AUTO.cbprob.ph && AUTO.cbprob.ph[c]) || [], gone = null, firsts = [], prev = null;
+    return L.filter(function (x) {
+      var f = x.p && x.p[0]; if (!f || f[2] === null || f[2] === undefined) return !!f;
+      if (prev && f[0] > prev[0]) { gone = prev[2]; firsts = []; }
+      prev = f;
+      if (gone !== null && Math.abs(gone) >= 3 && firsts.some(function (s) { return Math.abs(f[2] - s - gone) <= 0.4; })) return false;
+      firsts.push(f[2]); return true;
+    });
+  }
   function pzModelCbw(c, back) {
-    var CB = AUTO && AUTO.cbprob, B = CB && CB.b && CB.b[c], R = bcRate(c), src = "Central Bank Watch (contrats de taux courts)";
+    var CB = AUTO && AUTO.cbprob, B = CB && CB.b && CB.b[c], R = bcRate(c), src = (B && B.via) || "Central Bank Watch (contrats de taux courts)";
     if (!B || !R) return null;
     var now = (B.path || []).map(function (x) { return [x.d, x.rate, x.step]; });
     if (!back) return pzFromPath(now, R.v, src, B.asof);
     var tgt = pzIso(back === "d1" ? 1 : back === "w1" ? 7 : 30);
     /* trajectoire complète photographiée ce jour-là */
-    var e = ((CB.ph && CB.ph[c]) || []).filter(function (x) { return x.d <= tgt; }).pop();
-    if (e) return pzFromPath(e.p, R.v, src, e.d);
+    var e = pzPhotos(c).filter(function (x) { return x.d <= tgt; }).pop();
+    if (e && now.length && now[0][2] !== null && now[0][2] !== undefined) return pzRebase(e.p, now[0][1] - now[0][2] / 100, R.v, src, e.d);
     /* sinon, prochaine réunion seule (historique quotidien) : même réunion, même taux de départ, donc
        variation attendue d'alors = variation d'aujourd'hui + écart des taux implicites */
     var h = ((CB.hist && CB.hist[c]) || []).filter(function (x) { return x.d <= tgt; }).pop();
@@ -13748,7 +13776,7 @@
       return head + '<div class="ksts">' + kTile("Prochaine réunion", fzLab(B.meet), "dans " + pzDays(B.meet) + " j") +
         kTile("Issue la plus probable", (PZ_WHAT[B.what] || esc(B.what)) + " " + fmt(B.p, 0) + " %", "relevé du " + shortD(B.asof)) +
         '</div><p class="hint">La source (' + cbw + ") ne publie pas encore le détail réunion par réunion pour " + nm + " : seule la prochaine réunion est affichée.</p>";
-    return head + '<p class="pzempty">Pas encore de pricing disponible pour ' + nm + (cbw ? " : " + cbw + " ne publie pas de probabilités pour l'instant." : ".") + "</p>";
+    return head + '<p class="pzempty">Pas encore de pricing disponible pour ' + nm + (cbw ? " : " + cbw + " ne publie pas de probabilités pour l'instant." : " : notre source gratuite (Central Bank Watch) ne publie pas de chiffres pour cette banque.") + "</p>";
   }
   function pzStatus(V) {
     if (V.live) return '<span class="lv">●</span> en direct · contrats cotés, différé ~10 min';
@@ -15894,7 +15922,7 @@
   /* Avis de mise à jour (2 déc. 2026) : chaque version du site porte un numéro (APP_BUILD, changé à chaque envoi).
      Toutes les 2 minutes et au retour sur l'application, on relit le programme en ligne ; si son numéro est plus récent,
      un bandeau « Mettre à jour » apparaît. Le bouton vide les mémoires de l'appareil (caches, service) puis recharge. */
-  var APP_BUILD = "2026-12-27T20:37:43"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
+  var APP_BUILD = "2026-12-28T08:49:30"; window.MF_BUILD = APP_BUILD; /* lu par l'application Windows pour savoir si la page affichée est à jour */
   function mfUpdNow() {
     var b = document.getElementById("mfUpd"); if (b) b.querySelector("button").textContent = "Mise à jour…";
     var jobs = [];

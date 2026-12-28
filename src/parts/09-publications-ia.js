@@ -1733,6 +1733,13 @@
     months.forEach(function (ym) { if (!meet[ym]) { start[ym] = end[ym] = avg[ym]; } });
     var nextYm = function (ym) { var y = +ym.slice(0, 4), m = +ym.slice(5, 7) + 1; if (m > 12) { m = 1; y++; } return y + "-" + String(m).padStart(2, "0"); };
     var prevYm = function (ym) { var y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1; if (m < 1) { m = 12; y--; } return y + "-" + String(m).padStart(2, "0"); };
+    /* 27 déc. 2026 : mois dont la réunion est déjà passée : sa moyenne mélange l'ancien et le nouveau taux ; on en déduit le taux d'après la réunion */
+    var past = {}; MEETINGS.filter(function (m) { return m.c === "USD" && m.d <= today; }).forEach(function (m) { past[m.d.slice(0, 7)] = m; });
+    months.forEach(function (ym) {
+      var pm = past[ym], pv = prevYm(ym); if (!pm || meet[ym] || end[pv] === undefined) return;
+      var D = dim(ym), N = +pm.d.slice(8, 10), M = D - N; if (M / D < 0.2) return;
+      start[ym] = end[pv]; end[ym] = (avg[ym] - (N / D) * start[ym]) / (M / D);
+    });
     /* Mois avec réunion : à rebours depuis une ancre si le mois suivant n'a pas de réunion, sinon à partir de la fin du mois précédent */
     var out = [];
     months.forEach(function (ym) {
@@ -1756,7 +1763,7 @@
       res.push({ d: o.d, t: o.t, chg: o.chg, single: Object.keys(one).map(function (s) { return { s: +s, p: one[s] }; }), cumul: cumul, rate: o.end });
     });
     var lastT = months.map(function (ym) { return Z[ym].t; }).filter(Boolean).sort().pop();
-    return { res: res, up: cur.v, asof: asOf || lastT, effr: avg[months[0]] };
+    return { res: res, up: cur.v, asof: asOf || lastT, effr: out[0].start }; /* taux en vigueur juste avant la prochaine réunion (avant le 27 déc. : moyenne du plus vieux contrat, un mois déjà expiré) */
   }
   function renderFedWatch() {
     var box = $("fwBody"); if (!box) return;
