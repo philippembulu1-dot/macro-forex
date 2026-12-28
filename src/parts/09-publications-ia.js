@@ -2064,6 +2064,9 @@
     fetch(LIVE_RELAY + "?s=" + syms.map(encodeURIComponent).join(","), ctl0 ? { signal: ctl0.signal, cache: "no-store" } : { cache: "no-store" }).then(function (r) { clearTimeout(tm0); if (!r.ok) throw new Error("relais http " + r.status); return r.json(); }).then(function (j) {
       var n = 0; Object.keys(j.q || {}).forEach(function (k) { var q = j.q[k]; if (typeof q.v !== "number") return; var prev = LIVE.q[k];
         LIVE.q[k] = { v: q.v, c: q.p !== null ? q.v - q.p : null, p: q.p, t: q.t, st: "", name: q.n, dl: q.dl, src: q.s || "Yahoo" }; if (k === "XAU=") { LIVE.q[k].spot = q.y === "XAU="; LIVE.q[k].name = q.y === "XAU=" ? "Or au comptant (XAU/USD)" : "Or (contrat COMEX)"; } n++; });
+      /* 28 déc. 2026 : le contrat Yahoo du 2 ans reste parfois figé plusieurs jours ; la clôture officielle (FRED) est alors plus récente */
+      var y2 = LIVE.q.US2Y, f2 = typeof fred === "function" && AUTO && fred("DGS2"), h2 = f2 && f2.hist, z2 = h2 && h2.length > 1 ? h2[h2.length - 1] : null;
+      if (z2 && (!y2 || !y2.t || new Date(y2.t).toISOString().slice(0, 10) < z2[0])) { var w2 = h2[h2.length - 2][1]; LIVE.q.US2Y = { v: z2[1], c: z2[1] - w2, p: w2, t: Date.parse(z2[0] + "T21:00:00Z"), st: "", name: "US 2 ans (clôture officielle)", src: "FRED" }; }
       if (!n) throw new Error("aucune cotation");
       LIVE.at = Date.now(); LIVE.err = ""; LIVE.src = "Yahoo Finance" + (LIVE.q["XAU="] && LIVE.q["XAU="].spot ? " (or au comptant : CNBC)" : "") + " via le relais du terminal"; renderTape();
       renderLive(); renderDashBlock("wlive"); renderDashBlock("recap"); renderDashBlock("ta"); if (curBr === "drivers" && (DX.tab === "actifs" || DX.tab === "devises") && !($("drawer") && $("drawer").classList.contains("on"))) dxRender(); MINI_BOXES.forEach(function (b) { if (b.offsetParent) drawMini(b); });

@@ -638,6 +638,61 @@
         '<td class="r num">' + fmt(x.rate, 3) + '</td><td class="r num">' + tcPb(x.cum) + '</td><td class="r num ' + (dv === null ? "" : pzTone(dv)) + '">' + (dv === null ? "–" : tcPb(dv)) + "</td></tr>"; }).join("");
     return '<div class="tbl"><table class="gxt pztbl"><thead><tr><th>Réunion</th>' + head + "</tr></thead><tbody>" + rows + "</tbody></table></div>";
   }
+  /* ===== page « Bourse et taux » (28 déc. 2026) : probabilités de taux de chaque banque face à l'indice boursier de son pays.
+     Probabilités : pzModel (mêmes chiffres que le pricing). Réactions : mesurées sur les clôtures de l'année écoulée, jamais supposées. ===== */
+  var BS_IDX = { USD: [".SPX", "S&P 500", "es"], EUR: [".GDAXI", "DAX", "dax"], GBP: [".FTSE", "FTSE 100", ""], JPY: [".N225", "Nikkei 225", "nikkei"], CHF: [".SSMI", "SMI", ""], CAD: [".GSPTSE", "TSX", ""], AUD: [".AXJO", "ASX 200", ""], NZD: [".NZ50", "NZX 50", ""] };
+  var BS_M = [["es", "S&P 500"], ["nq", "Nasdaq 100"], ["dow", "Dow Jones"], ["dax", "DAX"], ["nikkei", "Nikkei 225"]];
+  var BS_FOMC = ["2026-01-28", "2026-03-18", "2026-04-29", "2026-06-17", "2026-07-29", "2026-09-16", "2026-10-28", "2026-12-09"]; /* calendrier officiel de la Fed */
+  function bsSg(v, u, d) { return v === null || v === undefined || isNaN(v) ? "–" : '<span class="' + (Math.abs(v) < 0.005 ? "" : v > 0 ? "up" : "down") + '">' + (v < 0 ? "−" : "+") + fmt(Math.abs(v), d) + u + "</span>"; }
+  function bsIdx(c) {
+    var x = BS_IDX[c], q = LIVE && LIVE.q && LIVE.q[x[0]], s = x[2] && AUTO.daily && AUTO.daily[x[2]] && AUTO.daily[x[2]].c;
+    if (q && typeof q.v === "number") return { v: q.v, ch: q.p ? (q.v / q.p - 1) * 100 : null, t: q.t ? new Date(q.t).toISOString().slice(0, 10) : "" };
+    if (s && s.length > 1) { var a = s[s.length - 1], b = s[s.length - 2]; return { v: a[1], ch: (a[1] / b[1] - 1) * 100, t: a[0] }; }
+    return null;
+  }
+  /* variation quotidienne de l'indice rapprochée de celle du taux US à 2 ans ; Tokyo ferme avant New York : comparé à la veille américaine */
+  function bsSens(k) {
+    var C = AUTO.daily && AUTO.daily[k] && AUTO.daily[k].c, Y = (fred("DGS2") || {}).hist; if (!C || !Y || Y.length < 60) return null;
+    var dy = {}; for (var i = 1; i < Y.length; i++) dy[Y[i][0]] = (Y[i][1] - Y[i - 1][1]) * 100;
+    var up = [], dn = [], A = [], B = [];
+    for (var j = 1; j < C.length; j++) { var a = dy[k === "nikkei" ? C[j - 1][0] : C[j][0]], r = (C[j][1] / C[j - 1][1] - 1) * 100; if (a === undefined) continue; A.push(a); B.push(r); if (a >= 4.5) up.push(r); if (a <= -4.5) dn.push(r); }
+    var av = function (L) { return L.length ? L.reduce(function (s, x) { return s + x; }, 0) / L.length : null; };
+    if (A.length < 60) return null;
+    var ma = av(A), mb = av(B), sx = 0, sa = 0, sb = 0; A.forEach(function (x, i2) { sx += (x - ma) * (B[i2] - mb); sa += (x - ma) * (x - ma); sb += (B[i2] - mb) * (B[i2] - mb); });
+    return { up: av(up), nu: up.length, dn: av(dn), nd: dn.length, r: sx / Math.sqrt(sa * sb), n: A.length };
+  }
+  function bsRender() {
+    var box = $("bsx"); if (!box || !AUTO) return;
+    var L = PZ_BANKS.map(function (c) {
+      var M = pzModel(c); if (!M || !M.meets.length) return { c: c };
+      var m = M.meets[0], o = pzOutcomes(m.single), z = M.meets[M.meets.length - 1];
+      return { c: c, m: m, up: o.u1 + o.u2, sq: o.h, dn: o.c1 + o.c2, z: z, r: bcRate(c) };
+    });
+    var S = BS_M.map(function (x) { return [x[1], bsSens(x[0])]; }).filter(function (x) { return x[1]; });
+    var rd = function (pb) { return pb >= 40 ? ['<b class="down">frein</b>', "hausses de taux attendues"] : pb >= 10 ? ['<span class="down">léger frein</span>', "légère hausse attendue"] : pb <= -40 ? ['<b class="up">soutien</b>', "baisses de taux attendues"] : pb <= -10 ? ['<span class="up">léger soutien</span>', "légère baisse attendue"] : ["neutre", "taux stables attendus"]; };
+    var bar = function (x) { return '<div class="bsbar" role="img" aria-label="Baisse ' + pzPct(x.dn) + ", statu quo " + pzPct(x.sq) + ", hausse " + pzPct(x.up) + '"><i style="width:' + (x.dn * 100).toFixed(1) + '%;background:#3fbf86"></i><i style="width:' + (x.sq * 100).toFixed(1) + '%;background:#8d877a"></i><i style="width:' + (x.up * 100).toFixed(1) + '%;background:#e5586c"></i></div>'; };
+    var fed = L[0], nr = L.filter(function (x) { return x.m; }).sort(function (a, b) { return a.m.d < b.m.d ? -1 : 1; })[0], h = "";
+    h += '<section class="gxsec"><h3>Probabilités de taux des banques centrales et bourse de chaque pays</h3>' +
+      (fed.m ? "<p>Fed, réunion du <b>" + fzLab(fed.m.d) + "</b> : <b>" + pzPct(fed.up) + "</b> de chances de hausse, <b>" + pzPct(fed.sq) + "</b> de statu quo, <b>" + pzPct(fed.dn) + "</b> de baisse." + (nr && nr.c !== "USD" ? " Première banque à décider : <b>" + esc(pzName(nr.c)) + "</b>, le " + fzLab(nr.m.d) + "." : "") + "</p>" : "") +
+      '<div class="tbl"><table class="gxt"><thead><tr><th>Banque</th><th>Réunion</th><th>Baisse · statu quo · hausse</th><th>Indice</th><th class="r">Séance</th><th>Pour la bourse</th><th class="r">Attendu</th></tr></thead><tbody>' +
+      L.map(function (x) {
+        var I = bsIdx(x.c), nm = BS_IDX[x.c][1], ix = "<td class=\"bsnw\"><b>" + esc(nm) + "</b>" + (I ? '<br><small class="muted num">' + fmt(I.v, 0) + "</small>" : "") + '</td><td class="r num bsnw">' + (I ? bsSg(I.ch, " %", 2) + '<br><small class="muted">' + shortD(I.t) + "</small>" : "–") + "</td>";
+        if (!x.m) return "<tr><td><b>" + esc(pzName(x.c)) + '</b></td><td colspan="2"><small>probabilités non disponibles</small></td>' + ix + '<td colspan="2">–</td></tr>';
+        var t = rd(x.z.cum); return "<tr><td><b>" + esc(pzName(x.c)) + "</b>" + (x.r ? ' <small class="muted num">' + fmt(x.r.v, 2) + " %</small>" : "") + "</td><td class=\"bsnw\">" + fzLab(x.m.d) + "<br><small class=\"muted\">dans " + pzDays(x.m.d) + " j</small></td><td>" + bar(x) + '<div class="bspc num"><span class="up">' + pzPct(x.dn) + "</span><span>" + pzPct(x.sq) + '</span><span class="down">' + pzPct(x.up) + "</span></div></td>" + ix + "<td>" + t[0] + '<br><small class="muted">' + t[1] + '</small></td><td class="r num bsnw">' + tcPb(x.z.cum) + '<br><small class="muted">d\'ici ' + fzLab(x.z.d) + "</small></td></tr>"; }).join("") +
+      '</tbody></table></div><p class="hint"><b>En clair :</b> en théorie, des taux qui montent rendent le crédit plus cher et les obligations plus intéressantes : c\'est un frein pour les actions ; des baisses les soutiennent. « Pour la bourse » applique seulement cette règle à la variation attendue d\'ici la dernière réunion connue. Les indices bougent aussi avec les bénéfices, la croissance et la géopolitique. Ce n\'est pas un conseil. Détail par réunion : <a href="#/taux">Taux et courbes</a>, onglet Pricing. Sources : contrats fed funds (CBOT), Central Bank Watch, contrats ASX (Australie), Kalshi et Polymarket (Canada).</p></section>';
+    if (S.length) {
+      var ab = S.map(function (x) { return Math.abs(x[1].r); }), mx = Math.max.apply(null, ab);
+      h += '<section class="gxsec"><h3>La règle marche-t-elle vraiment ? Mesure sur un an</h3><p>' + (mx < 0.15 ? "Depuis un an, le lien au jour le jour entre le taux US à 2 ans et les grands indices est <b>presque nul</b> : une hausse des taux n\'a pas suffi, à elle seule, à faire baisser les actions." : mx < 0.35 ? "Depuis un an, le lien au jour le jour entre le taux US à 2 ans et les indices est <b>faible</b> : d\'autres causes ont compté davantage." : "Depuis un an, le taux US à 2 ans et certains indices bougent <b>nettement ensemble ou à l\'opposé</b> : voir la colonne « Lien ».") +
+        '</p><div class="tbl"><table class="gxt"><thead><tr><th>Indice</th><th class="r">Jours où le 2 ans monte de 5 pb ou plus</th><th class="r">Jours où il baisse de 5 pb ou plus</th><th class="r">Lien (−1 à +1)</th></tr></thead><tbody>' + S.map(function (x) { var s = x[1]; return "<tr><td><b>" + esc(x[0]) + '</b></td><td class="r num">' + bsSg(s.up, " %", 2) + ' <small class="muted">' + s.nu + ' j</small></td><td class="r num">' + bsSg(s.dn, " %", 2) + ' <small class="muted">' + s.nd + ' j</small></td><td class="r num">' + (s.r < 0 ? "−" : "+") + fmt(Math.abs(s.r), 2) + "</td></tr>"; }).join("") +
+        '</tbody></table></div><p class="hint">Variation moyenne de l\'indice ces jours-là, sur environ ' + S[0][1].n + " séances (taux à 2 ans : FRED ; indices : clôtures quotidiennes, contrats à terme pour les indices américains). Le Nikkei ferme avant New York : il est comparé au taux américain de la veille.</p></section>";
+    }
+    var P = ((AUTO.policy && AUTO.policy.USD && AUTO.policy.USD.dec) || []), past = BS_FOMC.concat((AUTO.fomc || []).filter(function (d) { return d > "2026-12-09"; })).filter(function (d) { return dayMove("es", d) !== null && d < new Date().toISOString().slice(0, 10); }).reverse();
+    if (past.length) h += '<section class="gxsec"><h3>Ce que la bourse a fait les jours de décision de la Fed</h3><div class="tbl"><table class="gxt"><thead><tr><th>Décision</th><th>Fed</th>' + BS_M.slice(0, 3).map(function (x) { return '<th class="r">' + esc(x[1]) + "</th>"; }).join("") + '<th class="r">US 10 ans</th></tr></thead><tbody>' + past.map(function (d) {
+      var k = P.filter(function (x) { var g = (Date.parse(x[0]) - Date.parse(d)) / 864e5; return g >= 0 && g <= 2; })[0];
+      return "<tr><td><b>" + fzLab(d) + "</b></td><td>" + (k ? '<span class="' + (k[2] > 0 ? "down" : "up") + '">' + (k[2] > 0 ? "hausse +" : "baisse −") + fmt(Math.abs(k[2]), 2) + "</span>" : "statu quo") + "</td>" + BS_M.slice(0, 3).map(function (x) { return '<td class="r num">' + bsSg(dayMove(x[0], d), " %", 2) + "</td>"; }).join("") + '<td class="r num">' + bsSg(dayMove("us10", d), " pb", 0) + "</td></tr>"; }).join("") +
+      '</tbody></table></div><p class="hint">Clôture du jour de la décision contre la séance précédente. La réaction dépend surtout de la surprise : une hausse déjà attendue par le marché peut laisser les indices calmes. Dates : calendrier officiel de la Fed ; décisions : BRI.</p></section>';
+    box.innerHTML = h;
+  }
   function pzCard(title, how, body, extra) {
     return '<div class="pzcard"><div class="pzcard-h"><div><h4>' + title + "</h4>" + (how ? '<p class="pzhow">' + how + "</p>" : "") + "</div>" + (extra || "") + "</div>" + body + "</div>";
   }
@@ -651,7 +706,7 @@
       pzCard("Probabilité de chaque niveau de taux après la réunion", "Barres ambre = aujourd'hui ; plus claires ou grises = avant. Survolez pour le détail, cliquez pour épingler.", pzBars(V), pzCmpBtns(V)) +
       pzCard("Probabilité de chaque décision, réunion par réunion", "Pour la réunion elle-même (pas cumulé). Cliquez une ligne pour l'afficher au-dessus. Cumul = variation attendue depuis le taux actuel.", pzTable(V)) +
       (c === "USD" || V.M.meets.length < 2 ? "" : pzCard("Trajectoire attendue du taux", "Taux implicite après chaque réunion. Si la courbe du jour passe au-dessus de l'ancienne, le marché attend une banque plus ferme.", '<div class="uchart" id="pzPath"></div>')) +
-      (AUTO.cbprob && AUTO.cbprob.b && AUTO.cbprob.b[c] && AUTO.cbprob.b[c].pm ? '<p class="hint"><b>Attention :</b> pour cette banque, les probabilités viennent de marchés de prévision publics (Kalshi et Polymarket, moyenne des deux), pas de contrats de taux. Seule la prochaine réunion est disponible.</p>' : "") +
+      (AUTO.cbprob && AUTO.cbprob.b && AUTO.cbprob.b[c] && AUTO.cbprob.b[c].pm ? '<p class="hint"><b>Attention :</b> pour cette banque, les probabilités viennent de marchés de prévision publics (Kalshi et Polymarket, moyenne des deux), pas de contrats de taux. Les réunions suivantes viennent de Polymarket seul et sont peu échangées : à lire avec prudence.</p>' : "") +
       '<p class="hint pzmeth">Méthode CME : la variation attendue à chaque réunion se répartit entre les deux pas de 25 pb voisins, puis se combine d\'une réunion à l\'autre. Comparaisons : photos quotidiennes du robot (trajectoire complète depuis le 7 déc., prochaine réunion depuis le 29 nov. pour les banques hors Fed).</p></section>' +
       (c === "USD" ? fzHtml().replace('<section class="gxsec" id="fzsec">', '<section class="gxsec" id="fzsec"><p class="hint">Détail Fed : trajectoire comparée et évolution séance par séance.</p>') : "");
   }
@@ -1110,7 +1165,8 @@
     ["eia.steo", "Pétrole mondial (EIA, rapport STEO)", "Énergie", "téléchargement officiel", "non", "https://www.eia.gov/outlooks/steo/", "remplace les rapports AIE (payant) et OPEP (fermé aux robots) ; derniers mois estimés par l'EIA"],
     ["nbp.gold", "Or : prix officiel quotidien (Banque de Pologne)", "Or", "API publique", "non", "https://nbp.pl/en/statistic-and-financial-reporting/price-of-gold/", "remplace le prix LBMA (licence payante) ; converti en dollars par le terminal"],
     ["wb.gold", "Or : moyenne mensuelle (Banque mondiale)", "Or", "fichier public", "non", "https://www.worldbank.org/en/research/commodity-markets", "un chiffre par mois"],
-    ["cad.mkt", "Banque du Canada : probabilités", "Banque centrale", "API publiques Kalshi et Polymarket", "non", "https://kalshi.com/markets/kxcbdecisioncanada", "prochaine réunion seulement"]];
+    ["cad.mkt", "Banque du Canada : probabilités", "Banque centrale", "API publiques Kalshi et Polymarket", "non", "https://kalshi.com/markets/kxcbdecisioncanada", "3 réunions au plus ; peu échangé après la première"],
+    ["bis.cbta", "Bilans des banques centrales (BRI)", "Banque centrale", "fichier public", "non", "https://data.bis.org/topics/CBTA", "chiffres mensuels, environ 2 mois de retard"]];
   function p2Track() {
     var S = {}; ((AUTO && AUTO.sources) || []).forEach(function (x) { S[x.id] = x; });
     var lim = { daily: 5, weekly: 14, monthly: 75, monthlylag2: 140 }, st = function (r) { /* la date d'une donnée mensuelle est celle du mois mesuré, publié 1 à 2 mois plus tard */ var s = S[r[0]]; if (!s) return ["pas encore testé", "#8d877a"];
@@ -1555,6 +1611,7 @@
     function () { if (curBr === "recherche" && !document.querySelector(".rbwrap")) rbRender(); },
     function () { if (curBr === "heatmap") hmRender(); },
     function () { if (curBr === "alfred") alRefresh(); },
+    function () { if (curBr === "bourse") bsRender(); },
     function () { if (curBr === "heures") hrRender(); }, function () { if (curBr === "matin") mbRender(); }, function () { if (curBr === "or") obRender(); }, /* 20 déc. 2026 : tableau de bord de l'or */ /* 19 déc. 2026 : page ouverte avant l'arrivée des données */ /* 18 déc. 2026 : les articles lus en direct restent après chaque relecture du robot */
     function () { if (curBr === "drivers" || curBr === "matin" || curBr === "geo") p6Render(curBr); },
     function () { if (curBr === "taux") tcRender(); },

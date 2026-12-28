@@ -3739,3 +3739,8 @@ html.theme-clair .mgwrap.open .mgover { background: rgba(255,254,250,.72); }
 html.theme-clair .mgpin i { background: #ffc233; box-shadow: 0 0 0 2px #fff, 0 1px 6px 2px rgba(60,40,0,.45); }
 html.theme-clair .mgpin.on i { background: #fff; box-shadow: 0 0 0 3px #e09a00, 0 1px 8px 3px rgba(60,40,0,.45); }
 
+
+.bsbar{display:flex;gap:2px;height:10px;min-width:165px;border-radius:6px;overflow:hidden}
+.bsbar i{display:block;height:100%}
+.bspc{display:flex;white-space:nowrap;justify-content:space-between;gap:8px;font-size:11.5px;margin-top:4px}
+.bsnw{white-space:nowrap}

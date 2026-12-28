@@ -1065,7 +1065,7 @@
      robot sur Bing Actualités + titres des fils du terminal qui parlent du sujet).
      ===================================================================== */
   var DOS = { ia: null, iaT: 0, bud: "debt" };
-  var DOS_COL = ["#f2b01e", "#5aa9e6", "#ff5c4f", "#3ddc97", "#c77dff", "#ff9f43"];
+  var DOS_COL = ["#f2b01e", "#5aa9e6", "#ff5c4f", "#3ddc97", "#c77dff", "#ff9f43", "#8fd9b6", "#bdb6a6"];
   var DOS_TIC = { "Japan": "Japon", "United Kingdom": "Royaume-Uni", "China, Mainland": "Chine", "Belgium": "Belgique", "Cayman Islands": "Îles Caïmans", "Canada": "Canada", "Luxembourg": "Luxembourg",
     "Ireland": "Irlande", "France": "France", "Taiwan": "Taïwan", "Switzerland": "Suisse", "Singapore": "Singapour", "Hong Kong": "Hong Kong", "India": "Inde", "Norway": "Norvège", "Brazil": "Brésil",
     "Korea, South": "Corée du Sud", "Saudi Arabia": "Arabie saoudite", "Bermuda": "Bermudes", "United Arab Emirates": "Émirats arabes unis", "Germany": "Allemagne", "Israel": "Israël", "Mexico": "Mexique",
@@ -1240,27 +1240,29 @@
     }
   }
   /* ---------- onglet QE / QT ---------- */
-  var DOS_BS = [["WALCL", "Fed", "Réserve fédérale (Fed)", 1e-3, " Md$", 4, 13, 52], ["ECBASSETSW", "BCE", "Banque centrale européenne", 1, " Md€", 4, 13, 52], ["JPNASSETS", "BoJ", "Banque du Japon", 1, " billions ¥", 1, 3, 12]];
+  var DOS_BS = [["WALCL", "Fed", "Réserve fédérale (Fed)", 1e-3, " Md$", 4, 13, 52], ["ECBASSETSW", "BCE", "Banque centrale européenne", 1, " Md€", 4, 13, 52], ["JPNASSETS", "BoJ", "Banque du Japon", 1, " billions ¥", 1, 3, 12],
+    ["BIS:GBP", "BoE", "Banque d'Angleterre", 1, " Md£", 1, 3, 12], ["BIS:CHF", "BNS", "Banque nationale suisse", 1, " MdCHF", 1, 3, 12], ["BIS:CAD", "BoC", "Banque du Canada", 1, " Md$ CA", 1, 3, 12], ["BIS:AUD", "RBA", "Banque de réserve d'Australie", 1, " Md$ AU", 1, 3, 12], ["BIS:NZD", "RBNZ", "Banque de réserve de Nouvelle-Zélande", 1, " Md$ NZ", 1, 3, 12]];
+  function dosM(b) { return b[0] === "JPNASSETS" || /^BIS:/.test(b[0]); } /* séries mensuelles */
   function dosBs(b) {
-    var f = fred(b[0]); if (!f || !f.hist || f.hist.length < 3) return null;
+    var bt = /^BIS:/.test(b[0]) && AUTO.refs && AUTO.refs.cbta && AUTO.refs.cbta.s[b[0].slice(4)], f = bt ? { hist: bt } : fred(b[0]); if (!f || !f.hist || f.hist.length < 3) return null;
     var h = f.hist.filter(function (p) { return typeof p[1] === "number"; }).map(function (p) { return [p[0], p[1] * b[3]]; }), n = h.length, ch = function (k) { return n > k ? h[n - 1][1] - h[n - 1 - k][1] : null; };
     var mid = n > b[6] ? (h[n - 1][1] / h[n - 1 - b[6]][1] - 1) * 100 : null;
     var yr = n > b[7] ? (h[n - 1][1] / h[n - 1 - b[7]][1] - 1) * 100 : null;
     return { b: b, h: h, v: h[n - 1][1], asof: h[n - 1][0], c1: ch(b[5]), c2: ch(b[7]), mid: mid, st: mid === null ? "" : mid > 1 ? "up" : mid < -1 ? "down" : "flat", sty: yr === null ? "" : yr > 2 ? "up" : yr < -2 ? "down" : "flat" };
   }
-  function dosBd(x) { return x.b[0] === "JPNASSETS" ? dosMon(x.asof.slice(0, 7)) : mcxDate(x.asof); } /* série mensuelle : le mois, pas le 1er du mois */
+  function dosBd(x) { return dosM(x.b) ? dosMon(x.asof.slice(0, 7)) : mcxDate(x.asof); } /* série mensuelle : le mois, pas le 1er du mois */
   function dosQeHtml() {
-    var S = DOS_BS.map(dosBs).filter(Boolean), h = "", per = function (b, k) { return b[0] === "JPNASSETS" ? (k === 1 ? "1 mois" : "12 mois") : (k === 1 ? "4 semaines" : "52 semaines"); };
+    var S = DOS_BS.map(dosBs).filter(Boolean), h = "", per = function (b, k) { return dosM(b) ? (k === 1 ? "1 mois" : "12 mois") : (k === 1 ? "4 semaines" : "52 semaines"); };
     var lab = { up: ['<b class="up">bilan en hausse</b>, la banque a ajouté de l\'argent dans le système (côté QE)', "côté QE"], down: ['<b class="down">bilan en baisse</b>, la banque a retiré de l\'argent du système (côté QT)', "côté QT"], flat: ["bilan à peu près stable", "stable"] },
       rec = { up: "en hausse", down: "en baisse", flat: "stable" };
-    var rd = S.map(function (x) { var b = x.b; return "<b>" + b[1] + " :</b> " + fmtN(x.v, b[0] === "JPNASSETS" ? 1 : 0) + b[4] + (b[0] === "JPNASSETS" ? " en " : " au ") + esc(dosBd(x)) + " (" + dosSg(x.c1, b[0] === "JPNASSETS" ? 1 : 0, b[4]) + " sur " + per(b, 1) + ", " + dosSg(x.c2, b[0] === "JPNASSETS" ? 1 : 0, b[4]) + " sur " + per(b, 2) + ")." + (x.sty ? " Sur un an : " + lab[x.sty][0] : "") + (x.st ? (x.sty ? " ; " : " ") + (b[0] === "JPNASSETS" ? "ces 3 derniers mois" : "ces 13 dernières semaines") + " : " + rec[x.st] : "") + "."; });
-    var tl = S.map(function (x) { var b = x.b; return kTile("Bilan " + b[1], fmtN(x.v, b[0] === "JPNASSETS" ? 1 : 0) + b[4], esc(dosBd(x)) + (x.sty ? " · sur 1 an : " + lab[x.sty][1] : ""), x.sty === "up" ? "up" : x.sty === "down" ? "down" : ""); }).join("");
+    var rd = S.map(function (x) { var b = x.b; return "<b>" + b[1] + " :</b> " + fmtN(x.v, dosM(b) ? 1 : 0) + b[4] + (dosM(b) ? " en " : " au ") + esc(dosBd(x)) + " (" + dosSg(x.c1, dosM(b) ? 1 : 0, b[4]) + " sur " + per(b, 1) + ", " + dosSg(x.c2, dosM(b) ? 1 : 0, b[4]) + " sur " + per(b, 2) + ")." + (x.sty ? " Sur un an : " + lab[x.sty][0] : "") + (x.st ? (x.sty ? " ; " : " ") + (dosM(b) ? "ces 3 derniers mois" : "ces 13 dernières semaines") + " : " + rec[x.st] : "") + "."; });
+    var tl = S.map(function (x) { var b = x.b; return kTile("Bilan " + b[1], fmtN(x.v, dosM(b) ? 1 : 0) + b[4], esc(dosBd(x)) + (x.sty ? " · sur 1 an : " + lab[x.sty][1] : ""), x.sty === "up" ? "up" : x.sty === "down" ? "down" : ""); }).join("");
     h += '<section class="gxsec"><h3>QE ou QT : que font les banques centrales de leur bilan ?</h3>' + (rd.length ? rd.map(function (x) { return "<p>" + x + "</p>"; }).join("") : '<p class="hint">Données du robot en attente.</p>') + (tl ? '<div class="ksts">' + tl + "</div>" : "") +
-      '<p class="hint"><b>En clair :</b> QE (assouplissement quantitatif) = la banque centrale achète des obligations avec de la monnaie qu\'elle crée ; son bilan grossit et il y a plus de liquidités, ce qui aide en général les actions et l\'or et pèse sur sa devise. QT (resserrement quantitatif) = elle laisse ses obligations arriver à échéance sans les remplacer, ou les vend ; son bilan baisse : c\'est l\'inverse. Un bilan peut aussi bouger à cause des prêts aux banques : la lecture « côté QE / côté QT » ci-dessus ne regarde que la direction. Sources : FRED (Fed H.4.1, BCE, Banque du Japon) ' + dosSrc("fed.h41") + "</p></section>";
+      '<p class="hint"><b>En clair :</b> QE (assouplissement quantitatif) = la banque centrale achète des obligations avec de la monnaie qu\'elle crée ; son bilan grossit et il y a plus de liquidités, ce qui aide en général les actions et l\'or et pèse sur sa devise. QT (resserrement quantitatif) = elle laisse ses obligations arriver à échéance sans les remplacer, ou les vend ; son bilan baisse : c\'est l\'inverse. Un bilan peut aussi bouger à cause des prêts aux banques : la lecture « côté QE / côté QT » ci-dessus ne regarde que la direction. Sources : FRED (Fed H.4.1, BCE, Banque du Japon) ' + dosSrc("fed.h41") + " ; BRI (Banque d'Angleterre, BNS, Canada, Australie, Nouvelle-Zélande : chiffres mensuels, environ 2 mois de retard) " + dosSrc("bis.cbta") + "</p></section>";
     h += dosAI("bilans");
     h += '<section class="gxsec"><h3>Taille des bilans (base 100 au début)</h3><p class="hint">Pour comparer des monnaies différentes : chaque bilan vaut 100 à la première date affichée. Au-dessus de 100 : le bilan a grossi.</p><div class="uchart" id="dosBs"></div></section>';
     h += '<section class="gxsec"><h3>Fed : l\'argent qui circule vraiment (liquidité)</h3><p class="hint">Liquidité nette = bilan de la Fed − compte du Trésor (TGA) − prises en pension inversées (RRP). Quand elle monte, plus d\'argent circule dans le système financier. Milliards de dollars, chaque semaine (FRED).</p><div class="uchart" id="dosLiq"></div>' +
-      '<p class="hint">Banque d\'Angleterre, BNS, Banque du Canada, RBA et RBNZ : leur bilan n\'est pas encore suivi par le terminal. Détail de la Fed (réserves des banques, TGA, RRP) aussi dans Banques centrales, onglet « 8. Liquidité ».</p></section>';
+      '<p class="hint">Détail de la Fed (réserves des banques, TGA, RRP) aussi dans Banques centrales, onglet « 8. Liquidité ».</p></section>';
     return h;
   }
   function dosQeDraw() {
